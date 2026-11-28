@@ -23,6 +23,7 @@
 
 const path = require('path');
 const { pathToFileURL, fileURLToPath } = require('url');
+const { normalizeLocalMediaPath, resolveLocalMedia } = require('../shared/local-media');
 
 const SCHEME = 'app';
 const APP_HOST = 'app';
@@ -53,19 +54,8 @@ function localFile(q) {
         }
         else if (q.has('p')) file = q.get('p');
     } catch (_) { return null; }
-    if (!file || file.includes('\0')) return null;
-    if (process.platform === 'win32') {
-        // Win32 namespaces: \\?\C:\x and \\?\UNC\srv\share\x are plain paths; \\.\ is a device.
-        if (/^[\\/]{2}\.[\\/]/.test(file)) return null;
-        const ext = /^[\\/]{2}\?[\\/](UNC[\\/])?(.*)$/i.exec(file);
-        if (ext) file = (ext[1] ? '\\\\' : '') + ext[2];
-    }
-    // Network paths (\\server\share, //server/x): opening one sends NTLM credentials.
-    if (/^[\\/]{2}/.test(file)) return null;
-    if (!path.isAbsolute(file)) return null;
-    // Resolves ".." within the drive.
-    file = path.resolve(file);
-    return MEDIA_EXT.has(path.extname(file).toLowerCase()) ? file : null;
+    const local = normalizeLocalMediaPath(file);
+    return local && MEDIA_EXT.has(path.extname(local).toLowerCase()) ? local : null;
 }
 
 /**
@@ -105,8 +95,10 @@ function ensureHandled(root) {
         let file;
         const local = url.pathname === '/@local';
         if (local) {
-            file = localFile(url.searchParams);
-            if (!file) return notFound();
+            const requested = localFile(url.searchParams);
+            const media = requested && await resolveLocalMedia(requested);
+            if (!media || !MEDIA_EXT.has(path.extname(media.file).toLowerCase())) return notFound();
+            file = media.file;
         } else {
             try { file = path.resolve(base, '.' + decodeURIComponent(url.pathname)); } catch (_) { return notFound(); }
             if (file !== base && !file.startsWith(base + path.sep)) return notFound();
@@ -114,9 +106,10 @@ function ensureHandled(root) {
         // Range requests let a background video seek and loop.
         const res = await net.fetch(fetchUrl(file), { headers: request.headers, bypassCustomProtocolHandlers: true });
         if (!local) return res;
-        // @local is same-origin with the page: nosniff stops a user file (e.g. text/vtt) running as script/CSS.
+        // Keep user media inert if it is ever rendered as a document (e.g. an SVG).
         const headers = new Headers(res.headers);
         headers.set('X-Content-Type-Options', 'nosniff');
+        headers.set('Content-Security-Policy', 'sandbox; script-src \'none\'');
         return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
     });
 }

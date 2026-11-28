@@ -133,6 +133,64 @@ async function main() {
         assert.ok(editGraphInput(input, opts, { type: 'connect', from: 0, to: 2 }).issue);
     });
 
+    await t.check('line ranges keep physical diagnostic line numbers and protect other input', () => {
+        const input = 'numbers for another part\r\n\r\n4 3\r\n1 2\r\nbad edge\r\n2 3\r\nquery';
+        const opts = { format: 'nm', base: 1, range: '3-6' };
+        const graph = parseGraph(input, opts);
+        assert.equal(graph.count, 4);
+        assert.equal(graph.edges.length, 2);
+        assert.equal(graph.ignored, 2);
+        assert.deepEqual(graph.unparsed.map(row => row.line), [5]);
+        assert.equal(graph.graphOnly, true);
+        assert.equal(addGraphNode(input, opts), null);
+        assert.ok(editGraphInput(input, opts, { type: 'connect', from: 0, to: 2 }).issue);
+        assert.equal(parseGraph(input, { ...opts, range: '3-' }).count, 4);
+        assert.deepEqual(parseGraph(input, { ...opts, range: '8-3' }).issues, [['Enter a line range like 3-8 or 3-.']]);
+        assert.deepEqual(parseGraph(input, { ...opts, range: '8-' }).issues, [['No graph input in the selected lines.']]);
+        assert.equal(guessGraphFormat('metadata\n3 2\n1 2\n2 3', '2-4').format, 'nm');
+    });
+
+    await t.check('counted edge cases skip queries recorded in the header or after the edges', () => {
+        const cases = [
+            '2\n4 3 2\n1 2 7\n2 3 1\n3 4 6\n1 4\n2 3\n3 2 1\n1 2\n2 3\n1 3',
+            '2\n4 3\n1 2 7\n2 3 1\n3 4 6\n2\n1 4\n2 3\n3 2\n1 2\n2 3\n1\n1 3',
+        ];
+        for (const input of cases) {
+            const opts = guessGraphFormat(input);
+            assert.equal(opts.format, 'nm');
+            assert.equal(opts.multi, true);
+            const first = parseGraph(input, opts);
+            const second = parseGraph(input, { ...opts, testIndex: 1 });
+            assert.deepEqual([first.tests, first.remainingLines], [2, 0]);
+            assert.deepEqual(first.edges.map(edge => edge.weight), ['7', '1', '6']);
+            assert.deepEqual(second.edges.map(edge => [edge.from, edge.to]), [[0, 1], [1, 2]]);
+            assert.equal(first.graphOnly, true);
+            assert.equal(addGraphNode(input, opts), null);
+        }
+    });
+
+    await t.check('adjacency lists keep weights, isolated nodes and one-sided links', () => {
+        const input = '3\n2 1 -1.5 1 7\n1 0 7.0\n0';
+        const opts = { format: 'adjacency', base: 0 };
+        const graph = parseGraph(input, opts);
+        assert.equal(graph.count, 3);
+        assert.deepEqual(graph.edges, [{ from: 0, to: 1, weight: '-1.5' }, { from: 0, to: 1, weight: '7' }]);
+        assert.equal(graph.graphOnly, true);
+        const directed = parseGraph(input, { ...opts, directed: true });
+        assert.deepEqual(directed.edges.at(-1), { from: 1, to: 0, weight: '7.0' });
+        const guess = guessGraphFormat(input);
+        assert.deepEqual([guess.format, guess.base], ['adjacency', 0]);
+
+        const cases = '2\n3\n2 2 3\n1 1\n0\n2\n1 2\n0';
+        const selected = guessGraphFormat(cases);
+        assert.deepEqual([selected.format, selected.base, selected.multi], ['adjacency', 1, true]);
+        assert.deepEqual(parseGraph(cases, { ...selected, testIndex: 1 }).edges, [{ from: 0, to: 1, weight: undefined }]);
+        const isolatedLast = guessGraphFormat('4\n2 2 3\n1 1\n1 1\n0');
+        assert.deepEqual([isolatedLast.format, isolatedLast.base], ['adjacency', 1]);
+        assert.deepEqual(parseGraph('3\n2 2\n1 4\n0', { ...opts, base: 1 }).unparsed.map(row => row.line), [2, 3]);
+        assert.notEqual(guessGraphFormat('3\n2 3 1\n2 1 3\n2 1 2').format, 'adjacency');
+    });
+
     await t.check('adjacency matrices keep isolated nodes, weights and edge directions', () => {
         const matrix = '0 2 0 0\n2 -1 1 0\n0 0 0 0\n0 0 0 0';
         const opts = { format: 'matrix', base: 1 };

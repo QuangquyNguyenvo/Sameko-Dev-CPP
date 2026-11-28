@@ -6,9 +6,43 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## [1.5.2] - 2026-11-29
+
+Graph Preview handles more inputs, the theme tools are easier to use, and the IDE does less work when editing and running tests.
+
 ### Added
 
 - **Manual update notices for macOS and Windows portable.** The IDE announces each new version once, explains that these builds require manual updates, and links to the release notes and download.
+- **Standalone Graph Preview** (#82). Open it from **View → Graph Preview** and paste graph input without creating a test. The TESTS and I/O panels also have Graph Preview buttons.
+- **Adjacency matrix** (#83). Draw a square matrix as a directed or undirected graph. Both weighted values and compact binary rows such as `0101` are supported.
+- **More Graph Preview inputs.** Read counted adjacency lists, including weighted neighbors. Use **Lines** to preview a range such as `3-8` from a larger input.
+- **Edit graphs with the mouse.** Right-click nodes or edges to connect nodes, remove items, or edit weights where the input format allows. The `+` button adds a node to the draft input. Apply the draft to an existing test or add it as a new test.
+
+### Changed
+
+- **Graph input detection** handles more competitive programming tree formats, including cases with vertex data before the edges or queries after them. Several graphs with `n m q` headers can be framed using their query counts.
+- **Theme Customizer** opens on Backgrounds with a larger live preview. Application and editor backgrounds have separate collapsible effects and a compact file picker. The preview shows the Welcome card while its opacity is being adjusted.
+- **Theme backgrounds** support editor videos and apply the opacity and blur controls to the relevant surfaces, including the docked panels and terminal.
+- **Theme Marketplace** separates custom and built-in themes, marks the active theme, and uses still thumbnails for bundled video backgrounds.
+
+### Fixed
+
+- **Copy program output** (#81). Ctrl+C copies selected text in the terminal and Output panel. It also copies an Output selection when the terminal input still has focus.
+- **Homebrew GCC on macOS** (#58). Find GCC in custom Homebrew installations, including when the app is opened from Finder.
+- **Input validation.** Improved how the IDE handles local media, debugger inputs, and requests from the browser companion.
+
+### Performance
+
+- **Graph dragging** groups pointer moves by animation frame and updates the dragged node and its connected edges.
+- **Build & Run** sends one source snapshot for saving and compiling. It sends initial stdin as soon as the program starts and compares the complete output once when the run ends.
+- **Run All Tests** skips a redundant warm-up when rerunning a recently warmed C/C++ build. Warm-up output stays out of IPC, debug hashes are computed on demand, and Python, JavaScript, and Java runs reuse recent runtime lookups.
+- **C/C++ IntelliSense** warms up clangd when the first C/C++ tab is shown with IntelliSense or Live Check enabled and reuses cached GCC header paths across launches. Hover and autocomplete reuse acknowledged source revisions, and newer completion requests supersede older ones.
+
+### Development
+
+- **Focused tests and UI previews.** Select suites by name, number, or range. The test runner prepares Monaco only for GUI suites. Preview commands can open Theme Customizer and Graph Preview or capture screenshots on a temporary profile.
+- **Compiler folders** group toolchain discovery, build support, and run helpers. macOS CI verifies compiler detection with a custom Homebrew prefix.
+- **Release scanning** can add VirusTotal scan links for downloadable assets to the release notes. README artwork scales with the page width.
 
 ## [1.5.1] - 2026-11-25
 
@@ -817,7 +851,9 @@ A full code audit, Electron 44, a reworked interface (floating cards, Explorer, 
 - Keyboard shortcuts for all major actions
 - Custom frameless window with native controls
 
-[Unreleased]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.5.2...HEAD
+[1.5.2]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.5.1...v1.5.2
+[1.5.1]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.3.2...v1.4.0
 [1.3.2]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.3.1...v1.3.2

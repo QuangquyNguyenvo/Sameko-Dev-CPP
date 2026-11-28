@@ -83,18 +83,18 @@ window.registerCppIntellisense = function (monaco) {
     // Only the main-process acknowledgement token is retained. The model is
     // the WeakMap key, so closing a tab releases this state without retaining
     // its source text in the renderer or preload.
-    const hoverStates = new WeakMap();
-    const hoverDocumentVersion = (model) => {
+    const clangdDocumentStates = new WeakMap();
+    const clangdModelVersion = (model) => {
         if (!model || (typeof model !== 'object' && typeof model !== 'function')) return null;
         return typeof model.getVersionId === 'function'
             ? model.getVersionId()
             : typeof model.getAlternativeVersionId === 'function'
                 ? model.getAlternativeVersionId() : null;
     };
-    const hoverIsCurrent = (model, modelVersion, filePath, cancellationToken) => {
+    const isCurrentClangdModel = (model, modelVersion, filePath, cancellationToken) => {
         if (cancellationToken && cancellationToken.isCancellationRequested) return false;
         if (typeof model.isDisposed === 'function' && model.isDisposed()) return false;
-        return hoverDocumentVersion(model) === modelVersion && clangdFileId(model) === filePath;
+        return clangdModelVersion(model) === modelVersion && clangdFileId(model) === filePath;
     };
 
     // The Settings switches have to be honoured HERE, not only through Monaco's
@@ -275,7 +275,11 @@ window.registerCppIntellisense = function (monaco) {
     const registerFeatures = (lang) => {
         monaco.languages.registerCompletionItemProvider(lang, {
             triggerCharacters: ['<', '/', '"', '#', '.'],
-            provideCompletionItems: async (model, position) => {
+            provideCompletionItems: async (model, position, context, cancellationToken) => {
+                if (!model || (typeof model.isDisposed === 'function' && model.isDisposed()) ||
+                    (cancellationToken && cancellationToken.isCancellationRequested)) {
+                    return { suggestions: [] };
+                }
                 const word = model.getWordUntilPosition(position);
                 const range = { startLineNumber: position.lineNumber, endLineNumber: position.lineNumber, startColumn: word.startColumn, endColumn: word.endColumn };
                 const textUntilPosition = model.getValueInRange({ startLineNumber: position.lineNumber, startColumn: 1, endLineNumber: position.lineNumber, endColumn: position.column });
@@ -315,6 +319,11 @@ window.registerCppIntellisense = function (monaco) {
                 }
 
                 let baseProposals = createProposals(range, lang, textUntilPosition, statementOK);
+                const filePath = clangdFileId(model);
+                const modelVersion = clangdModelVersion(model);
+                if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) {
+                    return { suggestions: [] };
+                }
 
                 // For member-access (e.g. `v.|`), prefer clangd's
                 // textEdit.range which is already correct. When the
@@ -328,13 +337,41 @@ window.registerCppIntellisense = function (monaco) {
                 // silently drop us to the dumb fallback.
                 if (window.electronAPI && window.electronAPI.getClangdCompletions) {
                     {
-                        const filePath = clangdFileId(model);
-                        const content = model.getValue();
+                        const cached = clangdDocumentStates.get(model);
+                        const knownRevision = cached && cached.modelVersion === modelVersion &&
+                            cached.filePath === filePath && Number.isInteger(cached.mainRevision) && modelVersion != null
+                            ? cached.mainRevision : null;
+                        let content;
+                        if (knownRevision === null) content = model.getValue();
                         const line = position.lineNumber - 1;
                         const character = position.column - 1;
-
                         try {
-                            const res = await window.electronAPI.getClangdCompletions(filePath, content, line, character);
+                            let res = await window.electronAPI.getClangdCompletions(filePath, content, line, character, knownRevision);
+                            if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) {
+                                return { suggestions: [] };
+                            }
+                            if (res?.cancelled) {
+                                return { suggestions: [] };
+                            }
+                            if (knownRevision !== null && res?.miss) {
+                                // The main-process token was invalidated by an edit,
+                                // reload, or clangd restart. Refresh the source once.
+                                content = model.getValue();
+                                res = await window.electronAPI.getClangdCompletions(filePath, content, line, character, null);
+                                if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) {
+                                    return { suggestions: [] };
+                                }
+                                if (res?.cancelled || res?.miss) {
+                                    return { suggestions: [] };
+                                }
+                            }
+                            if (modelVersion != null && Number.isInteger(res?.revision)) {
+                                clangdDocumentStates.set(model, { modelVersion, filePath, mainRevision: res.revision });
+                            } else if (knownRevision !== null) {
+                                // A legacy raw response cannot acknowledge the token;
+                                // force a full-source request next time.
+                                clangdDocumentStates.delete(model);
+                            }
                             const clangdItems = Array.isArray(res) ? res : (res && res.items) || [];
                             const clangdIncomplete = !Array.isArray(res) && !!(res && res.isIncomplete);
                             if (clangdItems && clangdItems.length > 0) {
@@ -428,9 +465,12 @@ window.registerCppIntellisense = function (monaco) {
                             }
                         } catch (err) {
                             console.error('[Clangd] completions error:', err);
+                            if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) {
+                                return { suggestions: [] };
+                            }
+                        }
                         }
                     }
-                }
 
                 // clangd unavailable or silent: built-in snippets, keywords and headers.
                 return baseProposals;
@@ -448,14 +488,14 @@ window.registerCppIntellisense = function (monaco) {
                 if (!model || (typeof model.isDisposed === 'function' && model.isDisposed())) return null;
 
                 const filePath = clangdFileId(model);
-                const modelVersion = hoverDocumentVersion(model);
-                if (!hoverIsCurrent(model, modelVersion, filePath, cancellationToken)) return null;
+                const modelVersion = clangdModelVersion(model);
+                if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) return null;
                 const word = model.getWordAtPosition(position);
 
                 if (window.electronAPI && window.electronAPI.getClangdHover) {
                     const line = position.lineNumber - 1;
                     const character = position.column - 1;
-                    const cached = hoverStates.get(model);
+                    const cached = clangdDocumentStates.get(model);
                     const revision = cached && cached.modelVersion === modelVersion && cached.filePath === filePath
                         ? cached.mainRevision : null;
                     const requestHover = (knownRevision) => window.electronAPI.getClangdHover(
@@ -464,18 +504,18 @@ window.registerCppIntellisense = function (monaco) {
 
                     try {
                         let response = await requestHover(revision);
-                        if (!hoverIsCurrent(model, modelVersion, filePath, cancellationToken)) return null;
+                        if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) return null;
 
                         if (revision !== null && response?.miss) {
                             // clangd no longer has the acknowledged document. Resend it once.
                             response = await requestHover(null);
-                            if (!hoverIsCurrent(model, modelVersion, filePath, cancellationToken)) return null;
+                            if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) return null;
                         }
 
                         if (modelVersion !== null && Number.isInteger(response?.revision)) {
-                            hoverStates.set(model, { modelVersion, filePath, mainRevision: response.revision });
+                            clangdDocumentStates.set(model, { modelVersion, filePath, mainRevision: response.revision });
                         } else {
-                            hoverStates.delete(model);
+                            clangdDocumentStates.delete(model);
                         }
                         const clangdHover = response?.hover ?? response;
                         if (clangdHover && clangdHover.contents) {

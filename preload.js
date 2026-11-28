@@ -25,6 +25,15 @@ try {
     console.warn('[preload] Failed to load shared judge module:', err?.message || err);
 }
 
+// A numeric revision reuses the source already in clangd; null sends a snapshot
+// and asks for an acknowledgement. Four-argument callers keep the raw reply.
+function clangdPositionPayload(filePath, content, line, character, knownRevision) {
+    const payload = { filePath, line, character };
+    if (knownRevision !== undefined) payload.knownRevision = knownRevision;
+    if (knownRevision == null) payload.content = content;
+    return payload;
+}
+
 contextBridge.exposeInMainWorld('electronAPI', {
     // File operations
     openFile: (options) => ipcRenderer.invoke('open-file-dialog', options),
@@ -178,17 +187,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
     // Real-time syntax checking
     syntaxCheck: (content, filePath, docId) => ipcRenderer.invoke('syntax-check', { content, filePath, docId }),
-    getClangdCompletions: (filePath, content, line, character) => ipcRenderer.invoke('get-clangd-completions', { filePath, content, line, character }),
-    // New hover callers pass a fifth argument: null means the content is
-    // included, while a revision token means the main process already has the
-    // document and only needs the position. Keep the four-argument form raw
-    // for older callers.
-    getClangdHover: (filePath, content, line, character, knownRevision) => {
-        const payload = { filePath, line, character };
-        if (knownRevision !== undefined) payload.knownRevision = knownRevision;
-        if (knownRevision == null) payload.content = content;
-        return ipcRenderer.invoke('get-clangd-hover', payload);
-    },
+    warmupClangd: (filePath) => ipcRenderer.invoke('clangd-warmup', filePath),
+    getClangdCompletions: (filePath, content, line, character, knownRevision) =>
+        ipcRenderer.invoke('get-clangd-completions', clangdPositionPayload(filePath, content, line, character, knownRevision)),
+    getClangdHover: (filePath, content, line, character, knownRevision) =>
+        ipcRenderer.invoke('get-clangd-hover', clangdPositionPayload(filePath, content, line, character, knownRevision)),
     getClangdDefinition: (request) => ipcRenderer.invoke('get-clangd-definition', request),
     getClangdReferences: (request) => ipcRenderer.invoke('get-clangd-references', request),
     getClangdCodeActions: (request) => ipcRenderer.invoke('get-clangd-code-actions', request),

@@ -95,10 +95,25 @@ body::before {
     background-repeat: no-repeat;
     background-position: var(--app-bg-position, center center);
     background-size: cover;
-    background-attachment: fixed;
     opacity: var(--app-bg-opacity, 0.5);
-    filter: blur(var(--app-bg-blur, 0px)) brightness(var(--app-bg-brightness, 1));
+    filter: var(--app-bg-filter, none);
+    image-rendering: auto;
     z-index: -1;
+    pointer-events: none;
+}
+
+#app-bg-video {
+    --app-video-bleed: var(--app-bg-blur, 0px);
+    position: absolute;
+    inset: calc(-1 * var(--app-video-bleed));
+    width: calc(100% + 2 * var(--app-video-bleed));
+    height: calc(100% + 2 * var(--app-video-bleed));
+    object-fit: cover;
+    object-position: var(--app-bg-position, center center);
+    z-index: -2;
+    opacity: var(--app-bg-opacity, 1);
+    filter: var(--app-bg-filter, none);
+    image-rendering: auto;
     pointer-events: none;
 }
 

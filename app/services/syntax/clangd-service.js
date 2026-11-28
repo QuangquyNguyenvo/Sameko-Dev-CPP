@@ -17,6 +17,7 @@ const { testlibIncludeDir } = require('../competitive/checker');
 const { getCompilerSettings, getArgumentPlaceholdersSetting } = require('../../shared/settings-reader');
 const { binName, NULL_DEVICE, IS_WIN, IS_MAC } = require('../../shared/platform');
 const { splitFlags } = require('../../shared/validators');
+const { gccIncludeCacheKey, readGccIncludePathsCache, writeGccIncludePathsCache } = require('./gcc-include-cache');
 
 /**
  * Working directory for the tools we spawn (g++, clangd).
@@ -54,12 +55,11 @@ let isPermanentlyDisabled = false;
 let clangdPath = null;
 let binDir = null;
 
-// Cache: GCC include paths (queried once at startup, ~200ms)
-let gccIncludePathsCache = null;
-let gccIncludePathsPromise = null;
+let gccIncludePathsRequest = null;
 
 let nextRequestId = 1;
 const pendingRequests = new Map(); // id -> { resolve, reject, timeout }
+const latestCompletions = new Map(); // uri -> pending completion
 
 const openedDocuments = new Set();
 /** Bumped by closeDocument: a request that was waiting for clangd to start must not reopen the file. */
@@ -67,7 +67,7 @@ const closeGeneration = new Map();
 const closeGen = (uri) => closeGeneration.get(uri) || 0;
 const documentVersions = {}; // uri -> version
 const documentText = new Map(); // uri -> text clangd currently has
-// Renderer hover callers receive this stamp as an acknowledgement token. It
+// Renderer completion and hover callers receive this stamp. It
 // is deliberately independent from clangd's per-document LSP version so a
 // restart, close/reopen, or another renderer request can never reuse a token
 // for different text.
@@ -241,10 +241,12 @@ function sendRaw(message) {
  * Send an LSP request and wait for a response
  * @param {string} method 
  * @param {object} params 
+ * @param {{id?: number}} [request] Tracks the LSP id for cancellation
  * @returns {Promise<any>}
  */
-function sendRequest(method, params) {
+function sendRequest(method, params, request) {
     const id = nextRequestId++;
+    if (request) request.id = id;
     const message = {
         jsonrpc: '2.0',
         id,
@@ -261,6 +263,15 @@ function sendRequest(method, params) {
         pendingRequests.set(id, { resolve, reject, timeout });
         sendRaw(message);
     });
+}
+
+function cancelRequest(id) {
+    const pending = pendingRequests.get(id);
+    if (!pending) return;
+    pendingRequests.delete(id);
+    clearTimeout(pending.timeout);
+    sendNotification('$/cancelRequest', { id });
+    pending.resolve(null);
 }
 
 /**
@@ -354,41 +365,61 @@ async function startLspInitialization() {
  * @returns {Promise<string[]>} array of resolved include paths
  */
 function getGccIncludePaths() {
-    if (gccIncludePathsCache) return Promise.resolve(gccIncludePathsCache);
-    if (gccIncludePathsPromise) return gccIncludePathsPromise;
+    const compiler = getDetectedCompiler();
+    if (!compiler) return Promise.resolve([]);
+    const cwd = getSpawnCwd();
+    if (gccIncludePathsRequest?.compiler === compiler && gccIncludePathsRequest.cwd === cwd) {
+        return gccIncludePathsRequest.promise;
+    }
+    const request = { compiler, cwd };
+    gccIncludePathsRequest = request;
+    request.promise = loadGccIncludePaths(compiler, cwd).then(paths => {
+        if (!paths.length && gccIncludePathsRequest === request) gccIncludePathsRequest = null;
+        return paths;
+    });
+    return request.promise;
+}
 
-    gccIncludePathsPromise = new Promise((resolve) => {
-        const gpp = (typeof getDetectedCompiler === 'function') ? getDetectedCompiler() : null;
-        if (!gpp) {
-            console.warn('[Clangd] getGccIncludePaths: no compiler detected, skipping');
-            gccIncludePathsCache = [];
-            resolve([]);
-            return;
-        }
+async function loadGccIncludePaths(compiler, cwd) {
+    const cachePath = app && path.join(app.getPath('userData'), 'gcc-include-paths.json');
+    const key = cachePath && await gccIncludeCacheKey(compiler, cwd);
+    const cached = key && await readGccIncludePathsCache(cachePath, key);
+    if (cached?.length) {
+        console.log(`[Clangd] Reused ${cached.length} cached GCC include paths`);
+        return cached;
+    }
+    const paths = await queryGccIncludePaths(compiler, cwd);
+    if (key && paths.length) {
+        writeGccIncludePathsCache(cachePath, key, paths).catch(() => {});
+    }
+    return paths;
+}
 
+function queryGccIncludePaths(compiler, cwd) {
+    return new Promise((resolve) => {
         // Use the platform null device as a no-op input ('NUL' on Windows,
         // '/dev/null' on POSIX — 'nul' does NOT exist on Linux and makes g++
         // bail out before printing the include search list).
         // -E = preprocess only, -Wp,-v = verbose include path output (stderr,
         // printed between the "search starts here:" / "End of search list."
         // markers).
-        const child = spawn(gpp, ['-E', '-Wp,-v', '-xc++', NULL_DEVICE], {
-            cwd: getSpawnCwd()
-        });
+        const child = spawn(compiler, ['-E', '-Wp,-v', '-xc++', NULL_DEVICE], { cwd });
         let stderr = '';
         let settled = false;
+        let timer;
 
         const finish = (paths) => {
             if (settled) return;
             settled = true;
-            gccIncludePathsCache = paths;
+            clearTimeout(timer);
             console.log(`[Clangd] Extracted ${paths.length} GCC include paths`);
             resolve(paths);
         };
 
         child.stderr.setEncoding('utf8');
         child.stderr.on('data', (d) => { stderr += d; });
-        child.on('close', () => {
+        child.on('close', (code) => {
+            if (code !== 0) return finish([]);
             const paths = [];
             let inSearch = false;
             for (const raw of stderr.split(/\r?\n/)) {
@@ -418,7 +449,7 @@ function getGccIncludePaths() {
             finish([]);
         });
         // Safety timeout: g++ -v rarely takes >2s
-        setTimeout(() => {
+        timer = setTimeout(() => {
             if (!settled) {
                 console.warn('[Clangd] getGccIncludePaths: timeout, killing g++');
                 try { child.kill(); } catch (e) {}
@@ -426,8 +457,6 @@ function getGccIncludePaths() {
             }
         }, 3000);
     });
-
-    return gccIncludePathsPromise;
 }
 
 /**
@@ -760,10 +789,7 @@ async function restartWithIndex() {
 }
 
 /**
- * Start clangd on first use. It used to start when the IPC handlers were
- * registered, before the page had loaded, and kept ~70 MB even when no C++
- * file was ever opened. The first C++ tab shown asks for completions, which
- * lands here.
+ * Start clangd when a C/C++ tab warms it up or when a request needs it.
  * @returns {Promise<void>}
  */
 function start() {
@@ -799,6 +825,16 @@ async function ensureReady() {
     return false;
 }
 
+function prepareProjectIndex(filePath) {
+    if (!wantsBackgroundIndex && hasCompileDatabase(path.dirname(filePath))) wantsBackgroundIndex = true;
+}
+
+/** Start clangd without opening a document or making an LSP completion request. */
+function warmup(filePath) {
+    if (typeof filePath === 'string' && path.isAbsolute(filePath)) prepareProjectIndex(filePath);
+    return ensureReady();
+}
+
 /**
  * Map file paths (real or unsaved) to absolute file URIs
  * @param {string} filePath 
@@ -807,7 +843,7 @@ async function ensureReady() {
 function getFileUri(filePath) {
     // 5. Path Type Safety: check if filePath is of type 'string'
     if (filePath && typeof filePath === 'string' && path.isAbsolute(filePath)) {
-        if (!wantsBackgroundIndex && hasCompileDatabase(path.dirname(filePath))) wantsBackgroundIndex = true;
+        prepareProjectIndex(filePath);
         return url.pathToFileURL(filePath).href;
     }
     // Handle unsaved files with a stable identifier. Use the provided
@@ -877,6 +913,9 @@ function closeDocument(filePath) {
     // Even before clangd is ready: a completion waiting in ensureReady() would
     // otherwise open the closed tab's document once initialization finishes.
     closeGeneration.set(fileUri, closeGen(fileUri) + 1);
+    const completion = latestCompletions.get(fileUri);
+    latestCompletions.delete(fileUri);
+    if (completion) cancelRequest(completion.id);
     const wasOpen = openedDocuments.has(fileUri);
     if (isEnabled && isInitialized && wasOpen) {
         sendNotification('textDocument/didClose', { textDocument: { uri: fileUri } });
@@ -1098,35 +1137,36 @@ async function rename(request) {
 /**
  * Fetch autocompletions from clangd
  * @param {string} filePath 
- * @param {string} content 
+ * @param {string|undefined} content
  * @param {number} line 
  * @param {number} character
- * @returns {Promise<{items: any[], isIncomplete: boolean}|any[]>} [] when clangd is unavailable
+ * @param {number|null} [knownRevision] null sends source; a number reuses the acknowledged revision
  */
-async function getCompletions(filePath, content, line, character) {
+async function getCompletions(filePath, content, line, character, knownRevision) {
+    const tokenMode = knownRevision !== undefined;
     const fileUri = getFileUri(filePath);
     const gen = closeGen(fileUri);
-    const ready = await ensureReady();
-    if (!ready) {
-        console.warn('[Clangd-DBG] getCompletions: not ready, returning []');
-        return [];
-    }
-    if (closeGen(fileUri) !== gen) return [];   // its tab closed meanwhile
-
-    syncDocument(fileUri, content);
-
-    const completionParams = {
-        textDocument: {
-            uri: fileUri
-        },
-        position: {
-            line: line,
-            character: character
-        }
-    };
+    const request = {};
+    const previous = latestCompletions.get(fileUri);
+    latestCompletions.set(fileUri, request);
+    if (previous) cancelRequest(previous.id);
+    const isCurrent = () => latestCompletions.get(fileUri) === request && closeGen(fileUri) === gen;
+    const cancelled = () => tokenMode ? { cancelled: true } : [];
+    const unavailable = () => tokenMode ? { items: [], isIncomplete: false, revision: null } : [];
 
     try {
-        const result = await sendRequest('textDocument/completion', completionParams);
+        const ready = await ensureReady();
+        if (!isCurrent()) return cancelled();
+        if (!ready) return unavailable();
+
+        const revision = requestDocumentRevision(fileUri, content, knownRevision);
+        if (revision === null) return tokenMode ? { miss: true } : [];
+
+        const result = await sendRequest('textDocument/completion', {
+            textDocument: { uri: fileUri },
+            position: { line, character }
+        }, request);
+        if (!isCurrent() || documentRevisions.get(fileUri) !== revision) return cancelled();
         const items = result ? (Array.isArray(result) ? result : result.items || []) : [];
         if (process.env.SAMEKO_CLANGD_DEBUG) {
             const labels = items.slice(0, 5).map(i => i.label).join(', ');
@@ -1134,11 +1174,22 @@ async function getCompletions(filePath, content, line, character) {
         }
         // clangd caps the list (100 items); isIncomplete tells the editor to ask
         // again as the word grows instead of filtering the first, partial list.
-        return { items, isIncomplete: !!(result && !Array.isArray(result) && result.isIncomplete) };
+        const completion = { items, isIncomplete: !!(result && !Array.isArray(result) && result.isIncomplete) };
+        return tokenMode ? { ...completion, revision } : completion;
     } catch (err) {
+        if (!isCurrent()) return cancelled();
         console.error('[Clangd] getCompletions request failed:', err);
-        return [];
+        return unavailable();
+    } finally {
+        if (latestCompletions.get(fileUri) === request) latestCompletions.delete(fileUri);
     }
+}
+
+function requestDocumentRevision(fileUri, content, knownRevision) {
+    if (knownRevision != null) {
+        return documentRevisions.get(fileUri) === knownRevision ? knownRevision : null;
+    }
+    return typeof content === 'string' ? syncDocument(fileUri, content) : null;
 }
 
 /**
@@ -1166,16 +1217,8 @@ async function getHover(filePath, content, line, character, knownRevision) {
         return tokenMode ? { hover: null, revision: null } : null;
     }
 
-    let revision;
-    if (knownRevision != null) {
-        revision = documentRevisions.get(fileUri);
-        // A token is valid only for the currently open document. A miss tells
-        // the renderer to send one fresh full-source request.
-        if (revision !== knownRevision) return { miss: true };
-    } else {
-        if (typeof content !== 'string') return tokenMode ? { miss: true } : null;
-        revision = syncDocument(fileUri, content);
-    }
+    const revision = requestDocumentRevision(fileUri, content, knownRevision);
+    if (revision === null) return tokenMode ? { miss: true } : null;
 
     const hoverParams = {
         textDocument: {
@@ -1243,6 +1286,7 @@ if (app) {
 
 module.exports = {
     init: start,
+    warmup,
     getCompletions,
     getHover,
     getDefinition: (request) => getLocations(request, 'textDocument/definition'),

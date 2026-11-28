@@ -515,7 +515,8 @@
     font-size: 12px;
 }
 
-.test-tool-control {
+.test-tool-control,
+.test-graph-options input.test-graph-line-control {
     height: 32px;
     padding: 0 12px;
     color: var(--text-primary);
@@ -580,6 +581,28 @@ button.test-tool-control.primary:hover {
     color: var(--text-secondary);
     font-size: 11.5px;
     font-weight: 700;
+}
+
+.test-graph-options input.test-graph-line-control {
+    box-sizing: border-box;
+    inline-size: 68px;
+    caret-color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    box-shadow: none;
+}
+
+.test-graph-options input.test-graph-line-control[name="range"] {
+    inline-size: 82px;
+}
+
+.test-graph-options input.test-graph-line-control::placeholder {
+    color: var(--text-secondary);
+    opacity: 1;
+}
+
+.test-graph-options input.test-graph-line-control[aria-invalid="true"] {
+    box-shadow: inset 0 0 0 1px var(--error);
+    outline-color: var(--error);
 }
 
 .test-graph-source {

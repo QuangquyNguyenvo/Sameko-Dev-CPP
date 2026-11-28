@@ -13,6 +13,29 @@
 let batchTestResults = [];
 let isBatchTesting = false;
 
+// A warm-up is useful once per freshly built C/C++ artifact, but repeating it for every
+// Run All adds an avoidable process launch. Keep this state short-lived and bounded: the
+// build identity comes from the main-process cache, so an overwritten output path cannot
+// accidentally reuse the old warm-up.
+const BATCH_WARM_BUILD_TTL_MS = 60 * 1000;
+// WeakMap keys are the live tab objects, so closing a tab also releases its warm state.
+const warmedBatchBuilds = new WeakMap();
+
+function hasRecentBatchWarmBuild(tab, buildId, now = Date.now()) {
+    if (!tab || typeof tab !== 'object' || typeof buildId !== 'string' || !buildId) return false;
+    const state = warmedBatchBuilds.get(tab);
+    if (!state || now - state.warmedAt >= BATCH_WARM_BUILD_TTL_MS) {
+        if (state) warmedBatchBuilds.delete(tab);
+        return false;
+    }
+    return state.buildId === buildId;
+}
+
+function rememberBatchWarmBuild(tab, buildId, now = Date.now()) {
+    if (!tab || typeof tab !== 'object' || typeof buildId !== 'string' || !buildId) return;
+    warmedBatchBuilds.set(tab, { buildId, warmedAt: now });
+}
+
 /** Options shared by counted test runs. Debug hashes are opt-in because they
  * require another pass over potentially large input/output strings. */
 function batchTestTransportOptions(index) {
@@ -229,12 +252,17 @@ async function runAllTests() {
         const sourceDir = lastSlash !== -1 ? tab.path.substring(0, lastSlash) : null;
 
         // Warm-up run (not counted) to reduce first-test cold-start skew on Windows.
-        // This improves consistency of displayed timings between test cases.
-        if (totalTests > 0 && !runOptions.interactor) {
+        // This improves consistency of displayed timings between test cases. Once this exact
+        // C/C++ artifact was warmed recently, skip the duplicate process launch. Interactors
+        // retain their existing no-warm-up behavior.
+        const canReuseWarmup = totalTests > 0
+            && !runOptions.interactor
+            && hasRecentBatchWarmBuild(tab, compileResult.buildId);
+        if (totalTests > 0 && !runOptions.interactor && !canReuseWarmup) {
             try {
                 setStatus('Warming up...', '');
                 const warmupTest = tests[order[0]] || { input: '' };
-                await window.electronAPI.runTest({
+                const warmupResult = await window.electronAPI.runTest({
                     exePath: tab.exePath,
                     ...testRunArgs(warmupTest),
                     expectedOutput: null,
@@ -245,6 +273,9 @@ async function runAllTests() {
                     cwd: sourceDir,
                     outputMode: 'discard'
                 });
+                if (warmupResult?.status === 'AC' || warmupResult?.status === 'RAN') {
+                    rememberBatchWarmBuild(tab, compileResult.buildId);
+                }
             } catch (_) {
                 // Ignore warm-up failures and continue with actual judged runs.
             }

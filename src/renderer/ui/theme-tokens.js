@@ -584,6 +584,20 @@ const ThemeTokens = {
         }
     },
 
+    // Keep neutral wallpaper layers unfiltered so the compositor can render the media directly.
+    applyBackgroundFilters(element, colors) {
+        for (const [prefix, blur, brightness] of [
+            ['--app-bg', colors.bgBlur, colors.bgBrightness],
+            ['--editor-bg', colors.editorBgBlur, colors.editorBgBrightness]
+        ]) {
+            const light = toFiniteNumber(brightness);
+            const filtered = toFiniteNumber(blur) > 0 || (light !== null && light !== 100);
+            element.style.setProperty(prefix + '-filter', filtered
+                ? `blur(var(${prefix}-blur, 0px)) brightness(var(${prefix}-brightness, 1))`
+                : 'none');
+        }
+    },
+
     /**
      * Apply all colors from a theme to an element
      * This is the main function used by both ThemeManager and ThemeCustomizer
@@ -614,6 +628,7 @@ const ThemeTokens = {
                 this.applyValue(element, childKey, inherited);
             }
         }
+        this.applyBackgroundFilters(element, colors);
     },
 
     /**

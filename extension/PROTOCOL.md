@@ -91,10 +91,14 @@ The app considers the extension **connected** while a poll is pending or one end
 { "type": "fetchProblem", "id": "f_1731300000000_2",
   "url": "https://atcoder.jp/contests/abc300/tasks/abc300_a" }   // url omitted/null: the OJ problem tab the user looked at last
 ```
-A command nobody polled for within 60 s is dropped; the app reports it to the renderer as
-failed with `error.code = "no-extension"`.
+The app binds a command to the paired origin when it enters the queue, preferring the origin of
+the pending poll. Only that origin can receive the command. A command that is queued without
+a paired origin or goes undelivered for 60 s expires with `error.code = "no-extension"`.
 
 ## 3. Events (extension → app)
+
+The app accepts command replies from the same origin that received the command. An unsolicited
+`problem` event omits `requestId`.
 
 ```jsonc
 { "type": "problem",

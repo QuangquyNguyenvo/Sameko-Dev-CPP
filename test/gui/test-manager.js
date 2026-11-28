@@ -326,6 +326,27 @@ async function main() {
             assert.ok(text.startsWith('// A + B\n// https://example.com/p/1\n'), text.slice(0, 60));
         });
 
+        await t.check('multiline problem metadata stays inside the generated C++ header comment', async () => {
+            const lines = await page.evaluate(() => applyHeadComment('int main() {}', {
+                name: 'A + B\r\nRound 2', url: 'https://example.com/p/1\\',
+            }).split('\n'));
+            assert.deepEqual(lines, ['// A + B Round 2', '// https://example.com/p/1\\ .', 'int main() {}']);
+        });
+
+        await t.check('a block head comment keeps its formatting when a problem title contains punctuation', async () => {
+            const text = await page.evaluate(() => {
+                const template = App.settings.template;
+                const saved = template.headComment;
+                try {
+                    template.headComment = '/*\n * {name}\n */';
+                    return applyHeadComment('int main() {}', { name: 'A */ B' });
+                } finally {
+                    template.headComment = saved;
+                }
+            });
+            assert.equal(text, '/*\n * A * / B\n */\nint main() {}');
+        });
+
         await t.check('no page errors', async () => assert.deepEqual(pageErrors, []));
     } finally {
         await close();

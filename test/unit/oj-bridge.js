@@ -268,11 +268,10 @@ async function start() {
             null,
         ]);
         assert.equal(r.status, 200); assert.deepEqual(r.json, { ok: true });
-        assert.equal(log.problems.length, 3);
+        assert.equal(log.problems.length, 2);
         assert.deepEqual(log.problems[0], { ...problem, via: 'sameko', auto: false, requestId: f.id });
         assert.deepEqual(log.problems[1], { ...problem, name: 'auto', via: 'sameko', auto: true });
-        assert.equal('requestId' in log.problems[2], false);
-        assert.equal(log.focus, 2);
+        assert.equal(log.focus, 1);
     });
 
     await check('events: fetchFailed and submitStatus forwarded and sanitised', async () => {
@@ -325,6 +324,29 @@ async function start() {
         const b = await hello(EXT_B);
         assert.equal(b.json.paired, false); assert.equal(b.json.denied, false);
         assert.deepEqual(log.pair.map((p) => p.origin), [EXT_B]);
+    });
+
+    await check('commands and command events stay bound to the polling extension', async () => {
+        bridge().respondPair({ origin: EXT_B, allow: true });
+        await hello(EXT_B);
+        log.submit = [];
+
+        // The command is created while A is the active extension. B taking over
+        // the single poll must not receive A's source.
+        await hello(EXT_A);
+        const submitted = bridge().submit(JOB);
+        assert.equal(submitted.success, true);
+        const pollB = poll(EXT_B, 1);
+        assert.deepEqual((await pollB).json.commands, []);
+        const delivered = await poll(EXT_A, 1);
+        assert.deepEqual(delivered.json.commands, [{ type: 'submit', id: submitted.id, ...JOB }]);
+
+        // B cannot forge a status for a command issued to A, while A still can.
+        await postEvents(EXT_B, [{ type: 'submitStatus', id: submitted.id, state: 'done', verdict: { code: 'AC' } }]);
+        assert.equal(log.submit.length, 0);
+        await postEvents(EXT_A, [{ type: 'submitStatus', id: submitted.id, state: 'done', verdict: { code: 'AC' } }]);
+        assert.equal(log.submit.length, 1);
+        assert.equal(log.submit[0].id, submitted.id);
     });
 
     server.stopServer();

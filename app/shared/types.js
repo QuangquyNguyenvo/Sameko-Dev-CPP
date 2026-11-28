@@ -22,6 +22,7 @@
  * @property {string} [message] - Success message
  * @property {string} [outputPath] - Path to compiled executable
  * @property {string} [warnings] - Compiler warnings
+ * @property {string} [buildId] - Opaque identity of the successful cacheable C++ artifact
  * @property {string} [compiler] - Compiler name used
  * @property {number} [time] - Compilation time in ms
  * @property {string[]} [linkedFiles] - Additional linked source files

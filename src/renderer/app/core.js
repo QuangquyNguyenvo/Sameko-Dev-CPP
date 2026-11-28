@@ -540,12 +540,20 @@ function getTabForModel(model) {
     return App.tabs.find(t => t.model === model) || null;
 }
 
+let clangdWarmupRequested = false;
+
 /** Attach a tab's model to an editor. */
 function showTabInEditor(editor, tab) {
     if (!editor || !tab) return;
     const model = getTabModel(tab);
     if (editor.getModel() !== model) editor.setModel(model);
     applyFileTypeOptions(editor);
+
+    if (!clangdWarmupRequested && isCppTab(tab) && window.electronAPI?.warmupClangd
+        && (App.settings.editor.intellisense !== false || App.settings.editor.liveCheck)) {
+        clangdWarmupRequested = true;
+        window.electronAPI.warmupClangd(tab.path).catch(() => { clangdWarmupRequested = false; });
+    }
 }
 
 /** Detach whatever is shown, leaving the editor on its empty placeholder model. */

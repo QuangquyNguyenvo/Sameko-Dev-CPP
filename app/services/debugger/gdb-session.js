@@ -284,8 +284,11 @@ class GdbSession extends EventEmitter {
      * @returns {Promise<{id:number, line:number, raw:Object}>}
      */
     async setBreakpoint(file, line, condition) {
+        assertSourcePath(file);
+        assertLine(line);
         let cmd = '-break-insert';
-        if (condition && condition.trim()) cmd += ` -c ${quote(condition.trim())}`;
+        const conditionText = typeof condition === 'string' ? condition.trim() : '';
+        if (conditionText) cmd += ` -c ${quoteExpression(conditionText)}`;
         cmd += ` --source ${quote(toPosix(file))} --line ${line}`;
         const r = await this.send(cmd);
         const bkpt = r.bkpt || {};
@@ -302,18 +305,19 @@ class GdbSession extends EventEmitter {
 
     async setWatchpoint(expr) {
         if (this.state !== 'stopped') throw new Error('Pause the debugger first.');
-        if (!expr || /[\0\r\n]/.test(expr)) throw new Error('Enter a single watch expression.');
-        const r = await this.send(`-break-watch ${quote(expr)}`);
+        const expression = requireExpression(expr, 'watch expression');
+        const r = await this.send(`-break-watch ${quoteExpression(expression)}`);
         const id = Number(r.wpt?.number);
         if (!Number.isInteger(id) || id < 1) throw new Error('GDB did not return a watchpoint ID.');
         return { id };
     }
 
-    removeBreakpoint(id) { return this.send(`-break-delete ${id}`); }
-    enableBreakpoint(id) { return this.send(`-break-enable ${id}`); }
-    disableBreakpoint(id) { return this.send(`-break-disable ${id}`); }
+    removeBreakpoint(id) { return this.send(`-break-delete ${breakpointId(id)}`); }
+    enableBreakpoint(id) { return this.send(`-break-enable ${breakpointId(id)}`); }
+    disableBreakpoint(id) { return this.send(`-break-disable ${breakpointId(id)}`); }
     setCondition(id, cond) {
-        return this.send(`-break-condition ${id}${cond ? ' ' + cond : ''}`);
+        const condition = cond ? requireExpression(cond, 'breakpoint condition').trim() : '';
+        return this.send(`-break-condition ${breakpointId(id)}${condition ? ' ' + quoteExpression(condition) : ''}`);
     }
 
     /**
@@ -326,11 +330,11 @@ class GdbSession extends EventEmitter {
         const redirs = [];
         if (stdinPath) {
             // The user's own test input file: read in place, and not deleted at cleanup.
-            redirs.push(`< ${quote(stdinPath)}`);
+            redirs.push(`< ${quoteShellPath(stdinPath)}`);
         } else if (typeof stdinContent === 'string') {
             this._stdinFile = path.join(os.tmpdir(), `sameko-stdin-${stamp}.txt`);
             fs.writeFileSync(this._stdinFile, stdinContent, 'utf8');
-            redirs.push(`< ${quote(this._stdinFile)}`);
+            redirs.push(`< ${quoteShellPath(this._stdinFile)}`);
         }
         this._stdoutFile = path.join(os.tmpdir(), `sameko-stdout-${stamp}.txt`);
         this._stderrFile = path.join(os.tmpdir(), `sameko-stderr-${stamp}.txt`);
@@ -342,7 +346,7 @@ class GdbSession extends EventEmitter {
         // arrive in two polls must be decoded as one.
         this._outDecoder = new StringDecoder('utf8');
         this._errDecoder = new StringDecoder('utf8');
-        redirs.push(`> ${quote(this._stdoutFile)}`, `2> ${quote(this._stderrFile)}`);
+        redirs.push(`> ${quoteShellPath(this._stdoutFile)}`, `2> ${quoteShellPath(this._stderrFile)}`);
 
         await this.send(`-exec-arguments ${redirs.join(' ')}`);
         this._startPump();
@@ -397,6 +401,8 @@ class GdbSession extends EventEmitter {
      * `-exec-until` it reliably stops on the target even across loop iterations.
      */
     async runToLine(file, line) {
+        assertSourcePath(file);
+        assertLine(line);
         await this.send(`-break-insert -t --source ${quote(toPosix(file))} --line ${line}`);
         return this.send('-exec-continue');
     }
@@ -409,21 +415,25 @@ class GdbSession extends EventEmitter {
         return parseInt(r.depth, 10) || 0;
     }
     listThreads() { return this.send('-thread-info'); }
-    framesOfThread(id) { return this.send(`-stack-list-frames --thread ${id} 0 31`); }
+    framesOfThread(id) { return this.send(`-stack-list-frames --thread ${threadId(id)} 0 31`); }
     selectThread(id) {
         if (!/^\d+$/.test(String(id))) throw new Error('Invalid thread ID');
         return this.send(`-thread-select ${id}`);
     }
-    selectFrame(n) { return this.send(`-stack-select-frame ${n}`); }
+    selectFrame(n) {
+        if (!Number.isInteger(n) || n < 0) throw new Error('Invalid frame level');
+        return this.send(`-stack-select-frame ${n}`);
+    }
     listLocals() { return this.send('-stack-list-variables --all-values'); }
     listLocalNames() { return this.send('-stack-list-variables --no-values'); }
 
     /** One-shot evaluate (hover / quick watch). Never creates a varobj. */
-    evaluate(expr) { return this.send(`-data-evaluate-expression ${quote(expr)}`); }
+    evaluate(expr) { return this.send(`-data-evaluate-expression ${quoteExpression(expr)}`); }
 
     // Variable objects — the engine behind Locals / Watch trees.
     async varCreate(name, expr) {
-        const r = await this.send(`-var-create ${name} * ${quote(expr)}`);
+        const varName = variableName(name);
+        const r = await this.send(`-var-create ${varName} * ${quoteExpression(expr)}`);
         if (r && String(r.dynamic) === '1') await this._capVarUpdate(name);
         return r;
     }
@@ -433,12 +443,16 @@ class GdbSession extends EventEmitter {
      * constructed yet holds garbage pointers, so that walk can keep gdb busy for minutes.
      */
     _capVarUpdate(name) {
-        return this.send(`-var-set-update-range ${name} 0 ${MAX_VAR_CHILDREN}`).catch(() => { });
+        return this.send(`-var-set-update-range ${variableName(name)} 0 ${MAX_VAR_CHILDREN}`).catch(() => { });
     }
-    varDelete(name) { return this.send(`-var-delete ${name}`); }
+    varDelete(name) { return this.send(`-var-delete ${variableName(name)}`); }
     async varListChildren(name, from, to) {
+        const varName = variableName(name);
         const ranged = Number.isInteger(from) && Number.isInteger(to);
-        const cmd = `-var-list-children --all-values ${name} ${ranged ? from : 0} ${ranged ? to : MAX_VAR_CHILDREN}`;
+        if (ranged && (from < 0 || to < from || to - from > MAX_VAR_CHILDREN)) {
+            throw new Error('Invalid variable child range');
+        }
+        const cmd = `-var-list-children --all-values ${varName} ${ranged ? from : 0} ${ranged ? to : MAX_VAR_CHILDREN}`;
         const r = await this.send(cmd);
         const kids = Array.isArray(r && r.children) ? r.children : [];
         await Promise.all(kids.map((kid) => {
@@ -448,13 +462,17 @@ class GdbSession extends EventEmitter {
         return r;
     }
     varUpdate() { return this.send('-var-update --all-values *'); }
-    varSetFormat(name, fmt) { return this.send(`-var-set-format ${name} ${fmt}`); }
+    varSetFormat(name, fmt) {
+        const format = String(fmt);
+        if (!['natural', 'decimal', 'hexadecimal'].includes(format)) throw new Error('Invalid variable format');
+        return this.send(`-var-set-format ${variableName(name)} ${format}`);
+    }
 
     /** Gives a variable a new value while paused. */
     varAssign(name, expr) {
         if (this.state !== 'stopped') throw new Error('Pause the debugger first.');
-        if (!expr || /[\0\r\n]/.test(expr)) throw new Error('Enter a single value.');
-        return this.send(`-var-assign ${name} ${quote(expr)}`);
+        const value = requireExpression(expr, 'value');
+        return this.send(`-var-assign ${variableName(name)} ${quoteExpression(value)}`);
     }
 
     // ---- teardown ----------------------------------------------------------
@@ -559,7 +577,68 @@ const MAX_LISTED_FRAMES = 200;
 const MAX_COUNTED_FRAMES = 2001;
 
 function quote(s) {
-    return '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+    return '"' + String(s)
+        .replace(/\\/g, '\\\\')
+        .replace(/"/g, '\\"')
+        .replace(/\0/g, '\\0')
+        .replace(/\r/g, '\\r')
+        .replace(/\n/g, '\\n') + '"';
+}
+
+/** MI expressions are user-entered, but must remain one command line. */
+function requireExpression(value, label) {
+    const text = String(value ?? '');
+    if (!text.trim() || /[\0\r\n]/.test(text)) throw new Error(`Invalid ${label}`);
+    return text;
+}
+
+/** Expressions and conditions use the same MI c-string representation. */
+function quoteExpression(value) {
+    return quote(requireExpression(value, 'expression'));
+}
+
+/** Breakpoint locations are numeric MI arguments, never arbitrary text. */
+function breakpointId(value) {
+    const id = Number(value);
+    if (!Number.isSafeInteger(id) || id < 1) throw new Error('Invalid breakpoint ID');
+    return String(id);
+}
+
+function threadId(value) {
+    const id = String(value);
+    if (!/^\d+$/.test(id)) throw new Error('Invalid thread ID');
+    return id;
+}
+
+function assertLine(value) {
+    if (!Number.isSafeInteger(value) || value < 1) throw new Error('Invalid source line');
+}
+
+function assertSourcePath(value) {
+    if (typeof value !== 'string' || !value || !path.isAbsolute(value) || /[\0\r\n]/.test(value)) {
+        throw new Error('Invalid source path');
+    }
+}
+
+/** GDB varobj names are generated identifiers, with dots for child objects. */
+function variableName(value) {
+    const name = String(value ?? '');
+    if (!/^[A-Za-z_][A-Za-z0-9_.]*$/.test(name)) throw new Error('Invalid variable name');
+    return name;
+}
+
+/**
+ * Paths used in `-exec-arguments` are parsed again by the inferior shell.
+ * GDB's MI quoting is not a shell-quoting layer, and the shell expands `$`,
+ * backticks, `%VAR%` and delayed-expansion `!VAR!` even inside double quotes.
+ * Reject those ambiguous paths instead of turning an input filename into a
+ * second command language. Ordinary spaces and Windows backslashes continue
+ * through the existing MI quoting path.
+ */
+function quoteShellPath(value) {
+    const text = String(value ?? '');
+    if (!text || /[\0\r\n$`%!\"]/.test(text)) throw new Error('Invalid debugger redirection path');
+    return quote(text);
 }
 
 /** GDB accepts forward slashes on Windows; use them to dodge backslash escaping. */

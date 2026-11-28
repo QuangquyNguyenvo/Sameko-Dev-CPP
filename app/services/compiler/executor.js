@@ -71,7 +71,7 @@ function cleanupOldBuildArtifacts(buildsDir) {
     } catch (_) { }
 }
 
-// Last good build per output path: { key, size, mtimeMs, warnings }. In memory
+// Last good build per output path: { key, size, mtimeMs, warnings, buildId }. In memory
 // only, so the first build after a restart always runs the compiler.
 const buildCache = new Map();
 
@@ -174,8 +174,15 @@ function reusableBuild(outputPath, key) {
 function rememberBuild(outputPath, key, warnings) {
     try {
         const st = fs.statSync(outputPath);
-        buildCache.set(outputPath, { key, size: st.size, mtimeMs: st.mtimeMs, warnings: warnings || '' });
-    } catch (_) { }
+        // This identity is deliberately opaque: the renderer only needs to know that the
+        // exact artifact it compiled is still the one being tested. A new real build gets a
+        // new identity; validated cache hits retain the identity stored here.
+        const buildId = crypto.randomBytes(16).toString('hex');
+        buildCache.set(outputPath, { key, size: st.size, mtimeMs: st.mtimeMs, warnings: warnings || '', buildId });
+        return buildId;
+    } catch (_) {
+        return null;
+    }
 }
 
 function sanitizeUserFlags(flags, content) {
@@ -468,7 +475,8 @@ async function compile({ filePath, content, flags, useLLD, noBuildCache = false,
             compiler: compilerInfo.name,
             linker: (useLLD !== false && compilerInfo.hasLLD) ? 'LLD' : null,
             time: Date.now() - startTime,
-            linkedFiles
+            linkedFiles,
+            ...(cached.buildId ? { buildId: cached.buildId } : {})
         };
     }
     buildCache.delete(outputPath);
@@ -559,7 +567,7 @@ async function compile({ filePath, content, flags, useLLD, noBuildCache = false,
                     linkedFiles: linkedFiles
                 });
             } else {
-                if (cacheKey) rememberBuild(outputPath, cacheKey, stderr);
+                const buildId = cacheKey ? rememberBuild(outputPath, cacheKey, stderr) : null;
                 builtThisSession.add(outputPath);
                 resolve({
                     success: true,
@@ -569,7 +577,8 @@ async function compile({ filePath, content, flags, useLLD, noBuildCache = false,
                     compiler: compilerInfo.name,
                     linker: (useLLD !== false && compilerInfo.hasLLD) ? 'LLD' : null,
                     time: compileTime,
-                    linkedFiles: linkedFiles
+                    linkedFiles: linkedFiles,
+                    ...(buildId ? { buildId } : {})
                 });
             }
         });

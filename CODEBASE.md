@@ -306,10 +306,13 @@ The page has a Content-Security-Policy: no inline `<script>` and no inline event
 - Results become Monaco markers (owner `live-check`) and the Problems list. Off by default.
 
 **IntelliSense** (`cpp-suggestions.js` → `get-clangd-completions` / `get-clangd-hover`)
-- One clangd process, started by the first completion, hover or live-check request (the first
-  C++ tab shown asks for completions); with no C++ tab it never runs. A request
-  carries the full document; it is forwarded (`didOpen`, then `didChange`) only when the text
-  differs from what clangd has, and `clangd-close-document` sends `didClose` when a tab closes.
+- The first C/C++ tab displayed warms up clangd in the background when IntelliSense or Live Check
+  is enabled. The first completion, hover or live-check request can also start it. GCC include
+  paths are cached in `userData` by the compiler file and the discovery environment.
+- Completions and hover share a revision for each Monaco model. After the main process acknowledges
+  the source, later requests on that revision only send positions. A newer completion cancels the
+  previous one for that document. Changed text is sent to clangd via `didOpen` or `didChange`, and
+  `clangd-close-document` sends `didClose` when a tab closes.
   Flags (standard, MinGW target, include paths, `-Wall -Wextra`, extra flags) are sent as
   `fallbackFlags` in the LSP `initialize` request; clangd is restarted when Settings change them
   or `editor.argumentPlaceholders` (off adds `--function-arg-placeholders=0`).
@@ -368,7 +371,8 @@ The page has a Content-Security-Policy: no inline `<script>` and no inline event
   them; Settings › Keybindings edits the profile the Vim Mode switch selects.
 
 **Batch tests** (`runAllTests` → `run-test` IPC → `batch-tester.runTest`)
-- One warm-up run whose stdout is discarded before IPC, then the tests run on a pool of up to 4 workers
+- A warm-up run discards stdout before IPC. A repeated Run All can skip it for the same recently
+  warmed C/C++ build. The counted tests run on a pool of up to 4 workers
   (`settings.execution.parallelTests`, default on); a test that timed out or used more than 60% of
   the limit is re-run alone. Each test goes through the run launcher, output is capped at 16 MB.
 - A test with a blank expected output is `RAN` (ran cleanly, not judged): not AC, not failed, and

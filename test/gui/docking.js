@@ -101,8 +101,7 @@ async function main() {
         await t.check('an input file attached while docked replaces the box', async () => {
             await open('io');
             await page.evaluate(f => setInputFile(f), inputFile);
-            await page.locator('#input-file-head').waitFor();
-            assert.match(await page.locator('#input-file-head').textContent(), /1 2 3/);
+            await page.locator('#input-file-head').filter({ hasText: '1 2 3' }).waitFor();
             assert.equal(await page.locator('#input-area').isVisible(), false);
             await page.evaluate(() => setInputFile(null));
             assert.equal(await page.locator('#input-area').isVisible(), true);

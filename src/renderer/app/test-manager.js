@@ -485,7 +485,21 @@ function applyHeadComment(code, problem) {
         memory: problem?.memoryLimit ? `${problem.memoryLimit} MB` : '',
         date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
     };
-    const head = format.replace(/\{(name|url|group|time|memory|date)\}/g, (_, key) => values[key]).replace(/\s+$/, '');
+    const layout = format.trimEnd().replace(/\r\n?/g, '\n');
+    // Metadata from the judge must stay inside this generated C++ comment.
+    const interpolate = text => text.replace(/\{(name|url|group|time|memory|date)\}/g, (_, key) =>
+        String(values[key]).replace(/[\u0000-\u001f\u007f\u0085\u2028\u2029]+/g, ' '));
+    // A backslash (including its trigraph) can splice the next source line into the comment.
+    const preventSplice = line => /(?:\\|\?\?\/)\s*$/.test(line) ? line.trimEnd() + ' .' : line;
+    const block = /^([ \t\n]*\/\*)([\s\S]*?)\*\/$/.exec(layout);
+    if (block && !block[2].includes('*/')) {
+        const body = interpolate(block[2]).replace(/\*\//g, '* /').split('\n').map(preventSplice).join('\n');
+        return `${block[1]}${body}*/\n${code}`;
+    }
+    const head = layout.split('\n').map((line) => {
+        const text = interpolate(line).trimEnd();
+        return preventSplice(/^[ \t]*\/\//.test(text) ? text : `// ${text}`);
+    }).join('\n');
     return `${head}\n${code}`;
 }
 

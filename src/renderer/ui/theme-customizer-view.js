@@ -363,7 +363,7 @@
             '.app-container{--app-bg-image:none;--editor-bg-image:none;--app-bg-position:center;--editor-bg-position:center;--terminal-bg-blur:initial;--bg-panel-problems:initial;--tcf-island-bg:var(--bg-panel,var(--editor-bg));--tcf-panel-bg:var(--bg-panel-problems,var(--bg-panel,var(--bg-glass-heavy)));--tcf-line:1.5px solid var(--border);position:relative;isolation:isolate;display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;background:var(--tcf-app-base,#1a2530);color:var(--text-primary);font:14px Nunito,"Segoe UI",sans-serif;cursor:default;user-select:none;}',
             '.app-container[data-theme-variant="dark"],.app-container[data-component-style="sakura"]{--tcf-panel-bg:var(--bg-panel);}',
             '.app-container[data-performance-mode]{--tcf-panel-bg:var(--bg-glass-heavy);}',
-            '.tcf-app-background{position:absolute;inset:calc(-1 * var(--app-bg-blur,0px));z-index:0;background-image:var(--app-bg-image,none);background-position:var(--app-bg-position,center center);background-size:cover;background-repeat:no-repeat;opacity:var(--app-bg-opacity,.5);filter:blur(var(--app-bg-blur,0px)) brightness(var(--app-bg-brightness,1));pointer-events:none;}',
+            '.tcf-app-background{position:absolute;inset:calc(-1 * var(--app-bg-blur,0px));z-index:0;background-image:var(--app-bg-image,none);background-position:var(--app-bg-position,center center);background-size:cover;background-repeat:no-repeat;opacity:var(--app-bg-opacity,.5);filter:var(--app-bg-filter,none);image-rendering:auto;pointer-events:none;}',
             '.tcf-app-background>.tcf-preview-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--app-bg-position,center center);pointer-events:none;}',
             '.tcf-app-overlay{position:absolute;inset:0;z-index:0;background:var(--tcf-app-overlay,transparent);pointer-events:none;}',
             '.tcf-app-background.has-video + .tcf-app-overlay{z-index:-1;}',
@@ -410,7 +410,7 @@
             '.main{display:flex;flex:1 1 auto;min-width:0;gap:10px;padding:2px 12px 12px 10px;}',
             '.editor-section{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;}',
             '.editors-container{position:relative;flex:1 1 auto;min-height:0;border:var(--tcf-line);border-radius:22px;background:var(--editor-bg);overflow:hidden;}',
-            '.editor-bg-layer{position:absolute;inset:calc(-1 * var(--editor-bg-blur,0px));z-index:0;background-image:var(--editor-bg-image,none);background-size:cover;background-position:var(--editor-bg-position,center center);background-repeat:no-repeat;opacity:var(--editor-bg-opacity,.15);filter:blur(var(--editor-bg-blur,0px)) brightness(var(--editor-bg-brightness,1));pointer-events:none;}',
+            '.editor-bg-layer{position:absolute;inset:calc(-1 * var(--editor-bg-blur,0px));z-index:0;background-image:var(--editor-bg-image,none);background-size:cover;background-position:var(--editor-bg-position,center center);background-repeat:no-repeat;opacity:var(--editor-bg-opacity,.15);filter:var(--editor-bg-filter,none);image-rendering:auto;pointer-events:none;}',
             '.editor-bg-layer.has-video{background-image:none;}.editor-bg-layer>.tcf-preview-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--editor-bg-position,center center);}',
             '.welcome-box-sample{display:var(--tcf-welcome-display,none);position:absolute;right:18px;bottom:18px;z-index:2;width:172px;padding:12px 14px;border:2px solid var(--welcome-btn-border,var(--border));border-radius:16px;background:rgb(from var(--welcome-box-bg,rgba(0,0,0,0)) r g b / calc(alpha * min(var(--welcome-box-opacity,0.4),0.4) / 0.4 + (1 - alpha) * max(0, var(--welcome-box-opacity,0.4) - 0.4) / 0.6));box-shadow:0 8px 20px color-mix(in srgb,var(--bg-ocean-dark,#0d1a25) 25%,transparent);color:var(--text-primary);font:600 18px/1.1 Fredoka,"Segoe UI",sans-serif;text-align:center;pointer-events:none;}',
             '.code{position:relative;z-index:1;padding-top:10px;font:14px/19px "JetBrains Mono",Consolas,monospace;color:var(--tcf-editor-fg,var(--text-primary));}',
@@ -1573,6 +1573,9 @@
     CustomizerView.prototype.previewRange = function (theme, key, dirty) {
         if (!this._previewApp) return;
         window.ThemeTokens.applyValue(this._previewApp, key, theme.colors[key]);
+        if (key === 'bgBlur' || key === 'editorBgBlur' || key === 'bgBrightness' || key === 'editorBgBrightness') {
+            window.ThemeTokens.applyBackgroundFilters(this._previewApp, theme.colors);
+        }
         if (key === 'bgOpacity') this._renderPreviewOverlay(theme, !!previewAssetUrl(theme.colors.appBackground));
         if (this._options.dirty !== dirty) {
             this._options.dirty = dirty;

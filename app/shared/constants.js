@@ -105,6 +105,7 @@ const IPC = {
     FORMAT: {
         CODE: 'format-code',
         SYNTAX_CHECK: 'syntax-check',
+        CLANGD_WARMUP: 'clangd-warmup',
         CLANGD_COMPLETIONS: 'get-clangd-completions',
         CLANGD_HOVER: 'get-clangd-hover',
         CLANGD_DEFINITION: 'get-clangd-definition',

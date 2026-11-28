@@ -25,10 +25,10 @@ function registerHandlers() {
         return await syntax.checkSyntax(content, filePath, docId);
     });
 
-    // Clangd completions
-    ipcMain.handle(IPC.FORMAT.CLANGD_COMPLETIONS, async (event, { filePath, content, line, character }) => {
-        return syntax.getClangdCompletions(filePath, content, line, character);
-    });
+    // Start in the background when the first C++ tab is displayed.
+    ipcMain.handle(IPC.FORMAT.CLANGD_WARMUP, (event, filePath) => syntax.warmupClangd(filePath));
+    ipcMain.handle(IPC.FORMAT.CLANGD_COMPLETIONS, (event, { filePath, content, line, character, knownRevision }) =>
+        syntax.getClangdCompletions(filePath, content, line, character, knownRevision));
 
     // Clangd: a tab was closed
     ipcMain.handle('clangd-close-document', async (event, filePath) => {

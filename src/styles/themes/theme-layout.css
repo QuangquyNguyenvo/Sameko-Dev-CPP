@@ -22,7 +22,6 @@
     border: 2px solid var(--border);
     border-radius: var(--radius);
     box-shadow: var(--shadow-card) !important;
-    backdrop-filter: var(--blur-filter);
     overflow: hidden;
 }
 

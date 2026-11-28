@@ -366,6 +366,19 @@ async function main() {
         assert.equal(page.url(), url);
     });
 
+    await check('local SVG media resolves through linked directories and is sandboxed', async () => {
+        const media = path.join(profile, 'media');
+        fs.mkdirSync(media);
+        fs.writeFileSync(path.join(media, 'image.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+        const linked = path.join(profile, 'linked media');
+        fs.symlinkSync(media, linked, process.platform === 'win32' ? 'junction' : 'dir');
+        const result = await page.evaluate(async file => {
+            const response = await fetch(localUrl(file));
+            return { status: response.status, type: response.headers.get('content-type'), policy: response.headers.get('content-security-policy') };
+        }, path.join(linked, 'image.svg'));
+        assert.deepEqual(result, { status: 200, type: 'image/svg+xml', policy: "sandbox; script-src 'none'" });
+    });
+
     await check('the Input file drop still attaches input instead of opening a tab', async () => {
         const inputFile = path.join(profile, 'input data.inp');
         fs.writeFileSync(inputFile, '10 20\n');

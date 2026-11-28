@@ -24,6 +24,7 @@ const { pipeline } = require('stream/promises');
 const crypto = require('crypto');
 const url = require('url');
 const { IPC } = require('../shared/constants');
+const { normalizeLocalMediaPath, resolveLocalMedia } = require('../shared/local-media');
 
 const stateDir = () => path.join(app.getPath('userData'), 'state');
 const assetDir = () => path.join(app.getPath('userData'), 'theme-assets');
@@ -123,43 +124,19 @@ const EXT_ASSET = {};
 for (const ext of Object.values(ASSET_EXT)) EXT_ASSET['.' + ext] = ext;
 EXT_ASSET['.jpeg'] = 'jpg';
 
-/** Local absolute path, or null for network paths, devices and URLs (mirrors app-protocol localFile). */
-function localAssetPath(p) {
-    if (typeof p !== 'string' || !p || p.includes('\0')) return null;
-    let file = p;
-    if (process.platform === 'win32') {
-        // \\.\ is a device; \\?\C:\x is a plain path, \\?\UNC\srv\x a network one.
-        if (/^[\\/]{2}\.[\\/]/.test(file)) return null;
-        const ext = /^[\\/]{2}\?[\\/](UNC[\\/])?(.*)$/i.exec(file);
-        if (ext) file = (ext[1] ? '\\\\' : '') + ext[2];
-    }
-    // Network paths (\\server\share, //server/x): opening one sends NTLM credentials.
-    if (/^[\\/]{2}/.test(file)) return null;
-    // URLs (file:, http:, ...) — a Windows drive letter is a single character.
-    if (/^[a-z][a-z0-9+.-]+:/i.test(file)) return null;
-    if (!path.isAbsolute(file)) return null;
-    return path.resolve(file);
-}
-
 /**
  * Copy a local image/video into theme-assets under its content hash and
  * return a file:// URL for it, like saveThemeAsset. The hash is streamed.
  */
 async function importThemeAsset(filePath) {
-    const file = localAssetPath(filePath);
-    if (!file) throw new Error('Not a local file path');
-    const ext = EXT_ASSET[path.extname(file).toLowerCase()];
-    if (!ext) throw new Error('Unsupported asset type: ' + path.extname(file));
-    // A symlink to \\server\share\x.png passes the check above; opening it would still send
-    // NTLM credentials to that server.
-    const link = await fsp.lstat(file);
-    if (link.isSymbolicLink()) {
-        const target = await fsp.readlink(file);
-        if (!localAssetPath(path.resolve(path.dirname(file), target))) throw new Error('Not a local file path');
-    }
-    const st = await fsp.stat(file);
-    if (!st.isFile()) throw new Error('Not a regular file');
-    if (st.size > MAX_IMPORT_BYTES) throw new Error('Asset too large');
+    const requested = normalizeLocalMediaPath(filePath);
+    if (!requested) throw new Error('Not a local file path');
+    if (!EXT_ASSET[path.extname(requested).toLowerCase()]) throw new Error('Unsupported asset type: ' + path.extname(requested));
+    const media = await resolveLocalMedia(requested);
+    if (!media) throw new Error('Not a regular local file');
+    const ext = EXT_ASSET[path.extname(media.file).toLowerCase()];
+    if (!ext) throw new Error('Unsupported asset type: ' + path.extname(media.file));
+    if (media.size > MAX_IMPORT_BYTES) throw new Error('Asset too large');
 
     const dir = assetDir();
     await fsp.mkdir(dir, { recursive: true });
@@ -168,7 +145,7 @@ async function importThemeAsset(filePath) {
     try {
         // Hash while copying: one read of the source, and the copy is exactly the hashed bytes.
         // pipeline() closes both files on an error, so the temp file can be removed.
-        const src = fs.createReadStream(file);
+        const src = fs.createReadStream(media.file);
         src.on('data', (chunk) => hash.update(chunk));
         await pipeline(src, fs.createWriteStream(tmp));
         const target = path.join(dir, hash.digest('hex') + '.' + ext);

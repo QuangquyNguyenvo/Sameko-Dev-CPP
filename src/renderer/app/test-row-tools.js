@@ -23,6 +23,8 @@ const TestRowTools = (() => {
     const NO_CHECKS = new Set(['AC', 'RAN', 'PENDING', 'SKIPPED']);
     const integer = token => /^[-+]?\d+$/.test(token) ? Number(token) : NaN;
     const isWeight = token => /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(token) && Number.isFinite(Number(token));
+    const adjacencyList = typeof module !== 'undefined' && module.exports
+        ? require('./graph-adjacency-list') : window.GraphAdjacencyList;
     let startingDebug = false;
 
     function bindGraphButton(button, onClick) {
@@ -185,31 +187,28 @@ const TestRowTools = (() => {
      * Reads a graph from a test's input. format: 'nm' (a line "n m ...", then m edges),
      * 'n' (a line "n ...", then edges), 'tree' (n−1 edges, with optional queries or vertex data),
      * 'parents' (a parent array, optionally followed by labels and queries),
-     * 'edges' (edge lines only; n is the largest node number), or 'matrix' (n rows of n values,
-     * optionally preceded by n). With multi, the first line is the number of test cases and
+     * 'edges' (edge lines only; n is the largest node number), 'adjacency' (n, then one counted
+     * neighbor list per vertex), or 'matrix' (n rows of n values, optionally preceded by n).
+     * With multi, the first line is the number of test cases and
      * each case has its own header. Reuse the reader to switch cases without splitting the input again.
      */
-    function graphReader(input, { format, base, multi, directed, skip = 0 }, preparedLines) {
+    function graphReader(input, { format, base, multi, directed, skip = 0, range = '' }, prepared = prepareGraphInput(input, range)) {
         skip = format === 'edges' || format === 'matrix' || !Number.isSafeInteger(skip) || skip < 0 ? 0 : skip;
-        let lines = [];
+        const lines = prepared.lines;
         let blocks;
-        let issue;
-        if (input.length > GRAPH_CHARS) {
-            issue = ['Graph input exceeds {0} characters.', GRAPH_CHARS];
-        } else {
-            lines = preparedLines || graphLines(input);
-            if (multi) {
-                blocks = splitGraphCases(lines, format, skip);
-                if (!blocks) issue = ['The first line is not a number of test cases.'];
-                else if (!blocks.tests.length) issue = ['No test case could be read.'];
-            }
+        let issue = prepared.issue;
+        if (!issue && multi) {
+            blocks = splitGraphCases(lines, format, skip);
+            if (!blocks) issue = ['The first line is not a number of test cases.'];
+            else if (!blocks.tests.length) issue = ['No test case could be read.'];
         }
         return (testIndex = 0) => {
-            const result = { count: 0, edges: [], issues: [], unparsed: [], unparsedCount: 0, ignored: 0, tests: 0 };
+            const result = { count: 0, edges: [], issues: [], unparsed: [], unparsedCount: 0, ignored: prepared.excluded || 0, tests: 0 };
+            if (format === 'tree' || format === 'adjacency' || skip || prepared.limited || blocks?.alternateFraming) result.graphOnly = true;
             if (blocks) {
                 result.tests = blocks.tests.length;
                 result.declaredTests = blocks.declared;
-                result.ignored = blocks.rest;
+                result.ignored += blocks.rest;
                 result.remainingLines = blocks.rest;
             }
             if (issue) {
@@ -217,7 +216,6 @@ const TestRowTools = (() => {
                 return result;
             }
             const block = blocks ? blocks.tests[Math.min(Math.max(0, testIndex), result.tests - 1)] : lines;
-            if (format === 'tree' || skip || blocks?.alternateFraming) result.graphOnly = true;
             return parseBlock(block, { format, base, multi, directed, skip }, result);
         };
     }
@@ -242,6 +240,22 @@ const TestRowTools = (() => {
         return input.split(/\r?\n/).map((raw, i) => ({ line: i + 1, text: raw.trim() })).filter(item => item.text);
     }
 
+    function prepareGraphInput(input, range) {
+        if (input.length > GRAPH_CHARS) return { issue: ['Graph input exceeds {0} characters.', GRAPH_CHARS] };
+        const requested = range.trim();
+        if (!requested) return { lines: graphLines(input) };
+        const match = /^(\d+)(?:\s*(-)\s*(\d*))?$/.exec(requested);
+        const first = Number(match?.[1]);
+        const last = match?.[2] ? (match[3] ? Number(match[3]) : Number.MAX_SAFE_INTEGER) : first;
+        if (!Number.isSafeInteger(first) || first < 1 || !Number.isSafeInteger(last) || last < first) {
+            return { limited: true, issue: ['Enter a line range like 3-8 or 3-.'] };
+        }
+        const lines = graphLines(input);
+        const selected = lines.filter(({ line }) => first <= line && line <= last);
+        if (!selected.length) return { limited: true, issue: ['No graph input in the selected lines.'] };
+        return { lines: selected, excluded: lines.length - selected.length, limited: true };
+    }
+
     /** The lines of each test case, or null when the first line is not a count. */
     function splitTestCases(lines, format, { skip = 0, tail = '', fullParents = false, headerMetadata = false } = {}) {
         const first = lines[0] && tokensOf(lines[0]);
@@ -258,6 +272,7 @@ const TestRowTools = (() => {
             if (format === 'nm') size = isCount(m) ? 1 + skip + m : NaN;
             else if (format === 'n' || format === 'tree') size = n + skip;
             else if (format === 'matrix') size = fields.length === 1 ? 1 + n : NaN;
+            else if (format === 'adjacency') size = fields.length === 1 ? 1 + skip + n : NaN;
             else {
                 // n, then n-1 or n parents, on one line or several
                 let have = 0;
@@ -274,6 +289,10 @@ const TestRowTools = (() => {
             if (!headerMetadata && (format === 'tree' || format === 'parents') && fields.length === 2) {
                 if (!isCount(m) || tail === 'queries') break;
                 size += m;
+            } else if (tail === 'headerQueries') {
+                const queries = integer(fields[2]);
+                if (fields.length !== 3 || !isCount(queries)) break;
+                size += queries;
             } else if (tail === 'queries') {
                 const queries = lineCount(lines[i + size]);
                 if (!isCount(queries)) break;
@@ -291,7 +310,8 @@ const TestRowTools = (() => {
         const first = splitTestCases(lines, format, { skip });
         if (!first || (first.tests.length === first.declared && !first.rest)) return first;
         const variants = format === 'tree' ? [{ tail: 'queries' }, { tail: 'values' }, { headerMetadata: true }]
-            : format === 'parents' ? [{ fullParents: true }, { tail: 'values' }, { tail: 'values', fullParents: true }] : [];
+            : format === 'parents' ? [{ fullParents: true }, { tail: 'values' }, { tail: 'values', fullParents: true }]
+                : format === 'nm' ? [{ tail: 'headerQueries' }, { tail: 'queries' }] : [];
         for (const variant of variants) {
             const cases = splitTestCases(lines, format, { skip, ...variant });
             if (variant.headerMetadata && cases.tests.every(block => integer(tokensOf(block[0])[0]) === 1)) continue;
@@ -349,6 +369,7 @@ const TestRowTools = (() => {
     /** Adds an isolated node to the selected graph and keeps the surrounding input. */
     function addGraphNode(input, options) {
         const { format, multi, base, testIndex = 0 } = options;
+        if (format === 'adjacency' || options.range?.trim()) return null;
         const root = base === 1 ? '0' : '-1';
         if (!input.trim()) {
             if (format === 'matrix') return { input: '1\n0\n', format, multi: false };
@@ -403,7 +424,8 @@ const TestRowTools = (() => {
         const { format, base, directed, multi, testIndex = 0 } = options;
         const graph = parseGraph(input, options);
         const { count, edges } = graph;
-        if (graph.graphOnly) return { issue: 'Edit this input in the text box to preserve its extra data.' };
+        if (graph.graphOnly) return { issue: format === 'adjacency' ? 'Edit the adjacency list in the text box.'
+            : 'Edit this input in the text box to preserve its extra data.' };
         if (!count || graph.issues.length || graph.unparsedCount || (multi && graph.tests !== graph.declaredTests)) {
             return { issue: 'Fix the graph input before editing it.' };
         }
@@ -554,8 +576,13 @@ const TestRowTools = (() => {
             const counted = format === 'nm';
             const structured = format === 'tree' || format === 'parents';
             if (structured && fields.length === 2) queries = m;
+            if (counted && fields.length === 3) {
+                const q = integer(fields[2]);
+                if (isCount(q)) queries = q;
+            }
             if (!Number.isSafeInteger(n) || n < 1 || (counted && !isCount(m)) || (queries !== null && !isCount(queries))
-                    || (format === 'parents' && fields.length > 2)) {
+                    || (format === 'parents' && fields.length > 2)
+                    || (format === 'adjacency' && fields.length !== 1)) {
                 if (header) mark(header);
                 result.issues.push([counted ? 'Expected a header with n m.' : 'Expected a header with n.']);
                 return result;
@@ -569,6 +596,17 @@ const TestRowTools = (() => {
             return result;
         }
         result.count = n;
+        if (format === 'adjacency') {
+            const rows = lines.slice(0, n);
+            if (rows.length < n) result.issues.push(['Expected {0} adjacency rows. Found {1}.', n, rows.length]);
+            result.ignored += lines.length - rows.length;
+            const list = adjacencyList.parseRows(rows, { count: n, base, directed, limit: GRAPH_EDGES, integer, isWeight });
+            list.badRows.forEach(mark);
+            if (list.truncated) result.issues.push(['Only the first {0} edges are shown.', GRAPH_EDGES]);
+            result.edges = list.edges;
+            result.distinctive = list.distinctive;
+            return result;
+        }
         const node = token => {
             const id = integer(token) - base;
             return id >= 0 && id < n ? id : NaN;
@@ -633,6 +671,10 @@ const TestRowTools = (() => {
             const edge = readEdge(line);
             if (edge) result.edges.push(edge);
             else mark(line);
+        }
+        if (format === 'nm') {
+            const extra = lines.slice(supplied);
+            result.framed = !extra.length || queries === extra.length || lineCount(extra[0]) === extra.length - 1;
         }
         if (format === 'tree') {
             const extra = lines.slice(supplied);
@@ -790,17 +832,18 @@ const TestRowTools = (() => {
      * skipped lines. Several test cases that use up the input exactly ("t", then t graphs) win
      * over reading it as one graph; a header is preferred over a bare edge list.
      */
-    function guessGraphFormat(input) {
+    function guessGraphFormat(input, range = '') {
         const fallback = { format: 'nm', base: 1, multi: false };
-        if (input.length > GRAPH_CHARS) return fallback;
-        const lines = graphLines(input);
-        const matrix = graphReader(input, { format: 'matrix', base: 1 }, lines)();
+        const { lines, issue } = prepareGraphInput(input, range);
+        if (issue) return fallback;
+        const prepared = { lines };
+        const matrix = graphReader(input, { format: 'matrix', base: 1 }, prepared)();
         const exactMatrix = matrix.count > 1 && !matrix.ignored;
         const matrixGuess = { format: 'matrix', base: 1, multi: false };
         if (exactMatrix && matrix.count >= 4) return matrixGuess;
         let best = null;
         let bestHasErrors = false;
-        const layouts = [['nm', 0], ['n', 0], ['tree', 0], ['tree', 1], ['parents', 0], ['edges', 0]];
+        const layouts = [['nm', 0], ['n', 0], ['tree', 0], ['tree', 1], ['parents', 0], ['adjacency', 0], ['edges', 0]];
         for (const multi of [false, true]) {
             for (const [format, skip] of layouts) {
                 if (multi && format === 'edges') continue;
@@ -808,14 +851,21 @@ const TestRowTools = (() => {
                     && (format !== 'tree' || graph.framed) && (!skip || graph.vertexPrefix)
                     && (!multi || format !== 'n' || graph.headerFields === 1);
                 for (const base of [1, 0]) {
-                    const read = graphReader(input, { format, base, multi, skip }, lines);
+                    const read = graphReader(input, { format, base, multi, skip }, prepared);
                     const g = read();
                     if (!g.count || (g.issues.length && !g.edges.length)) continue;
                     let exactTests = multi && g.tests === g.declaredTests && !g.remainingLines && complete(g);
-                    for (let i = 1; exactTests && i < g.tests; i++) exactTests = complete(read(i));
+                    let distinctive = g.distinctive;
+                    for (let i = 1; exactTests && i < g.tests; i++) {
+                        const next = read(i);
+                        exactTests = complete(next);
+                        distinctive ||= next.distinctive;
+                    }
                     if (format === 'tree' && (!complete(g) || (multi && !exactTests))) continue;
-                    const structured = format === 'tree' || (format === 'parents' && g.graphOnly);
-                    const cleanCountedEdges = format === 'nm' && complete(g) && !g.ignored && (!multi || exactTests);
+                    if (format === 'adjacency' && (!complete(g) || !distinctive || (multi ? !exactTests : g.ignored))) continue;
+                    const cleanCountedEdges = format === 'nm' && complete(g) && g.framed && (!multi || exactTests);
+                    const structured = format === 'tree' || (format === 'parents' && g.graphOnly)
+                        || (cleanCountedEdges && g.ignored > 0);
                     const score = g.unparsedCount * 1000 + g.issues.length * 100
                         + (structured ? 0 : g.ignored * 20) + (multi && !exactTests ? 80 : 0)
                         + (format === 'edges' ? 50 : 0) - (exactTests ? 500 : 0) - g.edges.length
@@ -825,6 +875,9 @@ const TestRowTools = (() => {
                         if (skip) best.skip = skip;
                         bestHasErrors = !!(g.unparsedCount || g.issues.length);
                     }
+                    // A missing node number does not identify the base. Prefer 1-indexing
+                    // when both interpretations of an exact adjacency list are valid.
+                    if (format === 'adjacency') break;
                 }
             }
         }
@@ -866,7 +919,9 @@ const TestRowTools = (() => {
         wrap.className = 'test-graph-wrap';
         const board = svg('svg', { class: 'test-graph', role: 'img', 'aria-label': summary, tabindex: -1 });
         board.setAttribute('translate', 'no');
-        const gestures = I18n.t(onEdit ? 'Right-click a node or edge to edit it.' : 'Edit this input in the text box to preserve its extra data.');
+        const gestures = I18n.t(onEdit ? 'Right-click a node or edge to edit it.'
+            : format === 'adjacency' ? 'Edit the adjacency list in the text box.'
+                : 'Edit this input in the text box to preserve its extra data.');
         board.setAttribute('aria-description', gestures);
         board.append(svg('title', {}, gestures));
         const radius = count > 100 ? 10 : count > 30 ? 13 : 16;
@@ -920,44 +975,53 @@ const TestRowTools = (() => {
             return g;
         });
 
+        function placeEdge(i) {
+            const e = merged[i];
+            const a = nodes[e.from];
+            const b = nodes[e.to];
+            const { el, hit, label } = edgeEls[i];
+            const position = (name, value) => { el.setAttribute(name, value); hit.setAttribute(name, value); };
+            let lx;
+            let ly;
+            if (e.from === e.to) {
+                const r = radius;
+                position('d', `M${a.x - r * 0.5},${a.y - r * 0.85} C${a.x - r * 2.2},${a.y - r * 3.4} ${a.x + r * 2.2},${a.y - r * 3.4} ${a.x + r * 0.5},${a.y - r * 0.85}`);
+                lx = a.x;
+                ly = a.y - r * 3.1;
+            } else {
+                const dx = b.x - a.x;
+                const dy = b.y - a.y;
+                const length = Math.max(1, Math.hypot(dx, dy));
+                const start = Math.min(radius, length / 3);
+                const end = Math.min(radius + (directed ? 2 : 0), length / 3);
+                const gap = directions?.has(`${e.to}>${e.from}`) ? Math.min(8, length / 6) : 0;
+                const offsetX = -dy / length * gap;
+                const offsetY = dx / length * gap;
+                position('x1', a.x + dx / length * start + offsetX);
+                position('y1', a.y + dy / length * start + offsetY);
+                position('x2', b.x - dx / length * end + offsetX);
+                position('y2', b.y - dy / length * end + offsetY);
+                lx = (a.x + b.x) / 2 + offsetX;
+                ly = (a.y + b.y) / 2 + offsetY;
+            }
+            if (label) { label.setAttribute('x', lx); label.setAttribute('y', ly); }
+        }
+
+        function placeNode(i) {
+            const { x, y } = nodes[i];
+            nodeEls[i].setAttribute('transform', `translate(${x},${y})`);
+        }
+
         function place() {
-            merged.forEach((e, i) => {
-                const a = nodes[e.from];
-                const b = nodes[e.to];
-                const { el, hit, label } = edgeEls[i];
-                const position = (name, value) => { el.setAttribute(name, value); hit.setAttribute(name, value); };
-                let lx;
-                let ly;
-                if (e.from === e.to) {
-                    const r = radius;
-                    position('d', `M${a.x - r * 0.5},${a.y - r * 0.85} C${a.x - r * 2.2},${a.y - r * 3.4} ${a.x + r * 2.2},${a.y - r * 3.4} ${a.x + r * 0.5},${a.y - r * 0.85}`);
-                    lx = a.x;
-                    ly = a.y - r * 3.1;
-                } else {
-                    const dx = b.x - a.x;
-                    const dy = b.y - a.y;
-                    const length = Math.max(1, Math.hypot(dx, dy));
-                    const start = Math.min(radius, length / 3);
-                    const end = Math.min(radius + (directed ? 2 : 0), length / 3);
-                    const gap = directions?.has(`${e.to}>${e.from}`) ? Math.min(8, length / 6) : 0;
-                    const offsetX = -dy / length * gap;
-                    const offsetY = dx / length * gap;
-                    position('x1', a.x + dx / length * start + offsetX);
-                    position('y1', a.y + dy / length * start + offsetY);
-                    position('x2', b.x - dx / length * end + offsetX);
-                    position('y2', b.y - dy / length * end + offsetY);
-                    lx = (a.x + b.x) / 2 + offsetX;
-                    ly = (a.y + b.y) / 2 + offsetY;
-                }
-                if (label) { label.setAttribute('x', lx); label.setAttribute('y', ly); }
-            });
-            nodes.forEach((p, i) => nodeEls[i].setAttribute('transform', `translate(${p.x},${p.y})`));
+            merged.forEach((_, i) => placeEdge(i));
+            nodes.forEach((_, i) => placeNode(i));
         }
 
         // The view box: fitted around the nodes; pan and zoom change it.
         let view = previousView?.view || { x: 0, y: 0, w: GRAPH_WIDTH, h: GRAPH_HEIGHT };
         const setView = () => board.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
         function fit() {
+            flushDrag();
             const pad = radius * 3;
             const xs = nodes.map(p => p.x);
             const ys = nodes.map(p => p.y);
@@ -1012,7 +1076,10 @@ const TestRowTools = (() => {
             connection.setAttribute('x2', point.x);
             connection.setAttribute('y2', point.y);
         };
-        const sendEdit = edit => onEdit(edit, { nodes: nodes.map(point => ({ ...point })), view: { ...view } });
+        const sendEdit = edit => {
+            flushDrag();
+            return onEdit(edit, { nodes: nodes.map(point => ({ ...point })), view: { ...view } });
+        };
         const menuButton = (label, icon, action, type = 'button') => {
             const button = document.createElement('button');
             button.type = type;
@@ -1119,9 +1186,33 @@ const TestRowTools = (() => {
             board.focus({ preventScroll: true });
         });
 
-        let drag = null;   // { node, dx, dy } or { pan: true, x, y }
+        let drag = null;
+        let dragFrame = null;
+        function paintDrag() {
+            dragFrame = null;
+            if (!drag || !board.isConnected) return;
+            if (drag.pan) {
+                const scale = view.w / Math.max(1, board.clientWidth);
+                view.x -= (drag.clientX - drag.x) * scale;
+                view.y -= (drag.clientY - drag.y) * scale;
+                drag.x = drag.clientX;
+                drag.y = drag.clientY;
+                setView();
+            } else {
+                const point = toSvg(drag);
+                nodes[drag.node].x = point.x + drag.dx;
+                nodes[drag.node].y = point.y + drag.dy;
+                placeNode(drag.node);
+                for (const edge of adjacent[drag.node]) placeEdge(edge);
+            }
+        }
+        function flushDrag() {
+            if (dragFrame === null) return;
+            cancelAnimationFrame(dragFrame);
+            paintDrag();
+        }
         board.addEventListener('pointerdown', (event) => {
-            if (event.button !== 0) return;
+            if (event.button !== 0 || drag) return;
             const g = event.target.closest('.test-graph-node');
             hideMenu();
             if (connectFrom !== null) {
@@ -1141,9 +1232,9 @@ const TestRowTools = (() => {
             if (g) {
                 const i = nodeEls.indexOf(g);
                 const p = toSvg(event);
-                drag = { node: i, dx: nodes[i].x - p.x, dy: nodes[i].y - p.y };
+                drag = { pointerId: event.pointerId, node: i, dx: nodes[i].x - p.x, dy: nodes[i].y - p.y };
             } else {
-                drag = { pan: true, x: event.clientX, y: event.clientY };
+                drag = { pointerId: event.pointerId, pan: true, x: event.clientX, y: event.clientY };
             }
             board.setPointerCapture(event.pointerId);
             board.classList.add(g ? 'dragging-node' : 'panning');
@@ -1151,26 +1242,24 @@ const TestRowTools = (() => {
         });
         board.addEventListener('pointermove', (event) => {
             if (connectFrom !== null) moveConnection(event);
-            if (!drag) return;
-            if (drag.pan) {
-                const scale = view.w / Math.max(1, board.clientWidth);
-                view.x -= (event.clientX - drag.x) * scale;
-                view.y -= (event.clientY - drag.y) * scale;
-                drag.x = event.clientX;
-                drag.y = event.clientY;
-                setView();
-            } else {
-                const p = toSvg(event);
-                nodes[drag.node].x = p.x + drag.dx;
-                nodes[drag.node].y = p.y + drag.dy;
-                place();
-            }
+            if (!drag || drag.pointerId !== event.pointerId) return;
+            // Read the SVG transform and touch its DOM only for the latest position in a frame.
+            drag.clientX = event.clientX;
+            drag.clientY = event.clientY;
+            if (dragFrame === null) dragFrame = requestAnimationFrame(paintDrag);
         });
-        const endDrag = () => { drag = null; board.classList.remove('dragging-node', 'panning'); };
+        const endDrag = (event) => {
+            if (!drag || drag.pointerId !== event.pointerId) return;
+            flushDrag();
+            drag = null;
+            board.classList.remove('dragging-node', 'panning');
+        };
         board.addEventListener('pointerup', endDrag);
         board.addEventListener('pointercancel', endDrag);
+        board.addEventListener('lostpointercapture', endDrag);
         board.addEventListener('wheel', (event) => {
             event.preventDefault();
+            flushDrag();
             const p = toSvg(event);
             const w = Math.min(GRAPH_WIDTH * 20, Math.max(radius * 6, view.w * (event.deltaY > 0 ? 1.15 : 1 / 1.15)));
             const s = w / view.w;
@@ -1212,7 +1301,12 @@ const TestRowTools = (() => {
             return b;
         };
         tool('Fit to view', 'Show the whole graph in the canvas', fit);
-        tool('Shuffle layout', 'Place the nodes again at random', () => { nodes = layoutGraph(count, edges, Math.random); place(); fit(); });
+        tool('Shuffle layout', 'Place the nodes again at random', () => {
+            flushDrag();
+            nodes = layoutGraph(count, edges, Math.random);
+            place();
+            fit();
+        });
         if (merged.some(e => e.count > 1)) notes.push(I18n.t('×3 = the same pair of nodes is joined by 3 edges'));
         wrap.append(board, tools, menu);
         if (notes.length) {
@@ -1260,6 +1354,7 @@ const TestRowTools = (() => {
                     <option value="tree">Tree (n−1 edges)</option>
                     <option value="parents">Parent array</option>
                     <option value="matrix">Adjacency matrix</option>
+                    <option value="adjacency">Adjacency list</option>
                     <option value="edges">Edge list</option>
                 </select></label>
                 <label><span>Test cases</span><select name="multi" class="test-tool-control">
@@ -1272,7 +1367,8 @@ const TestRowTools = (() => {
                 <label><span>Node numbering</span><select name="base" class="test-tool-control">
                     <option value="1">1-indexed</option><option value="0">0-indexed</option>
                 </select></label>
-                <label><span>Skip lines</span><input name="skip" type="number" class="test-tool-control" min="0" max="999" value="0"></label>
+                <label><span>Skip lines</span><input name="skip" type="number" class="test-tool-control test-graph-line-control" min="0" max="999" value="0"></label>
+                <label><span>Lines</span><input name="range" type="text" class="test-tool-control test-graph-line-control" maxlength="26" spellcheck="false"></label>
                 <div class="test-graph-actions">
                     <button type="button" name="addNode" class="test-tool-control test-graph-icon-btn" title="Add node" aria-label="Add node">
                         <svg class="ico" width="14" height="14" aria-hidden="true"><use href="#i-plus"/></svg>
@@ -1299,12 +1395,16 @@ const TestRowTools = (() => {
         const format = form.elements.format;
         const multiSel = form.elements.multi;
         const skipLines = form.elements.skip;
+        const rangeLines = form.elements.range;
         skipLines.title = I18n.t('Skip nonempty lines after each case header.');
+        rangeLines.placeholder = I18n.t('All');
+        rangeLines.title = I18n.t('Use physical line numbers, for example 3-8 or 3-.');
         const inputStatus = form.querySelector('[role="status"]');
         const result = body.querySelector('.test-graph-result');
         const summaryEl = body.querySelector('.test-graph-summary');
+        let autoFormat = true;
         const applyGuess = () => {
-            const guess = guessGraphFormat(input);
+            const guess = guessGraphFormat(input, rangeLines.value);
             format.value = guess.format;
             form.elements.base.value = String(guess.base);
             multiSel.value = guess.multi ? '1' : '0';
@@ -1321,6 +1421,7 @@ const TestRowTools = (() => {
             multi: multiSel.value === '1' && format.value !== 'edges',
             directed: form.elements.direction.value === 'directed',
             skip: format.value === 'edges' || format.value === 'matrix' ? 0 : Math.min(999, Math.max(0, Math.trunc(skipLines.valueAsNumber || 0))),
+            range: rangeLines.value,
         });
 
         const updatePicker = () => {
@@ -1348,9 +1449,10 @@ const TestRowTools = (() => {
         const draw = (graph, opts, canvasView) => {
             result.replaceChildren();
             summaryEl.textContent = '';
-            const graphOnly = graph?.graphOnly || opts.format === 'tree' || opts.skip > 0;
+            const graphOnly = graph?.graphOnly || opts.format === 'tree' || opts.format === 'adjacency' || opts.skip > 0 || opts.range.trim();
             form.elements.addNode.disabled = !!graphOnly;
-            form.elements.addNode.title = I18n.t(graphOnly ? 'Edit this input in the text box to preserve its extra data.' : 'Add node');
+            form.elements.addNode.title = I18n.t(opts.format === 'adjacency' ? 'Edit the adjacency list in the text box.'
+                : graphOnly ? 'Edit this input in the text box to preserve its extra data.' : 'Add node');
             if (!graph) return;
             for (const [message, ...args] of graph.issues) appendText(result, 'p', I18n.t(message, ...args), 'test-graph-issue');
             if (graph.unparsedCount) {
@@ -1386,11 +1488,15 @@ const TestRowTools = (() => {
                 edges: I18n.t('Edges u v [w] only, no first line'),
                 parents: I18n.t('Enter n−1 or n parents. A root can use its own number, −1, or 0 with 1-indexed nodes.'),
                 matrix: I18n.t('Binary rows can be entered without spaces, such as 0101.'),
+                adjacency: I18n.t('Enter n, then one row per node: k neighbors, or k neighbor-weight pairs.'),
             }[opts.format] || '';
             multiSel.disabled = opts.format === 'edges';
             skipLines.disabled = opts.format === 'edges' || opts.format === 'matrix';
             readCase = input.trim() ? graphReader(input, opts) : null;
             const first = readCase?.(0);
+            const invalidRange = first?.issues.some(([message]) => message === 'Enter a line range like 3-8 or 3-.'
+                || message === 'No graph input in the selected lines.');
+            rangeLines.setAttribute('aria-invalid', String(!!invalidRange));
             caseIndex = Math.min(preferredCase, Math.max(0, (first?.tests || 0) - 1));
             fillCases(first);
             draw(caseIndex ? readCase(caseIndex) : first, opts, canvasView);
@@ -1400,9 +1506,10 @@ const TestRowTools = (() => {
             updatePicker();
             draw(readCase(k), options());
         };
-        const updatePreview = () => {
+        const updatePreview = (rangeChanged = false) => {
+            const changed = source.value !== input;
             input = source.value;
-            if (format.value === 'auto' && input.trim()) applyGuess();
+            if ((format.value === 'auto' || (autoFormat && (changed || rangeChanged))) && input.trim()) applyGuess();
             inputStatus.hidden = true;
             redraw();
         };
@@ -1423,6 +1530,7 @@ const TestRowTools = (() => {
             form.elements.direction.value = draft.directed ? 'directed' : 'undirected';
             multiSel.value = draft.multi ? '1' : '0';
             skipLines.value = String(draft.skip || 0);
+            rangeLines.value = draft.range || '';
             showInputStatus();
             updateActions();
             redraw(selectedCase, canvasView);
@@ -1448,8 +1556,9 @@ const TestRowTools = (() => {
             if (previous) applyDraft(previous, previous.caseIndex, previous.canvasView);
         });
         form.elements.addNode.addEventListener('click', () => {
+            const changed = source.value !== input;
             input = source.value;
-            if (format.value === 'auto' && input.trim()) applyGuess();
+            if ((format.value === 'auto' || (autoFormat && changed)) && input.trim()) applyGuess();
             const opts = options();
             const next = addGraphNode(input, { ...opts, testIndex: caseIndex });
             if (!next) { showInputStatus('Cannot add an isolated node to this input.'); return; }
@@ -1486,7 +1595,10 @@ const TestRowTools = (() => {
             dialog.close();
         });
         form.addEventListener('change', event => {
-            if (event.target !== source) updatePreview();
+            if (event.target === source) return;
+            if (event.target === format) autoFormat = format.value === 'auto';
+            else if ([form.elements.base, multiSel, skipLines].includes(event.target)) autoFormat = false;
+            updatePreview(event.target === rangeLines);
         });
         form.addEventListener('submit', event => {
             event.preventDefault();

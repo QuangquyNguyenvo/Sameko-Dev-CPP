@@ -171,8 +171,8 @@ function createBridge(opts) {
     let running = false;
     let seq = 0;
 
-    let queue = [];                    // [{ cmd, timer }]
-    const issued = new Set();          // ids handed out this run (bounded)
+    let queue = [];                    // [{ cmd, origin, timer }]
+    const issued = new Map();          // id -> origin, handed out this run (bounded)
     let poll = null;                   // { res, origin, timer }
     let lastPollEnd = 0;
     let graceTimer = null;
@@ -247,9 +247,12 @@ function createBridge(opts) {
     }
 
     // ---- commands
-    function rememberId(id) {
-        issued.add(id);
-        if (issued.size > MAX_ISSUED_IDS) issued.delete(issued.values().next().value);
+    function rememberId(id, origin) {
+        issued.set(id, origin);
+        if (issued.size > MAX_ISSUED_IDS) issued.delete(issued.keys().next().value);
+    }
+    function issuedFor(id, origin) {
+        return typeof id === 'string' && issued.get(id) === origin;
     }
     function expire(entry) {
         queue = queue.filter((e) => e !== entry);
@@ -260,20 +263,40 @@ function createBridge(opts) {
             call(o.onFetchFailed, { type: 'fetchFailed', requestId: cmd.id, error: { code: 'no-extension', message: NO_EXTENSION_FETCH } });
         }
     }
-    function enqueue(cmd) {
-        rememberId(cmd.id);
-        const entry = { cmd, timer: null };
+    function enqueue(cmd, origin) {
+        const entry = { cmd, origin, timer: null };
         entry.timer = setTimeout(() => expire(entry), commandTtlMs);
         if (entry.timer.unref) entry.timer.unref();
         queue.push(entry);
-        if (poll) answerPoll();
+        if (poll && queue.some((e) => e.origin === poll.origin)) answerPoll();
     }
-    function takeCommands() {
-        const cmds = queue.map((e) => { clearTimeout(e.timer); return e.cmd; });
-        queue = [];
+    function takeCommands(origin) {
+        const cmds = [];
+        const remaining = [];
+        for (const entry of queue) {
+            if (entry.origin !== origin) {
+                remaining.push(entry);
+                continue;
+            }
+            clearTimeout(entry.timer);
+            rememberId(entry.cmd.id, origin);
+            cmds.push(entry.cmd);
+        }
+        queue = remaining;
         return cmds;
     }
     function nextId(prefix) { return `${prefix}_${Date.now()}_${++seq}`; }
+
+    // Commands carry no origin on the wire. Keep them bound to the extension that
+    // is currently polling so another approved extension cannot receive source
+    // intended for another browser profile.
+    function commandOrigin() {
+        const candidates = [poll && poll.origin, activeOrigin];
+        for (const origin of candidates) {
+            if (origin && isPaired(origin)) return origin;
+        }
+        return null;
+    }
 
     function submit(job) {
         const j = job && typeof job === 'object' ? job : {};
@@ -283,20 +306,22 @@ function createBridge(opts) {
         if (typeof j.source !== 'string' || !j.source.trim()) return fail('There is no source code to submit.');
         if (j.source.length > MAX_SOURCE_CHARS) return fail('The source code is too large to submit.');
         if (!LANGUAGES.has(j.language)) return fail('This language cannot be submitted.');
+        const origin = commandOrigin();
         if (!running) return { success: false, error: { code: 'no-extension', message: NO_EXTENSION_SUBMIT } };
         const cmd = { type: 'submit', id: nextId('s'), url, source: j.source, language: j.language };
         if ((j.language === 'cpp' || j.language === 'c') && typeof j.std === 'string' && /^[A-Za-z0-9+]{1,16}$/.test(j.std)) cmd.std = j.std;
         cmd.fileName = str(j.fileName, 255);
         cmd.autoSubmit = j.autoSubmit === true;
-        enqueue(cmd);
+        enqueue(cmd, origin);
         return { success: true, id: cmd.id };
     }
 
     function fetchProblem(req) {
         const r = req && typeof req === 'object' ? req : {};
+        const origin = commandOrigin();
         if (!running) return { success: false, error: { code: 'no-extension', message: NO_EXTENSION_FETCH } };
         const cmd = { type: 'fetchProblem', id: nextId('f'), url: httpUrl(r.url) };
-        enqueue(cmd);
+        enqueue(cmd, origin);
         return { success: true, id: cmd.id };
     }
 
@@ -363,7 +388,7 @@ function createBridge(opts) {
         const p = poll;
         poll = null;
         clearTimeout(p.timer);
-        sendJson(p.res, 200, { commands: commands || takeCommands(), theme: themeFor(p.origin) });
+        sendJson(p.res, 200, { commands: commands || takeCommands(p.origin), theme: themeFor(p.origin) });
         pollEnded();
         refreshStatus();
     }
@@ -402,8 +427,8 @@ function createBridge(opts) {
             clearTimeout(old.timer);
             sendJson(old.res, 200, old.origin === origin ? { commands: [] } : { commands: [], retryAfter: 5 });
         }
-        if (queue.length) {
-            sendJson(res, 200, { commands: takeCommands(), theme: themeFor(origin) });
+        if (queue.some((e) => e.origin === origin)) {
+            sendJson(res, 200, { commands: takeCommands(origin), theme: themeFor(origin) });
             pollEnded();
             refreshStatus();
             return;
@@ -436,27 +461,30 @@ function createBridge(opts) {
             if (!list) { sendJson(res, 400, { error: 'bad-request' }); return; }
             for (const ev of list.slice(0, MAX_EVENTS)) {
                 if (!ev || typeof ev !== 'object') continue;
-                try { handleEvent(ev); } catch (e) { console.error('[OJ] Event failed:', e.message); }
+                try { handleEvent(ev, origin); } catch (e) { console.error('[OJ] Event failed:', e.message); }
             }
             sendJson(res, 200, { ok: true });
         });
     }
 
-    function handleEvent(ev) {
+    function handleEvent(ev, origin) {
         if (ev.type === 'problem') {
             const problem = o.sanitizeProblem ? o.sanitizeProblem(ev.problem) : null;
             if (!problem) return;
             const auto = ev.auto === true;
             const out = { ...problem, via: 'sameko', auto };
-            if (typeof ev.requestId === 'string' && FETCH_ID_RE.test(ev.requestId) && issued.has(ev.requestId)) out.requestId = ev.requestId;
+            if (Object.prototype.hasOwnProperty.call(ev, 'requestId')) {
+                if (typeof ev.requestId !== 'string' || !FETCH_ID_RE.test(ev.requestId) || !issuedFor(ev.requestId, origin)) return;
+                out.requestId = ev.requestId;
+            }
             call(o.onProblem, out);
             if (!auto) call(o.onFocusWindow);
         } else if (ev.type === 'fetchFailed') {
-            if (typeof ev.requestId !== 'string' || !issued.has(ev.requestId) || !FETCH_ID_RE.test(ev.requestId)) return;
+            if (typeof ev.requestId !== 'string' || !issuedFor(ev.requestId, origin) || !FETCH_ID_RE.test(ev.requestId)) return;
             call(o.onFetchFailed, { type: 'fetchFailed', requestId: ev.requestId, error: errorObj(ev.error) });
         } else if (ev.type === 'submitStatus') {
             const out = sanitizeSubmitStatus(ev);
-            if (out && issued.has(out.id)) call(o.onSubmitStatus, out);
+            if (out && issuedFor(out.id, origin)) call(o.onSubmitStatus, out);
         }
         // Unknown event types are ignored.
     }

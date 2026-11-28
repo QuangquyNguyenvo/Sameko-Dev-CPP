@@ -57,6 +57,7 @@ module.exports = {
 
     // Clangd LSP
     initClangd: clangdService.init,
+    warmupClangd: clangdService.warmup,
     getClangdCompletions: clangdService.getCompletions,
     getClangdHover: clangdService.getHover,
     getClangdDefinition: clangdService.getDefinition,

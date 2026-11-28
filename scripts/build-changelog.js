@@ -56,9 +56,9 @@ const ld = { '@context': 'https://schema.org', '@graph': [
 const article = (r, i) => `
                     <article class="rel${i === 0 ? ' rel--latest' : ''}" id="${r.id}">
                         <header class="rel__head">
-                            <h2 class="rel__version"><a href="#${r.id}">${esc(r.version)}</a></h2>
-                            ${i === 0 ? '<span class="rel__tag">Latest</span>' : ''}
-                            ${r.date ? `<time class="rel__date" datetime="${r.date}">${fmtDate(r.date)}</time>` : ''}
+                            <h2 class="rel__version"><a href="#${r.id}">${esc(r.version)}</a></h2>${i === 0 ? `
+                            <span class="rel__tag">Latest</span>` : ''}${r.date ? `
+                            <time class="rel__date" datetime="${r.date}">${fmtDate(r.date)}</time>` : ''}
                             <a class="rel__gh" href="${REPO}/releases/tag/v${esc(r.version)}" target="_blank" rel="noopener">Downloads on GitHub</a>
                         </header>
                         ${r.intro ? `<div class="rel__intro">${r.intro}</div>` : ''}
@@ -119,8 +119,8 @@ ${JSON.stringify(ld, null, 2)}
             <div class="nav__links">
                 <a href="./#features">Features</a>
                 <a href="./#comparison">Compare</a>
-                <a href="wiki.html">Wiki</a>
-                <a href="changelog.html" aria-current="page">Changelog</a>
+                <a href="/wiki">Wiki</a>
+                <a href="/changelog" aria-current="page">Changelog</a>
             </div>
             <div class="nav__actions">
                 <a class="btn btn--primary" href="./#download-trigger">Download</a>

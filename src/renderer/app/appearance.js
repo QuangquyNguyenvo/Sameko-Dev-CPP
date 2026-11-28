@@ -60,7 +60,7 @@ function themeBackgroundOverlay(theme, background = theme?.colors?.appBackground
     const rgb = typeof colors.appOverlay === 'string' && /^\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*$/.test(colors.appOverlay)
         ? colors.appOverlay : light ? '255, 255, 255' : '26, 37, 48';
     const legacyOpacity = Number(App.settings.appearance.bgOpacity ?? 50) / 100;
-    const baseAlpha = light ? legacyOpacity * 0.15 : 0.3 + legacyOpacity * 0.5;
+    const baseAlpha = light ? legacyOpacity * 0.08 : 0.12 + legacyOpacity * 0.28;
     const defaultOpacity = ThemeTokens.isVideoBackground(background) ? 100 : 50;
     const opacity = Number(colors.bgOpacity ?? defaultOpacity);
     // Keep the theme's normal tint, but fade it out with the background layer.
