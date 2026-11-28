@@ -72,9 +72,13 @@ async function initAbout() {
 }
 
 // Update state
+const UPDATE_RELEASES_URL = 'https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases';
+const PORTABLE_UPDATE_NOTICES = 'portable-update-notices';
+const MANUAL_UPDATE_MESSAGE = 'macOS and portable builds do not auto-update. Download and update manually.';
 let updateDownloaded = false;
 let isPortableVersion = false;
 let pendingUpdateVersion = null;
+let portableUpdateNoticeHistory;
 
 // Detect portable version (non-blocking)
 function detectPortableVersion() {
@@ -85,6 +89,64 @@ function detectPortableVersion() {
             isPortableVersion = info?.isPortable || false;
         })
         .catch(() => { });
+}
+
+function openPortableUpdate(version, download = false) {
+    const release = encodeURIComponent(version);
+    const windowsZip = download && /^win/i.test(navigator.platform || '');
+    const url = windowsZip
+        ? `${UPDATE_RELEASES_URL}/download/v${release}/sameko-dev-cpp-${release}-portable.zip`
+        : `${UPDATE_RELEASES_URL}/tag/v${release}`;
+    window.electronAPI?.openReleasePage?.(url)?.catch(error => console.error('[Update] Open release failed:', error));
+}
+
+async function showPortableUpdateNotice(version, isPrerelease) {
+    portableUpdateNoticeHistory ??= Promise.resolve(window.electronAPI?.stateRead?.(PORTABLE_UPDATE_NOTICES))
+        .catch(() => null)
+        .then(saved => new Set(Array.isArray(saved) ? saved : []));
+    const seen = await portableUpdateNoticeHistory;
+    if (version !== pendingUpdateVersion || seen.has(version)) return;
+
+    document.getElementById('portable-update-notice')?.remove();
+    const notice = document.createElement('div');
+    notice.id = 'portable-update-notice';
+    notice.className = 'portable-update-notice session-restore-notification show';
+    notice.innerHTML = `
+        <div class="session-restore-content">
+            <div class="session-restore-icon" aria-hidden="true">
+                <svg class="ico" width="20" height="20"><use href="#i-download-simple-duo"/></svg>
+            </div>
+            <div class="portable-update-title" role="status">
+                <strong></strong><span translate="no"></span>
+                <div class="session-restore-desc">${MANUAL_UPDATE_MESSAGE}</div>
+            </div>
+            <div class="session-restore-actions">
+                <button type="button" class="session-restore-btn secondary" data-action="notes">Release Notes</button>
+                <button type="button" class="session-restore-btn primary" data-action="download">Download Update</button>
+            </div>
+            <button type="button" class="session-restore-btn secondary portable-update-close" title="Dismiss" aria-label="Dismiss">
+                <svg class="ico" width="14" height="14" aria-hidden="true"><use href="#i-x"/></svg>
+            </button>
+        </div>`;
+    const dismiss = () => {
+        if (notice.contains(document.activeElement)) {
+            document.getElementById('btn-restart-update')?.focus();
+        }
+        notice.remove();
+    };
+    notice.querySelector('[data-action="notes"]').onclick = () => openPortableUpdate(version);
+    notice.querySelector('[data-action="download"]').onclick = () => {
+        openPortableUpdate(version, true);
+        dismiss();
+    };
+    notice.querySelector('.portable-update-close').onclick = dismiss;
+    document.body.appendChild(notice);
+    notice.querySelector('strong').textContent = isPrerelease ? 'Pre-release Update Available' : 'Update Available';
+    notice.querySelector('.portable-update-title span').textContent = 'v' + version;
+    seen.add(version);
+    window.electronAPI?.stateWrite?.(PORTABLE_UPDATE_NOTICES, [...seen])?.catch(error => {
+        console.error('[Update] Save notice history failed:', error);
+    });
 }
 
 // Minimal toast: surface the message in the terminal and the status bar.
@@ -143,8 +205,9 @@ function handleUpdateStatus(data) {
             break;
 
         case 'update-available':
+            if (!updateData?.version) break;
             updateDownloaded = false;
-            pendingUpdateVersion = updateData?.version;
+            pendingUpdateVersion = updateData.version;
 
             // Update version info
             const upCur = document.getElementById('update-current');
@@ -160,12 +223,12 @@ function handleUpdateStatus(data) {
             }
 
             if (isPortableVersion) {
-                // Portable: Show header button that links to download page
                 if (headerRestartBtn) {
                     headerRestartBtn.style.display = 'flex';
-                    headerRestartBtn.querySelector('span').textContent = 'Download v' + updateData?.version;
+                    headerRestartBtn.title = MANUAL_UPDATE_MESSAGE;
+                    headerRestartBtn.querySelector('span').textContent = 'Download v' + pendingUpdateVersion;
                 }
-                // Don't show overlay for portable - just header notification
+                showPortableUpdateNotice(pendingUpdateVersion, updateData.isPrerelease);
                 if (overlay) overlay.style.display = 'none';
             } else {
                 // Installer: Auto-download handled by electron-updater (autoDownload = true)

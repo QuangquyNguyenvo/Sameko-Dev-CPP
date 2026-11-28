@@ -199,8 +199,7 @@ function initSettings() {
     if (headerUpdateBtn) {
         headerUpdateBtn.onclick = () => {
             if (isPortableVersion) {
-                // Portable: Open download page
-                window.electronAPI?.openReleasePage?.('https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases');
+                if (pendingUpdateVersion) openPortableUpdate(pendingUpdateVersion);
             } else if (updateDownloaded && window.electronAPI?.quitAndInstall) {
                 // Installer: Restart to install
                 window.electronAPI.quitAndInstall();

@@ -789,6 +789,50 @@
     color: var(--text-secondary);
 }
 
+.portable-update-notice {
+    top: calc(var(--header-height) + 8px);
+    right: 16px;
+    bottom: auto;
+    width: min(338px, calc(100vw - 32px));
+}
+
+.portable-update-notice .session-restore-content {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    min-width: 0;
+    padding: 12px;
+    backdrop-filter: none;
+}
+
+.portable-update-title {
+    display: grid;
+    gap: 3px;
+    font-size: 13px;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.portable-update-title span {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.portable-update-notice .session-restore-actions {
+    grid-area: 2 / 2 / 3 / -1;
+    flex-wrap: wrap;
+}
+
+.session-restore-btn.portable-update-close {
+    display: grid;
+    grid-area: 1 / 3;
+    place-items: center;
+    align-self: start;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+}
+
 .reload-notification-actions {
     display: flex;
     flex-direction: column;
