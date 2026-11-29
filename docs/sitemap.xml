@@ -5,7 +5,7 @@
     <!-- Canonical public pages. Keep lastmod aligned with content releases. -->
     <url>
         <loc>https://sameko.dev/</loc>
-        <lastmod>2026-11-24</lastmod>
+        <lastmod>2026-11-29</lastmod>
         <image:image>
             <image:loc>https://sameko.dev/assets/a.webp</image:loc>
             <image:title>Sameko Saba illustration on the Sameko Dev C++ home page</image:title>
@@ -15,31 +15,36 @@
 
     <url>
         <loc>https://sameko.dev/vi</loc>
-        <lastmod>2026-11-24</lastmod>
+        <lastmod>2026-11-29</lastmod>
     </url>
 
     <url>
         <loc>https://sameko.dev/dev-cpp-alternative</loc>
-        <lastmod>2026-11-24</lastmod>
+        <lastmod>2026-11-29</lastmod>
     </url>
 
     <url>
         <loc>https://sameko.dev/thay-the-dev-cpp</loc>
-        <lastmod>2026-11-24</lastmod>
+        <lastmod>2026-11-29</lastmod>
+    </url>
+
+    <url>
+        <loc>https://sameko.dev/zh</loc>
+        <lastmod>2026-11-29</lastmod>
     </url>
 
     <url>
         <loc>https://sameko.dev/changelog</loc>
-        <lastmod>2026-11-24</lastmod>
+        <lastmod>2026-11-29</lastmod>
     </url>
 
     <url>
         <loc>https://sameko.dev/wiki</loc>
-        <lastmod>2026-11-24</lastmod>
+        <lastmod>2026-11-29</lastmod>
     </url>
 
     <url>
         <loc>https://sameko.dev/wiki-vi</loc>
-        <lastmod>2026-11-24</lastmod>
+        <lastmod>2026-11-29</lastmod>
     </url>
 </urlset>

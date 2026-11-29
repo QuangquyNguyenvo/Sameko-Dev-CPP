@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="assets/js/theme-init.js"></script>
+    <link rel="stylesheet" href="assets/css/fonts.css">
+    <title>Sameko Dev C++ | 免费 C++ IDE，Dev-C++ 的现代替代，适合 OI 与 ICPC</title>
+    <meta name="description" content="免费开源的 C++ IDE，Dev-C++ 的现代替代。Windows 版内置 GCC 16、clangd 和 GDB，支持 C++98 至 C++26，可一键运行样例、对拍、调试和预览图，简体中文界面，适合信奥 OI、CSP 与 ICPC。">
+    <meta name="author" content="QuangquyNguyenvo">
+    <meta name="theme-color" content="#88c9ea">
+    <meta name="robots" content="index, follow">
+    <link rel="icon" href="assets/favicon-32.png" sizes="32x32">
+    <link rel="icon" href="assets/logo-48.png" sizes="48x48">
+    <link rel="apple-touch-icon" href="assets/icon-192.png">
+    <link rel="canonical" href="https://sameko.dev/zh">
+    <link rel="alternate" hreflang="en" href="https://sameko.dev/dev-cpp-alternative">
+    <link rel="alternate" hreflang="vi" href="https://sameko.dev/thay-the-dev-cpp">
+    <link rel="alternate" hreflang="zh-CN" href="https://sameko.dev/zh">
+    <link rel="alternate" hreflang="x-default" href="https://sameko.dev/dev-cpp-alternative">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://sameko.dev/zh">
+    <meta property="og:title" content="Sameko Dev C++ | 免费 C++ IDE，Dev-C++ 的现代替代，适合 OI 与 ICPC">
+    <meta property="og:description" content="免费开源的 C++ IDE，Dev-C++ 的现代替代。Windows 版内置 GCC 16、clangd 和 GDB，支持 C++98 至 C++26，可一键运行样例、对拍、调试和预览图，简体中文界面，适合信奥 OI、CSP 与 ICPC。">
+    <meta property="og:image" content="https://sameko.dev/assets/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Sameko Dev C++ mascot illustration">
+    <meta property="og:site_name" content="Sameko Dev C++">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Sameko Dev C++ | 免费 C++ IDE，Dev-C++ 的现代替代，适合 OI 与 ICPC">
+    <meta name="twitter:description" content="免费开源的 C++ IDE，Dev-C++ 的现代替代。Windows 版内置 GCC 16、clangd 和 GDB，支持 C++98 至 C++26，可一键运行样例、对拍、调试和预览图，简体中文界面，适合信奥 OI、CSP 与 ICPC。">
+    <meta name="twitter:image" content="https://sameko.dev/assets/og-image.png">
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://sameko.dev/zh#page",
+      "url": "https://sameko.dev/zh",
+      "name": "Sameko Dev C++ | 免费 C++ IDE，Dev-C++ 的现代替代，适合 OI 与 ICPC",
+      "description": "免费开源的 C++ IDE，Dev-C++ 的现代替代。Windows 版内置 GCC 16、clangd 和 GDB，支持 C++98 至 C++26，可一键运行样例、对拍、调试和预览图，简体中文界面，适合信奥 OI、CSP 与 ICPC。",
+      "inLanguage": "zh-CN",
+      "isPartOf": {
+        "@id": "https://sameko.dev/#website"
+      },
+      "about": {
+        "@id": "https://sameko.dev/#software"
+      },
+      "dateModified": "2026-11-24"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Sameko Dev C++",
+          "item": "https://sameko.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Dev-C++ alternative",
+          "item": "https://sameko.dev/zh"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Sameko Dev C++ 是 Dev-C++ 的新版本吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "不是。Dev-C++ 是另一款 IDE，由 Bloodshed 创建，之后由 Orwell 和 Embarcadero 继续开发。Sameko Dev C++ 是基于 Electron 和 Monaco 从零编写的独立项目，不是分支，也没有使用 Dev-C++ 的代码。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Dev-C++ 的快捷键还能用吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "主要的可以：F9 编译，F10 运行，F11 编译并运行，与 Dev-C++ 相同。Shift+F5 停止程序。快捷键可在设置中修改。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "能打开以前的 Dev-C++ 文件吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "可以。.cpp 和 .h 都是纯文本，直接打开，不需要转换。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "需要另外安装编译器吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Windows 不需要，下载包里已有 GCC 16、clangd 和 GDB。Linux 使用发行版的 g++、gdb 和 clangd，macOS 使用 Homebrew 的 GCC。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "它像 Dev-C++ 一样免费吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "是的。Sameko Dev C++ 以 MIT 协议开源，没有广告，不用注册，不收集数据。"
+          }
+        }
+      ]
+    }
+  ]
+}
+    </script>
+    <link rel="stylesheet" href="assets/css/tokens.css">
+    <link rel="stylesheet" href="assets/css/home.css">
+    <link rel="stylesheet" href="assets/css/homepage.css">
+    <link rel="stylesheet" href="assets/css/compare.css">
+    <style>
+        .zh-shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+        .zh-shots figure { margin: 0; border: var(--bd); border-radius: 22px; overflow: hidden; background: var(--c-surface); box-shadow: var(--pop); }
+        .zh-shots img { display: block; width: 100%; height: auto; }
+        .zh-shots figcaption { padding: 12px 16px; font-size: 15px; color: var(--c-text-soft); }
+        @media (max-width: 700px) { .zh-shots { grid-template-columns: 1fr; } }
+    </style>
+</head>
+
+<body class="sameko-home cmp-page">
+    <a class="skip-link" href="#main">跳到正文</a>
+
+    <nav class="nav">
+        <div class="wrap nav__inner">
+            <a class="nav__brand" href="./" aria-label="Sameko Dev C++ 主页">
+                <img src="assets/logo-48.png" alt="" width="32" height="32">
+                <span>Sameko Dev C++</span>
+            </a>
+            <div class="nav__links">
+                <a href="./#features">功能</a>
+                <a href="./#benchmark">速度</a>
+                <a href="#compare">对比</a>
+                <a href="/wiki">文档</a>
+                <a href="#faq">常见问题</a>
+            </div>
+            <div class="nav__actions">
+                <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换深色模式" title="切换深色/浅色模式">
+                    <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
+                    <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                </button>
+                <a class="btn btn--primary" href="./#download-trigger">下载</a>
+            </div>
+        </div>
+    </nav>
+
+    <main id="main">
+        <header class="hero-band cmp-hero">
+            <div class="hero__art" aria-hidden="true">
+                <span class="hero__word">C++</span>
+                <span class="shape shape--circle" style="--x:2%;--y:30%;--sz:40px;--c:var(--shape-sky);--d:7s"></span>
+                <span class="shape shape--star" style="--x:44%;--y:6%;--sz:46px;--c:var(--shape-butter);--d:9s"><svg viewBox="0 0 48 48"><path d="M24 5l5.4 11.6 12.7 1.5-9.4 8.7 2.5 12.6L24 33.1l-11.2 6.3 2.5-12.6-9.4-8.7 12.7-1.5z"/></svg></span>
+                <span class="shape shape--pill" style="--x:6%;--y:84%;--sz:72px;--c:var(--shape-white);--d:8s;--r:-14deg"></span>
+                <span class="shape shape--ring" style="--x:47%;--y:88%;--sz:38px;--c:var(--shape-sky);--d:10s"></span>
+                <span class="shape shape--heart" style="--x:94%;--y:8%;--sz:40px;--c:var(--shape-butter);--d:6s"><svg viewBox="0 0 48 48"><path d="M24 40S7 29.5 7 17.8A8.8 8.8 0 0 1 24 13a8.8 8.8 0 0 1 17 4.8C41 29.5 24 40 24 40z"/></svg></span>
+                <span class="shape shape--squircle" style="--x:92%;--y:82%;--sz:36px;--c:var(--shape-butter);--d:9.5s;--r:18deg"></span>
+                <span class="shape shape--circle" style="--x:28%;--y:4%;--sz:20px;--c:var(--shape-white);--d:6.5s"></span>
+                <span class="shape shape--spark" style="--x:72%;--y:92%;--sz:26px;--c:var(--shape-butter);--d:8.5s"><svg viewBox="0 0 48 48"><path d="M24 4c1.8 11 6.6 16.2 19 20-12.4 3.8-17.2 9-19 20-1.8-11-6.6-16.2-19-20 12.4-3.8 17.2-9 19-20z"/></svg></span>
+                <span class="shape shape--circle" style="--x:1.5%;--y:52%;--sz:18px;--c:var(--shape-butter);--d:7s"></span>
+            </div>
+            <div class="wrap hero__inner">
+                <div class="hero__content">
+                    <span class="badge hero__badge">免费开源 C++ IDE</span>
+                    <h1 class="h-display hero__title cmp-hero__title">Dev&#8209;C++ 的 <span class="hl">现代替代<svg class="hl__squiggle" viewBox="0 0 220 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 14C24 4 40 22 60 13S96 4 116 13s36 9 56 0 32-7 44-2"/></svg></span></h1>
+                    <p class="lede hero__lede">保留 Dev-C++ 的简单：打开 <code>.cpp</code> 文件，按 <span class="alt-nowrap"><kbd>F11</kbd></span> 就能运行。编译器、编辑器和调试器都是新的，界面支持简体中文。</p>
+                    <div class="hero__actions">
+                        <a href="./#download-trigger" class="btn btn--primary btn--lg">下载 Sameko Dev C++</a>
+                        <a href="#compare" class="btn btn--ghost btn--lg">查看对比</a>
+                    </div>
+                </div>
+
+                <div class="tn" aria-hidden="true">
+                    <span class="hero__sun tn__sun"></span>
+                    <span class="hero__spark hero__spark--1"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0l2.6 8.4L23 11l-8.4 2.6L12 22l-2.6-8.4L1 11l8.4-2.6z"/></svg></span>
+                    <span class="hero__spark hero__spark--2"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0l2.6 8.4L23 11l-8.4 2.6L12 22l-2.6-8.4L1 11l8.4-2.6z"/></svg></span>
+                    <div class="tn__card tn__card--then">
+                        <span class="tn__tag">以前</span>
+                        <span class="tn__name">Dev-C++</span>
+                        <span class="tn__row"><span class="tn__chip">TDM-GCC 9.2</span><span class="tn__chip">C++17</span></span>
+                    </div>
+                    <span class="tn__arrow"><svg class="icon" viewBox="0 0 24 24"><path d="M12 4v16M5 13l7 7 7-7"/></svg></span>
+                    <div class="tn__card tn__card--now">
+                        <span class="tn__tag">现在</span>
+                        <span class="tn__name">Sameko Dev C++</span>
+                        <span class="tn__row"><span class="tn__chip">GCC 16</span><span class="tn__chip">C++26</span></span>
+                    </div>
+                    <span class="hero__sticker tn__key"><kbd>F11</kbd> 同一个按键</span>
+                </div>
+            </div>
+        </header>
+
+        <section class="band" id="two-programs">
+            <div class="wrap">
+                <div class="band__head">
+                    <span class="eyebrow">背景</span>
+                    <h2 class="h-section">这是两款不同的软件</h2>
+                </div>
+                <div class="duo">
+                    <article class="duo__card duo__card--old">
+                        <div class="duo__top" aria-hidden="true">
+                            <span class="duo__icon"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
+                            <span class="tn__tag">以前</span>
+                        </div>
+                        <p><strong>Dev-C++</strong> 是许多学校至今仍在使用的经典 Windows IDE，由 Bloodshed 创建，之后由 Orwell 和 Embarcadero 继续开发，自带 TDM-GCC&nbsp;9.2。</p>
+                    </article>
+                    <span class="duo__vs" aria-hidden="true">vs</span>
+                    <article class="duo__card duo__card--new">
+                        <div class="duo__top" aria-hidden="true">
+                            <span class="duo__icon duo__icon--logo"><img src="assets/logo-48.png" alt="" width="32" height="32"></span>
+                            <span class="tn__tag">现在</span>
+                        </div>
+                        <p><strong>Sameko Dev C++</strong> 是一款名字相近、目标相同的新 IDE：装好就能写 C++。它是独立的开源项目，不是 Dev-C++ 的分支，编辑器使用 VS&nbsp;Code 同款的 Monaco。</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section class="band band--alt" id="same">
+            <div class="wrap">
+                <div class="band__head">
+                    <span class="eyebrow">不变</span>
+                    <h2 class="h-section">不变的地方</h2>
+                </div>
+                <ul class="same">
+                    <li class="same__item">
+                        <span class="same__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
+                        <p><strong>无需配置。</strong>Windows 版自带编译器，安装、打开文件、运行。</p>
+                    </li>
+                    <li class="same__item same__item--keys">
+                        <span class="same__keys" aria-hidden="true"><kbd>F9</kbd><kbd>F10</kbd><kbd>F11</kbd></span>
+                        <p><strong>同样的按键。</strong><kbd>F9</kbd> 编译，<kbd>F10</kbd> 运行，<kbd>F11</kbd> 编译并运行。</p>
+                    </li>
+                    <li class="same__item">
+                        <span class="same__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10 13l-2 2 2 2M14 13l2 2-2 2"/></svg></span>
+                        <p><strong>单文件优先。</strong>一个 <code>.cpp</code> 就是一个程序，不用建项目。</p>
+                    </li>
+                    <li class="same__item">
+                        <span class="same__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10h10v7a5 5 0 0 1-10 0z"/><path d="M9 10V3h6v7M11 6h0M13 6h0"/></svg></span>
+                        <p><strong>便携。</strong>解压即用，可放在 U 盘里，不需要管理员权限。</p>
+                    </li>
+                    <li class="same__item">
+                        <span class="same__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.1a4.3 4.3 0 0 1 7.5 2.7C19.5 15.4 12 20 12 20z"/></svg></span>
+                        <p><strong>免费。</strong>开源，不用注册，没有广告。</p>
+                    </li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="band band--butter" id="different">
+            <div class="wrap">
+                <div class="band__head">
+                    <span class="eyebrow">新增</span>
+                    <h2 class="h-section">不同的地方</h2>
+                </div>
+                <div class="feats">
+                    <article class="feat">
+                        <span class="feat__sticker" aria-hidden="true">C++26</span>
+                        <span class="feat__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span>
+                        <h3>新版编译器</h3>
+                        <p>Windows 版内置 GCC&nbsp;16，支持 C++98 到 C++26。Dev-C++ 自带的 TDM-GCC&nbsp;9.2 发布时 C++20 和 C++23 还未完成，除非自己换编译器，否则大多数新特性用不了。</p>
+                    </article>
+                    <article class="feat">
+                        <span class="feat__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 11h10"/><path d="M4 18c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0"/></svg></span>
+                        <h3>边写边查错</h3>
+                        <p>clangd 在你输入时检查代码，编译前就标出错误。补全能理解模板、STL 和你自己的类型。</p>
+                    </article>
+                    <article class="feat">
+                        <span class="feat__sticker feat__sticker--ac" aria-hidden="true">AC</span>
+                        <span class="feat__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M10 17h4"/></svg></span>
+                        <h3>为刷题而做</h3>
+                        <p>样例就在代码旁边，输出和答案并排对照。一次运行全部测试，逐个显示评测结果、用时和内存，还支持对拍和 testlib 检查器。Competitive Companion 可从评测网站导入题目和样例。</p>
+                    </article>
+                    <article class="feat">
+                        <span class="feat__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M12 11v9M9 4l1.5 3M15 4l-1.5 3M3 11h4M17 11h4M3 17h4M17 17h4"/></svg></span>
+                        <h3>编辑器里的调试器</h3>
+                        <p>GDB 调试，支持断点、监视点、数组视图和调用栈。</p>
+                    </article>
+                    <article class="feat">
+                        <span class="feat__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="13" height="10" rx="2"/><rect x="9" y="10" width="13" height="10" rx="2"/></svg></span>
+                        <h3>Windows、Linux 和 macOS</h3>
+                        <p>Dev-C++ 只支持 Windows。Sameko Dev C++ 还有 Linux AppImage 和 macOS 测试版（Apple 芯片），使用系统中安装的编译器。</p>
+                    </article>
+                    <article class="feat">
+                        <span class="feat__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8z"/><path d="M19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z"/></svg></span>
+                        <h3>还有这些</h3>
+                        <p>带检查点的本地历史、代码片段、保存时格式化、Markdown 预览、深色模式和主题编辑器，界面支持 English、Ti&#7871;ng Vi&#7879;t 和简体中文。</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section class="band" id="shots">
+            <div class="wrap">
+                <div class="band__head">
+                    <span class="eyebrow">界面</span>
+                    <h2 class="h-section">看看它的样子</h2>
+                </div>
+                <div class="zh-shots">
+                    <figure><img src="assets/shots/judge-zh.webp" width="1280" height="800" loading="lazy" alt="Sameko Dev C++ 简体中文界面，测试面板显示 4/4 AC"><figcaption>一键运行全部样例，显示结果、用时和内存</figcaption></figure>
+                    <figure><img src="assets/shots/graph-zh.webp" width="1280" height="800" loading="lazy" alt="图预览窗口，显示带权有向图"><figcaption>图预览：把输入画成图，用鼠标编辑，支持邻接矩阵</figcaption></figure>
+                    <figure><img src="assets/shots/customizer-zh.webp" width="1280" height="800" loading="lazy" alt="主题定制器"><figcaption>主题定制器：可用图片或视频作背景</figcaption></figure>
+                    <figure><img src="assets/shots/judge-light-zh.webp" width="1280" height="800" loading="lazy" alt="浅色主题下的中文界面"><figcaption>浅色主题</figcaption></figure>
+                </div>
+            </div>
+        </section>
+
+        <section id="compare" class="band">
+            <div class="wrap">
+                <div class="band__head">
+                    <span class="eyebrow">对比</span>
+                    <h2 class="h-section">Sameko Dev C++ 与 Dev-C++</h2>
+                    <p class="lede">各 IDE 默认提供的功能，并列 Code::Blocks、VS&nbsp;Code 和 CLion。</p>
+                </div>
+
+                <div class="cmp">
+                    <table class="cmp__table">
+                        <caption class="sr-only">Sameko Dev C++、Dev-C++、Code::Blocks、VS Code 与 CLion 默认配置的功能对比</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">默认提供</th>
+                                <th scope="col" class="cmp__me">Sameko Dev C++</th>
+                                <th scope="col">Dev-C++</th>
+                                <th scope="col">Code::Blocks</th>
+                                <th scope="col">VS Code</th>
+                                <th scope="col">CLion</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th scope="row">自带编译器</th>
+                                <td class="cmp__me"><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> GCC&nbsp;16</td>
+                                <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> TDM-GCC&nbsp;9.2</td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">部分。</span> MinGW 打包版</td>
+                                <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">否。</span> 需另行安装</td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">部分。</span> Windows 上用 MinGW</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">首次 Windows 编译</th>
+                                <td class="cmp__me"><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> 打开 <code>.cpp</code></td>
+                                <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> 用 TDM-GCC</td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">部分。</span> 需选编译器</td>
+                                <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">否。</span> 编译器 + 扩展 + 任务</td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">部分。</span> 工具链配置</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">代码补全</th>
+                                <td class="cmp__me"><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> clangd</td>
+                                <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> Code Insight</td>
+                                <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> 内置</td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">部分。</span> C++ 扩展</td>
+                                <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> 内置</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Competitive Companion</th>
+                                <td class="cmp__me"><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> 内置</td>
+                                <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">否</span></td>
+                                <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">否</span></td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">部分。</span> 扩展</td>
+                                <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">否</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">评测样例</th>
+                                <td class="cmp__me"><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> 一键全测 + 结果</td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">部分。</span> 手动输入</td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">部分。</span> 手动输入</td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">部分。</span> 扩展</td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">部分。</span> 需自行配置</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">源码调试</th>
+                                <td class="cmp__me"><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> GDB + 监视</td>
+                                <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> GDB</td>
+                                <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> GDB/CDB</td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">部分。</span> 启动配置</td>
+                                <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> GDB/LLDB</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">本地历史</th>
+                                <td class="cmp__me"><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> 检查点</td>
+                                <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">文档未提及。</span></td>
+                                <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">文档未提及。</span></td>
+                                <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> 时间线</td>
+                                <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> 本地历史</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">便携</th>
+                                <td class="cmp__me"><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> 压缩包</td>
+                                <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">是。</span> 便携版</td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">部分。</span> 免安装压缩包</td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">部分。</span> 便携模式</td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">部分。</span> 工具链另装</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <p class="cmp__legend"><span><i class="cmp__yes">&check;</i> 自带</span><span><i class="cmp__part">~</i> 需配置</span><span><i class="cmp__no">&times;</i> 不包含</span></p>
+            </div>
+        </section>
+
+        <section class="band band--alt" id="moving">
+            <div class="wrap">
+                <div class="band__head">
+                    <span class="eyebrow">迁移</span>
+                    <h2 class="h-section">从 Dev-C++ 迁移</h2>
+                </div>
+                <ol class="steps steps--four">
+                    <li class="steps__item">
+                        <span class="steps__num">1</span>
+                        <p><a href="./#download-trigger">下载 Sameko Dev C++</a>：安装版，或在不能安装软件的电脑上用便携版。</p>
+                    </li>
+                    <li class="steps__item">
+                        <span class="steps__num">2</span>
+                        <p>打开你已有的 <code>.cpp</code> 文件，不需要转换。</p>
+                    </li>
+                    <li class="steps__item">
+                        <span class="steps__num">3</span>
+                        <p>按 <kbd>F11</kbd>，用内置的 GCC&nbsp;16 编译。</p>
+                    </li>
+                    <li class="steps__item">
+                        <span class="steps__num">4</span>
+                        <p>如果课程或评测要求旧标准，在设置 &rarr; 编译器中选择。</p>
+                    </li>
+                </ol>
+                <p class="steps__after">两个 IDE 可以同时安装，设置和编译器互不影响。</p>
+            </div>
+        </section>
+
+        <section class="band band--butter" id="faq">
+            <div class="wrap">
+                <div class="band__head">
+                    <span class="eyebrow">FAQ</span>
+                    <h2 class="h-section">常见问题</h2>
+                </div>
+                <div class="faq-list">
+                    <div class="faq-item active">
+                        <h3 class="faq-h"><button class="faq-question" type="button" aria-expanded="true" aria-controls="faq-a1" id="faq-q1">
+                            <span>Sameko Dev C++ 是 Dev-C++ 的新版本吗？</span>
+                            <svg class="faq-chevron icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button></h3>
+                        <div class="faq-answer" id="faq-a1" role="region" aria-labelledby="faq-q1"><div class="faq-answer__inner">
+                            <p>不是。Dev-C++ 是另一款 IDE，由 Bloodshed 创建，之后由 Orwell 和 Embarcadero 继续开发。Sameko Dev C++ 是基于 Electron 和 Monaco 从零编写的独立项目，不是分支，也没有使用 Dev-C++ 的代码。</p></div>
+                        </div>
+                    </div>
+                    <div class="faq-item active">
+                        <h3 class="faq-h"><button class="faq-question" type="button" aria-expanded="true" aria-controls="faq-a2" id="faq-q2">
+                            <span>Dev-C++ 的快捷键还能用吗？</span>
+                            <svg class="faq-chevron icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button></h3>
+                        <div class="faq-answer" id="faq-a2" role="region" aria-labelledby="faq-q2"><div class="faq-answer__inner">
+                            <p>主要的可以：F9 编译，F10 运行，F11 编译并运行，与 Dev-C++ 相同。Shift+F5 停止程序。快捷键可在设置中修改。</p></div>
+                        </div>
+                    </div>
+                    <div class="faq-item active">
+                        <h3 class="faq-h"><button class="faq-question" type="button" aria-expanded="true" aria-controls="faq-a3" id="faq-q3">
+                            <span>能打开以前的 Dev-C++ 文件吗？</span>
+                            <svg class="faq-chevron icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button></h3>
+                        <div class="faq-answer" id="faq-a3" role="region" aria-labelledby="faq-q3"><div class="faq-answer__inner">
+                            <p>可以。.cpp 和 .h 都是纯文本，直接打开，不需要转换。</p></div>
+                        </div>
+                    </div>
+                    <div class="faq-item active">
+                        <h3 class="faq-h"><button class="faq-question" type="button" aria-expanded="true" aria-controls="faq-a4" id="faq-q4">
+                            <span>需要另外安装编译器吗？</span>
+                            <svg class="faq-chevron icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button></h3>
+                        <div class="faq-answer" id="faq-a4" role="region" aria-labelledby="faq-q4"><div class="faq-answer__inner">
+                            <p>Windows 不需要，下载包里已有 GCC 16、clangd 和 GDB。Linux 使用发行版的 g++、gdb 和 clangd，macOS 使用 Homebrew 的 GCC。</p></div>
+                        </div>
+                    </div>
+                    <div class="faq-item active">
+                        <h3 class="faq-h"><button class="faq-question" type="button" aria-expanded="true" aria-controls="faq-a5" id="faq-q5">
+                            <span>它像 Dev-C++ 一样免费吗？</span>
+                            <svg class="faq-chevron icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button></h3>
+                        <div class="faq-answer" id="faq-a5" role="region" aria-labelledby="faq-q5"><div class="faq-answer__inner">
+                            <p>是的。Sameko Dev C++ 以 MIT 协议开源，没有广告，不用注册，不收集数据。</p></div>
+                        </div>
+                    </div>
+                </div>
+                <p class="alt-note">Dev-C++ 归各自作者所有。Sameko Dev C++ 与 Bloodshed、Orwell、Embarcadero 无关。对比以默认安装为准，最近核对于 2026 年 11 月。</p>
+            </div>
+        </section>
+
+        <section id="cta" class="band band--cta">
+            <div class="cta__art" aria-hidden="true">
+                <span class="shape shape--circle" style="--x:8%;--y:22%;--sz:40px;--c:var(--shape-butter);--d:7s"></span>
+                <span class="shape shape--spark" style="--x:86%;--y:18%;--sz:38px;--c:var(--shape-white);--d:8s"><svg viewBox="0 0 48 48"><path d="M24 4c1.8 11 6.6 16.2 19 20-12.4 3.8-17.2 9-19 20-1.8-11-6.6-16.2-19-20 12.4-3.8 17.2-9 19-20z"/></svg></span>
+                <span class="shape shape--squircle" style="--x:90%;--y:72%;--sz:34px;--c:var(--shape-butter);--d:9s;--r:16deg"></span>
+                <span class="shape shape--ring" style="--x:12%;--y:74%;--sz:36px;--c:var(--shape-white);--d:10s"></span>
+            </div>
+            <div class="wrap cta">
+                <h2 class="h-section">和它一起试试 <span class="hl">Dev-C++<svg class="hl__squiggle" viewBox="0 0 220 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 14C24 4 40 22 60 13S96 4 116 13s36 9 56 0 32-7 44-2"/></svg></span></h2>
+                <p class="lede">免费、便携、开源。</p>
+                <div class="cta__actions">
+                    <a href="./#download-trigger" class="btn btn--primary btn--lg">下载</a>
+                    <a href="/wiki" class="btn btn--ghost btn--lg">阅读文档</a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="foot">
+        <div class="wrap">
+            <div class="foot__cols">
+                <div class="foot__brand">
+                    <a class="nav__brand" href="./#">
+                        <img src="assets/logo-48.png" alt="" width="32" height="32">
+                        Sameko Dev C++
+                    </a>
+                    <p>面向比赛和课堂的免费便携 C++ IDE。</p>
+                </div>
+
+                <div class="foot__col">
+                    <h3>产品</h3>
+                    <ul>
+                        <li><a href="./#features">功能</a></li>
+                        <li><a href="./#benchmark">速度</a></li>
+                        <li><a href="./#comparison">对比</a></li>
+                        <li><a href="./#download-trigger">下载</a></li>
+                        <li><a href="/dev-cpp-alternative" lang="en" hreflang="en">English</a></li>
+                        <li><a href="/thay-the-dev-cpp" lang="vi" hreflang="vi">Ti&#7871;ng Vi&#7879;t</a></li>
+                    </ul>
+                </div>
+
+                <div class="foot__col">
+                    <h3>文档</h3>
+                    <ul>
+                        <li><a href="/wiki">Wiki (English)</a></li>
+                        <li><a href="/wiki-vi">Wiki (Ti&#7871;ng Vi&#7879;t)</a></li>
+                        <li><a href="./#faq">常见问题</a></li>
+                        <li><a href="/changelog">更新日志</a></li>
+                    </ul>
+                </div>
+
+                <div class="foot__col">
+                    <h3>项目</h3>
+                    <ul>
+                        <li><a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP" target="_blank"
+                                rel="noopener">GitHub</a></li>
+                        <li><a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues" target="_blank"
+                                rel="noopener">反馈问题</a></li>
+                        <li><a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases" target="_blank"
+                                rel="noopener">发布版本</a></li>
+                        <li><a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/blob/main/CONTRIBUTING.md"
+                                target="_blank" rel="noopener">参与贡献</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="foot__bottom">
+                <p>&copy; 2026 Sameko Dev C++ &middot; MIT 协议</p>
+                <p>由 QuangquyNguyenvo 在越南用 &#128153; 制作</p>
+                <p class="foot__credit">插画作者 <a href="https://x.com/XD_zow" target="_blank" rel="noopener">Nuu (@XD_zow)</a>. Sameko Dev C++ 是非官方同人项目，与 Sameko Saba 无关。</p>
+            </div>
+        </div>
+    </footer>
+    <script src="assets/js/compare.js" defer></script>
+</body>
+
+</html>

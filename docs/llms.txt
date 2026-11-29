@@ -1,6 +1,6 @@
 # Sameko Dev C++
 
-> Sameko Dev C++ is a free, open-source (MIT) C++ IDE for Windows, Linux and macOS (beta), built on Electron and the Monaco editor. On Windows it bundles GCC 16.1.0 (MinGW), clangd and GDB, so you can write, compile, run and debug C++ without installing a compiler. The Linux AppImage and the macOS beta (Apple Silicon) use the compiler, debugger and clangd installed on the system. Current version: 1.5.0 (released 2026-11-24).
+> Sameko Dev C++ is a free, open-source (MIT) C++ IDE for Windows, Linux and macOS (beta), built on Electron and the Monaco editor. On Windows it bundles GCC 16.1.0 (MinGW), clangd and GDB, so you can write, compile, run and debug C++ without installing a compiler. The Linux AppImage and the macOS beta (Apple Silicon) use the compiler, debugger and clangd installed on the system. Current version: 1.5.2 (released 2026-11-29).
 
 It is aimed at beginners, students and competitive programmers. Key facts:
 
@@ -8,8 +8,9 @@ It is aimed at beginners, students and competitive programmers. Key facts:
 - Live diagnostics from clangd (about 100–130 ms), with g++ -fsyntax-only as fallback.
 - GDB debugger (LLDB on macOS) with breakpoints, watchpoints, array and vector views, threads, call stack, and changing a value while paused.
 - Judge-style "Run All Tests" (-O2, AC/WA/TLE/MLE/RE, real wall time and peak memory), stress testing with a generator and brute force, testlib checkers and interactors, and problems that read and write files such as BAI.INP / BAI.OUT.
+- Graph Preview: draws a test input as a graph (edge lists, adjacency lists, adjacency matrices, trees), edited with the mouse.
 - Competitive Companion integration to import problems and tests from online judges.
-- Submit from the app (Ctrl+Alt+S) through the Sameko Companion browser extension: Codeforces, AtCoder, CSES, VNOI, LQDOJ, HNOJ, LTOJ and 28tech.
+- Submit from the app (Ctrl+Alt+S) through the Sameko Companion browser extension (also on Firefox Add-ons): Codeforces, AtCoder, CSES, VNOI, LQDOJ, HNOJ, LTOJ and 28tech.
 - clangd navigation: Go to Definition, Find All References, Rename Symbol and Quick Fix. Find in Files across a folder.
 - Also builds and runs Python, Java, Kotlin, Rust, Go, Pascal and JavaScript with compilers already on the machine.
 - Markdown preview, AStyle formatting with format on save, and plain-text support for test files (.txt, .inp, .out, .ans).
@@ -25,6 +26,7 @@ It is aimed at beginners, students and competitive programmers. Key facts:
 
 - [Sameko Dev C++ vs Dev-C++](https://sameko.dev/dev-cpp-alternative): how it differs from Dev-C++ (compiler, standards, shortcuts, platforms), a feature comparison with Code::Blocks, VS Code and CLion, and how to move over
 - [Trang chủ tiếng Việt](https://sameko.dev/vi) and [So sánh với Dev-C++](https://sameko.dev/thay-the-dev-cpp): Vietnamese versions of the home page and the comparison
+- [简体中文](https://sameko.dev/zh): Chinese page, with screenshots and a comparison with Dev-C++
 - [Wiki (English)](https://sameko.dev/wiki): installation, first project, requirements, compiler settings, shortcuts, themes, debugger, snippets, Competitive Companion, troubleshooting
 - [Wiki (Tiếng Việt)](https://sameko.dev/wiki-vi): Vietnamese version of the wiki
 - [Changelog](https://sameko.dev/changelog): full release notes for every version, newest first (added, changed, fixed, security, performance)
