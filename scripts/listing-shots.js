@@ -9,7 +9,9 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { ROOT, launchApp, sleep } = require('../test/helpers/app');
 
-const SIZE = { width: 1440, height: 900 };
+// 16:10 by default. LISTING_SIZE=1440x810 takes 16:9 shots (Unikorn), 1600x900 the README set.
+const [width, height] = (process.env.LISTING_SIZE || '1440x900').split('x').map(Number);
+const SIZE = { width, height };
 
 const CODE = `#include <bits/stdc++.h>
 using namespace std;
@@ -90,7 +92,55 @@ async function graph(page, profile, text, directed) {
     await sleep(800);
 }
 
+async function customizer(page, profile) {
+    await openSample(page, profile);
+    await page.evaluate(() => ThemeCustomizer.open('kawaii-dark'));
+    await page.locator('[data-tcf-panel="colors"]').click();
+    await sleep(800);
+}
+
+// A small program whose vector changes line by line, paused in the debugger.
+const DEBUG_CODE = `#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    vector<int> a = {7, 3, 9, 1, 5};
+    int n = a.size(), swaps = 0;
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j + 1 < n - i; j++) {
+            if (a[j] > a[j + 1]) {
+                swap(a[j], a[j + 1]);
+                swaps++;
+            }
+        }
+    }
+    for (int x : a) cout << x << ' ';
+    cout << swaps;
+}
+`;
+
+async function debug(page, profile) {
+    const file = path.join(profile, 'bubble_sort.cpp');
+    fs.writeFileSync(file, DEBUG_CODE);
+    await page.evaluate(p => openFileFromPath(p), file);
+    await page.evaluate(() => Debugger.startTest(App.tabs.find(t => t.path.endsWith('bubble_sort.cpp')), ''));
+    await page.waitForFunction(() => Debugger.isActive(), null, { timeout: 60000 });
+    await sleep(6000);
+    for (let i = 0; i < 9; i++) {
+        await page.evaluate(() => Debugger.stepOver());
+        await sleep(700);
+    }
+    // First-run help, then open the vector.
+    const got = page.getByRole('button', { name: 'Got it', exact: true });
+    if (await got.count()) await got.first().click();
+    await page.getByText('std::vector of length', { exact: false }).first().click();
+    await sleep(1500);
+}
+
 const SCENES = {
+    'debugger': { theme: 'kawaii-dark', run: debug },
+    'welcome-kawaii-dark': { theme: 'kawaii-dark', run: async () => {} },
+    'welcome-zh': { theme: 'kawaii-dark', language: 'zh-CN', run: async () => {} },
     'judge-dark': { theme: 'kawaii-dark', run: runTests },
     'judge-light-zh': { theme: 'kawaii-light', language: 'zh-CN', run: runTests },
     'judge-vi': { theme: 'kawaii-dark', language: 'vi', run: runTests },
@@ -99,17 +149,22 @@ const SCENES = {
     'graph-matrix': { theme: 'kawaii-light', run: (p, d) => graph(p, d, MATRIX, false) },
     'graph-zh': { theme: 'kawaii-dark', language: 'zh-CN', run: (p, d) => graph(p, d, GRAPH, true) },
     'marketplace': { theme: 'kawaii-dark', run: async (p, d) => { await openSample(p, d); await p.evaluate(() => ThemeMarketplace.openMarketplace()); } },
-    'customizer': { theme: 'event-horizon', run: async (p, d) => { await openSample(p, d); await p.evaluate(() => ThemeCustomizer.open('event-horizon')); } },
-    'customizer-zh': { theme: 'event-horizon', language: 'zh-CN', run: async (p, d) => { await openSample(p, d); await p.evaluate(() => ThemeCustomizer.open('event-horizon')); } },
+    'customizer': { theme: 'kawaii-dark', run: customizer },
+    'customizer-zh': { theme: 'kawaii-dark', language: 'zh-CN', run: customizer },
     'theme-event-horizon': { theme: 'event-horizon', run: runTests },
     'theme-pixel-night': { theme: 'pixel-night', run: runTests },
     'theme-crimson': { theme: 'crimson', run: runTests },
     'theme-sakura': { theme: 'sakura', run: runTests },
 };
 
+// A welcome-screen shot per builtin theme, the pieces of the themes collage.
+for (const theme of ['kawaii-light', 'sakura', 'dracula', 'nord', 'catppuccin-mocha', 'gruvbox-dark', 'monokai', 'crimson', 'event-horizon', 'pixel-night']) {
+    SCENES['welcome-' + theme] = { theme, run: async () => {} };
+}
+
 async function shoot(name, out) {
     const { theme, language = 'en', run } = SCENES[name];
-    const { page, profile, pageErrors, close } = await launchApp({
+    const { app, page, profile, pageErrors, close } = await launchApp({
         settings: { appearance: { theme, language }, windowBounds: SIZE, editor: { liveCheck: true } },
     });
     try {
@@ -121,6 +176,8 @@ async function shoot(name, out) {
         await sleep(2500);
         await page.mouse.move(0, 0);
         const file = path.join(out, `${name}.png`);
+        // The debuggee's console takes the foreground, and an occluded window does not paint.
+        await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(x => x.webContents.getURL().includes('index.html')); w.restore(); w.show(); w.setAlwaysOnTop(true); w.moveTop(); w.focus(); });
         await page.screenshot({ path: file, animations: 'disabled', caret: 'hide', scale: 'css' });
         console.log(file + (pageErrors.length ? '  page errors: ' + pageErrors.join(' | ') : ''));
     } finally {
