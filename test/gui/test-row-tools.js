@@ -116,6 +116,8 @@ async function main() {
 
         await closeDialog();
         await t.check('Graph Preview accepts pasted input without altering the current tests or I/O', async () => {
+            const menu = page.locator('#btn-hamburger');
+            if (await menu.isVisible()) await menu.click();
             await page.locator('.menu-btn[data-menu=view]').click();
             await page.locator('#menu-view [data-action=graphpreview]').click();
             await dialog.getByRole('heading', { name: 'Graph Preview' }).waitFor();
