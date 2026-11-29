@@ -26,6 +26,8 @@ It is aimed at beginners, students and competitive programmers. Key facts:
 
 - [Sameko Dev C++ vs Dev-C++](https://sameko.dev/dev-cpp-alternative): how it differs from Dev-C++ (compiler, standards, shortcuts, platforms), a feature comparison with Code::Blocks, VS Code and CLion, and how to move over
 - [Trang chủ tiếng Việt](https://sameko.dev/vi) and [So sánh với Dev-C++](https://sameko.dev/thay-the-dev-cpp): Vietnamese versions of the home page and the comparison
+- [C++ IDEs compared](https://sameko.dev/cpp-ide): nine free C++ IDEs and editors, with bundled compilers, systems, licenses and who each suits ([Vietnamese](https://sameko.dev/ide-cpp))
+- [Dev-C++ versions](https://sameko.dev/dev-cpp): Bloodshed, Orwell and Embarcadero Dev-C++, where to download each, common errors and fixes ([Vietnamese](https://sameko.dev/dev-cpp-la-gi))
 - [简体中文](https://sameko.dev/zh): Chinese page, with screenshots and a comparison with Dev-C++
 - [Wiki (English)](https://sameko.dev/wiki): installation, first project, requirements, compiler settings, shortcuts, themes, debugger, snippets, Competitive Companion, troubleshooting
 - [Wiki (Tiếng Việt)](https://sameko.dev/wiki-vi): Vietnamese version of the wiki

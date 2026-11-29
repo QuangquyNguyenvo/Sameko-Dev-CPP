@@ -116,6 +116,8 @@
 .sameko-home .hero__lede { max-width: 38ch; font-size: 18px; line-height: 1.7; margin: 0 0 32px; }
 .sameko-home .hero__actions { gap: 14px; }
 .sameko-home .dl-hint { margin-top: 20px; }
+.sameko-home .dl-hint--version { margin-top: 6px; }
+.dl-hint--version a { color: inherit; text-decoration: underline; }
 
 /* Highlight: a flat sky sticker behind the word, a hand-drawn butter squiggle
    under it and three little shine strokes. homepage.js draws them in. */
@@ -546,6 +548,7 @@
     .hero__scroll { display: none; }
     .hero__chip { display: none; }
     .shape { --sz: 30px !important; }
+    .sameko-home .hero-band:has(.dl-hint--version) :is(.shape--pill, .shape--ring) { display: none; }
     .hero__word { top: 24%; font-size: 50vw; }
 }
 @media (max-width: 480px) {

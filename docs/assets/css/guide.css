@@ -1,0 +1,30 @@
+/* Guide pages (dev-cpp, dev-cpp-la-gi, cpp-ide, ide-cpp). Loaded after compare.css and reuses its kit. */
+.sameko-home.guide .cmp-hero__title { font-size: clamp(38px, 4.6vw, 66px); }
+.sameko-home.guide .cmp-hero__title > .hl { white-space: normal; }
+
+/* The short answer beside the title. */
+.guide__answer {
+    display: grid; gap: 16px; justify-items: start; padding: clamp(22px, 2.6vw, 32px);
+    border: 3px solid var(--ink); border-radius: 26px; background: var(--c-surface); color: var(--c-text);
+    box-shadow: 0 7px 0 var(--ink-shadow); rotate: 1.5deg; min-width: 0;
+}
+.guide__answer .tn__tag { background: var(--c-accent); color: #10202c; }
+.guide__answer ul { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.guide__answer li { padding-left: 26px; position: relative; font-size: 17px; line-height: 1.6; color: var(--c-text-soft); }
+.guide__answer li::before { content: ''; position: absolute; left: 0; top: 9px; width: 12px; height: 12px; border-radius: 4px; border: 2px solid var(--ink); background: var(--c-brand); rotate: 12deg; }
+.guide__answer strong { color: var(--c-text); }
+
+/* Rows are IDEs here, so no column is singled out as in compare.css. */
+.guide.cmp-page .cmp__table tbody td:nth-child(3) { background: transparent; }
+.guide.cmp-page .cmp__table thead th:nth-child(3) { background: inherit; color: inherit; }
+.guide.cmp-page .cmp__table td { padding-left: 16px; }
+
+.guide .feat code, .guide .steps__item code { overflow-wrap: anywhere; }
+
+.guide__shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.guide__shots figure { margin: 0; border: var(--bd); border-radius: 22px; overflow: hidden; background: var(--c-surface); box-shadow: var(--pop); }
+.guide__shots img { display: block; width: 100%; height: auto; }
+.guide__shots figcaption { padding: 12px 16px; font-size: 15px; color: var(--c-text-soft); }
+
+@media (max-width: 900px) { .guide__answer { rotate: none; } }
+@media (max-width: 720px) { .guide__shots { grid-template-columns: minmax(0, 1fr); } }

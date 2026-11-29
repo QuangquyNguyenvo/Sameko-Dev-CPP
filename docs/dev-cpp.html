@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="assets/js/theme-init.js"></script>
+    <link rel="stylesheet" href="assets/css/fonts.css">
+    <title>Dev-C++ in 2026: Which Version to Download and Use</title>
+    <meta name="description" content="What Dev-C++ is, how the Bloodshed, Orwell and Embarcadero versions differ, where to download it safely, how to fix common errors, and when to switch.">
+    <meta name="author" content="QuangquyNguyenvo">
+    <meta name="theme-color" content="#88c9ea">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <link rel="icon" href="assets/favicon-32.png" sizes="32x32">
+    <link rel="icon" href="assets/logo-48.png" sizes="48x48">
+    <link rel="apple-touch-icon" href="assets/icon-192.png">
+    <link rel="canonical" href="https://sameko.dev/dev-cpp">
+    <link rel="alternate" hreflang="en" href="https://sameko.dev/dev-cpp">
+    <link rel="alternate" hreflang="vi" href="https://sameko.dev/dev-cpp-la-gi">
+    <link rel="alternate" hreflang="x-default" href="https://sameko.dev/dev-cpp">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://sameko.dev/dev-cpp">
+    <meta property="og:title" content="Dev-C++ in 2026: Which Version to Download and Use">
+    <meta property="og:description" content="What Dev-C++ is, how the Bloodshed, Orwell and Embarcadero versions differ, where to download it safely, how to fix common errors, and when to switch.">
+    <meta property="og:image" content="https://sameko.dev/assets/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Sameko Dev C++ mascot illustration">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:site_name" content="Sameko Dev C++">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "@id": "https://sameko.dev/dev-cpp#article",
+      "headline": "Dev-C++: which version to download?",
+      "description": "What Dev-C++ is, how the Bloodshed, Orwell and Embarcadero versions differ, where to download it safely, how to fix common errors, and when to switch.",
+      "inLanguage": "en",
+      "datePublished": "2026-11-29",
+      "dateModified": "2026-11-29",
+      "author": {
+        "@type": "Person",
+        "name": "QuangquyNguyenvo",
+        "url": "https://github.com/QuangquyNguyenvo"
+      },
+      "image": "https://sameko.dev/assets/og-image.png",
+      "mainEntityOfPage": "https://sameko.dev/dev-cpp",
+      "isPartOf": {
+        "@id": "https://sameko.dev/#website"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://sameko.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Dev-C++ versions",
+          "item": "https://sameko.dev/dev-cpp"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is Dev-C++ free?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. All three Dev-C++ versions are free and open source."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does Dev-C++ work on Windows 11?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Embarcadero lists Windows 7, 8.1 and 10. Many people run it on Windows 11, but their page does not list it."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is there Dev-C++ for Mac or Linux?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No, Dev-C++ is Windows only. On Linux and macOS you can use Red Panda C++, Sameko Dev C++ or VS Code."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does Dev-C++ support C++20?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Version 6.3 ships with GCC 9.2, which has only part of C++20 behind -std=c++2a. For more of it you need a newer compiler."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is Sameko Dev C++ the new version of Dev-C++?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Sameko is an independent IDE written from scratch. It is not a fork of Dev-C++ and is not affiliated with Bloodshed, Orwell or Embarcadero."
+          }
+        }
+      ]
+    }
+  ]
+}
+    </script>
+    <link rel="stylesheet" href="assets/css/tokens.css">
+    <link rel="stylesheet" href="assets/css/home.css">
+    <link rel="stylesheet" href="assets/css/homepage.css">
+    <link rel="stylesheet" href="assets/css/compare.css">
+    <link rel="stylesheet" href="assets/css/guide.css">
+</head>
+
+<body class="sameko-home cmp-page guide">
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <nav class="nav">
+        <div class="wrap nav__inner">
+            <a class="nav__brand" href="./" aria-label="Sameko Dev C++ home">
+                <img src="assets/logo-48.png" alt="" width="32" height="32">
+                <span>Sameko Dev C++</span>
+            </a>
+            <div class="nav__links">
+                <a href="./#features">Features</a>
+                <a href="./#benchmark">Speed</a>
+                <a href="/dev-cpp-alternative">Compare</a>
+                <a href="/wiki">Wiki</a>
+                <a href="#faq">FAQ</a>
+            </div>
+            <div class="nav__actions">
+                <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark/light mode">
+                    <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
+                    <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                </button>
+                <a class="btn btn--primary" href="./#download-trigger">Download</a>
+            </div>
+        </div>
+    </nav>
+
+    <main id="main">
+        <header class="hero-band cmp-hero">
+            <div class="hero__art" aria-hidden="true">
+                <span class="hero__word">C++</span>
+                <span class="shape shape--circle" style="--x:2%;--y:30%;--sz:40px;--c:var(--shape-sky);--d:7s"></span>
+                <span class="shape shape--star" style="--x:44%;--y:6%;--sz:46px;--c:var(--shape-butter);--d:9s"><svg viewBox="0 0 48 48"><path d="M24 5l5.4 11.6 12.7 1.5-9.4 8.7 2.5 12.6L24 33.1l-11.2 6.3 2.5-12.6-9.4-8.7 12.7-1.5z"/></svg></span>
+                <span class="shape shape--pill" style="--x:6%;--y:84%;--sz:72px;--c:var(--shape-white);--d:8s;--r:-14deg"></span>
+                <span class="shape shape--ring" style="--x:47%;--y:88%;--sz:38px;--c:var(--shape-sky);--d:10s"></span>
+                <span class="shape shape--heart" style="--x:94%;--y:8%;--sz:40px;--c:var(--shape-butter);--d:6s"><svg viewBox="0 0 48 48"><path d="M24 40S7 29.5 7 17.8A8.8 8.8 0 0 1 24 13a8.8 8.8 0 0 1 17 4.8C41 29.5 24 40 24 40z"/></svg></span>
+                <span class="shape shape--squircle" style="--x:92%;--y:82%;--sz:36px;--c:var(--shape-butter);--d:9.5s;--r:18deg"></span>
+                <span class="shape shape--circle" style="--x:28%;--y:4%;--sz:20px;--c:var(--shape-white);--d:6.5s"></span>
+                <span class="shape shape--spark" style="--x:72%;--y:92%;--sz:26px;--c:var(--shape-butter);--d:8.5s"><svg viewBox="0 0 48 48"><path d="M24 4c1.8 11 6.6 16.2 19 20-12.4 3.8-17.2 9-19 20-1.8-11-6.6-16.2-19-20 12.4-3.8 17.2-9 19-20z"/></svg></span>
+                <span class="shape shape--circle" style="--x:1.5%;--y:52%;--sz:18px;--c:var(--shape-butter);--d:7s"></span>
+            </div>
+            <div class="wrap hero__inner">
+                <div class="hero__content">
+                    <span class="badge hero__badge">Guide</span>
+                    <h1 class="h-display hero__title cmp-hero__title">Dev-C++: which version <span class="hl">to download?<svg class="hl__squiggle" viewBox="0 0 220 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 14C24 4 40 22 60 13S96 4 116 13s36 9 56 0 32-7 44-2"/></svg></span></h1>
+                    <p class="lede hero__lede">Three different programs carry the Dev-C++ name, and the oldest stopped in 2005. Here is how to pick the right one and get it from the right place.</p>
+                </div>
+                <div class="guide__answer">
+                    <span class="tn__tag">Short answer</span>
+                    <ul>
+                        <li><strong>Dev-C++</strong> is a free C and C++ IDE for Windows with a compiler included.</li>
+                        <li>Need Dev-C++ itself? Get <strong>Embarcadero Dev-C++ 6.3</strong>, the newest release under that name.</li>
+                        <li>Need C++20 or later? Look at <strong>Red Panda C++</strong> or <strong>Sameko Dev C++</strong>.</li>
+                    </ul>
+                </div>
+            </div>
+        </header>
+
+        <section class="band" id="versions">
+            <div class="wrap">
+                <div class="band__head">
+                    <span class="eyebrow">Versions</span>
+                    <h2 class="h-section">Three Dev-C++ releases, two IDEs in the same spirit.</h2>
+                    <p class="lede">All of them open a file and run it with one key. They differ in the compiler and in how recent they are.</p>
+                </div>
+                <div class="cmp"><table class="cmp__table">
+                        <thead><tr><th scope="col">IDE</th><th scope="col">Latest release</th><th scope="col">Bundled compiler</th><th scope="col">Systems</th><th scope="col">Official download</th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row">Bloodshed Dev-C++</th><td>4.9.9.2 (2005)</td><td>GCC 3.4, too old for C++11</td><td>Old Windows</td><td><a href="https://sourceforge.net/projects/dev-cpp/" rel="noopener">dev-cpp</a></td></tr>
+                            <tr><th scope="row">Orwell Dev-C++</th><td>5.11 (April 2015)</td><td>TDM-GCC 4.9.2</td><td>Windows</td><td><a href="https://sourceforge.net/projects/orwelldevcpp/" rel="noopener">orwelldevcpp</a></td></tr>
+                            <tr><th scope="row">Embarcadero Dev-C++</th><td>6.3 (30 January 2021)</td><td>TDM-GCC 9.2, with C++17</td><td>Windows</td><td><a href="https://github.com/Embarcadero/Dev-Cpp/releases" rel="noopener">Embarcadero/Dev-Cpp</a></td></tr>
+                            <tr><th scope="row">Red Panda C++</th><td>3.5 (31 October 2026)</td><td>MinGW GCC 15.3</td><td>Windows, Linux, macOS</td><td><a href="https://github.com/royqh1979/RedPanda-CPP/releases" rel="noopener">RedPanda-CPP</a></td></tr>
+                            <tr><th scope="row">Sameko Dev C++</th><td>1.5.2 (29 November 2026)</td><td>GCC 16 (Windows), C++98 to C++26</td><td>Windows, Linux, macOS beta</td><td><a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/latest" rel="noopener">Sameko-Dev-CPP</a></td></tr>
+                        </tbody>
+                    </table></div>
+            </div>
+        </section>
+
+        <section class="band band--alt" id="install">
+            <div class="wrap">
+                <div class="band__head">
+                    <span class="eyebrow">Install</span>
+                    <h2 class="h-section">Install Dev-C++ in four steps.</h2>
+                    <p class="lede">For when you need Dev-C++ itself, for example because your class uses it.</p>
+                </div>
+                <ol class="steps steps--four">
+                    <li class="steps__item"><span class="steps__num">1</span><p>Open <a href="https://github.com/Embarcadero/Dev-Cpp/releases" rel="noopener">Embarcadero/Dev-Cpp</a> on GitHub and download <code>TDM-GCC_9.2_Setup.exe</code>. Files named <code>No_Compiler</code> come without one.</p></li>
+                    <li class="steps__item"><span class="steps__num">2</span><p>Run the installer. Windows may warn about a downloaded file, so check that it came from the official page first.</p></li>
+                    <li class="steps__item"><span class="steps__num">3</span><p>On the first launch, choose the language and the theme.</p></li>
+                    <li class="steps__item"><span class="steps__num">4</span><p>Press <kbd>Ctrl</kbd> + <kbd>N</kbd> for a new file, write your code and press <kbd>F11</kbd> to compile and run.</p></li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="band band--butter" id="errors">
+            <div class="wrap">
+                <div class="band__head">
+                    <span class="eyebrow">Fixes</span>
+                    <h2 class="h-section">Common Dev-C++ errors.</h2>
+                </div>
+                <div class="feats">
+                    <article class="feat"><h3>Id returned 1 exit status</h3><p>A linker error. Most often the old program is still running and its <code>.exe</code> is locked, so close the console window and compile again. If the log says <code>undefined reference</code>, a function is called but never defined, or <code>main</code> is missing.</p></article>
+                    <article class="feat"><h3>auto, range-for or lambdas fail</h3><p>The compiler is using an old standard. Open <strong>Tools &rarr; Compiler Options</strong> and add <code>-std=c++11</code> or <code>-std=c++17</code> to the compile command. Version 5.11 uses GCC 4.9, which has no C++17.</p></article>
+                    <article class="feat"><h3>Permission denied</h3><p>The compiler cannot overwrite the <code>.exe</code>. Stop the running program, check that the folder is writable, and see whether an antivirus is blocking it.</p></article>
+                    <article class="feat"><h3>Source file not compiled</h3><p>You pressed Run before there was a program to run. Press <kbd>F11</kbd> to compile and run, and read the red lines in the Compiler tab.</p></article>
+                    <article class="feat"><h3>bits/stdc++.h not found</h3><p>This header is part of GCC, so builds with TDM-GCC have it. If it is missing, you may have the <code>No_Compiler</code> build, or the IDE points to another compiler.</p></article>
+                    <article class="feat"><h3>Accented text prints as garbage</h3><p>The Windows console does not use UTF-8 by default. Add <code>system("chcp 65001");</code> at the start of <code>main</code> and save the file as UTF-8.</p></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="band" id="switch">
+            <div class="wrap">
+                <div class="band__head">
+                    <span class="eyebrow">Keep or switch</span>
+                    <h2 class="h-section">When is it time to switch?</h2>
+                </div>
+                <div class="feats">
+                    <article class="feat"><h3>Keep Dev-C++</h3><p>Your exam room or teacher requires it, your computer is very old, or you only write small C programs.</p></article>
+                    <article class="feat"><h3>Switch</h3><p>You need C++20 or C++23, errors shown while you type, many tests at once, submitting from the IDE, or Linux and macOS.</p></article>
+                    <article class="feat"><h3>What about Sameko?</h3><p><kbd>F9</kbd>, <kbd>F10</kbd> and <kbd>F11</kbd> do the same things, and your <code>.cpp</code> files open as they are. Both IDEs can stay installed. See <a href="/dev-cpp-alternative">the detailed comparison</a>.</p></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="band" id="shot">
+            <div class="wrap">
+                <div class="band__head"><span class="eyebrow">Sameko Dev C++</span><h2 class="h-section">It looks like this.</h2></div>
+                <div class="guide__shots">
+                    <figure><img src="assets/shots/welcome-en.webp" width="1600" height="900" loading="lazy" alt="Welcome screen in the Kawaii Dark theme"><figcaption>Welcome screen in the Kawaii Dark theme</figcaption></figure>
+                    <figure><img src="assets/shots/judge-en.webp" width="1600" height="900" loading="lazy" alt="Run All Tests with AC verdicts, time and memory"><figcaption>Run All Tests with AC verdicts, time and memory</figcaption></figure>
+                </div>
+            </div>
+        </section>
+
+        <section class="band band--butter" id="faq">
+            <div class="wrap">
+                <div class="band__head"><span class="eyebrow">FAQ</span><h2 class="h-section">Questions.</h2></div>
+                <div class="faq-list">
+                    <div class="faq-item active">
+                        <h3 class="faq-h"><button class="faq-question" type="button" aria-expanded="true" aria-controls="faq-a1" id="faq-q1"><span>Is Dev-C++ free?</span><svg class="faq-chevron icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg></button></h3>
+                        <div class="faq-answer" id="faq-a1" role="region" aria-labelledby="faq-q1"><div class="faq-answer__inner"><p>Yes. All three Dev-C++ versions are free and open source.</p></div></div>
+                    </div>
+                    <div class="faq-item active">
+                        <h3 class="faq-h"><button class="faq-question" type="button" aria-expanded="true" aria-controls="faq-a2" id="faq-q2"><span>Does Dev-C++ work on Windows 11?</span><svg class="faq-chevron icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg></button></h3>
+                        <div class="faq-answer" id="faq-a2" role="region" aria-labelledby="faq-q2"><div class="faq-answer__inner"><p>Embarcadero lists Windows 7, 8.1 and 10. Many people run it on Windows 11, but their page does not list it.</p></div></div>
+                    </div>
+                    <div class="faq-item active">
+                        <h3 class="faq-h"><button class="faq-question" type="button" aria-expanded="true" aria-controls="faq-a3" id="faq-q3"><span>Is there Dev-C++ for Mac or Linux?</span><svg class="faq-chevron icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg></button></h3>
+                        <div class="faq-answer" id="faq-a3" role="region" aria-labelledby="faq-q3"><div class="faq-answer__inner"><p>No, Dev-C++ is Windows only. On Linux and macOS you can use Red Panda C++, Sameko Dev C++ or VS Code.</p></div></div>
+                    </div>
+                    <div class="faq-item active">
+                        <h3 class="faq-h"><button class="faq-question" type="button" aria-expanded="true" aria-controls="faq-a4" id="faq-q4"><span>Does Dev-C++ support C++20?</span><svg class="faq-chevron icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg></button></h3>
+                        <div class="faq-answer" id="faq-a4" role="region" aria-labelledby="faq-q4"><div class="faq-answer__inner"><p>Version 6.3 ships with GCC 9.2, which has only part of C++20 behind -std=c++2a. For more of it you need a newer compiler.</p></div></div>
+                    </div>
+                    <div class="faq-item active">
+                        <h3 class="faq-h"><button class="faq-question" type="button" aria-expanded="true" aria-controls="faq-a5" id="faq-q5"><span>Is Sameko Dev C++ the new version of Dev-C++?</span><svg class="faq-chevron icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg></button></h3>
+                        <div class="faq-answer" id="faq-a5" role="region" aria-labelledby="faq-q5"><div class="faq-answer__inner"><p>No. Sameko is an independent IDE written from scratch. It is not a fork of Dev-C++ and is not affiliated with Bloodshed, Orwell or Embarcadero.</p></div></div>
+                    </div>
+                </div>
+                <p class="alt-note">This page is written by the author of Sameko Dev C++. Version numbers come from the official release page of each project. Last checked: 29 November 2026.</p>
+            </div>
+        </section>
+
+        <section id="cta" class="band band--cta">
+            <div class="cta__art" aria-hidden="true">
+                <span class="shape shape--circle" style="--x:8%;--y:22%;--sz:40px;--c:var(--shape-butter);--d:7s"></span>
+                <span class="shape shape--spark" style="--x:86%;--y:18%;--sz:38px;--c:var(--shape-white);--d:8s"><svg viewBox="0 0 48 48"><path d="M24 4c1.8 11 6.6 16.2 19 20-12.4 3.8-17.2 9-19 20-1.8-11-6.6-16.2-19-20 12.4-3.8 17.2-9 19-20z"/></svg></span>
+                <span class="shape shape--squircle" style="--x:90%;--y:72%;--sz:34px;--c:var(--shape-butter);--d:9s;--r:16deg"></span>
+                <span class="shape shape--ring" style="--x:12%;--y:74%;--sz:36px;--c:var(--shape-white);--d:10s"></span>
+            </div>
+            <div class="wrap cta">
+                <h2 class="h-section">Try it on your next problem.</h2>
+                <p class="lede">Free, portable and open source.</p>
+                <div class="cta__actions">
+                    <a href="./#download-trigger" class="btn btn--primary btn--lg">Download Sameko Dev C++</a>
+                    <a href="/wiki" class="btn btn--ghost btn--lg">Read the docs</a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="foot">
+        <div class="wrap">
+            <div class="foot__cols">
+                <div class="foot__brand">
+                    <a class="nav__brand" href="./#">
+                        <img src="assets/logo-48.png" alt="" width="32" height="32">
+                        Sameko Dev C++
+                    </a>
+                    <p>A free, portable C++ IDE for contests and classrooms.</p>
+                </div>
+
+                <div class="foot__col">
+                    <h3>Product</h3>
+                    <ul>
+                        <li><a href="./#features">Features</a></li>
+                        <li><a href="./#benchmark">Speed</a></li>
+                        <li><a href="./#comparison">Compare</a></li>
+                        <li><a href="./#download-trigger">Download</a></li>
+                        <li><a href="/dev-cpp-alternative">Dev-C++ alternative</a></li>
+                        <li><a href="/cpp-ide">C++ IDEs compared</a></li>
+                        <li><a href="/dev-cpp">Dev-C++ versions</a></li>
+                        <li><a href="/thay-the-dev-cpp" lang="vi" hreflang="vi">Ti&#7871;ng Vi&#7879;t</a></li>
+                        <li><a href="/zh" lang="zh-CN" hreflang="zh-CN">&#31616;&#20307;&#20013;&#25991;</a></li>
+                    </ul>
+                </div>
+
+                <div class="foot__col">
+                    <h3>Docs</h3>
+                    <ul>
+                        <li><a href="/wiki">Wiki (English)</a></li>
+                        <li><a href="/wiki-vi">Wiki (Ti&#7871;ng Vi&#7879;t)</a></li>
+                        <li><a href="./#faq">FAQ</a></li>
+                        <li><a href="/changelog">Changelog</a></li>
+                    </ul>
+                </div>
+
+                <div class="foot__col">
+                    <h3>Project</h3>
+                    <ul>
+                        <li><a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP" target="_blank"
+                                rel="noopener">GitHub</a></li>
+                        <li><a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues" target="_blank"
+                                rel="noopener">Report a bug</a></li>
+                        <li><a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases" target="_blank"
+                                rel="noopener">Releases</a></li>
+                        <li><a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/blob/main/CONTRIBUTING.md"
+                                target="_blank" rel="noopener">Contributing</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="foot__bottom">
+                <p>&copy; 2026 Sameko Dev C++ &middot; MIT License</p>
+                <p>Made with &#128153; in Vietnam by QuangquyNguyenvo</p>
+                <p class="foot__credit">Saba illustration by <a href="https://x.com/XD_zow" target="_blank" rel="noopener">Nuu (@XD_zow)</a>. Sameko Dev C++ is an unofficial fan project, not affiliated with Sameko Saba.</p>
+            </div>
+        </div>
+    </footer>
+    <script src="assets/js/compare.js" defer></script>
+</body>
+
+</html>
