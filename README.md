@@ -97,7 +97,8 @@
 <img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Fetch problems** with Competitive Companion<br />
 <img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Submit to judges** like Codeforces, AtCoder and CSES<br />
 <img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Contests** with statuses, notes and saved approaches<br />
-<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Visual debugger** with watches and STL variables<br clear="all" /><img src="src/assets/vectors/features/swim-2.svg" alt="" width="100%" />
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Visual debugger** with watches and STL variables<br />
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Graph Preview** you can edit with the mouse<br clear="all" /><img src="src/assets/vectors/features/swim-2.svg" alt="" width="100%" />
 
 <img src="src/assets/vectors/features/customize-art.svg" alt="An editor changing between light, dark and sakura themes, with a Vim command, a Markdown note and a color palette" align="left" width="45%" />
 
@@ -128,6 +129,7 @@
 
 - ✅ **Judge-style results:** compare input, output and expected answers with AC, WA and TLE verdicts. `cerr` stays in its own Stderr card, and large inputs can load from a `.txt` file.
 - 🏆 **Competitive Companion:** fetch problems and tests, then run them all in parallel or one at a time.
+- 🕸️ **Graph Preview:** draw edge lists, adjacency lists, adjacency matrices and trees from your input, edit them with the mouse, and save the result as a test.
 - 🗂️ **Contests and collections** keep your problems, statuses, notes and saved approaches together.
 - 🐞 **Visual debugger** with breakpoints, conditions, watches and STL-aware variable trees. Auto dry run steps through your code as values change.
 
@@ -158,21 +160,36 @@ Explore the [user guide](https://sameko.dev/wiki) for more features and instruct
 <div align="center">
   <img src="src/assets/screenshots/preview.webp" alt="Sameko Dev C++ demo: get a problem, solve it, run the tests, debug and submit" width="100%" />
   <br /><br />
-  <img src="src/assets/screenshots/welcome.png" alt="Welcome Screen" width="48%" />
-  <img src="src/assets/screenshots/editor.png" alt="Main Editor" width="48%" />
+  <img src="src/assets/screenshots/welcome.png" alt="Welcome screen in the Kawaii Dark theme" width="48%" />
+  <img src="src/assets/screenshots/themes.webp" alt="Nine more built-in themes" width="48%" />
   <br />
-  <img src="src/assets/screenshots/customizer.png" alt="Theme Customizer" width="48%" />
-  <img src="src/assets/screenshots/settings.png" alt="Settings" width="48%" />
+  <img src="src/assets/screenshots/editor.png" alt="Run All Tests with AC verdicts, time and memory" width="48%" />
+  <img src="src/assets/screenshots/debugger.webp" alt="Debugger paused on a line, with variables, watches and the call stack" width="48%" />
+  <br />
+  <img src="src/assets/screenshots/graph.webp" alt="Graph Preview drawing a weighted directed graph" width="48%" />
+  <img src="src/assets/screenshots/customizer.png" alt="Theme Customizer on the UI Colors tab" width="48%" />
 </div>
 
 <br />
 
 <div align="center">
 
-### <picture><source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/vectors/section-line-left-short.svg"><img src="src/assets/vectors/section-line-left.svg" alt="" align="absmiddle" /></picture><picture><source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/vectors/titles/whatsnew.svg 1.6x"><img src="src/assets/vectors/titles/whatsnew.svg" alt="" align="absmiddle" /></picture>What's New in v1.5.0<picture><source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/vectors/blank.svg"><img src="src/assets/vectors/titles/whatsnew.svg" alt="" align="absmiddle" /></picture><picture><source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/vectors/section-line-right-short.svg"><img src="src/assets/vectors/section-line-right.svg" alt="" align="absmiddle" /></picture>
+### <picture><source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/vectors/section-line-left-short.svg"><img src="src/assets/vectors/section-line-left.svg" alt="" align="absmiddle" /></picture><picture><source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/vectors/titles/whatsnew.svg 1.6x"><img src="src/assets/vectors/titles/whatsnew.svg" alt="" align="absmiddle" /></picture>What's New in v1.5.2<picture><source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/vectors/blank.svg"><img src="src/assets/vectors/titles/whatsnew.svg" alt="" align="absmiddle" /></picture><picture><source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/vectors/section-line-right-short.svg"><img src="src/assets/vectors/section-line-right.svg" alt="" align="absmiddle" /></picture>
 
 </div>
 
+- **Graph Preview on its own.** Open it from `View → Graph Preview`, paste an input and see the graph. No test needed.
+- **Edit graphs with the mouse.** Add or remove nodes and edges, change weights, then save the result as a test.
+- **More graph inputs.** Adjacency matrices, adjacency lists, and a line range from a long input.
+- **Theme Customizer.** A larger live preview, and videos as the editor background.
+- **Copy program output.** `Ctrl + C` copies from the terminal and the Output panel.
+
+<details>
+<summary><b>New in 1.5.0 and 1.5.1</b></summary>
+
+<br />
+
+- **Add Function Prototypes (1.5.1).** Declare every function defined below `main` from the right-click menu.
 - **macOS beta.** Runs on Apple Silicon (M1 and later) with Homebrew GCC and LLDB.
 - **Judge-style testing.** Memory limits, Large Stack, testlib checkers and stress tests that add the failing test for you.
 - **Tools on each test.** Debug a test, re-run it with checks, draw its input as a graph, or profile it.
@@ -180,6 +197,8 @@ Explore the [user guide](https://sameko.dev/wiki) for more features and instruct
 - **Better navigation.** Go to Definition, Find All References, Quick Fix and Find in Files.
 - **Seven more languages.** Python, Java, Kotlin, Rust, Go, Pascal and JavaScript, with the compiler on your machine.
 - **Smaller updates.** About 20 MB instead of the whole installer.
+
+</details>
 
 See [CHANGELOG.md](CHANGELOG.md) for the full list and [the release notes](https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/latest) for screenshots.
 
@@ -213,7 +232,7 @@ Then turn it **OFF** and build again.
 - **Portable:** `sameko-dev-cpp-<version>-portable.zip`. Extract and run anywhere, even from a USB drive.
 
 > [!TIP]
-> **SmartScreen warning?** Sameko is not code-signed yet. Click **More info**, then **Run anyway**. See the 1.4.0 [VirusTotal scan](https://www.virustotal.com/gui/file/f184db56cee5cefdc4a9b4d90a4535780c977d0cfd4a33b7d43db80c5f8b1449) (0/56).
+> **SmartScreen warning?** Sameko is not code-signed yet. Click **More info**, then **Run anyway**. VirusTotal scans are in the [release notes](https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/latest).
 
 </details>
 
@@ -236,13 +255,13 @@ sudo dnf install -y gcc-c++ gdb clang-tools-extra astyle
 sudo pacman -S --noconfirm gcc gdb clang astyle
 ```
 
-<img src="src/assets/vectors/features/number-2.svg" alt="" width="30" align="absmiddle" /> **Download** `sameko-dev-cpp-1.5.0-linux-x86_64.AppImage` from [Releases](https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/latest) or [sameko.dev](https://sameko.dev/)
+<img src="src/assets/vectors/features/number-2.svg" alt="" width="30" align="absmiddle" /> **Download** `sameko-dev-cpp-<version>-linux-x86_64.AppImage` from [Releases](https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/latest) or [sameko.dev](https://sameko.dev/)
 
 <img src="src/assets/vectors/features/number-3.svg" alt="" width="30" align="absmiddle" /> **Run it** from your download folder
 
 ```bash
-chmod +x sameko-dev-cpp-1.5.0-linux-x86_64.AppImage
-./sameko-dev-cpp-1.5.0-linux-x86_64.AppImage
+chmod +x sameko-dev-cpp-*-linux-x86_64.AppImage
+./sameko-dev-cpp-*-linux-x86_64.AppImage
 ```
 
 Need a `.deb` or `.tar.gz`? See [Building](#building).
@@ -316,15 +335,31 @@ npm install
 npm start
 ```
 
+On Windows, also put the bundled compiler in `Sameko-GCC/`. [CONTRIBUTING.md](CONTRIBUTING.md) explains where to get it.
+
+#### Running
+
+| Command | What it does |
+| :--- | :--- |
+| `npm start` | Run the app |
+| `npm run dev` | Run the app with logging |
+| `npm run clean-start` | Delete your local settings, history and snippets, then run the app |
+| `npm run dev:preview -- <scenario>` | Open `theme-customizer` or `test-graph` on a temporary profile. Add `--screenshot` to save a PNG |
+| `npm run build:monaco` | Rebuild the editor bundle by hand. `npm start` does it when needed |
+
 #### Building
 
 | Command | Builds |
 | :--- | :--- |
 | `npm run build` | Windows installer, portable `.zip` and Linux AppImage |
 | `npm run build:win` | Windows only |
+| `npm run build:appimage` | Linux AppImage only (uses WSL on Windows when needed) |
 | `npm run build:linux` | AppImage, `.deb` and `.tar.gz` (on Linux or WSL) |
-| `npm run build:mac` | macOS `.dmg` and `.zip` |
+| `npm run build:mac` | macOS `.dmg` and `.zip` (on a Mac) |
 | `npm run build:all` | Windows and all Linux packages |
+| `npm run build:setup` | Themed setup window around the Windows installer. Run `build:win` first |
+| `npm run rebuild` | Delete `samekodevcpp/`, then `npm run build` |
+| `npm run rebuild:win` | Delete `samekodevcpp/`, then `npm run build:win` |
 
 Finished files go to `samekodevcpp/`.
 
@@ -339,7 +374,7 @@ Finished files go to `samekodevcpp/`.
 | `sameko-dev-cpp-update-<version>.exe` + `.blockmap` | Copy used by the in-app updater. Upload it with every release |
 | `sameko-dev-cpp-<version>-portable.zip` | Windows portable build |
 | `sameko-dev-cpp-<version>-linux-x86_64.AppImage` | Linux build for any distribution |
-| `latest.yml` | Update info the app reads |
+| `latest.yml`, `latest-linux.yml`, `latest-mac.yml` | Update info for each system |
 
 - **AppImage on Windows** needs symlink permission. `npm run build` switches to WSL by itself when that permission is missing.
 - **`.deb` packages** need `fpm`, which has no Windows build. Run `npm run build:linux` in WSL or on Linux.
@@ -347,15 +382,31 @@ Finished files go to `samekodevcpp/`.
 </details>
 
 <details>
-<summary><b>Test and cleanup commands</b></summary>
+<summary><b>Test, cleanup and maintenance commands</b></summary>
 
 <br />
 
 ```bash
-npm test             # run every test suite
-npm run clean        # delete your local settings, history and snippets
-npm run clean:dist   # delete samekodevcpp/
-npm run rebuild      # clean:dist, then a full build
+# Tests
+npm test                     # run every test suite
+npm test -- --list           # list suite IDs, names and files
+npm test -- 2-3 6            # run suites by ID or range
+npm test -- unit theme       # run suites matching "theme" in the unit group
+npm run test:unit            # pure logic, no app window
+npm run test:gui             # the real app on a temporary profile
+npm run test:e2e             # the bundled toolchain
+npm run test:debugger        # debugger tests only
+
+# Cleanup
+npm run clean                # delete your local settings, history and snippets
+npm run clean:dist           # delete samekodevcpp/
+
+# Maintenance
+npm run icons                # rebuild the icon sprite in src/index.html
+npm run codegraph:status     # show the CodeGraph index (needs CodeGraph installed)
+npm run codegraph:sync       # refresh it after adding or renaming symbols
+npm run site:indexnow        # tell search engines that sameko.dev changed
+node scripts/listing-shots.js <folder>   # take app screenshots for the README and store pages
 ```
 
 </details>
