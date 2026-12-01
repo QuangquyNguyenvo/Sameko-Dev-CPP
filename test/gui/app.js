@@ -383,8 +383,7 @@ async function main() {
         const inputFile = path.join(profile, 'input data.inp');
         fs.writeFileSync(inputFile, '10 20\n');
         const before = await page.evaluate(() => {
-            App.showIO = true;
-            updateUI();
+            Dock.show('io');
             return App.tabs.length;
         });
         await dropFiles(page, '.io-panel-input', [inputFile]);
@@ -515,15 +514,12 @@ async function main() {
             document.getElementById('set-showTerminalOnRun').checked = on;
             await saveSettingsAndClose();
         }, on);
-        // Docked: which bottom tab is open; floating: whether the Terminal card is shown.
+        // Among other tabs: another one is shown; a card of its own: the card is hidden.
         const hideTerminal = () => page.evaluate(() => {
-            if (DockingState.terminalDocked) showBottomPanel('problems');
-            else { App.showTerm = false; updateUI(); }
+            if (Dock.isShared('terminal')) Dock.show('problems');
+            else Dock.hide('terminal');
         });
-        const terminalShown = () => page.evaluate(() => DockingState.terminalDocked
-            ? (App.showProblems && !isBottomPanelCollapsed()
-                && document.getElementById('problems-panel').dataset.view === 'terminal')
-            : App.showTerm);
+        const terminalShown = () => page.evaluate(() => Dock.isShown('terminal'));
         const code = '#include <cstdio>\nint main() { std::printf("42\\n"); return 0; }\n';
 
         await setOption(false);
@@ -678,7 +674,7 @@ async function main() {
         const result = await page.evaluate(async (sol) => {
             if (App.isSplit) closeSplit();
             await openFileFromPath(sol);
-            showBottomPanel('stress');
+            Dock.show('stress');
             await refreshStressFiles();
             const picked = [document.getElementById('stress-gen').value, document.getElementById('stress-brute').value];
             App.settings.execution.stressTests = 200;

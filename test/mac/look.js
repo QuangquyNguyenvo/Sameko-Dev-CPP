@@ -127,11 +127,11 @@ async function main() {
         });
 
         await step('explorer', async () => {
-            await page.evaluate(() => { if (window.FileExplorer && !document.querySelector('.explorer-sidebar.visible')) FileExplorer.toggle(); });
+            await page.evaluate(() => { if (window.FileExplorer && !FileExplorer.isOpen) FileExplorer.toggle(); });
         });
 
         await step('drag-terminal-divider', async () => {
-            const b = await page.evaluate(() => { const el = document.getElementById('resizer-term'); const r = el?.getBoundingClientRect(); return r && r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null; });
+            const b = await page.evaluate(() => { const el = document.querySelector('.dock-lane:has(#terminal-section) > .dock-gutter'); const r = el?.getBoundingClientRect(); return r && r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null; });
             if (!b) throw new Error('terminal divider not visible');
             const before = await page.evaluate(() => document.getElementById('terminal-section').offsetWidth);
             await page.mouse.move(b.x, b.y); await page.mouse.down();

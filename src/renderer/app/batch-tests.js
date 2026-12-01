@@ -54,13 +54,6 @@ function initBatchTesting() {
     if (runAllBtn) {
         runAllBtn.addEventListener('click', runAllTests);
     }
-
-    const problemsPanel = document.getElementById('problems-panel');
-    if (problemsPanel) {
-        problemsPanel.querySelectorAll('.panel-title[data-panel]').forEach(tab => {
-            tab.addEventListener('click', () => switchProblemsTab(tab.dataset.panel));
-        });
-    }
 }
 
 function syncProblemStatusWithExplorer(tab = App.tabs.find(t => t.id === getPreferredTabId()), problem = ccProblem, results = batchTestResults) {
@@ -170,25 +163,9 @@ async function runAllTests() {
     isBatchTesting = true;
     batchTestResults = [];
 
-    // Ensure Problems panel is visible to show results
-    if (!App.showProblems) {
-        App.showProblems = true;
-        updateUI();
-        await new Promise(r => setTimeout(r, 50));
-    }
-
-    // Ensure Terminal is visible for logs
-    if (!App.showTerm && !DockingState.terminalDocked && App.settings.execution.showTerminalOnRun !== false) {
-        App.showTerm = true;
-        updateUI();
-    }
-
-    // Switch to Tests tab if available
-    const problemsPanel = document.getElementById('problems-panel');
-    const testsTab = problemsPanel?.querySelector('.panel-title[data-panel="tests"]');
-    if (testsTab && !testsTab.classList.contains('active')) {
-        testsTab.click();
-    }
+    // The results show in TESTS; the log in the terminal, if that is a card of its own.
+    showTestsTab();
+    if (!Dock.isShared('terminal') && App.settings.execution.showTerminalOnRun !== false) Dock.show('terminal');
 
     log('=== Run All Tests ===', 'system');
     setStatus('Compiling...', '');
@@ -547,7 +524,6 @@ function markSelectedTestRow() {
 function renderTestResults() {
     const container = document.getElementById('tests-results-list');
     const countEl = document.getElementById('test-results-count');
-    const problemsPanel = document.getElementById('problems-panel');
 
     if (!container) return;
 
@@ -572,16 +548,6 @@ function renderTestResults() {
         }
         countEl.style.display = tests.length > 0 ? 'inline' : 'none';
     }
-
-    // Auto-expand panel when we have test cases (like docked terminal)
-    if (problemsPanel) {
-        if (tests.length > 0) {
-            problemsPanel.classList.add('has-tests');
-        } else {
-            problemsPanel.classList.remove('has-tests');
-        }
-    }
-
 
     let html = '';
 
@@ -702,11 +668,7 @@ function renderTestResults() {
             const idx = parseInt(item.dataset.index);
             if (ccProblem && ccProblem.tests[idx]) {
                 switchTestCase(idx);
-                if (DockingState.ioDocked) {
-                    switchDockedPanel('io');
-                } else {
-                    if (!App.showIO) toggleIO();
-                }
+                Dock.show('io');
             }
         });
     });
@@ -738,28 +700,10 @@ function renderTestResults() {
     addBtn?.addEventListener('click', () => addTestCaseForEditing());
 }
 
-function switchProblemsTab(tabName) {
-    if (typeof switchDockedPanel === 'function') {
-        switchDockedPanel(tabName);
-    }
-
-    // Explicitly render tests if switching to tests tab
-    if (tabName === 'tests') {
-        // Initialize manual problem if none exists
-        if (!ccProblem) {
-            ccProblem = { name: 'Manual Problem', tests: [] };
-        }
-        renderTestResults();
-    }
-}
-
 function showTestsTab() {
-    if (!App.showProblems) {
-        App.showProblems = true;
-        updateUI();
-    }
-
-    switchProblemsTab('tests');
+    if (!ccProblem) ccProblem = { name: 'Manual Problem', tests: [] };
+    Dock.show('tests');
+    renderTestResults();
 }
 
 /**

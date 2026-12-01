@@ -190,9 +190,8 @@
         const css = `
         /* One outline for the whole panel; everything inside is separated by
            hairlines and whitespace instead of nested boxes. */
-        /* A column of the layout (in .content-wrapper, after .main): opening it narrows the
-           editor instead of covering it. */
-        #sameko-debug-panel{position:relative;flex:0 0 344px;width:344px;min-height:0;margin:2px 12px 12px 0;
+        /* A panel of the dock (renderer/app/panel-layout.js), which places and sizes it. */
+        #sameko-debug-panel{position:relative;min-height:0;
           background:var(--bg-glass-heavy,rgba(26,37,48,.97));color:var(--text-primary,#e0f0ff);
           border:1.5px solid var(--border-strong,var(--accent,#88c9ea));border-radius:var(--radius,20px);
           z-index:1;display:none;flex-direction:column;font-family:'Nunito','Segoe UI',sans-serif;
@@ -721,8 +720,8 @@
         p.innerHTML = `
           <div class="sdbg-head-bar">
             <span class="sdbg-title">Debugger</span>
-            <span class="sdbg-status" data-s="idle"><span class="sdbg-dot"></span><span class="sdbg-status-t">idle</span></span>
-            <button class="sdbg-btn sm sdbg-help-btn" data-act="help" title="Shortcuts &amp; tips">${ICONS.help}</button>
+            <span class="sdbg-status" id="sdbg-status" data-s="idle"><span class="sdbg-dot"></span><span class="sdbg-status-t">idle</span></span>
+            <button class="sdbg-btn sm sdbg-help-btn" id="sdbg-help" data-act="help" title="Shortcuts &amp; tips">${ICONS.help}</button>
             <button class="sdbg-btn sm sdbg-close" data-act="close" title="Close this panel">${ICONS.close}</button>
           </div>
           <div class="sdbg-toolbar">
@@ -806,7 +805,7 @@
             ${sectionHtml('stack', 'Call Stack')}
             ${sectionHtml('threads', 'Threads')}
           </div>`;
-        (document.querySelector('.content-wrapper') || document.body).appendChild(p);
+        document.getElementById('dock-parking').appendChild(p);
         els = {
             panel: p,
             status: p.querySelector('.sdbg-status'),
@@ -886,6 +885,7 @@
                 if (state === 'stopped') refreshTrees();
             }
         });
+        Dock.register('debug', p, { onShow: () => onDockChange(true), onHide: () => onDockChange(false), launch: togglePanel });
         // Friendly empty state before the first run (panel opened via the bug icon).
         setTreesPlaceholder('Set a breakpoint, then F5.');
         // Reflect the idle state immediately so Step/Stop aren't shown as clickable
@@ -901,19 +901,22 @@
     }
 
     function togglePanel() {
-        const open = els.panel && els.panel.classList.contains('open');
-        if (open) { showPanel(false); return; }
+        if (Dock.isShown('debug')) { showPanel(false); return; }
         showPanel(true);
         maybeShowGuide();
     }
 
     function showPanel(show) {
-        els.panel && els.panel.classList.toggle('open', show);
+        if (!els.panel) return;
+        if (show) Dock.show('debug');
+        else Dock.close('debug');
+    }
+
+    /** The dock put the panel on screen or took it off (also by its own tabs and buttons). */
+    function onDockChange(show) {
+        els.panel.classList.toggle('open', show);
         document.getElementById('btn-debug')?.classList.toggle('active', show);
         if (!show) showPop(false);
-        // The panel takes width from the editor column: re-measure Monaco and the terminal.
-        if (typeof refreshEditorLayout === 'function') refreshEditorLayout();
-        if (typeof fitTerminal === 'function') fitTerminal();
     }
     /** Show/hide the shortcuts popover. */
     function showPop(show) { els.pop && els.pop.classList.toggle('open', !!show); }

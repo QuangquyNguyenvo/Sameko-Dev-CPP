@@ -36,7 +36,7 @@ const ACTION_HANDLERS = {
     'closeTab': () => { const id = getPreferredTabId(); if (id) closeTab(id); },
     'nextTab': () => cycleTab(1),
     'prevTab': () => cycleTab(-1),
-    'toggleProblems': () => toggleProblems(),
+    'toggleProblems': () => Dock.toggleGroup('problems'),
     'settings': () => openSettings(),
     'toggleSplit': () => toggleSplit(),
     'formatCode': () => formatCode(),
@@ -65,13 +65,17 @@ const ACTION_HANDLERS = {
     'reopenClosedTab': () => reopenClosedTab(),
     'closeAllTabs': () => closeAllTabs(),
     'toggleSidebar': () => { if (window.FileExplorer) window.FileExplorer.toggle(); },
-    'toggleTerminal': () => toggleProblems(),
+    'toggleTerminal': () => {
+        Dock.toggle('terminal');
+        if (Dock.isShown('terminal')) document.getElementById('terminal-in').focus();
+    },
+    'toggleAllPanels': () => Dock.toggleAll(),
 };
 
 // Shortcuts added after a user may already have given the same key to something else: they are
 // applied first, so the user's own binding keeps the key.
 const NEWER_SHORTCUTS = new Set(['openFolder', 'quickOpen', 'commandPalette', 'goToSymbol', 'renameSymbol',
-    'reopenClosedTab', 'closeAllTabs', 'toggleSidebar', 'toggleTerminal']);
+    'reopenClosedTab', 'closeAllTabs', 'toggleSidebar', 'toggleTerminal', 'toggleAllPanels']);
 
 /** Runs a Monaco action on the active editor, which must hold focus for its widget to open. */
 function focusedEditorAction(id) {
@@ -177,10 +181,16 @@ function updateMenuShortcutLabels() {
         'buildrun': 'buildRun',
         'run': 'run',
         'stop': 'stop',
-        'toggleproblems': 'toggleProblems',
         'settings': 'settings',
         'spliteditor': 'toggleSplit',
         'submittooj': 'submitToOJ',
+        'compile': 'compile',
+        'hidepanels': 'toggleAllPanels',
+        'mdpreview': 'markdownPreview',
+        'debugstart': 'debugStart',
+        'debugstepout': 'debugStepOut',
+        'debugstepover': 'run',
+        'debugstepinto': 'buildRun',
     };
 
     const bindings = getEffectiveKeybindings();

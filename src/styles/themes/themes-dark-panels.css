@@ -403,38 +403,6 @@
     color: var(--bg-ocean-dark);
 }
 
-/* Undock button hover in dark themes */
-[data-theme-variant="dark"] .dock-undock {
-    background: rgba(255, 255, 255, 0.1);
-}
-
-[data-theme-variant="dark"] .dock-undock:hover {
-    background: var(--error);
-}
-
-/* Docked I/O view for dark themes */
-[data-theme-variant="dark"] .docked-io-view {
-    background: var(--bg-secondary, #1e1e1e);
-}
-
-[data-theme-variant="dark"] .docked-io-header {
-    color: var(--text-muted);
-    background: var(--bg-glass-heavy);
-    border-bottom-color: var(--border);
-}
-
-[data-theme-variant="dark"] .docked-io-textarea {
-    color: var(--text-primary);
-    background: var(--editor-bg);
-}
-
-[data-theme-variant="dark"] .docked-io-textarea::placeholder {
-    color: var(--text-muted);
-}
-
-[data-theme-variant="dark"] .docked-io-divider {
-    background: var(--border);
-}
 
 /* Fix Nord sidebar text color contrast (nord's --text-primary = #eceff4) */
 @container style(--component-style: nord) {

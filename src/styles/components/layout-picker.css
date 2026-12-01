@@ -1,0 +1,389 @@
+/* Layouts popover (renderer/ui/layout-picker.js). Loaded with the script on first use; theme tokens only. */
+
+.layout-picker {
+    position: fixed;
+    z-index: 900;
+    width: min(680px, calc(100vw - 16px));
+    padding: 18px 20px 14px;
+    overflow: auto;
+    border: 3px solid var(--border-strong, var(--border));
+    border-radius: 28px;
+    background: var(--pop-bg);
+    box-shadow: 6px 6px 0 var(--shadow-card, transparent);
+    color: var(--text-primary);
+    font-family: 'Nunito', 'Segoe UI', sans-serif;
+    font-size: 13px;
+    animation: pop-in 0.14s ease-out;
+}
+
+.layout-picker[hidden],
+.layout-picker [hidden] { display: none !important; }
+
+.lp-head h2 {
+    margin: 0;
+    font-family: 'Fredoka', sans-serif;
+    font-size: 19px;
+    font-weight: 700;
+}
+
+.lp-head p {
+    margin: 2px 0 12px;
+    color: color-mix(in srgb, var(--text-primary) 72%, transparent);
+    font-weight: 600;
+}
+
+.lp-section h3 {
+    margin: 14px 0 8px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.layout-picker .ico {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    fill: currentColor;
+}
+
+/* ---- Cards ---- */
+.lp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+    gap: 10px;
+}
+
+.lp-card {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: 100%;
+    padding: 7px 7px 8px;
+    border: 2px solid transparent;
+    border-radius: 18px;
+    background: var(--pop-soft);
+    color: var(--text-primary);
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+.lp-card:hover { background: var(--pop-soft-hover); }
+
+.lp-card[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.lp-name {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.lp-name > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lp-name > .ico { display: none; }
+
+.lp-card[aria-pressed="true"] .lp-name > .ico {
+    display: block;
+    color: var(--accent);
+}
+
+/* ---- Miniature: the same grid as the real window ---- */
+.lp-map {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    grid-template-rows: minmax(0, 1fr) auto;
+    width: 100%;
+    height: 78px;
+    padding: 4px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    box-sizing: border-box;
+}
+
+.lp-editor { grid-area: 1 / 3; }
+.lp-left { grid-area: 1 / 2 / -1 / 3; }
+.lp-right { grid-area: 1 / 4 / -1 / 5; }
+.lp-bottom { grid-area: 2 / 3; }
+.lp-rail { grid-area: 1 / 1 / -1 / 2; }
+[data-align="left"] > .lp-left { grid-row: 1 / 2; }
+[data-align="left"] > .lp-bottom { grid-column: 2 / 4; }
+[data-align="right"] > .lp-right { grid-row: 1 / 2; }
+[data-align="right"] > .lp-bottom { grid-column: 3 / 5; }
+[data-align="full"] > :is(.lp-left, .lp-right) { grid-row: 1 / 2; }
+[data-align="full"] > .lp-bottom { grid-column: 2 / 5; }
+[data-rail="right"] > .lp-rail { grid-column: 5 / 6; }
+
+.lp-zone {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+}
+
+.lp-lane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.lp-bottom > .lp-lane {
+    flex: 1;
+    height: 20px;
+}
+
+.lp-block,
+.lp-editor {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    flex: 1;
+    min-height: 0;
+    margin: 1.5px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--accent) 38%, transparent);
+    overflow: hidden;
+}
+
+.lp-block > .ico {
+    width: 10px;
+    height: 10px;
+    color: var(--text-primary);
+}
+
+.lp-left .lp-block,
+.lp-right .lp-block { flex-direction: column; }
+
+.lp-closed {
+    background: transparent;
+    outline: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+    outline-offset: -1.5px;
+}
+
+.lp-closed > .ico { opacity: 0.55; }
+
+.lp-editor {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 6px 7px;
+    background: var(--editor-bg);
+}
+
+.lp-code {
+    flex: none;
+    height: 2.5px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.lp-tabs {
+    flex: none;
+    width: 26px;
+    height: 6px;
+    margin: -3px 0 1px -3px;
+    border-radius: 3px;
+    background: var(--accent);
+}
+
+.lp-rail {
+    width: 8px;
+    margin: 1.5px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--accent) 65%, transparent);
+}
+
+/* ---- Saved layouts ---- */
+.lp-saved-item { position: relative; }
+
+.lp-remove {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: var(--pop-bg);
+    color: var(--text-secondary);
+    cursor: pointer;
+    opacity: 0;
+}
+
+.lp-saved-item:is(:hover, :focus-within) > .lp-remove { opacity: 1; }
+.lp-remove:hover { color: var(--error); }
+.lp-remove > .ico { width: 11px; height: 11px; }
+
+.lp-save { margin: 0; }
+
+.lp-add {
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    min-height: 48px;
+    border: 2px dashed color-mix(in srgb, var(--text-primary) 24%, transparent);
+    background: transparent;
+    color: color-mix(in srgb, var(--text-primary) 72%, transparent);
+}
+
+.lp-add:hover {
+    border-color: var(--accent);
+    color: var(--text-primary);
+}
+
+.layout-picker input[type="text"] {
+    width: 100%;
+    height: 48px;
+    padding: 0 14px;
+    border: 2px solid var(--accent);
+    border-radius: 18px;
+    background: var(--editor-bg);
+    color: var(--text-primary);
+    font: inherit;
+    font-weight: 700;
+    box-sizing: border-box;
+    outline: none;
+}
+
+/* ---- Rows ---- */
+.lp-options,
+.lp-panels {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 6px 24px;
+}
+
+.lp-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+}
+
+.lp-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+}
+
+.lp-label > .ico {
+    width: 16px;
+    height: 16px;
+    color: var(--accent);
+}
+
+.lp-row.off > .lp-label { opacity: 0.55; }
+
+.lp-seg {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 999px;
+    background: var(--pop-soft);
+}
+
+.lp-seg > button,
+.lp-eye {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+:is(.lp-seg > button, .lp-eye):hover {
+    background: var(--pop-soft-hover);
+    color: var(--text-primary);
+}
+
+.lp-seg > button[aria-pressed="true"] {
+    background: var(--btn-primary-bg, var(--accent));
+    color: var(--btn-primary-text, #fff);
+}
+
+.lp-eye { width: 28px; }
+.lp-eye[aria-pressed="true"] { color: var(--accent); }
+
+/* A small outline of the window with the part that is meant filled in. */
+.lp-glyph {
+    position: relative;
+    width: 18px;
+    height: 13px;
+    border: 1.5px solid currentColor;
+    border-radius: 3px;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.lp-glyph::before {
+    content: '';
+    position: absolute;
+    background: currentColor;
+}
+
+.lp-glyph:is([data-zone="left"], [data-rail="left"])::before { inset: 0 auto 0 0; width: 5px; }
+.lp-glyph:is([data-zone="right"], [data-rail="right"])::before { inset: 0 0 0 auto; width: 5px; }
+.lp-glyph:is([data-zone="bottom"], [data-align="full"])::before { inset: auto 0 0 0; height: 4px; }
+.lp-glyph[data-align="center"]::before { inset: auto 4px 0 4px; height: 4px; }
+.lp-glyph[data-align="left"]::before { inset: auto 4px 0 0; height: 4px; }
+.lp-glyph[data-align="right"]::before { inset: auto 0 0 4px; height: 4px; }
+.lp-glyph[data-tabs="header"]::before { inset: 0 0 auto 0; height: 4px; }
+.lp-glyph[data-tabs="editor"]::before { inset: 4px 4px auto 4px; height: 3px; }
+.lp-glyph[data-rail="off"]::before { inset: 50% 0 auto -2px; width: 22px; height: 1.5px; transform: rotate(-36deg); }
+.lp-glyph[data-rail="left"]::before,
+.lp-glyph[data-rail="right"]::before { width: 3px; }
+
+/* ---- Footer ---- */
+.lp-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1.5px solid var(--border);
+}
+
+.lp-link {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 14px;
+    border: none;
+    border-radius: 999px;
+    background: var(--pop-soft);
+    color: var(--text-primary);
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.lp-link:hover { background: var(--pop-soft-hover); }
+
+.layout-picker button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}

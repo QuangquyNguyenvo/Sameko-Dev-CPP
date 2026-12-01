@@ -44,13 +44,6 @@ function loadSettings() {
                 updates: { ...DEFAULT_SETTINGS.updates, ...saved.updates }
             };
         }
-
-        // Load panels state from settings
-        if (App.settings.panels) {
-            App.showIO = App.settings.panels.showIO ?? false;
-            App.showTerm = App.settings.panels.showTerm ?? true;
-            App.showProblems = App.settings.panels.showProblems ?? false;
-        }
     } catch (e) {
         console.log('Using default settings', e);
     }
@@ -1182,6 +1175,7 @@ async function resetSettings() {
     });
     if (confirmed) {
         App.settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+        Dock.reset();
         // Clear any saved per-theme background overrides (Customizer)
         await clearThemeBackgroundOverrides();
         App.settings.appearance.perTheme = {};
@@ -1262,7 +1256,8 @@ const KEYBINDING_LABELS = {
     reopenClosedTab: 'Reopen Closed Tab',
     closeAllTabs: 'Close All Tabs',
     toggleSidebar: 'Toggle Sidebar',
-    toggleTerminal: 'Toggle Terminal'
+    toggleTerminal: 'Toggle Terminal',
+    toggleAllPanels: 'Hide All Panels'
 };
 
 let editingKeybinding = null;

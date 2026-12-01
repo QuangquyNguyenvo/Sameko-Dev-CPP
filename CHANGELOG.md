@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Added
+
+- **Layouts.** Arrange the window like the IDE you know: VS Code, CLion, Visual Studio, Code::Blocks, Dev-C++, a contest layout with tests beside the editor, or the two Sameko ones. Open them from the button at the right end of the status bar or **View → Layouts**, and save your own arrangements by name.
+- **Move any panel.** Drag a panel by its title or tab to the left, right or bottom, stack it, put it in a new column, or make it a tab; a preview shows where it will land. Right-click a title to move it without dragging. Problems, Tests, Stress and the debugger can now be placed separately.
+- **Window options.** The bottom panel can span the editor or the full width, file tabs can sit on the editor, and an icon bar can hold the panel buttons.
+- **Hide All Panels** (Ctrl+Shift+F12) clears the window around the editor and brings the same panels back.
+
+### Changed
+
+- **Menus** list only what can be used at the moment: Swap Editors with a split open, the step commands while debugging, Markdown Preview for a Markdown file. **View** switches panels with one row of icons, Settings moved to **File**, and shortcuts follow your keybindings.
+- **Problem options** has a clearer layout and also holds the checker, which a narrow TESTS panel has no room for.
+- The Input/Output panel keeps its Output card when it is docked at the bottom.
+- The bottom panel reopens as it was left instead of always starting folded.
+
 ## [1.5.2] - 2026-11-29
 
 Graph Preview handles more inputs, the theme tools are easier to use, and the IDE does less work when editing and running tests.

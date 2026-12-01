@@ -33,7 +33,6 @@ function loadTestStateFromTab(tab) {
     const count = ccProblem?.tests?.length || 0;
     if (count > 0) ccTestIndex = Math.min(ccTestIndex, count - 1);
     updateTestNavUI();
-    updateDockedTestNavUI();
     renderTestResults();
     // The STRESS tab lists the files next to the focused tab (stress-test.js).
     if (typeof onStressTabChanged === 'function') onStressTabChanged();
@@ -180,8 +179,7 @@ function addTestCase(input = '') {
 function addTestCaseForEditing(input = '') {
     addTestCase(input);
     if (input && getTabInputFile(getPreferredTabId())) setInputFile(null);
-    if (DockingState.ioDocked) showBottomPanel('io');
-    else if (!App.showIO) toggleIO();
+    Dock.show('io');
 }
 
 async function deleteTestCase() {
@@ -474,7 +472,7 @@ async function handleProblemReceived(problem) {
     updateTestNavUI();
     renderTestResults(); // Initialize list
 
-    if (!App.showIO && !quiet) toggleIO();
+    if (!quiet) Dock.open('io');
 
     const timeLimit = problem.timeLimit ? `${problem.timeLimit}ms` : '-';
     const memLimit = problem.memoryLimit ? `${problem.memoryLimit}MB` : '-';
@@ -553,9 +551,6 @@ function updateTestNavUI() {
 
     document.getElementById('btn-prev-test').style.display = 'flex';
     document.getElementById('btn-next-test').style.display = 'flex';
-
-    // Also update docked test nav
-    updateDockedTestNavUI();
 }
 
 
@@ -569,7 +564,6 @@ function switchTestCase(index) {
 
     updateTestNavUI();
     if (typeof markSelectedTestRow === 'function') markSelectedTestRow();
-    updateDockedTestNavUI();
 
     // Show diff if we have batch test result for this test
     const result = batchTestResults?.find(r => r.testIndex === index);

@@ -115,7 +115,7 @@
 }
 
 /* Icon: a springy lift on hover, a squash on press. */
-.header-bar :is(.toggle-btn, .action-btn, .tab-add, .win-btn, .hamburger-btn) > .ico {
+:is(.header-bar, .tabs-wrap) :is(.toggle-btn, .action-btn, .tab-add, .win-btn, .hamburger-btn) > .ico {
     width: 20px;
     height: 20px;
     transition: transform 0.38s var(--ease-spring);
@@ -126,11 +126,11 @@
     height: 18px;
 }
 
-.header-bar :is(.toggle-btn, .action-btn:not(:disabled), .tab-add):hover > .ico {
+:is(.header-bar, .tabs-wrap, .dock-rail) :is(.toggle-btn, .action-btn:not(:disabled), .tab-add):hover > .ico {
     transform: translateY(-1px) scale(1.12);
 }
 
-.header-bar :is(.toggle-btn, .action-btn:not(:disabled), .tab-add):active > .ico {
+:is(.header-bar, .tabs-wrap, .dock-rail) :is(.toggle-btn, .action-btn:not(:disabled), .tab-add):active > .ico {
     transform: scale(0.86);
     transition-duration: 0.08s;
 }
@@ -202,7 +202,7 @@
 }
 
 /* ---- New tab ---- */
-.header-bar .tab-add {
+.tabs-wrap .tab-add {
     width: 30px;
     height: 30px;
     border: none;
@@ -212,18 +212,18 @@
     transform: none;
 }
 
-.header-bar .tab-add > .ico {
+.tabs-wrap .tab-add > .ico {
     width: 16px;
     height: 16px;
 }
 
-.header-bar .tab-add:hover {
+.tabs-wrap .tab-add:hover {
     background: color-mix(in srgb, var(--text-primary) 10%, transparent);
     color: var(--accent);
     transform: none;
 }
 
-.header-bar .tab-add:hover > .ico {
+.tabs-wrap .tab-add:hover > .ico {
     transform: rotate(90deg) scale(1.12);
 }
 

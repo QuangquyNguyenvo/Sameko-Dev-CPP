@@ -21,7 +21,8 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const HTML = path.join(ROOT, 'src', 'index.html');
 const ASSETS = path.join(ROOT, 'node_modules', '@phosphor-icons', 'core', 'assets');
-const JS_ICONS = [['folder-open', 'duo'], ['plus', 'bold']];
+const JS_ICONS = [['folder-open', 'duo'], ['plus', 'bold'], ['check', 'bold'], ['list-checks', 'duo'], ['lightning', 'duo'],
+    ['eye', 'bold'], ['eye-slash', 'bold'], ['arrows-out-simple', 'bold'], ['drop', 'duo'], ['info', 'bold']];
 
 const ICON_TAG = /<svg class="ico([^"]*)" data-icon="([a-z0-9-]+)"([^>]*)>[\s\S]*?<\/svg>/g;
 const attr = (attrs, name) => (attrs.match(new RegExp(`${name}="([a-z]+)"`)) || [])[1];

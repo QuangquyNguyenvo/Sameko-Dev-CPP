@@ -443,10 +443,74 @@ function initMenus() {
     document.onclick = closeMenus;
 }
 
+/** When a menu item with data-when is shown. */
+const MENU_CONDITIONS = {
+    file: () => App.tabs.length > 0,
+    split: () => App.isSplit,
+    markdown: () => getActiveEditor()?.getModel()?.getLanguageId() === 'markdown',
+    debugging: () => !!window.Debugger?.isActive(),
+    idle: () => !window.Debugger?.isActive(),
+    running: () => App.isRunning || !!window.Debugger?.isActive()
+};
+
+/** Items whose name says what they will do now. */
+const MENU_LABELS = {
+    spliteditor: () => (App.isSplit ? 'Close Split' : 'Split Editor'),
+    debugstart: () => (window.Debugger?.isActive() ? 'Continue' : 'Start Debugging')
+};
+
+/** Leaves only what can be used now, without a separator at either end or two in a row. */
+function refreshMenu(menu) {
+    for (const item of menu.querySelectorAll('.dropdown-item[data-when]')) {
+        item.classList.toggle('menu-off', !MENU_CONDITIONS[item.dataset.when]());
+    }
+    for (const label of menu.querySelectorAll('[data-label]')) {
+        const text = MENU_LABELS[label.closest('[data-action]').dataset.action]();
+        if (label.dataset.label !== text) label.textContent = label.dataset.label = text;
+    }
+    let pending = null;
+    let any = false;
+    for (const child of menu.children) {
+        if (child.classList.contains('dropdown-sep')) {
+            child.classList.add('menu-off');
+            pending = any ? child : null;
+        } else if (!child.classList.contains('menu-off') && getComputedStyle(child).display !== 'none') {
+            pending?.classList.remove('menu-off');
+            pending = null;
+            any = true;
+        }
+    }
+    const panels = menu.querySelector('#menu-panels');
+    if (panels) paintMenuPanels(panels);
+}
+
+/** View: one button per panel of the dock, pressed while it is on screen. */
+function paintMenuPanels(box) {
+    if (!box.childElementCount) {
+        for (const view of DockModel.VIEWS) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.view = view;
+            button.title = DOCK_VIEWS[view].name;
+            button.setAttribute('aria-label', DOCK_VIEWS[view].name);
+            button.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-${DOCK_VIEWS[view].icon}"/></svg>`;
+            // The menu stays open: several panels are often switched one after another.
+            button.addEventListener('click', event => {
+                event.stopPropagation();
+                Dock.toggle(view);
+                paintMenuPanels(box);
+            });
+            box.append(button);
+        }
+    }
+    for (const button of box.children) button.setAttribute('aria-pressed', String(Dock.isShown(button.dataset.view)));
+}
+
 function toggleMenu(id, el) {
     const menu = document.getElementById(id);
     if (activeMenu === id) { closeMenus(); return; }
     closeMenus();
+    refreshMenu(menu);
     menu.classList.add('show');
     el.classList.add('active');
     const rect = el.getBoundingClientRect();
@@ -465,7 +529,8 @@ function closeMenus() {
 
 function doAction(action) {
     const map = {
-        new: newFile, open: openFile, save, saveas: () => saveAs(), run, buildrun: buildRun, stop,
+        new: newFile, open: openFile, save, saveas: () => saveAs(), run, buildrun: buildRun,
+        stop: () => ACTION_HANDLERS.stop(),     // the program, or the debug session
         compile: compileOnly,
         mdpreview: () => window.MarkdownPreview?.toggle(getActiveEditor()),
         graphpreview: () => TestRowTools.showGraph(),
@@ -481,19 +546,10 @@ function doAction(action) {
         undo: () => getActiveEditor()?.trigger('keyboard', 'undo'),
         redo: () => getActiveEditor()?.trigger('keyboard', 'redo'),
         find: () => getActiveEditor()?.trigger('keyboard', 'actions.find'),
-        // Temporarily disabled: toggleexplorer
-        // toggleexplorer: () => {
-        //     if (typeof FileExplorer !== 'undefined') {
-        //         FileExplorer.toggle();
-        //     }
-        // },
-        toggleio: toggleIO,
-        toggleterm: toggleTerm,
-        toggleproblems: toggleProblems,
-        resetlayout: resetLayout,
-        spliteditor: openSplit,
+        layouts: () => showLayoutPicker(),
+        hidepanels: () => Dock.toggleAll(),
+        spliteditor: toggleSplit,
         swapsplit: swapSplitEditors,
-        closesplit: closeSplit,
         settings: openSettings,
         localhistory: () => {
             const activeTabId = App.activeEditor === 2 && App.splitTabId ? App.splitTabId : App.activeTabId;

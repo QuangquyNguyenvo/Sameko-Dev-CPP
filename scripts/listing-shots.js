@@ -76,7 +76,6 @@ async function runTests(page, profile) {
         batchTestResults = [];
         updateTestNavUI();
         showTestsTab();
-        setBottomPanelCollapsed(false);
         renderTestResults();
         await runAllTests();
     }, TESTS);

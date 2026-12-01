@@ -326,64 +326,6 @@
     }
 
 
-    /* Sakura Docked Views */
-    :root .docked-io-view {
-        background: var(--terminal-bg);
-    }
-
-
-    :root .docked-io-header-bar {
-        background: rgba(45, 31, 47, 0.9);
-        border-bottom-color: rgba(255, 105, 180, 0.3);
-    }
-
-
-    :root .docked-io-title {
-        color: var(--terminal-text);
-    }
-
-
-    :root .docked-test-nav .docked-nav-btn {
-        background: rgba(255, 105, 180, 0.2);
-        color: var(--accent);
-    }
-
-
-    :root .docked-test-nav .docked-nav-btn:hover {
-        background: var(--accent);
-        color: white;
-    }
-
-
-    :root .docked-test-label {
-        background: rgba(255, 105, 180, 0.2);
-        color: var(--terminal-text);
-    }
-
-
-    :root .docked-io-header {
-        color: var(--accent);
-        background: rgba(45, 31, 47, 0.8);
-        border-bottom-color: rgba(255, 105, 180, 0.2);
-    }
-
-
-    :root .docked-io-textarea {
-        color: var(--terminal-text);
-        background: var(--editor-bg);
-    }
-
-
-    :root .docked-io-textarea::placeholder {
-        color: rgba(248, 232, 240, 0.4);
-    }
-
-
-    :root .docked-io-divider {
-        background: rgba(255, 105, 180, 0.3);
-    }
-
-
     :root .problems-panel .terminal-body {
         background: var(--terminal-bg);
         color: var(--terminal-text);

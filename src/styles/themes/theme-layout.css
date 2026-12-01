@@ -192,7 +192,6 @@
 }
 
 
-
 /* Welcome Screen */
 .welcome {
     flex: 1;
@@ -1442,34 +1441,6 @@ input[type="color"] {
     }
 }
 
-/* ===== RESIZERS ===== */
-.resizer {
-    width: 6px;
-    background: transparent;
-    cursor: col-resize;
-    transition: background 0.15s;
-    flex-shrink: 0;
-}
-
-.resizer:hover,
-.resizer.dragging {
-    background: var(--bg-ocean-deep);
-    border-radius: 3px;
-}
-
-.resizer-h {
-    height: 6px;
-    background: transparent;
-    cursor: row-resize;
-    transition: background 0.15s;
-    flex-shrink: 0;
-}
-
-.resizer-h:hover,
-.resizer-h.dragging {
-    background: var(--bg-ocean-deep);
-    border-radius: 3px;
-}
 
 .resizer-split {
     width: 6px;
@@ -1490,12 +1461,8 @@ input[type="color"] {
     display: none !important;
 }
 
-/* ===== IO SECTION - FIXED WIDTH ===== */
+/* ===== IO SECTION ===== */
 .io-section {
-    width: 220px;
-    min-width: 150px;
-    max-width: 42vw;
-    flex-shrink: 1;
     gap: 10px;
     padding: 2px;
 }
@@ -1543,25 +1510,6 @@ input[type="color"] {
 .clear-btn:hover {
     background: var(--bg-ocean-light);
     color: var(--text-primary);
-}
-
-/* ===== TERMINAL SECTION - FIXED WIDTH ===== */
-.terminal-section {
-    width: 280px;
-    min-width: 150px;
-    max-width: 50vw;
-    flex-shrink: 1;
-}
-
-/* Split editor active - compact panels to give more space to editors */
-body.split-active .io-section {
-    width: 140px;
-    min-width: 100px;
-}
-
-body.split-active .terminal-section {
-    width: 160px;
-    min-width: 120px;
 }
 
 /* Ensure editor panes can shrink but have minimum width */

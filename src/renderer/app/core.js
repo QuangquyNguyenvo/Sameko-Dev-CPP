@@ -83,13 +83,7 @@ const DEFAULT_SETTINGS = {
         colorScheme: 'ansi-16'
     },
     panels: {
-        showIO: false,
-        showTerm: true,
-        showProblems: false,
-        terminalDocked: true,
-        ioWidth: null,
-        termWidth: null,
-        problemsHeight: null
+        saved: []   // layouts the user named: [{ name, layout }]; `layout` (dock-model.js) is added once there is one
     },
     oj: {
         verified: false,
@@ -163,7 +157,8 @@ int main() {
         reopenClosedTab: 'Ctrl+Shift+T',
         closeAllTabs: 'Ctrl+K Ctrl+W',
         toggleSidebar: 'Ctrl+B',
-        toggleTerminal: 'Ctrl+`'
+        toggleTerminal: 'Ctrl+`',
+        toggleAllPanels: 'Ctrl+Shift+F12'
     },
     snippets: [
         { trigger: 'hello', name: 'Hello World', content: '#include <iostream>\nusing namespace std;\n\nint main() {\n\tcout << "Hello World!";\n\treturn 0;\n}', lang: 'cpp' },
@@ -211,9 +206,6 @@ const App = {
     exePath: null,
     isRunning: false,
     ready: false,
-    showIO: false,
-    showTerm: true,
-    showProblems: false,
     problems: [],
     tabDiagnostics: {},
     settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
@@ -315,7 +307,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initHeader();
     initMenus();
     initPanels();
-    initResizers();
     initShortcuts();
     initTabsScroll();
     initSettings();
@@ -345,7 +336,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Staggered Entrance Animation
     const header = document.querySelector('.header-bar');
-    const main = document.querySelector('.main');
+    const main = document.querySelector('.content-wrapper');
 
     // Prepare for animation
     if (header) {
@@ -838,7 +829,7 @@ function initCtrlWheelZoom() {
         if (!e.ctrlKey) return;
 
         const editorContainer = e.target.closest('#editor-container, #editor-container-2');
-        const panelContainer = e.target.closest('.terminal-body, .terminal-input, .panel-textarea, .diff-display, #expected-diff, .io-section, .terminal-section, .docked-io-view');
+        const panelContainer = e.target.closest('.terminal-body, .terminal-input, .panel-textarea, .diff-display, #expected-diff, .io-section, .terminal-section');
 
         if (!editorContainer && !panelContainer) return;
 

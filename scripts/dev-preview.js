@@ -41,7 +41,6 @@ async function openTestGraph(page, profile) {
         batchTestResults = [];
         updateTestNavUI();
         showTestsTab();
-        setBottomPanelCollapsed(false);
         renderTestResults();
     }, { filePath: file, input: GRAPH_INPUT });
 

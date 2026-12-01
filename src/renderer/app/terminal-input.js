@@ -240,9 +240,7 @@ function initTerminalUX() {
 
         // Right-click anywhere in the terminal — output area OR the input row —
         // pastes into the input, like a real console.
-        // Bound on `document` (not #terminal-section) on purpose: docking moves
-        // #terminal and .terminal-input into #problems-panel, which would put
-        // them outside a section-scoped listener. Also note xterm.js parks its
+        // Bound on `document` (not #terminal-section) on purpose: xterm.js parks its
         // hidden helper <textarea> under the mouse on right-click, so the event
         // target inside the output area is often a TEXTAREA — we must not skip it.
         if (!document.body.dataset.termContextMenuInitialized) {

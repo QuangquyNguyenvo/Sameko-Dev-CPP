@@ -97,15 +97,8 @@ async function buildActiveTab({ runAfter }) {
 
         // Off: the layout stays as the user left it; a failed build still opens Problems below.
         if (App.settings.execution.showTerminalOnRun !== false) {
-            if (!App.showTerm) {
-                App.showTerm = true;
-                if (App.settings.panels) App.settings.panels.showTerm = true;
-                saveSettings();
-                updateUI();
-            }
-            if (runAfter && DockingState.terminalDocked) {
-                showBottomPanel('terminal');
-            }
+            // Compile only: not over the tab being looked at (the log is also where errors go).
+            if (runAfter || !Dock.isShared('terminal')) Dock.show('terminal');
         }
 
         if (App.settings.execution.clearTerminal) clearTerm();
@@ -194,7 +187,7 @@ async function buildActiveTab({ runAfter }) {
             tab.exePath = null;
             if (window.FileExplorer) window.FileExplorer.notifyBuildEvent(tab.path, 'compile-fail');
 
-            showBottomPanel(DockingState.terminalDocked ? 'problems' : null);
+            Dock.show('problems');
         }
     } finally {
         // Unlock before running so the Stop button works
@@ -258,14 +251,7 @@ async function runNow(clearTerminal) {
     const runId = crypto.randomUUID();
 
     if (App.settings.execution.showTerminalOnRun !== false) {
-        if (!App.showTerm) {
-            App.showTerm = true;
-            updateUI();
-        }
-
-        if (DockingState.terminalDocked) {
-            showBottomPanel('terminal');
-        }
+        Dock.show('terminal');
     }
 
 
@@ -283,9 +269,7 @@ async function runNow(clearTerminal) {
     if (window.FileExplorer && _runTab) window.FileExplorer.notifyBuildEvent(_runTab.path, 'run-start');
 
 
-    if (DockingState.terminalDocked && App.settings.execution.showTerminalOnRun !== false) {
-        switchDockedPanel('terminal');
-
+    if (Dock.isShared('terminal') && App.settings.execution.showTerminalOnRun !== false) {
         setTimeout(() => {
             const termInput = document.getElementById('terminal-in');
             if (termInput) termInput.focus();
@@ -478,10 +462,7 @@ function addProblems(list) {
         });
     }
 
-    if (App.problems.length > 0) {
-        App.showProblems = true;
-        updateUI();
-    }
+    if (App.problems.length > 0) Dock.open('problems');
 
     renderProblems();
 }
@@ -847,7 +828,6 @@ async function renderInputFile(filePath) {
     const box = document.getElementById('input-file');
     if (!panel || !box) return;
     panel.classList.toggle('has-file', !!filePath);
-    document.getElementById('docked-input-slot')?.classList.toggle('has-file', !!filePath);
     box.classList.toggle('hidden', !filePath);
     if (!filePath) return;
 

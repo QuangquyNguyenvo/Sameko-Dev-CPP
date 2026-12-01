@@ -52,7 +52,6 @@ async function main() {
             batchTestResults = [];
             updateTestNavUI();
             showTestsTab();
-            setBottomPanelCollapsed(false);
             renderTestResults();
             document.getElementById('input-area').value = '99\n';
         }, { file, tests: TESTS });
@@ -320,7 +319,7 @@ async function main() {
 
         await t.check('the Tests header opens Graph Preview and adds its input as the selected test', async () => {
             await page.evaluate(path => {
-                dockIOToProblems({ open: false });
+                Dock.moveToZone('io', 'bottom');
                 showTestsTab();
                 switchTestCase(0);
                 setInputFile(path);
@@ -347,22 +346,21 @@ async function main() {
             await dialog.waitFor({ state: 'detached' });
             assert.deepEqual(await page.evaluate(() => ccProblem.tests), [...existingTests, { input: expanded, output: '' }]);
             assert.equal(await page.evaluate(() => ccTestIndex), existingTests.length);
-            await page.locator('#problems-panel[data-view=io] #input-area').waitFor();
+            await page.locator('.dock-group[data-view=io] #input-area').waitFor();
             assert.equal(await page.locator('#input-area').inputValue(), expanded);
             assert.equal(await page.locator('#expected-area').inputValue(), '');
             assert.equal(await page.evaluate(() => getTabInputFile(getPreferredTabId())), null);
         });
 
-        await t.check('Graph Preview in floating and docked I/O starts with its current input', async () => {
+        await t.check('Graph Preview of I/O in a tab and in a card of its own starts with its current input', async () => {
             const data = '3 1\n1 3\n';
             await page.locator('#input-area').fill(data);
-            await page.locator('#btn-docked-input-graph').click();
+            await page.locator('#btn-input-graph').click();
             assert.equal(await dialog.getByRole('textbox', { name: 'Graph input' }).inputValue(), data);
             await closeDialog();
 
             await page.evaluate(() => {
-                undockIO();
-                if (!App.showIO) toggleIO();
+                Dock.moveToZone('io', 'right');
             });
             await page.locator('#btn-input-graph').click();
             assert.equal(await dialog.getByRole('textbox', { name: 'Graph input' }).inputValue(), data);

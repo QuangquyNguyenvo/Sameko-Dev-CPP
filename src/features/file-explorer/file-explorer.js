@@ -28,7 +28,6 @@ const FileExplorer = {
     wasOpenBeforeStartup: false,
     startupAutoRevealHandled: false,
     currentFolder: null,
-    width: 200,
     tree: [],
     expandedFolders: new Set(),
     fileStatuses: {}, // Legacy: { path: 'working' | 'done' | 'stuck' | 'review' }
@@ -220,7 +219,6 @@ const FileExplorer = {
     elements: {
         sidebar: null,
         tree: null,
-        resizer: null,
         toggleBtn: null,
         openFolderBtn: null,
     },
@@ -231,7 +229,6 @@ const FileExplorer = {
     async init() {
         this.elements.sidebar = document.getElementById('explorer-sidebar');
         this.elements.tree = document.getElementById('explorer-tree');
-        this.elements.resizer = document.getElementById('explorer-resizer');
         this.elements.toggleBtn = document.getElementById('btn-toggle-explorer');
         this.elements.openFolderBtn = document.getElementById('btn-open-folder');
 
@@ -247,19 +244,12 @@ const FileExplorer = {
         // Setup event listeners
         this.setupEventListeners();
 
-        // Setup resizer
-        this.setupResizer();
-
-        // Apply saved width
-        this.elements.sidebar.style.width = this.width + 'px';
-
         // Render empty state initially
         this.renderEmptyState();
 
-        // Startup rule: keep explorer closed initially.
-        // It may auto-open later when a file is opened, based on previous persisted state.
-        this.close();
-
+        // The dock starts with the explorer closed; it may open later with the first file, if it
+        // was open before (handleFileOpened). Sharing a card with other panels, it may show already.
+        if (Dock.isShown('explorer')) this.onDockShow();
     },
 
     // ---- Persistence -------------------------------------------------------
@@ -349,7 +339,8 @@ const FileExplorer = {
         try {
             const state = this._stateDoc?.state;
             if (state) {
-                this.width = Math.max(150, Math.min(400, state.width || 200));
+                // Before layouts the explorer kept its own width.
+                if (state.width) Dock.adoptWidth('explorer', state.width);
                 this.currentFolder = state.currentFolder || null;
                 this.expandedFolders = new Set(state.expandedFolders || []);
                 this.fileStatuses = state.fileStatuses || {};
@@ -378,7 +369,6 @@ const FileExplorer = {
         // here would overwrite the user's state.
         if (!this._stateDoc) return;
         this._stateDoc.state = {
-            width: this.width,
             currentFolder: this.currentFolder,
             expandedFolders: Array.from(this.expandedFolders),
             fileStatuses: this.fileStatuses,
@@ -484,99 +474,30 @@ const FileExplorer = {
         });
     },
 
-    /**
-     * Toggle explorer open/close
-     */
-    toggle() {
-        if (this.isOpen) {
-            this.close();
-        } else {
-            this.open();
-        }
-    },
+    // Where the explorer sits and whether it shows is the dock's business (renderer/app/panel-layout.js).
+    toggle() { Dock.toggle('explorer'); },
+    open() { Dock.show('explorer'); },
+    close() { Dock.hide('explorer'); },
 
-    /**
-     * Open the explorer sidebar
-     */
-    open() {
+    /** The dock put the explorer on screen. */
+    onDockShow() {
+        if (!this.elements.sidebar) return;   // before init()
         this.isOpen = true;
-        this.elements.sidebar.classList.add('visible');
-        this.elements.resizer.classList.add('visible');
-        if (this.elements.toggleBtn) {
-            this.elements.toggleBtn.classList.add('active');
-        }
-
-        // If we have a saved folder, load it
-        if (this.currentFolder) {
-            this.refreshTree();
-        }
-
+        if (this.currentFolder) this.refreshTree();
         this.saveState();
-
-        // Trigger editor layout
-        setTimeout(() => {
-            if (window.App && window.App.editor) {
-                window.App.editor.layout();
-            }
-            if (window.App && window.App.editor2) {
-                window.App.editor2.layout();
-            }
-        }, 250);
     },
 
-    /**
-     * Close the explorer sidebar
-     */
-    close() {
+    /** The dock took the explorer off screen. */
+    onDockHide() {
+        if (!this.elements.sidebar) return;
         this.isOpen = false;
-        this.elements.sidebar.classList.remove('visible');
-        this.elements.resizer.classList.remove('visible');
-        if (this.elements.toggleBtn) {
-            this.elements.toggleBtn.classList.remove('active');
-        }
-
         // Flush timer data to .sameko before saving state
         if (this.displayMode === 'contest' && this.contestMeta && this.contestFolder) {
             this.SessionTimer.flush();
             this.SessionTimer.saveToMeta(this.contestMeta);
             this.saveContestMeta(this.contestFolder, this.contestMeta);
         }
-
         this.saveState();
-
-        // Trigger editor layout
-        setTimeout(() => {
-            if (window.App && window.App.editor) {
-                window.App.editor.layout();
-            }
-            if (window.App && window.App.editor2) {
-                window.App.editor2.layout();
-            }
-        }, 250);
-    },
-
-    /**
-     * Setup the resizer for dragging
-     */
-    setupResizer() {
-        if (!this.elements.resizer) return;
-
-        this.elements.resizer.addEventListener('mousedown', (e) => {
-            if (e.button !== 0) return;
-            e.preventDefault();
-            const startX = e.clientX;
-            const startWidth = this.width;
-            // trackPanelDrag (layout.js): one width change per frame, terminal refit throttled (#80).
-            trackPanelDrag(this.elements.resizer, 'col-resize', (ev) => {
-                const newWidth = Math.min(400, Math.max(150, startWidth + (ev.clientX - startX)));
-                this.width = newWidth;
-                this.elements.sidebar.style.width = newWidth + 'px';
-            }, () => {
-                this.saveState();
-                if (window.App && window.App.editor) window.App.editor.layout();
-                if (window.App && window.App.editor2) window.App.editor2.layout();
-            });
-        });
     },
 
     /**

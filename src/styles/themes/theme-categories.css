@@ -839,24 +839,6 @@
 }
 
 /* ===== GLOBAL RESPONSIVE TUNING ===== */
-.io-section {
-    width: clamp(170px, 18vw, 320px);
-    min-width: 130px;
-    max-width: 34vw;
-}
-
-.terminal-section {
-    width: clamp(210px, 24vw, 420px);
-    min-width: 150px;
-    max-width: 42vw;
-}
-
-.explorer-sidebar {
-    width: clamp(180px, 22vw, 360px);
-    min-width: 150px;
-    max-width: 38vw;
-}
-
 .settings-popup {
     width: min(980px, 96vw);
     height: min(720px, 92vh);
@@ -918,37 +900,6 @@
 }
 
 @media (max-width: 840px) {
-    .content-wrapper {
-        position: relative;
-    }
-
-    .explorer-sidebar.visible {
-        position: absolute;
-        left: 0;
-        top: 0;
-        bottom: 0;
-        z-index: 120;
-        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24);
-    }
-
-    .explorer-resizer.visible {
-        display: none;
-    }
-
-    .main {
-        padding: 6px;
-        gap: 6px;
-    }
-
-    .io-section {
-        width: clamp(130px, 21vw, 180px);
-        min-width: 110px;
-    }
-
-    .terminal-section {
-        width: clamp(150px, 30vw, 240px);
-        min-width: 120px;
-    }
 
     .settings-popup {
         width: min(960px, 98vw);
@@ -980,25 +931,6 @@
 }
 
 @media (max-width: 640px) {
-    .main {
-        flex-direction: column;
-        min-height: 0;
-    }
-
-    .editor-section {
-        min-width: 0;
-        min-height: 45vh;
-    }
-
-    .io-section,
-    .terminal-section {
-        width: 100%;
-        min-width: 0;
-        max-width: none;
-        min-height: 140px;
-    }
-
-    .resizer,
     .resizer-split,
     #resizer-split {
         display: none !important;
@@ -1066,12 +998,6 @@
 }
 
 @media (max-height: 620px) {
-    .problems-panel {
-        min-height: 64px;
-        height: 110px;
-        max-height: 200px;
-    }
-
     .terminal-input textarea {
         max-height: min(30vh, 110px);
     }

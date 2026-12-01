@@ -1,26 +1,17 @@
 /* ===== FILE EXPLORER SIDEBAR ===== */
 .explorer-sidebar {
-    width: 200px;
-    min-width: 150px;
-    max-width: 400px;
     background: var(--bg-glass-heavy, #f5faff);
     border: 2px solid var(--border, #c8e4f5);
     border-radius: 16px;
-    margin: 12px 0 12px 12px;
     overflow: hidden;
-    display: none;
+    display: flex;
     flex-direction: column;
-    flex-shrink: 0;
     position: relative;
     z-index: 50;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
     /* No width transition: dragging the divider set a new width each frame and the sidebar
        slid after the pointer for 0.2 s every time (#80). */
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.explorer-sidebar.visible {
-    display: flex;
 }
 
 .explorer-header {
@@ -610,26 +601,6 @@
     display: block;
 }
 
-/* Explorer Resizer */
-.explorer-resizer {
-    width: 4px;
-    background: transparent;
-    cursor: col-resize;
-    display: none;
-    flex-shrink: 0;
-    position: relative;
-    z-index: 51;
-    transition: background 0.2s;
-}
-
-.explorer-resizer.visible {
-    display: block;
-}
-
-.explorer-resizer:hover,
-.explorer-resizer:active {
-    background: var(--bg-ocean-deep, #88c9ea);
-}
 
 /* Explorer Toggle Button in Header */
 .toggle-btn.explorer-toggle {

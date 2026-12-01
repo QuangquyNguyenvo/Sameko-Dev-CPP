@@ -16,8 +16,6 @@
  */
 
 
-
-
 /* Custom Toggle for Sakura (True Pastel) */
 @container style(--component-style: sakura) {
     :root .switch input:checked+.slider {
@@ -31,9 +29,6 @@
         filter: drop-shadow(0 0 4px var(--bg-ocean-deep));
     }
 }
-
-
-
 
 
 /* ============================================================================
@@ -242,9 +237,6 @@
         background: var(--editor-bg) !important;
     }
 
-    :root .docked-io-textarea {
-        background: transparent;
-    }
 }
 
 /* kawaii-light terminal line colors are now token-driven via --term-line-*
@@ -508,10 +500,6 @@
 }
 
 /* Resizers */
-[data-theme-variant="dark"] .resizer:hover,
-[data-theme-variant="dark"] .resizer.dragging,
-[data-theme-variant="dark"] .resizer-h:hover,
-[data-theme-variant="dark"] .resizer-h.dragging,
 [data-theme-variant="dark"] .resizer-split:hover,
 [data-theme-variant="dark"] .resizer-split.dragging {
     background: var(--bg-ocean-deep);

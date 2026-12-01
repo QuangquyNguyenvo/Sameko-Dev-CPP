@@ -93,7 +93,7 @@
     gap: 4px;
 }
 
-.header-bar .tabs-container {
+.tabs-wrap .tabs-container {
     position: relative;
     flex: 0 1 auto;
     min-width: 0;
@@ -102,7 +102,7 @@
 }
 
 /* Pill tabs: fully round and extra bold; the open file is a solid accent pill. */
-.header-bar .tabs-container .tab {
+.tabs-wrap .tabs-container .tab {
     height: 32px;
     padding: 0 8px 0 14px;
     gap: 6px;
@@ -118,29 +118,29 @@
         color var(--duration-fast) var(--ease-standard);
 }
 
-.header-bar .tabs-container .tab:hover {
+.tabs-wrap .tabs-container .tab:hover {
     background: color-mix(in srgb, var(--accent) 14%, transparent);
     color: var(--text-primary);
     box-shadow: none;
     transform: none;
 }
 
-.header-bar .tabs-container .tab.active {
+.tabs-wrap .tabs-container .tab.active {
     background: var(--btn-primary-bg, var(--accent));
     color: var(--btn-primary-text, #fff);
     box-shadow: none;
 }
 
-.header-bar .tabs-container .tab.active .tab-x {
+.tabs-wrap .tabs-container .tab.active .tab-x {
     color: inherit;
     opacity: 0.75;
 }
 
-.header-bar .tabs-container .tab.active .tab-dot {
+.tabs-wrap .tabs-container .tab.active .tab-dot {
     background: currentColor;
 }
 
-.header-bar .tab-add {
+.tabs-wrap .tab-add {
     border-radius: 999px;
 }
 
@@ -390,26 +390,20 @@
 }
 
 /* ---- Content ---- */
-.content-wrapper > .explorer-sidebar {
+/* Alone in a side column a panel is its own card (panel-layout.css has the dock around it). */
+.dock-group.bare > .explorer-sidebar {
     background: var(--island-bg);
-    margin: 2px 0 12px 12px;
     border: var(--island-line) !important;
     border-radius: var(--island-radius);
     box-shadow: var(--island-shadow);
 }
 
 .content-wrapper > .main {
-    padding: 2px 12px 12px;
-    gap: var(--island-gap);
+    padding: 0;
+    gap: 0;
 }
 
-/* With the explorer open, its 4px resizer is part of the gap. */
-.explorer-sidebar.visible + .explorer-resizer + .main {
-    padding-left: 6px;
-}
-
-/* ---- The one terminal (#terminal-view: output + input). It moves as a unit between its own
- * section and the bottom panel; in the panel it shows only while the Terminal tab is open. ---- */
+/* ---- The one terminal (#terminal-view: output + input). ---- */
 .terminal-view {
     display: flex;
     flex-direction: column;
@@ -423,16 +417,11 @@
     min-height: 0;
 }
 
-.problems-panel:not([data-view="terminal"]) > .terminal-view {
-    display: none;
-}
-
 /* xterm scrolls itself. The padding sits on .xterm, which the fit addon subtracts; on the box
  * around it, it was counted as rows, so the output ran past the box and the box showed a second,
  * native scrollbar along its edge. */
 #terminal.terminal-body {
     padding: 0 !important;
-    overflow: hidden !important;
 }
 
 #terminal .xterm {
@@ -473,7 +462,7 @@
 }
 
 /* ---- I/O column: Input, Output and Expected cards, each with a coloured dot ---- */
-/* No padding of its own: .main already insets the column, so the cards line up with the
+/* No padding of its own: the workspace already insets the column, so the cards line up with the
  * editor's top and the bottom panel's bottom edge. */
 .content-wrapper .io-section {
     gap: var(--island-gap);
@@ -501,12 +490,24 @@
 .io-section > .io-panel-stderr { --io-dot: var(--error, #f05a6e); }
 .io-section > .io-panel-stderr.hidden { display: none; }
 
+/* One height for all of them: the Input head also holds buttons, and everything under a taller
+ * head started lower than in the cards beside it. */
 .io-section > .io-panel > .panel-head {
     gap: 7px;
+    flex: none;
+    box-sizing: border-box;
+    height: 40px;
     min-height: 0;
-    padding: 11px 10px 4px 14px;
+    padding: 4px 10px 0 14px;
     background: transparent !important;
     border-bottom: none !important;
+}
+
+.io-section .io-panel .panel-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 1;
 }
 
 .io-section .io-panel .panel-title {
@@ -532,14 +533,14 @@
     margin-left: auto;
 }
 
-/* The Input head holds the title, the file button and the test switcher (about 235px). In a
- * narrower column it tightens first, then the switcher takes a row of its own, so its buttons
- * are never cut off at the edge. */
+/* The Input head holds the title, two buttons and the test switcher (about 265px). In a narrower
+ * card it gives up, in this order, what is also elsewhere: Graph Preview and Delete (TESTS rows),
+ * the file button, the Add button (TESTS), the title's text, and last the switcher. It never wraps. */
 .io-section > .io-panel {
     container: io-panel / inline-size;
 }
 
-@container io-panel (max-width: 250px) {
+@container io-panel (max-width: 265px) {
     .io-section > .io-panel > .panel-head {
         gap: 4px;
         padding-left: 10px;
@@ -551,11 +552,23 @@
     }
 }
 
-@container io-panel (max-width: 200px) {
-    .io-section > .io-panel > .panel-head {
-        flex-wrap: wrap;
-        row-gap: 6px;
-    }
+@container io-panel (max-width: 235px) {
+    .io-section #btn-input-graph,
+    .io-section #btn-delete-test { display: none !important; }
+}
+
+@container io-panel (max-width: 185px) {
+    .io-section #btn-input-file,
+    .io-section #btn-add-test { display: none !important; }
+}
+
+@container io-panel (max-width: 150px) {
+    .io-section > .io-panel-input .panel-title { display: none; }
+}
+
+@container io-panel (max-width: 105px) {
+    .io-section .test-nav { display: none !important; }
+    .io-section > .io-panel-input .panel-title { display: block; }
 }
 
 /* ---- Input from a file (#49): a file bar and the first lines, in place of the textarea ---- */
@@ -1037,58 +1050,20 @@ body.performance-mode .main .editor-section {
     overflow: hidden;
 }
 
-/* The gap between the editor and the bottom panel is its resizer. A grip in the middle shows it
- * can be dragged; without it the gap read as a stray strip of background. */
-.editor-section > #resizer-problems {
-    position: relative;
-    height: var(--island-gap);
-    flex-shrink: 0;
-    background: transparent;
-}
-
-.editor-section > #resizer-problems::before {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 40px;
-    height: 5px;
-    margin: -1px 0 0 -20px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--text-primary) 28%, transparent);
-    transition: width 0.25s var(--ease-spring), margin 0.25s var(--ease-spring), background-color var(--duration-fast) var(--ease-standard);
-}
-
-.editor-section > #resizer-problems:hover::before,
-.editor-section > #resizer-problems.dragging::before {
-    width: 72px;
-    margin-left: -36px;
-    background: var(--accent);
-}
-
-.editor-section > #resizer-problems.collapsed {
-    pointer-events: none;
-}
-
-.editor-section > #resizer-problems.collapsed::before {
-    display: none;
-}
-
-.editor-section > .problems-panel {
+.dock-group.problems-panel {
     border: var(--island-line) !important;
     border-radius: var(--island-radius);
     box-shadow: var(--island-shadow);
     overflow: hidden;
 }
 
-.main > .io-section,
-.main > .terminal-section {
+.dock-group.bare > :is(.io-section, .terminal-section) {
     border-radius: var(--island-radius);
 }
 
-/* The docked terminal's padding takes xterm's own background (--terminal-bg, set by
+/* A tabbed terminal's padding takes xterm's own background (--terminal-bg, set by
  * syncTerminalTheme); dark themes painted it --bg-secondary, a black frame round the output. */
-.editor-section > .problems-panel .terminal-body {
+.dock-lane .problems-panel .terminal-body {
     background: var(--terminal-bg);
 }
 
@@ -1099,29 +1074,19 @@ body.performance-mode .main .editor-section {
         background: color-mix(in srgb, var(--dock-surface) calc(var(--panel-opacity) * 100%), transparent);
     }
 
-    :root .docked-io-view {
-        background: color-mix(in srgb, var(--bg-panel) calc(var(--panel-opacity) * 100%), transparent);
-    }
-
     :root .io-section > .io-panel {
         background: color-mix(in srgb, var(--editor-bg) calc(var(--panel-opacity) * 100%), transparent) !important;
     }
 }
 
-/* Debug panel: a column of the layout like the explorer (built by debugger-ui.js). */
-.content-wrapper > #sameko-debug-panel {
+/* Debug panel (built by debugger-ui.js), alone in a column. */
+.dock-group.bare > #sameko-debug-panel {
     border: var(--island-line);
     border-radius: var(--island-radius);
     box-shadow: var(--island-shadow);
 }
 
-/* Collapsed bottom panel: only its tab strip. */
-.editor-section > .problems-panel.collapsed {
-    height: auto !important;
-    min-height: 0 !important;
-    flex: none !important;
-}
-
+/* Folded bottom panel: only its tab strip. */
 .problems-panel.collapsed > :not(.panel-head) {
     display: none !important;
 }
@@ -1266,6 +1231,37 @@ body.performance-mode .main .editor-section {
     border-radius: 999px;
     background: var(--btn-primary-bg, var(--accent));
     color: var(--btn-primary-text, #fff);
+}
+
+/* Layouts: a choice made once in a while, so it sits here and not among the header's buttons. */
+.status-bar .status-layout {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 22px;
+    margin: 0 -8px 0 -6px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.status-bar .status-layout > .ico {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+}
+
+.status-bar .status-layout:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+    color: var(--text-primary);
+}
+
+.status-bar .status-layout.active {
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    color: var(--accent);
 }
 
 @media (max-width: 1100px) {

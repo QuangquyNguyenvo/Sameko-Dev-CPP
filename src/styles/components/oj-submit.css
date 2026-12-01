@@ -50,7 +50,7 @@
     filter: none;
 }
 
-.problems-panel[data-view="stress"] .oj-submit-group {
+.problems-panel:is([data-view="stress"], [data-view="debug"], [data-view="explorer"]) .oj-submit-group {
     display: none;
 }
 
@@ -104,7 +104,7 @@
 }
 
 @container bottom-panel (max-width: 780px) {
-    :root .problems-panel .panel-title {
+    :root .problems-panel > .panel-head > .panel-title {
         padding-left: 8px;
         padding-right: 8px;
     }
@@ -124,7 +124,7 @@
 }
 
 @container bottom-panel (max-width: 700px) {
-    :root .problems-panel .panel-title {
+    :root .problems-panel > .panel-head > .panel-title {
         padding-left: 6px;
         padding-right: 6px;
     }

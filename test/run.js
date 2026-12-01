@@ -27,6 +27,7 @@ const SUITES = [
     { name: 'editor batch unit', group: 'unit', file: 'unit/editor-batch.js' },
     { name: 'test manager unit', group: 'unit', file: 'unit/test-manager.js' },
     { name: 'function prototypes', group: 'unit', file: 'unit/function-prototypes.js' },
+    { name: 'dock model', group: 'unit', file: 'unit/dock-model.js' },
     { name: 'mi-parser', group: 'unit', file: 'e2e/debugger.js', args: ['--unit'] },
     { name: 'oj bridge', group: 'unit', file: 'unit/oj-bridge.js' },
     { name: 'oj round trip', group: 'unit', file: 'unit/oj-roundtrip.js' },

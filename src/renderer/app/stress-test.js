@@ -80,8 +80,7 @@ function stressJoin(dir, name) {
 }
 
 function stressViewVisible() {
-    const panel = stressEl('problems-panel');
-    return !!panel && panel.dataset.view === 'stress' && App.showProblems && !panel.classList.contains('collapsed');
+    return Dock.isShown('stress');
 }
 
 function stressSettings() {
@@ -709,7 +708,7 @@ function paintStressSoonAfter(ms) {
     stressTickTimer = setTimeout(() => { stressTickTimer = null; if (Stress.running) renderStressView(); }, ms);
 }
 
-/** Called by switchDockedPanel when the STRESS tab is shown. */
+/** Called by the dock when the STRESS tab comes on screen. */
 function onStressViewShown() {
     syncStressInputs();
     if (!Stress.running) { refreshStressFiles(); refreshCheckerFiles(); }

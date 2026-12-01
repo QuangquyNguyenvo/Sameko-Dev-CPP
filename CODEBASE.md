@@ -106,17 +106,17 @@ syntax/clangd, local history, Discord RPC.
 |---|---|
 | `index.html` | Root page. Loads every script in order with plain `<script>` tags; `core.js` then loads the Monaco bundle. |
 | `splash.html` | Splash screen. |
-| `renderer/app/*.js` | The application itself, 18 files loaded in a fixed order (formerly one 7,900-line `app.js`). File index in §9. |
+| `renderer/app/*.js` | The application itself, loaded in a fixed order (formerly one 7,900-line `app.js`). File index in §9. |
 | `renderer/boot.js` | Loaded first: error hooks, `loadScript()` (one-time script/module loader), shared `escHtml`. |
 | `vendor/monaco/` | Generated, gitignored: the Monaco ESM bundle built by `scripts/build-monaco.js` (`npm start`, `npm test`, `npm run test:gui` and every `build:*` run it). `vim.js` (monaco-vim) is a second entry sharing its chunks, imported only when Vim Mode is on. |
-| `renderer/ui/` | `theme-manager.js` (logic) + `theme-manager-builtins.js` (builtin theme data, `_getHardcodedThemes()`), `theme-tokens.js`, `theme-customizer.js` (draft/history/save), `theme-customizer-view.js` (controls/scoped IDE preview), `theme-marketplace.js`, `confirm-dialog.js`, `motion.js`. |
-| `styles/` | `base.css` (imports `animations.css` and fonts), `components/*.css`, `themes/theme.css` + `themes/theme-{layout,editor,dock,tests,explorer,contest,categories}.css` (the app stylesheet, one cascade in eight files, linked in that order), `themes/themes.css` + `themes/themes-{dark-panels,sakura,marketplace}.css` (theme-variant styling, same arrangement). `components/toolbar.css` and `components/islands.css` load after `themes.css`: the header buttons, and the floating-card layout (header islands, editor / bottom panel / status bar cards, Run split button, collapsed bottom panel) for every theme. |
+| `renderer/ui/` | `theme-manager.js` (logic) + `theme-manager-builtins.js` (builtin theme data, `_getHardcodedThemes()`), `theme-tokens.js`, `theme-customizer.js` (draft/history/save), `theme-customizer-view.js` (controls/scoped IDE preview), `theme-marketplace.js`, `confirm-dialog.js`, `motion.js`, `dock-model.js` (panel layouts as plain data: presets, moves, repair), `layout-picker.js` (Layouts popover, loaded on first use). |
+| `styles/` | `base.css` (imports `animations.css` and fonts), `components/*.css`, `themes/theme.css` + `themes/theme-{layout,editor,dock,tests,explorer,contest,categories}.css` (the app stylesheet, one cascade in eight files, linked in that order), `themes/themes.css` + `themes/themes-{dark-panels,sakura,marketplace}.css` (theme-variant styling, same arrangement). `components/toolbar.css` and `components/islands.css` load after `themes.css`: the header buttons, and the floating-card layout (header islands, editor / panel / status bar cards, Run split button) for every theme. `components/panel-layout.css` is the dock grid, dividers, drag preview, file tabs on the editor and the icon bar; `layout-picker.css` loads with its script. |
 | `assets/` | Fonts, icons, backgrounds (five looping `.webm` + one `.jpg`), screenshots (README only). |
 
 ### Loaded scripts, in order (`index.html`)
 `renderer/boot.js` (error hooks, `loadScript`, shared `escHtml`) → `renderer/i18n.js` → `renderer/locales/{vi,zh-CN}.js` → `features/suggestions/cpp-suggestions.js` →
 `features/snippets/snippet-editor.js` → `renderer/ui/theme-tokens.js` →
-`theme-manager.js` → `theme-manager-builtins.js` → `theme-marketplace.js` → `theme-customizer-view.js` → `theme-customizer.js` → `confirm-dialog.js` → `motion.js` →
+`theme-manager.js` → `theme-manager-builtins.js` → `theme-marketplace.js` → `theme-customizer-view.js` → `theme-customizer.js` → `confirm-dialog.js` → `dock-model.js` → `motion.js` →
 `features/local-history/history-manager.js` → `features/file-explorer/file-explorer.js` and its parts `file-explorer-{tree,menus,approaches,contest,categories,category-ui}.js` →
 `features/terminal/terminal-manager.js` → `features/debugger/debugger-ui.js` → `renderer/app/*.js` in
 the order of §9.
@@ -139,7 +139,7 @@ shown while the button is `.active`. Icons in markup built by JS reference `#i-<
 directly and must be listed in `JS_ICONS` in that script. `@phosphor-icons/core` is a dev
 dependency only.
 
-Every `.js` under `src/` is in that list; a new renderer file does nothing until it gets a
+Every `.js` under `src/` is in that list, except what `loadScript` brings in on first use; a new renderer file does nothing until it gets a
 `<script>` tag there. (Eight never-loaded modules and the golden-layout dependency were deleted
 in October 2026.)
 
@@ -432,6 +432,26 @@ The page has a Content-Security-Policy: no inline `<script>` and no inline event
   tab (guessed from their names, `gen*` / `*brute*`); the failing test shows in the tab itself, and
   "Add to tests" appends it to the tested tab's tests (never into the Input/Expected boxes directly).
 
+**Panels (the dock)**
+- A layout (`ui/dock-model.js`) has three zones; a zone is lanes (columns), a lane a stack of groups, a
+  group a set of tabs. Presets are one-line specs in `DockModel.PRESETS` (`'tests,stress/io@360'`).
+  The live layout is `App.settings.panels.layout`, the user's own are `panels.saved`; settings of
+  versions before layouts go through `DockModel.fromLegacy` once. Every layout read from disk goes
+  through `DockModel.normalize`, which places each panel exactly once.
+- **Panels are shown, hidden and moved only through `Dock`** (`show`, `open`, `hide`, `toggle`,
+  `close`, `move`, `apply`). `show` selects the tab and unfolds the bottom; `open` only makes the card
+  visible. `Dock.isShared(view)`: showing it would cover another panel. Nothing else may know where a
+  panel is: look for the panel's own element, or `.dock-group[data-view="<view>"]`.
+- Each panel is one live element, moved and never cloned (`put` in `panel-layout.js` keeps focus and
+  scrolling; do not use `moveBefore`, it crashes Chromium 150's renderer). Elements start
+  in `#dock-parking`; a header button belongs to its panel through `DOCK_VIEWS[view].actions` and
+  travels to the card it is in. A panel alone in a side column with a head of its own (`head`) is a
+  bare card; otherwise the card has class `problems-panel`, which carries the themes' tab-strip look.
+- The grid in `panel-layout.css` does the sizing: JS sets `--dock-left`, `--dock-right` and
+  `--dock-height`, and the tracks shrink before the editor. `body[data-dock-align|tabs|rail]` picks how
+  wide the bottom is, where the file tabs are, and the icon bar; none of them moves a panel.
+- A panel built later registers with `Dock.register(view, element, { onShow, onHide })` (the debugger).
+
 **Persistence**
 
 | Data | Where |
@@ -444,6 +464,7 @@ The page has a Content-Security-Policy: no inline `<script>` and no inline event
 | Explorer state, categories, saved approaches | `userData/state/explorer.json` (batched writes, flushed on close); legacy `localStorage` keys are migrated once. `localStorage['cp-mode:<folder>']` is still read. |
 | Custom themes, background overrides | `userData/state/themes.json` (`{version:1,themes,backgrounds}`); legacy localStorage keys migrate once; images/videos are files in `userData/theme-assets/`, embedded into portable exports |
 | Contest metadata | `<folder>/.sameko` |
+| Panel layout, saved layouts | `settings.json` › `panels.layout`, `panels.saved` |
 | Debugger panel prefs | `localStorage['sameko-debug-*']` |
 
 ## 9. `src/renderer/app/` file index
@@ -462,8 +483,10 @@ function from a later file. Search for the function name to find the exact spot.
 | `appearance.js` | 110 | `applyTheme`, `applyBackgroundSettings` |
 | `shortcuts.js` | 253 | `ACTION_HANDLERS`, the capture-phase key handler, keybinding profiles, `formatCode` |
 | `vim-mode.js` | 112 | Vim Mode: loads `vendor/monaco/vim.js`, attaches monaco-vim per editor, status bar, `:w` / `:q` |
-| `layout.js` | 971 | `updateUI`, header buttons, docking Terminal and I/O into Problems, resizers, Discord presence |
-| `tabs.js` | 420 | `newFile`, `setActive`, `closeTab`, `openFileFromPath`, `renderTabs`, menus, `save` / `saveAs` |
+| `layout.js` | 322 | `updateUI`, header buttons, the I/O panel's controls, `refreshEditorLayout` / `fitTerminal`, `trackPanelDrag`, Discord presence |
+| `panel-drag.js` | 235 | `PanelDrag`: dragging panels (pointer events, drop preview) and their right-click menu |
+| `panel-layout.js` | 600 | `DOCK_VIEWS`, `Dock`: draws the layout and shows, hides, moves and resizes panels; `resetLayout`, `showLayoutPicker` |
+| `tabs.js` | 420 | `newFile`, `setActive`, `closeTab`, `openFileFromPath`, `renderTabs`, menus (`data-when` items: `MENU_CONDITIONS`), `save` / `saveAs` |
 | `build.js` | 805 | `buildActiveTab` (compile / build & run), `run`, `stop`, Problems panel, `log`, `setStatus`, output diff |
 | `ipc-events.js` | 144 | Handlers for events from main: file opened, process output / exit / stopped, system messages |
 | `companion.js` | 643 | Competitive Companion, per-tab test state (`ccProblem`, `saveTestStateToTab`), test navigation |
@@ -496,7 +519,8 @@ meanwhile cannot mix two files.
 | Submit to OJ / Sameko browser extension | `extension/` (contract: `extension/PROTOCOL.md`), `app/services/competitive/extension-bridge.js`, `src/renderer/app/oj-submit.js`; C/C++ headers pasted into one file before a submit: `app/services/competitive/source-bundler.js` (called from the `oj-submit` handler in `app/ipc/competitive-handlers.js`) |
 | Formatting | `app/services/formatter/`, `app/ipc/format-handlers.js` |
 | Global UI state and init | `src/renderer/app/core.js` |
-| Tabs, settings, shortcuts, panels, tests | the matching file in `src/renderer/app/` (see §9) |
+| Tabs, settings, shortcuts, tests | the matching file in `src/renderer/app/` (see §9) |
+| Panel placement, presets, docking | `src/renderer/ui/dock-model.js` (data), `src/renderer/app/panel-layout.js` (`Dock`), `panel-drag.js`, `src/renderer/ui/layout-picker.js`; §8 "Panels" |
 | Explorer, terminal, debugger UI, checkpoints, completion | the loaded file under `src/features/` (see §4) |
 | Theme colors / tokens / CSS | `theme-manager-builtins.js` (colors), `theme-manager.js` (logic) / `theme-tokens.js` / `src/styles/themes/*.css` |
 | Limits, flags, ports | `app/shared/constants.js` |

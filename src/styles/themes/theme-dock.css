@@ -1,59 +1,14 @@
 /* ===== DOCK TABS SYSTEM ===== */
 
-/* Hide docked-away elements */
-.docked-away {
-    display: none !important;
-}
 
-/* Panel dragging state */
-.panel-dragging {
-    opacity: 0.6;
-    transform: scale(0.98);
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3) !important;
-    z-index: 100;
-}
-
-/* Drop target indicator */
-.dock-drop-target {
-    outline: 3px dashed var(--accent) !important;
-    outline-offset: -3px;
-    background: rgba(136, 201, 234, 0.15) !important;
-}
-
-/* Docked tab in panel-head (Terminal docked with Problems) */
-.docked-tab {
-    cursor: grab;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    background: transparent !important;
-}
-
-.docked-tab:active {
-    cursor: grabbing;
-}
-
-.docked-tab.dragging {
-    opacity: 0.5;
-}
-
-/* The bottom panel's default height (docked terminal or not; :root keeps the specificity the
-   rule had when it applied only with a docked tab). A fixed 320px
-   minimum left the editor 8-10 lines on a 720px-high screen, so scale it with
-   the window (it is still 320px from ~890px up) and let the user drag it lower. */
-:root .problems-panel {
-    height: clamp(180px, 36vh, 320px);
-    min-height: 150px;
-    max-height: none;
-}
-
-/* Bottom panel tabs: flat, with an accent underline on the active one. */
-:root .problems-panel .panel-head {
+/* Dock tabs: flat, with an accent underline on the active one. Only a card's own strip: the
+   panels inside it (I/O) have heads of their own. */
+:root .problems-panel > .panel-head {
     gap: 2px;
     padding: 4px 10px 0 10px;
 }
 
-:root .problems-panel .panel-title {
+:root .problems-panel > .panel-head > .panel-title {
     position: relative;
     font-family: 'Nunito', sans-serif;
     font-weight: 800;
@@ -73,7 +28,7 @@
     gap: 6px;
 }
 
-:root .problems-panel .panel-title::after {
+:root .problems-panel > .panel-head > .panel-title::after {
     content: '';
     position: absolute;
     left: 10px;
@@ -86,16 +41,16 @@
     transition: transform 0.35s var(--ease-spring);
 }
 
-:root .problems-panel .panel-title:hover {
+:root .problems-panel > .panel-head > .panel-title:hover {
     background: color-mix(in srgb, var(--text-primary) 7%, transparent);
     color: var(--text-primary);
 }
 
-:root .problems-panel .panel-title.active {
+:root .problems-panel > .panel-head > .panel-title.active {
     color: var(--text-primary);
 }
 
-:root .problems-panel .panel-title.active::after {
+:root .problems-panel > .panel-head > .panel-title.active::after {
     transform: scaleX(1);
 }
 
@@ -108,31 +63,6 @@
     font-size: 11px;
     font-weight: 700;
     margin-left: -4px;
-}
-
-/* Undock button - cleaner design */
-.dock-undock {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    font-size: 14px;
-    font-weight: bold;
-    line-height: 1;
-    color: var(--text-muted);
-    background: rgba(0, 0, 0, 0.05);
-    border-radius: 50%;
-    margin-left: 4px;
-    transition: color 0.15s ease, background 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
-    opacity: 0.6;
-}
-
-.dock-undock:hover {
-    color: var(--btn-primary-text, white);
-    background: var(--error, #e06c75);
-    opacity: 1;
-    transform: scale(1.1);
 }
 
 
@@ -246,204 +176,14 @@
     opacity: 0.85;
 }
 
-/* Make terminal header grabbable */
-.terminal-section .panel-head {
-    cursor: grab;
+/* A card shows one panel; panel-layout.js hides the others and what is turned off. */
+.dock-view-off,
+.dock-cell.off,
+.dock-lane.off,
+.dock-zone.off {
+    display: none !important;
 }
 
-.terminal-section .panel-head:active {
-    cursor: grabbing;
-}
-
-/* Make IO header grabbable */
-.io-section .panel-head {
-    cursor: grab;
-}
-
-.io-section .panel-head:active {
-    cursor: grabbing;
-}
-
-/* The bottom panel shows one body: the one its data-view names (layout.js switchDockedPanel). */
-.problems-panel:not([data-view="problems"]) > .problems-body,
-.problems-panel:not([data-view="tests"]) > .tests-results-body,
-.problems-panel:not([data-view="stress"]) > .stress-body,
-.problems-panel:not([data-view="io"]) > .docked-io-view {
-    display: none;
-}
-
-/* An input file attached to the tab replaces the box, docked as in the I/O column. */
-.docked-io-slot.has-file > #input-area {
-    display: none;
-}
-
-/* Docked I/O view - Split layout with INPUT and EXPECTED */
-.docked-io-view {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    background: var(--bg-panel, #1e2933);
-    overflow: hidden;
-    min-height: 120px;
-}
-
-.docked-io-split {
-    display: flex;
-    flex: 1;
-    gap: 0;
-    overflow: hidden;
-}
-
-.docked-io-panel {
-    flex: 1 1 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    min-width: 0;
-    min-height: 0;
-}
-
-.docked-io-divider {
-    width: 2px;
-    background: var(--border, rgba(255, 255, 255, 0.2));
-    flex-shrink: 0;
-}
-
-.docked-io-header {
-    padding: 6px 12px;
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: var(--text-muted, #6c8aa0);
-    background: var(--bg-glass-heavy, rgba(255, 255, 255, 0.05));
-    border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.1));
-    flex-shrink: 0;
-}
-
-#docked-input-header {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-#docked-input-header .io-file-btn {
-    width: 22px;
-    height: 16px;
-}
-
-.docked-io-textarea {
-    flex: 1;
-    padding: 10px 12px;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: var(--panel-font-size, 13px);
-    line-height: 1.5;
-    color: var(--text-primary, #e0f0ff);
-    background: var(--editor-bg, #1a2530);
-    border: none;
-    resize: none;
-    outline: none;
-    overflow-y: auto;
-    /* Ensure scrolling works */
-    min-height: 0;
-    /* Flexbox scrolling fix */
-}
-
-.docked-io-textarea::placeholder {
-    color: var(--text-muted, #6c8aa0);
-    opacity: 0.6;
-}
-
-/* Slot for real textareas inside docked IO panels */
-.docked-io-slot {
-    flex: 1 1 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    min-height: 60px;
-}
-
-/* Make panel textareas fill the slot when docked */
-.docked-io-slot .panel-textarea,
-.docked-io-slot .diff-display {
-    flex: 1 1 0;
-    min-height: 0;
-    min-width: 0;
-    overflow-y: auto;
-    width: 100%;
-}
-
-/* Docked Test Navigation Header */
-.docked-io-header-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 12px;
-    background: var(--bg-glass-heavy, rgba(255, 255, 255, 0.05));
-    border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.1));
-    flex-shrink: 0;
-}
-
-.docked-io-title {
-    font-family: 'Fredoka', sans-serif;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-secondary, #8aa0b0);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-}
-
-.docked-test-nav {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.docked-nav-btn {
-    width: 24px;
-    height: 24px;
-    border: none;
-    background: var(--bg-ocean-light, rgba(136, 201, 234, 0.2));
-    border-radius: 6px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--text-secondary, #8aa0b0);
-    transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
-}
-
-.docked-nav-btn:hover {
-    background: var(--bg-ocean-medium, rgba(136, 201, 234, 0.4));
-    color: var(--text-primary, #e0f0ff);
-    transform: scale(1.1);
-}
-
-.docked-nav-btn:active {
-    transform: scale(0.95);
-}
-
-.docked-nav-btn.danger:hover {
-    background: var(--error, #e06c75);
-    color: var(--btn-primary-text, white);
-}
-
-.docked-nav-btn svg {
-    width: 12px;
-    height: 12px;
-}
-
-.docked-test-label {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--text-muted, #6c8aa0);
-    min-width: 32px;
-    text-align: center;
-    padding: 4px 8px;
-    background: var(--bg-ocean-light, rgba(136, 201, 234, 0.15));
-    border-radius: 10px;
-}
 
 /* ============================================================================
    RESPONSIVE DESIGN

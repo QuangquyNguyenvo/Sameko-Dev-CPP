@@ -1,0 +1,510 @@
+/* The dock: three zones of panels round the editor (renderer/app/panel-layout.js).
+ *
+ * The workspace is one grid. --dock-left / --dock-right are the widths the columns ask for; their
+ * tracks, and the bottom's, shrink before the editor does (--dock-editor-width / -height), so a
+ * small window needs no script. How wide the bottom zone is (data-dock-align) only changes which
+ * grid cells it spans. */
+
+.content-wrapper {
+    --dock-editor-width: 340px;
+    --dock-editor-height: 160px;
+    display: grid;
+    grid-template-columns: auto minmax(0, var(--dock-left, 0px)) minmax(min(var(--dock-editor-width), 45%), 1fr) minmax(0, var(--dock-right, 0px)) auto;
+    grid-template-rows: minmax(min(var(--dock-editor-height), 45%), 1fr) minmax(0, auto);
+    min-height: 0;
+    padding: 2px 12px 12px;
+}
+
+.content-wrapper > .main { grid-area: 1 / 3; }
+#dock-left { grid-area: 1 / 2 / -1 / 3; }
+#dock-right { grid-area: 1 / 4 / -1 / 5; }
+#dock-bottom { grid-area: 2 / 3; }
+
+[data-dock-align="left"] #dock-left { grid-row: 1 / 2; }
+[data-dock-align="left"] #dock-bottom { grid-column: 2 / 4; }
+[data-dock-align="right"] #dock-right { grid-row: 1 / 2; }
+[data-dock-align="right"] #dock-bottom { grid-column: 3 / 5; }
+[data-dock-align="full"] :is(#dock-left, #dock-right) { grid-row: 1 / 2; }
+[data-dock-align="full"] #dock-bottom { grid-column: 2 / 5; }
+
+/* Two editors side by side keep room for both. */
+body.split-active .content-wrapper { --dock-editor-width: 600px; }
+
+/* ---- Zones, lanes, cells ---- */
+.dock-zone {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+}
+
+#dock-bottom { flex-direction: column; }
+
+.dock-lanes {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* 320px from ~890px of window height up; a fixed height left the editor 8-10 lines on a 720px
+ * screen. A dragged height (--dock-height) gives way to the editor in a shorter window. */
+#dock-bottom > .dock-lanes { flex: 0 1 var(--dock-height, clamp(180px, 36vh, 320px)); }
+
+#dock-bottom.collapsed > .dock-lanes { flex: none; }
+
+/* Columns that would be narrower than a panel can be (LIMITS.width in dock-model.js, 150px each)
+ * stack instead: two of them below 310px, three below 470px. */
+.dock-zone:not([data-zone="bottom"]) { container: dock-side / inline-size; }
+
+@container dock-side (max-width: 310px) {
+    .dock-lanes:has(> .dock-lane:not(.off) ~ .dock-lane:not(.off)) {
+        flex-direction: column;
+        row-gap: var(--island-gap);
+
+        & > .dock-lane { flex: 1 1 0px !important; }
+    }
+}
+
+@container dock-side (max-width: 470px) {
+    .dock-lanes:has(> .dock-lane:not(.off) ~ .dock-lane:not(.off) ~ .dock-lane:not(.off)) {
+        flex-direction: column;
+        row-gap: var(--island-gap);
+
+        & > .dock-lane { flex: 1 1 0px !important; }
+    }
+}
+
+.dock-lane {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+}
+
+.dock-stack,
+.dock-cell {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+}
+
+.dock-group {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* clip, not hidden: an overflow:hidden box can still be scrolled (by Tab reaching xterm's hidden
+ * text box, for one), and then what it shows sits shifted with nothing to scroll it back. */
+.content-wrapper,
+.content-wrapper > .main,
+:root .dock-group.problems-panel,
+.dock-group > :is(.terminal-section, .explorer-sidebar),
+.dock-group .io-panel { overflow: clip; }
+
+#terminal.terminal-body { overflow: clip !important; }
+
+/* Folded: every box is as tall as its tab strip (the inline flex is for the open panel). */
+#dock-bottom.collapsed :is(.dock-stack, .dock-group) { flex: 1 1 auto; }
+#dock-bottom.collapsed .dock-cell { flex: none !important; }
+
+.dock-group > .panel-head[hidden] { display: none; }
+
+/* The panel itself fills its card. */
+.dock-group > .dock-panel {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+}
+
+/* ---- Dividers: the gap itself is the handle; a grip shows on hover ---- */
+.dock-gutter,
+.dock-splitter {
+    position: relative;
+    flex: 0 0 var(--island-gap);
+    z-index: 11;
+    touch-action: none;
+}
+
+.dock-gutter { cursor: col-resize; }
+.dock-splitter { cursor: row-resize; }
+
+.dock-gutter::before,
+.dock-splitter::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 5px;
+    height: 40px;
+    margin: auto;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text-primary) 28%, transparent);
+    opacity: 0;
+    transition: height 0.25s var(--ease-spring), width 0.25s var(--ease-spring), opacity var(--duration-fast) var(--ease-standard),
+        background-color var(--duration-fast) var(--ease-standard);
+}
+
+.dock-splitter::before {
+    width: 40px;
+    height: 5px;
+}
+
+/* The bottom panel's grip always shows: without it the gap read as a stray strip of background. */
+#dock-bottom-gutter::before { opacity: 1; }
+
+:is(.dock-gutter, .dock-splitter):is(:hover, .dragging)::before {
+    opacity: 1;
+    background: var(--accent);
+}
+
+.dock-gutter:is(:hover, .dragging)::before { height: 72px; }
+.dock-splitter:is(:hover, .dragging)::before { width: 72px; }
+
+/* A divider between two neighbours exists only while both are on screen. */
+.dock-cell > .dock-splitter,
+#dock-bottom .dock-gutter { display: none; }
+
+.dock-cell:not(.off) ~ .dock-cell > .dock-splitter,
+#dock-bottom .dock-lane:not(.off) ~ .dock-lane > .dock-gutter { display: block; }
+
+#dock-bottom.collapsed > #dock-bottom-gutter { pointer-events: none; }
+#dock-bottom.collapsed > #dock-bottom-gutter::before { display: none; }
+
+/* ---- A panel inside a tabbed card: flat, without its own frame or title ---- */
+:root .problems-panel > :is(.explorer-sidebar, .terminal-section, #sameko-debug-panel) {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.problems-panel > .terminal-section > .panel-head { display: none; }
+
+/* The debugger's status and help sit in the card's tab strip, so its own title row is not needed
+ * (nor its close button: the card has one, and Stop ends the session). */
+:root .problems-panel > #sameko-debug-panel > .sdbg-head-bar { display: none; }
+.problems-panel > #sameko-debug-panel > .sdbg-toolbar { padding-top: 8px; }
+.problems-panel > #sameko-debug-panel > .sdbg-pop { top: 8px; max-height: calc(100% - 16px); }
+.problems-panel > .panel-head > #sdbg-status { margin: 0 4px 0 0; }
+
+.problems-panel > .panel-head > .clear-btn { margin-left: 0; }
+
+/* One line, also in a narrow column. */
+.terminal-input textarea::placeholder {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* I/O in tabs: the cards become panes of one card, side by side along the bottom. */
+:root .problems-panel > .io-section {
+    gap: 0;
+    background: var(--editor-bg);
+}
+
+.problems-panel > .io-section > .io-panel {
+    border: none !important;
+    border-radius: 0;
+    background: transparent !important;
+}
+
+.problems-panel > .io-section > .io-panel:not(.hidden) ~ .io-panel { border-top: 1px solid var(--border) !important; }
+
+.problems-panel[data-zone="bottom"] > .io-section { flex-direction: row; }
+
+/* Too narrow for three panes side by side: they stack and scroll. */
+@container bottom-panel (max-width: 330px) {
+    .problems-panel[data-zone="bottom"] > .io-section {
+        flex-direction: column;
+        overflow: auto;
+    }
+
+    .problems-panel[data-zone="bottom"] > .io-section > .io-panel { flex: 1 0 96px; }
+}
+
+.problems-panel[data-zone="bottom"] > .io-section > .io-panel:not(.hidden) ~ .io-panel {
+    border-top: none !important;
+    border-left: 1px solid var(--border) !important;
+}
+
+/* A stress test needs two columns; in a narrow card its setup goes on top. */
+@container bottom-panel (max-width: 560px) {
+    .dock-group .stress-layout {
+        display: flex;
+        flex-direction: column;
+        overflow: auto;
+    }
+
+    :root .problems-panel > .panel-head > .graph-preview-btn > span { display: none; }
+}
+
+/* Test rows in a side column: the row's buttons lie over it on hover instead of taking its width. */
+@container bottom-panel (max-width: 520px) {
+    .dock-group .test-result-item:has(.test-row-actions) {
+        position: relative;
+        grid-template-columns: 16px auto minmax(0, 1fr) auto;
+    }
+
+    .dock-group .test-row-actions {
+        position: absolute;
+        right: 6px;
+        top: 50%;
+        padding: 1px 3px;
+        border-radius: 10px;
+        background: var(--island-bg);
+        transform: translateY(-50%);
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .dock-group .test-result-item:is(:hover, :focus-within) .test-row-actions {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+
+@container bottom-panel (max-width: 400px) {
+    :root .problems-panel > .panel-head { padding-left: 6px; padding-right: 4px; }
+    :root .problems-panel > .panel-head > .panel-actions-spacer { display: none; }
+    :root .problems-panel .oj-submit-group { margin: 0; padding-left: 4px; border: none; }
+}
+
+/* The debugger's sections sit side by side when its card is wide; closed ones are only a title. */
+.problems-panel[data-zone="bottom"] > #sameko-debug-panel > .sdbg-body:not(.empty) {
+    flex-flow: row wrap;
+    overflow: auto;
+}
+
+.problems-panel[data-zone="bottom"] > #sameko-debug-panel > .sdbg-body:not(.empty) > * { flex: 1 0 100%; }
+
+.problems-panel[data-zone="bottom"] > #sameko-debug-panel > .sdbg-body:not(.empty) > .sdbg-sec {
+    flex: 0 0 auto;
+    min-width: 0;
+    border-top: none;
+}
+
+.problems-panel[data-zone="bottom"] > #sameko-debug-panel > .sdbg-body:not(.empty) > .sdbg-sec.open {
+    flex: 1 1 240px;
+    max-height: 100%;
+    overflow: auto;
+}
+
+.problems-panel[data-zone="bottom"] > #sameko-debug-panel > .sdbg-toolbar > .sdbg-btn { max-width: 64px; }
+
+/* ---- Handles and dragging ---- */
+.dock-handle { touch-action: none; }
+:is(.panel-head, .explorer-header, .sdbg-head-bar).dock-handle { cursor: grab; }
+
+body.dock-dragging,
+body.dock-dragging * {
+    cursor: grabbing !important;
+    user-select: none !important;
+}
+
+.dock-ghost {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 10001;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 13px;
+    border: 1.5px solid var(--accent);
+    border-radius: 999px;
+    background: var(--island-bg);
+    color: var(--text-primary);
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    pointer-events: none;
+    will-change: transform;
+}
+
+.dock-ghost > .ico {
+    width: 15px;
+    height: 15px;
+    color: var(--accent);
+}
+
+.dock-ghost.refused {
+    border-color: var(--border);
+    opacity: 0.75;
+}
+
+.dock-preview {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 10000;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--accent);
+    border-radius: var(--island-radius);
+    background: color-mix(in srgb, var(--accent) 24%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.16s var(--ease-standard), width 0.16s var(--ease-standard), height 0.16s var(--ease-standard), opacity 0.1s;
+}
+
+.dock-preview.on { opacity: 1; }
+
+.dock-preview > span {
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: var(--btn-primary-bg, var(--accent));
+    color: var(--btn-primary-text, #fff);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+/* ---- File tabs on the editor ---- */
+[data-dock-tabs="editor"] #editor-section > .tabs-wrap {
+    flex: none;
+    height: 42px;
+    padding: 0 8px;
+    gap: 4px;
+    border: var(--island-line);
+    border-bottom: none;
+    border-radius: var(--island-radius) var(--island-radius) 0 0;
+    background: var(--island-bg);
+}
+
+[data-dock-tabs="editor"] .editor-section > .editors-container {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    border-top-color: color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.header-search { display: none; }
+
+[data-dock-tabs="editor"] .header-search {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex: 0 1 420px;
+    min-width: 0;
+    height: 34px;
+    margin: 0 auto;
+    padding: 0 16px;
+    border: none;
+    border-radius: 999px;
+    background: var(--island-bg);
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+}
+
+.header-search:is(:hover, :focus-visible) { color: var(--text-primary); }
+
+/* ---- Rail: a strip of panel icons ---- */
+.dock-rail {
+    grid-area: 1 / 1 / -1 / 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 48px;
+    margin-right: var(--island-gap);
+    padding: 8px 0;
+    border: var(--island-line);
+    border-radius: 20px;
+    background: var(--island-bg);
+    overflow: hidden auto;
+    scrollbar-width: none;
+}
+
+.dock-rail[hidden] { display: none; }
+
+[data-dock-rail="right"] .dock-rail {
+    grid-column: 5 / 6;
+    margin: 0 0 0 var(--island-gap);
+}
+
+.dock-rail-gap { flex: 1; }
+
+.dock-rail .toggle-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.dock-rail .toggle-btn:hover {
+    background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+    color: var(--text-primary);
+}
+
+.dock-rail .toggle-btn.active {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--accent);
+}
+
+.dock-rail .toggle-btn.has-errors { color: var(--error); }
+.dock-rail .toggle-btn.has-warnings:not(.has-errors) { color: var(--warning); }
+
+.dock-rail .toggle-btn > .ico {
+    width: 20px;
+    height: 20px;
+    transition: transform 0.38s var(--ease-spring);
+}
+
+.dock-rail .toggle-btn::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 3px;
+    height: 16px;
+    margin-top: -8px;
+    border-radius: 3px;
+    background: currentColor;
+    opacity: 0;
+    transform: scaleY(0.2);
+    transition: opacity var(--duration-fast) var(--ease-standard), transform 0.4s var(--ease-spring);
+}
+
+[data-dock-rail="right"] .dock-rail .toggle-btn::after { left: auto; right: 0; }
+
+.dock-rail .toggle-btn.active::after {
+    opacity: 1;
+    transform: none;
+}
+
+.dock-handle:focus-visible,
+.dock-rail .toggle-btn:focus-visible,
+.header-search:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+@media (max-width: 840px) {
+    .content-wrapper { padding: 2px 6px 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dock-preview { transition: none; }
+}
