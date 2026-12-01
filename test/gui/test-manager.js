@@ -116,7 +116,6 @@ async function main() {
         ccTestIndex = -1;
         updateTestNavUI();
         showTestsTab();
-        setBottomPanelCollapsed(false);
         renderTestResults();
     }, { file: path.join(dir, name), problem });
     const runAll = () => page.evaluate(async () => {
@@ -270,11 +269,14 @@ async function main() {
             await dialog.locator('[name=fileIn]').fill('../bad');
             await dialog.locator('[name=fileOut]').fill('ok.out');
             await dialog.locator('[name=interactor]').selectOption({ label: 'interactor.cpp' });
+            await dialog.locator('#test-options-checker').selectOption('lines');
             await dialog.locator('[name=fileOut]').press('Tab');
             await page.keyboard.press('Escape');
             await dialog.waitFor({ state: 'detached' });
-            const p = await page.evaluate(() => ({ time: ccProblem.timeLimit, io: ccProblem.fileIO, inter: ccProblem.interactor }));
+            const p = await page.evaluate(() => ({ time: ccProblem.timeLimit, io: ccProblem.fileIO, inter: ccProblem.interactor, checker: ccProblem.checker, header: document.getElementById('checker-select').value }));
             assert.equal(p.time, 1500);
+            assert.deepEqual([p.checker, p.header], ['lines', 'lines'], 'the same choice as in the TESTS header');
+            await page.evaluate(() => setCheckerChoice(''));
             assert.deepEqual(p.io, { input: '', output: 'ok.out' });
             assert.match(p.inter, /interactor\.cpp$/);
             await page.evaluate(() => { delete ccProblem.fileIO; ccProblem.timeLimit = 3000; });

@@ -290,47 +290,67 @@ async function openTestOptions() {
     dialog.className = 'test-tool-dialog test-options-dialog';
     dialog.setAttribute('aria-labelledby', 'test-options-title');
     // Static markup: every value goes in through .value or textContent below.
+    const icon = name => `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
     dialog.innerHTML = `
-        <header><div><h2 id="test-options-title">Problem options</h2><p class="test-options-problem" translate="no"></p></div>
+        <header>
+            <span class="test-options-badge">${icon('gear-six-duo')}</span>
+            <div class="test-options-heading"><h2 id="test-options-title">Problem options</h2><p class="test-options-problem" translate="no"></p></div>
             <form method="dialog"><button type="submit" class="test-tool-close" title="Close (Esc)" aria-label="Close">
                 <svg class="ico" width="14" height="14" aria-hidden="true"><use href="#i-x"/></svg></button></form>
         </header>
         <div class="test-tool-body test-options-body">
             <section>
                 <h3>Limits</h3>
-                <div class="test-options-grid">
-                    <label>Time limit (ms)<input name="time" type="number" min="1" max="600000" step="100"></label>
-                    <label>Memory limit (MB)<input name="memory" type="number" min="0" max="8192" step="1"></label>
+                <div class="test-options-card test-options-pair">
+                    <label class="test-options-row">${icon('timer-duo')}<span>Time</span>
+                        <span class="test-options-unit"><input name="time" type="number" min="1" max="600000" step="100" aria-label="Time limit (ms)"><i translate="no">ms</i></span></label>
+                    <label class="test-options-row">${icon('cpu-duo')}<span>Memory</span>
+                        <span class="test-options-unit"><input name="memory" type="number" min="0" max="8192" step="1" aria-label="Memory limit (MB)"><i translate="no">MB</i></span></label>
                 </div>
             </section>
             <section>
                 <h3>Input and output files</h3>
-                <div class="test-options-grid">
-                    <label>Input file<input name="fileIn" type="text" maxlength="64" spellcheck="false" translate="no"></label>
-                    <label>Output file<input name="fileOut" type="text" maxlength="64" spellcheck="false" translate="no"></label>
+                <div class="test-options-card">
+                    <div class="test-options-pair">
+                        <label class="test-options-field"><span>Input file</span><input name="fileIn" type="text" maxlength="64" spellcheck="false" translate="no"></label>
+                        <label class="test-options-field"><span>Output file</span><input name="fileOut" type="text" maxlength="64" spellcheck="false" translate="no"></label>
+                    </div>
+                    <p class="test-options-hint" data-role="io-hint"></p>
                 </div>
-                <p class="test-options-hint" data-role="io-hint"></p>
             </section>
             <section>
-                <h3>Interactor</h3>
-                <select name="interactor" aria-label="Interactor"></select>
-                <p class="test-options-hint">A testlib program named interactor*.cpp next to your solution. It talks to your program and gives the verdict.</p>
+                <h3>How it is judged</h3>
+                <div class="test-options-card">
+                    <div class="test-options-row"><label for="test-options-checker">Checker</label>
+                        <select id="test-options-checker"></select>
+                        <button type="button" class="test-options-icon" data-do="checker" title="New checker" aria-label="New checker">${icon('plus')}</button></div>
+                    <div class="test-options-row"><label for="test-options-interactor">Interactor</label>
+                        <select id="test-options-interactor" name="interactor"></select></div>
+                    <p class="test-options-hint">A testlib program named interactor*.cpp next to your solution. It talks to your program and gives the verdict.</p>
+                </div>
             </section>
             <section>
                 <h3>Tests</h3>
-                <label class="test-options-check"><input name="hideAC" type="checkbox"> Hide passed tests</label>
-                <div class="test-options-actions">
-                    <button type="button" data-do="enable">Turn all on</button>
-                    <button type="button" data-do="disable">Turn passed off</button>
-                    <button type="button" data-do="import">Import from folder…</button>
-                    <button type="button" data-do="export">Save to folder…</button>
-                    <button type="button" data-do="checker">New checker</button>
-                    <button type="button" data-do="stopwatch"></button>
-                    <button type="button" class="danger" data-do="delete">Delete all tests</button>
+                <div class="test-options-card">
+                    <label class="test-options-row"><span>Hide passed tests</span>
+                        <span class="switch"><input name="hideAC" type="checkbox"><span class="slider"></span></span></label>
+                    <div class="test-options-row"><span>Stopwatch</span>
+                        <output class="test-options-watch" translate="no"></output>
+                        <button type="button" class="test-tool-control" data-do="stopwatch"></button></div>
+                    <div class="test-options-actions">
+                        <button type="button" class="test-tool-control" data-do="enable">${icon('check')}<span>Turn all on</span></button>
+                        <button type="button" class="test-tool-control" data-do="disable">${icon('eye-slash')}<span>Turn passed off</span></button>
+                        <button type="button" class="test-tool-control" data-do="import">${icon('upload-simple')}<span>Import from folder…</span></button>
+                        <button type="button" class="test-tool-control" data-do="export">${icon('download-simple')}<span>Save to folder…</span></button>
+                    </div>
                 </div>
             </section>
-        </div>`;
-    dialog.querySelector('.test-options-problem').textContent = problem.name || '';
+        </div>
+        <footer class="test-options-foot">
+            <button type="button" class="test-tool-control danger" data-do="delete">${icon('trash')}<span>Delete all tests</span></button>
+            <form method="dialog"><button type="submit" class="test-tool-control primary">Done</button></form>
+        </footer>`;
+    dialog.querySelector('.test-options-problem').textContent = dialog.querySelector('.test-options-problem').title = problem.name || '';
     const field = name => dialog.querySelector(`[name="${name}"]`);
     const defaultTime = (App.settings.execution.timeLimitSeconds * 1000) || 3000;
     const defaultMemory = Number(App.settings.execution.memoryLimitMB ?? 256);
@@ -348,9 +368,16 @@ async function openTestOptions() {
     field('hideAC').checked = !!problem.hideAC;
     const stopwatchButton = dialog.querySelector('[data-do="stopwatch"]');
     const paintStopwatchButton = () => {
-        stopwatchButton.textContent = I18n.t(problem.stopwatch?.startedAt ? 'Pause stopwatch' : 'Start stopwatch');
+        stopwatchButton.textContent = I18n.t(problem.stopwatch?.startedAt ? 'Pause' : 'Start');
+        dialog.querySelector('.test-options-watch').textContent = formatStopwatch(stopwatchMs(problem.stopwatch));
     };
     paintStopwatchButton();
+    const stopwatchTick = setInterval(paintStopwatchButton, 1000);
+
+    // The same choice as the select in the TESTS header, which a narrow card has no room for.
+    const checker = dialog.querySelector('#test-options-checker');
+    fillCheckerSelect(checker);
+    checker.addEventListener('change', () => setCheckerChoice(checker.value));
 
     const select = field('interactor');
     const addOption = (value, text) => {
@@ -404,7 +431,7 @@ async function openTestOptions() {
             await deleteAllTestCases();
         }
     });
-    dialog.addEventListener('close', () => { apply(); dialog.remove(); });
+    dialog.addEventListener('close', () => { clearInterval(stopwatchTick); apply(); dialog.remove(); });
     document.body.appendChild(dialog);
     dialog.showModal();
 }

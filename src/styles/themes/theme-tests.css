@@ -261,100 +261,218 @@
     white-space: nowrap;
 }
 
-.test-options-actions button.danger {
-    color: var(--error);
-}
-
 .test-stopwatch.running {
     border-color: var(--accent);
     color: var(--accent);
 }
 
-.test-options-dialog {
-    width: min(560px, calc(100vw - 48px));
+/* Problem options: rows on soft cards, like Settings, with the pills of the other test dialogs. */
+.test-tool-dialog.test-options-dialog {
+    width: min(580px, calc(100vw - 48px));
+    font-family: 'Nunito', 'Segoe UI', sans-serif;
 }
 
-.test-options-problem {
-    overflow-wrap: anywhere;
+.test-tool-dialog.test-options-dialog header {
+    justify-content: flex-start;
+    padding: 18px 18px 10px 22px;
 }
 
-.test-options-body section + section {
-    margin-top: 14px;
+.test-options-badge {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--accent);
 }
 
-.test-options-body h3 {
-    margin: 0 0 6px;
-    font-size: 13px;
+.test-options-dialog .ico {
+    width: 15px;
+    height: 15px;
+    flex: none;
+    fill: currentColor;
 }
 
-.test-options-grid {
+.test-options-badge > .ico {
+    width: 21px;
+    height: 21px;
+}
+
+.test-options-heading {
+    flex: 1;
+    min-width: 0;
+}
+
+.test-options-dialog .test-options-problem {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+}
+
+.test-tool-body.test-options-body {
+    gap: 14px;
+    padding: 4px 22px 6px;
+}
+
+.test-tool-dialog.test-options-dialog h3 {
+    margin: 0 0 6px 4px;
+    color: var(--accent);
+}
+
+.test-options-card {
+    display: grid;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 18px;
+    background: var(--pop-soft);
+}
+
+.test-options-pair {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-    gap: 10px;
+    gap: 8px 24px;
 }
 
-.test-options-grid label {
-    display: grid;
-    gap: 4px;
-    color: var(--text-secondary);
-    font-size: 12px;
-}
-
-.test-options-body input[type="text"],
-.test-options-body input[type="number"],
-.test-options-body select {
-    width: 100%;
-    box-sizing: border-box;
-    height: 30px;
-    padding: 0 8px;
-    border: 1.5px solid var(--border);
-    border-radius: 8px;
-    background: var(--btn-bg, var(--bg-panel));
-    color: var(--text-primary);
+.test-options-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 34px;
     font-size: 13px;
+    font-weight: 700;
 }
 
-.test-options-body input:focus,
-.test-options-body select:focus {
+.test-options-row > .ico { color: var(--accent); width: 17px; height: 17px; }
+
+.test-options-row > :is(span:not(.switch, .test-options-unit), label) {
+    flex: 1;
+    min-width: 0;
+}
+
+.test-options-field {
+    display: grid;
+    gap: 5px;
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.test-options-body :is(input[type="text"], input[type="number"], select) {
+    box-sizing: border-box;
+    height: 34px;
+    padding: 0 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    /* Not the editor's colour: it is dark in a light theme (Sakura), and the text is not. */
+    background: var(--bg-input, var(--pop-soft));
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.test-options-body input::placeholder { color: var(--text-muted); }
+.test-options-field input { width: 100%; }
+.test-options-row select { width: min(58%, 270px); padding-right: 6px; cursor: pointer; }
+
+.test-options-body :is(input:not([type="checkbox"]), select):focus {
     outline: none;
     border-color: var(--accent);
 }
 
+/* A number with its unit inside the same box. */
+.test-options-unit {
+    position: relative;
+    flex: none;
+}
+
+.test-options-unit input {
+    width: 108px;
+    padding-right: 36px;
+    appearance: textfield;
+}
+
+.test-options-unit input::-webkit-inner-spin-button { display: none; }
+
+.test-options-unit i {
+    position: absolute;
+    right: 12px;
+    top: 0;
+    line-height: 34px;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-style: normal;
+    font-weight: 800;
+    pointer-events: none;
+}
+
 .test-options-hint {
-    margin: 5px 0 0;
-    color: var(--text-secondary);
+    color: color-mix(in srgb, var(--text-primary) 62%, transparent);
     font-size: 11.5px;
     line-height: 1.4;
 }
 
-.test-options-check {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
+.test-options-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    margin-left: -3px;
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--accent);
     cursor: pointer;
+}
+
+.test-options-icon:hover { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+
+.test-options-row .switch { flex: none; cursor: pointer; }
+
+.test-options-watch {
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
 }
 
 .test-options-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 8px;
+}
+
+.test-options-dialog button.test-tool-control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 16px;
+}
+
+.test-options-actions .ico { color: var(--accent); }
+
+.test-options-foot {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 8px;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 22px 18px;
 }
 
-.test-options-actions button {
-    padding: 5px 10px;
-    border: 1.5px solid var(--border);
-    border-radius: 8px;
-    background: var(--btn-bg, var(--bg-panel));
-    color: var(--text-primary);
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
+.test-options-dialog button.danger {
+    background: color-mix(in srgb, var(--error) 16%, transparent);
+    color: color-mix(in srgb, var(--error) 58%, var(--text-primary));
 }
 
-.test-options-actions button:hover {
-    border-color: var(--accent);
+.test-options-dialog button.danger:hover { background: color-mix(in srgb, var(--error) 24%, transparent); }
+
+.test-options-dialog button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
 }
 
 .template-head-row {
