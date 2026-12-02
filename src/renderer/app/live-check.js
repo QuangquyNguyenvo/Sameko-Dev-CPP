@@ -392,11 +392,7 @@ function applySettings() {
         ...(isVimModeOn() ? {} : { cursorBlinking: performanceMode ? 'solid' : 'smooth' }),
         wordWrap: App.settings.editor.wordWrap ? 'on' : 'off',
         multiCursorModifier: resolveMultiCursorModifier(),
-        quickSuggestions: buildQuickSuggestions(),
-        suggestOnTriggerCharacters: App.settings.editor.intellisense !== false,
-        wordBasedSuggestions: 'off',
-        parameterHints: { enabled: App.settings.editor.intellisense !== false },
-        suggest: buildSuggestOptions()
+        ...suggestionOptions()
     };
 
     // Editor zoom is driven only by fontSize + initCtrlWheelZoom; never let Monaco's
@@ -405,6 +401,8 @@ function applySettings() {
 
     if (App.editor) App.editor.updateOptions(opts);
     if (App.editor2) App.editor2.updateOptions(opts);
+    if (templateEditor) templateEditor.updateOptions(suggestionOptions());
+    if (snippetEditor) snippetEditor.updateOptions(suggestionOptions());
     applyFileTypeOptions(App.editor);
     applyFileTypeOptions(App.editor2);
     updateLanguageStatus();

@@ -943,14 +943,27 @@ function buildSuggestOptions() {
 }
 
 /**
- * Quick suggestions are what makes the widget appear while typing, so they stay
- * on as long as *either* source of suggestions is enabled.
+ * Quick suggestions are what makes the widget appear while typing, so they stay on as long as
+ * *either* source is enabled: snippets are a switch of their own, apart from IntelliSense.
  * @returns {object}
  */
 function buildQuickSuggestions() {
     const on = App.settings.editor.intellisense !== false
         || App.settings.editor.snippets !== false;
     return { other: on, comments: false, strings: on };
+}
+
+/** What the suggestion switches of Settings mean for an editor: every one that takes code has these. */
+function suggestionOptions() {
+    const on = App.settings.editor.intellisense !== false;
+    return {
+        quickSuggestions: buildQuickSuggestions(),
+        suggestOnTriggerCharacters: on,
+        tabCompletion: 'on',
+        wordBasedSuggestions: 'off',
+        parameterHints: { enabled: on },
+        suggest: buildSuggestOptions()
+    };
 }
 
 // Monaco labels the find widget's buttons (Match Case, Find in Selection, Close…) with its own

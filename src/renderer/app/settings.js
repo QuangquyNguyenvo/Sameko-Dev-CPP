@@ -577,6 +577,7 @@ function initTemplateEditor() {
         overviewRulerBorder: false,
         overviewRulerLanes: 0,
         hideCursorInOverviewRuler: true,
+        ...suggestionOptions(),
         padding: { top: 12, bottom: 12 },
         scrollbar: {
             vertical: 'auto',

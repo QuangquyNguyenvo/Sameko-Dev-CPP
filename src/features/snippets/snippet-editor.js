@@ -77,6 +77,7 @@ function initSnippetEditor() {
         lineNumbers: 'on',
         renderWhitespace: 'selection',
         emptySelectionClipboard: false,
+        ...suggestionOptions(),
         bracketPairColorization: { enabled: true }
     });
 }
