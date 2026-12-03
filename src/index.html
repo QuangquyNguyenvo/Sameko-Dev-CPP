@@ -95,6 +95,7 @@
                     </button>
                     <button class="toggle-btn" id="btn-cc" title="Get test cases from Online Judge">
                         <svg class="ico" data-icon="cloud-arrow-down" data-weight="duo" data-alt="fill"><use href="#i-cloud-arrow-down-duo"/><use class="ico-alt" href="#i-cloud-arrow-down-fill"/></svg>
+                        <span class="toggle-badge warning hidden" id="btn-cc-warn" aria-hidden="true">!</span>
                     </button>
                 </div>
 
@@ -216,6 +217,12 @@
                     <button class="cc-close" id="cc-close">×</button>
                 </div>
                 <div class="cc-body">
+                    <div class="cc-port-warning" id="cc-port-warning" role="alert" hidden>
+                        <div class="cc-port-warning-text" id="cc-port-warning-text">
+                            Port 27121 is already in use by another app (such as VS Code CPH). Close the other app, then click Retry.
+                        </div>
+                        <button type="button" class="cc-btn secondary cc-retry-btn" id="cc-retry-server">Retry</button>
+                    </div>
                     <!-- Sameko extension: fetch a problem from the browser (renderer/app/oj-submit.js). First: it is the main way. -->
                     <div class="oj-ext" id="oj-ext">
                         <div class="oj-ext-head">
@@ -1260,6 +1267,16 @@
                                 title="Stress test: compare your solution with a brute force on random tests">STRESS</span>
                             <!-- Everything after this is right-aligned (oj-submit.css). -->
                             <span class="panel-actions-spacer"></span>
+                            <button type="button" class="run-all-btn view-all-tests-btn" id="btn-view-all-tests" aria-pressed="false"
+                                title="View all test cases at once (input, expected, and output)">
+                                <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                                    <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                                    <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+                                    <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+                                </svg>
+                                <span>View All</span>
+                            </button>
                             <button type="button" class="run-all-btn graph-preview-btn" id="btn-test-graph" title="Graph Preview">
                                 <svg class="ico" width="14" height="14" viewBox="0 0 256 256" aria-hidden="true"></svg>
                                 <span>Graph Preview</span>
@@ -1370,6 +1387,14 @@
                                 <button class="test-nav-btn danger" id="btn-delete-test" title="Delete this test case">
                                     <svg class="ico" data-icon="trash" width="12" height="12"><use href="#i-trash"/></svg>
                                 </button>
+                                <button class="test-nav-btn" id="btn-io-view-all" aria-pressed="false" title="View all test cases at once">
+                                    <svg class="ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                                        <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                                        <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+                                        <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+                                    </svg>
+                                </button>
                             </div>
                         </div>
                         <textarea class="panel-textarea" id="input-area" placeholder="Enter test data..."></textarea>
@@ -1410,6 +1435,34 @@
                             <span class="panel-title output">Stderr</span>
                         </div>
                         <pre class="io-output" id="stderr-area"></pre>
+                    </div>
+                    <!-- All test cases stacked at once (toggled by #btn-io-view-all). -->
+                    <div class="io-panel io-all-tests hidden" id="io-all-tests">
+                        <div class="panel-head">
+                            <span class="io-dot"></span>
+                            <span class="panel-title input">All Tests</span>
+                            <span class="io-all-count" id="io-all-count">0</span>
+                            <button class="io-file-btn" id="btn-io-all-graph" title="Graph Preview" aria-label="Graph Preview">
+                                <svg class="ico" width="14" height="14" viewBox="0 0 256 256" aria-hidden="true"></svg>
+                            </button>
+                            <div class="test-nav io-all-nav">
+                                <button class="test-nav-btn" id="btn-io-all-add" title="Add new test case">
+                                    <svg class="ico" data-icon="plus" width="12" height="12"><use href="#i-plus"/></svg>
+                                </button>
+                                <button class="test-nav-btn" id="btn-io-all-run" title="Run all tests (Ctrl+Shift+F11)">
+                                    <svg class="ico" data-icon="play" data-weight="fill" width="12" height="12"><use href="#i-play-fill"/></svg>
+                                </button>
+                                <button class="test-nav-btn active" id="btn-io-view-single" aria-pressed="true" title="Back to single test view">
+                                    <svg class="ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                                        <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                                        <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+                                        <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="io-all-tests-body" id="io-all-tests-body"></div>
                     </div>
                 </div>
 

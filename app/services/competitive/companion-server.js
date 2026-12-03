@@ -13,6 +13,7 @@ const { createBridge } = require('./extension-bridge');
 let ccServer = null;
 
 let ccServerStatus = 'stopped';
+let ccServerLastError = null;
 
 /** @type {Function|null} - Callback to send received problems to renderer */
 let onProblemReceived = null;
@@ -90,7 +91,7 @@ function startServer(options) {
     const port = options && Number.isInteger(options.port) ? options.port : CC_PORT;
     if (ccServer) {
         console.log('[CC] Server already running');
-        return Promise.resolve({ success: true, status: 'already_running' });
+        return Promise.resolve({ success: true, status: 'already_running', port: ccServer.address()?.port ?? port });
     }
 
     return new Promise((resolve) => {
@@ -166,15 +167,22 @@ function startServer(options) {
         ccServer.on('error', (err) => {
             console.error('[CC] Server error:', err.message);
             ccServerStatus = 'error';
+            ccServerLastError = {
+                code: err.code || '',
+                port,
+                error: err.message
+            };
             ccServer = null;
-            resolve({ success: false, error: err.message });
+            resolve({ success: false, ...ccServerLastError });
         });
 
         ccServer.listen(port, COMPETITIVE_COMPANION.LISTEN_ADDRESS, () => {
-            console.log(`[CC] Competitive Companion server listening on port ${ccServer.address().port}`);
+            const boundPort = ccServer.address().port;
+            console.log(`[CC] Competitive Companion server listening on port ${boundPort}`);
             ccServerStatus = 'running';
+            ccServerLastError = null;
             if (bridge) bridge.setRunning(true);
-            resolve({ success: true, status: 'running' });
+            resolve({ success: true, status: 'running', port: boundPort });
         });
     });
 }
@@ -184,6 +192,7 @@ function stopServer() {
         ccServer.close();
         ccServer = null;
         ccServerStatus = 'stopped';
+        ccServerLastError = null;
         // Answers a waiting long poll, so close() is not held up by it.
         if (bridge) bridge.setRunning(false);
         console.log('[CC] Server stopped');
@@ -195,7 +204,8 @@ function getStatus() {
     return {
         status: ccServerStatus,
         running: ccServer !== null,
-        port: ccServer && ccServer.address() ? ccServer.address().port : CC_PORT
+        port: ccServer && ccServer.address() ? ccServer.address().port : CC_PORT,
+        error: ccServerLastError
     };
 }
 
