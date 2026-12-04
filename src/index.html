@@ -95,6 +95,7 @@
                     </button>
                     <button class="toggle-btn" id="btn-cc" title="Get test cases from Online Judge">
                         <svg class="ico" data-icon="cloud-arrow-down" data-weight="duo" data-alt="fill"><use href="#i-cloud-arrow-down-duo"/><use class="ico-alt" href="#i-cloud-arrow-down-fill"/></svg>
+                        <span class="toggle-badge warning hidden" id="btn-cc-warn" aria-hidden="true">!</span>
                     </button>
                 </div>
 
@@ -216,6 +217,12 @@
                     <button class="cc-close" id="cc-close">×</button>
                 </div>
                 <div class="cc-body">
+                    <div class="cc-port-warning" id="cc-port-warning" role="alert" hidden>
+                        <div class="cc-port-warning-text" id="cc-port-warning-text">
+                            Port 27121 is already in use by another app (such as VS Code CPH). Close the other app, then click Retry.
+                        </div>
+                        <button type="button" class="cc-btn secondary cc-retry-btn" id="cc-retry-server">Retry</button>
+                    </div>
                     <!-- Sameko extension: fetch a problem from the browser (renderer/app/oj-submit.js). First: it is the main way. -->
                     <div class="oj-ext" id="oj-ext">
                         <div class="oj-ext-head">
