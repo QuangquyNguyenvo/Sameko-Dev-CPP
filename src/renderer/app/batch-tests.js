@@ -49,11 +49,154 @@ function resetTestRunResults() {
     switchToExpectedEdit();
 }
 
+const MAX_DIFF_PREVIEW_CHARS = 8192;
+
+function isExpandAllTestsEnabled() {
+    return !!App.settings?.execution?.expandAllTests;
+}
+
+function syncViewAllTestsButton() {
+    const active = isExpandAllTestsEnabled();
+    const ioBtn = document.getElementById('btn-io-view-all');
+    if (ioBtn) {
+        ioBtn.classList.toggle('active', active);
+        ioBtn.setAttribute('aria-pressed', String(active));
+    }
+}
+
+function toggleExpandAllTests() {
+    if (!App.settings.execution) App.settings.execution = {};
+    App.settings.execution.expandAllTests = !isExpandAllTestsEnabled();
+    syncViewAllTestsButton();
+    if (typeof saveSettings === 'function') saveSettings();
+    renderIOAllTests();
+}
+
+function buildTestDiffHtml(test, result) {
+    const actual = result ? (result.actualOutput ?? result.output) : undefined;
+    if (typeof actual !== 'string') return '';
+    const expectedText = test.outputPath ? (result.expectedPreview || '') : (test.output || '');
+    const cap = test.outputPath ? Math.max(MAX_DIFF_PREVIEW_CHARS, expectedText.length) : actual.length;
+    const actualText = actual.length > cap ? actual.slice(0, cap) : actual;
+    if (typeof buildCompactDiffHtml === 'function' && (expectedText.trim() || actualText.trim())) {
+        return buildCompactDiffHtml(expectedText, actualText, { normalize: true }).html;
+    }
+    return `<pre class="io-all-pre">${escHtml(actualText)}</pre>`;
+}
+
+function syncTestFieldEdit(idx, field, value, sourceEl) {
+    const test = ccProblem?.tests?.[idx];
+    if (!test || (field === 'input' ? test.inputPath : test.outputPath)) return;
+    test[field] = value;
+    if (idx === ccTestIndex) {
+        const box = document.getElementById(field === 'input' ? 'input-area' : 'expected-area');
+        if (box && box !== sourceEl) box.value = value;
+    }
+    touchProblem();
+}
+
+function renderIOAllTests() {
+    const ioSection = document.getElementById('io-section');
+    const panel = document.getElementById('io-all-tests');
+    const body = document.getElementById('io-all-tests-body');
+    const countEl = document.getElementById('io-all-count');
+    if (!ioSection || !panel || !body) return;
+
+    const expandAll = isExpandAllTestsEnabled();
+    const tests = ccProblem?.tests || [];
+    const results = batchTestResults || [];
+
+    ioSection.classList.toggle('view-all-mode', expandAll);
+    panel.classList.toggle('hidden', !expandAll);
+    syncViewAllTestsButton();
+    if (!expandAll) return;
+
+    if (countEl) countEl.textContent = String(tests.length);
+    if (tests.length === 0) {
+        body.innerHTML = `<div class="io-all-empty">No test cases yet. Click <b>+</b> to add one or fetch from an Online Judge.</div>`;
+        return;
+    }
+
+    const graphSvg = document.getElementById('btn-io-all-graph')?.querySelector('svg')?.innerHTML || '';
+    body.innerHTML = tests.map((test, idx) => {
+        const result = results.find(r => r.testIndex === idx);
+        const status = result ? result.status : (test.disabled ? 'OFF' : 'PENDING');
+        const statusClass = result ? result.status : (test.disabled ? 'off' : 'pending');
+        const timeStr = result ? formatTestTime(result.executionTime || 0) : '';
+        const details = result ? translateTestDetails(result) : '';
+        const diffHtml = buildTestDiffHtml(test, result);
+        const stderrText = result?.stderr || '';
+
+        const inputBlock = test.inputPath
+            ? `<div class="io-all-file" title="${escHtml(test.inputPath)}">File: ${escHtml(test.source || test.inputPath)}</div>`
+            : `<textarea class="io-all-textarea" data-io-input="${idx}" spellcheck="false" placeholder="Input...">${escHtml(test.input || '')}</textarea>`;
+        const expectedBlock = test.outputPath
+            ? `<div class="io-all-file" title="${escHtml(test.outputPath)}">File: ${escHtml(test.outputPath)}</div>`
+            : `<textarea class="io-all-textarea" data-io-expected="${idx}" spellcheck="false" placeholder="Expected...">${escHtml(test.output || '')}</textarea>`;
+
+        return `
+            <div class="io-all-card status-${escHtml(statusClass)}${test.disabled ? ' item-off' : ''}" data-io-card="${idx}">
+                <div class="io-all-card-head">
+                    <input type="checkbox" class="test-enable" data-io-enable="${idx}" ${test.disabled ? '' : 'checked'} title="Include in Run All" aria-label="Include in Run All">
+                    <span class="test-result-status ${escHtml(statusClass)}">${escHtml(status)}</span>
+                    <span class="io-all-card-title">Test ${idx + 1}</span>
+                    ${timeStr ? `<span class="io-all-card-time">${timeStr}</span>` : ''}
+                    <div class="io-all-card-actions">
+                        <button type="button" class="test-nav-btn" data-io-graph="${idx}" title="View Test ${idx + 1} input as a graph" aria-label="View input as a graph">
+                            <svg class="ico" width="12" height="12" viewBox="0 0 256 256" aria-hidden="true">${graphSvg}</svg>
+                        </button>
+                        <button type="button" class="test-nav-btn" data-io-run="${idx}" title="Run Test ${idx + 1}">
+                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><polygon points="8 5 19 12 8 19 8 5"></polygon></svg>
+                        </button>
+                        <button type="button" class="test-nav-btn danger" data-io-delete="${idx}" title="Delete Test ${idx + 1}">
+                            <svg class="ico" data-icon="trash" width="12" height="12"><use href="#i-trash"/></svg>
+                        </button>
+                    </div>
+                </div>
+                ${details && status !== 'AC' ? `<div class="io-all-details" title="${escHtml(details)}">${escHtml(details)}</div>` : ''}
+                <div class="io-all-card-fields">
+                    <div class="io-all-field"><div class="io-all-field-label">Input</div>${inputBlock}</div>
+                    <div class="io-all-field"><div class="io-all-field-label">Expected</div>${expectedBlock}</div>
+                    ${diffHtml ? `<div class="io-all-field"><div class="io-all-field-label">Output</div><div class="io-all-output diff-display">${diffHtml}</div></div>` : ''}
+                    ${stderrText ? `<div class="io-all-field"><div class="io-all-field-label">Stderr</div><pre class="io-all-output io-all-stderr">${escHtml(stderrText)}</pre></div>` : ''}
+                </div>
+            </div>`;
+    }).join('');
+
+    body.querySelectorAll('[data-io-enable]').forEach(box => {
+        box.addEventListener('change', () => setTestEnabled(Number(box.dataset.ioEnable), box.checked));
+    });
+    body.querySelectorAll('[data-io-input]').forEach(area => {
+        area.addEventListener('input', () => syncTestFieldEdit(Number(area.dataset.ioInput), 'input', area.value, area));
+    });
+    body.querySelectorAll('[data-io-expected]').forEach(area => {
+        area.addEventListener('input', () => syncTestFieldEdit(Number(area.dataset.ioExpected), 'output', area.value, area));
+    });
+    body.querySelectorAll('[data-io-graph]').forEach(btn => {
+        btn.addEventListener('click', () => { if (typeof TestRowTools !== 'undefined') TestRowTools.runAction('graph', Number(btn.dataset.ioGraph)); });
+    });
+    body.querySelectorAll('[data-io-run]').forEach(btn => {
+        btn.addEventListener('click', () => runSingleTestByIndex(Number(btn.dataset.ioRun)));
+    });
+    body.querySelectorAll('[data-io-delete]').forEach(btn => {
+        btn.addEventListener('click', () => deleteTestCaseByIndex(Number(btn.dataset.ioDelete)));
+    });
+}
+
 function initBatchTesting() {
     const runAllBtn = document.getElementById('btn-run-all-tests');
     if (runAllBtn) {
         runAllBtn.addEventListener('click', runAllTests);
     }
+
+    document.getElementById('btn-io-view-all')?.addEventListener('click', toggleExpandAllTests);
+    document.getElementById('btn-io-view-single')?.addEventListener('click', toggleExpandAllTests);
+    document.getElementById('btn-io-all-add')?.addEventListener('click', () => addTestCase());
+    document.getElementById('btn-io-all-run')?.addEventListener('click', runAllTests);
+    if (typeof TestRowTools !== 'undefined' && typeof TestRowTools.bindGraphButton === 'function') {
+        TestRowTools.bindGraphButton(document.getElementById('btn-io-all-graph'), () => TestRowTools.showGraph());
+    }
+    renderIOAllTests();
 
     const problemsPanel = document.getElementById('problems-panel');
     if (problemsPanel) {
@@ -736,6 +879,8 @@ function renderTestResults() {
 
     const addBtn = container.querySelector('#btn-list-add-test');
     addBtn?.addEventListener('click', () => addTestCaseForEditing());
+
+    renderIOAllTests();
 }
 
 function switchProblemsTab(tabName) {

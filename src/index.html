@@ -1377,6 +1377,14 @@
                                 <button class="test-nav-btn danger" id="btn-delete-test" title="Delete this test case">
                                     <svg class="ico" data-icon="trash" width="12" height="12"><use href="#i-trash"/></svg>
                                 </button>
+                                <button class="test-nav-btn" id="btn-io-view-all" aria-pressed="false" title="View all test cases at once">
+                                    <svg class="ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                                        <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                                        <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+                                        <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+                                    </svg>
+                                </button>
                             </div>
                         </div>
                         <textarea class="panel-textarea" id="input-area" placeholder="Enter test data..."></textarea>
@@ -1417,6 +1425,34 @@
                             <span class="panel-title output">Stderr</span>
                         </div>
                         <pre class="io-output" id="stderr-area"></pre>
+                    </div>
+                    <!-- All test cases stacked at once (toggled by #btn-io-view-all). -->
+                    <div class="io-panel io-all-tests hidden" id="io-all-tests">
+                        <div class="panel-head">
+                            <span class="io-dot"></span>
+                            <span class="panel-title input">All Tests</span>
+                            <span class="io-all-count" id="io-all-count">0</span>
+                            <button class="io-file-btn" id="btn-io-all-graph" title="Graph Preview" aria-label="Graph Preview">
+                                <svg class="ico" width="14" height="14" viewBox="0 0 256 256" aria-hidden="true"></svg>
+                            </button>
+                            <div class="test-nav io-all-nav">
+                                <button class="test-nav-btn" id="btn-io-all-add" title="Add new test case">
+                                    <svg class="ico" data-icon="plus" width="12" height="12"><use href="#i-plus"/></svg>
+                                </button>
+                                <button class="test-nav-btn" id="btn-io-all-run" title="Run all tests (Ctrl+Shift+F11)">
+                                    <svg class="ico" data-icon="play" data-weight="fill" width="12" height="12"><use href="#i-play-fill"/></svg>
+                                </button>
+                                <button class="test-nav-btn active" id="btn-io-view-single" aria-pressed="true" title="Back to single test view">
+                                    <svg class="ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                                        <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                                        <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+                                        <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="io-all-tests-body" id="io-all-tests-body"></div>
                     </div>
                 </div>
 
