@@ -138,6 +138,7 @@ int main() {
         toggleProblems: 'Ctrl+J',
         settings: 'Ctrl+,',
         toggleSplit: 'Ctrl+\\',
+        toggleWordWrap: 'Alt+Z',
         formatCode: 'Ctrl+Shift+A',
         markdownPreview: 'Ctrl+Shift+V',
         toggleExplorer: 'Ctrl+E',
@@ -1228,6 +1229,12 @@ function createEditor(containerId) {
         contextMenuOrder: 2,
         precondition: 'editorLangId == cpp && !editorReadonly',
         run: (ed) => addFunctionPrototypes(ed),
+    });
+
+    editor.addAction({
+        id: 'sameko-toggle-word-wrap',
+        label: I18n.t('Toggle Word Wrap'),
+        run: () => toggleWordWrap(),
     });
 
     return editor;

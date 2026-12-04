@@ -1236,6 +1236,7 @@ const KEYBINDING_LABELS = {
     toggleProblems: 'Toggle Problems',
     settings: 'Open Settings',
     toggleSplit: 'Toggle Split',
+    toggleWordWrap: 'Toggle Word Wrap',
     formatCode: 'Format Code',
     markdownPreview: 'Toggle Markdown Preview',
     toggleExplorer: 'Toggle Explorer',

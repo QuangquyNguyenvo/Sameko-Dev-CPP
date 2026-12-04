@@ -39,6 +39,7 @@ const ACTION_HANDLERS = {
     'toggleProblems': () => toggleProblems(),
     'settings': () => openSettings(),
     'toggleSplit': () => toggleSplit(),
+    'toggleWordWrap': () => toggleWordWrap(),
     'formatCode': () => formatCode(),
     'markdownPreview': () => window.MarkdownPreview?.toggle(getActiveEditor()),
     'toggleExplorer': () => { if (window.FileExplorer) window.FileExplorer.toggle(); },
@@ -71,7 +72,14 @@ const ACTION_HANDLERS = {
 // Shortcuts added after a user may already have given the same key to something else: they are
 // applied first, so the user's own binding keeps the key.
 const NEWER_SHORTCUTS = new Set(['openFolder', 'quickOpen', 'commandPalette', 'goToSymbol', 'renameSymbol',
-    'reopenClosedTab', 'closeAllTabs', 'toggleSidebar', 'toggleTerminal']);
+    'reopenClosedTab', 'closeAllTabs', 'toggleSidebar', 'toggleTerminal', 'toggleWordWrap']);
+
+function toggleWordWrap() {
+    App.settings.editor.wordWrap = !App.settings.editor.wordWrap;
+    applyFileTypeOptions(App.editor);
+    applyFileTypeOptions(App.editor2);
+    saveSettings();
+}
 
 /** Runs a Monaco action on the active editor, which must hold focus for its widget to open. */
 function focusedEditorAction(id) {
