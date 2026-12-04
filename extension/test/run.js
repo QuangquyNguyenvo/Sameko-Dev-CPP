@@ -110,6 +110,9 @@ test('manifest: files exist, every shipped adapter host is matched and permitted
         for (const h of a.hosts) {
             assert.ok(matches.includes(`https://${h}/*`), `content_scripts misses ${h}`);
             assert.ok(m.host_permissions.includes(`https://${h}/*`), `host_permissions misses ${h}`);
+            // A judge's page gets its own adapter and no other.
+            const entries = m.content_scripts.filter(c => c.matches.includes(`https://${h}/*`));
+            assert.deepStrictEqual(entries.map(c => c.js), [['shared/adapters.js', `adapters/${a.id}.js`, 'content/main.js']], h);
         }
     }
     assert.ok(!JSON.stringify(m).includes('mock-oj'), 'mock adapter must not ship');
@@ -162,6 +165,17 @@ test('isJobSubmission: the first submission page after submitting is the job\'s,
     assert.strictEqual(A.isJobSubmission(doc, job, 'k', 150), false);      // an older submission opened meanwhile
     assert.strictEqual(A.isJobSubmission(doc, { id: 'j2' }, 'k', 150), true);   // the next job pins again
     assert.strictEqual(A.isJobSubmission({}, job, 'k', 999), true);        // no storage: as before
+});
+
+test('qoj: samples from a real attachment zip (problem 9000)', async () => {
+    const qoj = require('../adapters/qoj.js');
+    const buf = fs.readFileSync(path.join(__dirname, 'fixtures', 'qoj', 'problem-9000-attachments.zip'));
+    const tests = await qoj.testsFromZip(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length));
+    assert.strictEqual(tests.length, 4);
+    assert.deepStrictEqual(tests[0], { input: '4 28\n2 3 1 2\n3 2\n', output: '2\n' });
+    assert.deepStrictEqual(tests[2], { input: '1 170\n7\n5 5\n', output: '0\n' });
+    assert.ok(tests[3].input.startsWith('31 333333333333333333\n'));
+    assert.deepStrictEqual(await qoj.testsFromZip(new ArrayBuffer(8)), []);
 });
 
 test('mock adapter: classify and submitUrl', () => {
@@ -388,7 +402,7 @@ function makeJobs(opts) {
         emit: ev => { events.push(ev); },
         now: () => clock.t,
         setTimeout: () => 0,                               // tests call checkTimeouts() themselves
-        contentFiles: ['shared/adapters.js', 'adapters/mock-oj.js', 'content/main.js'],
+        contentFilesFor: () => ['shared/adapters.js', 'adapters/mock-oj.js', 'content/main.js'],
         pageWorld: SamekoPageWorld
     });
     fake.chrome.tabs.onRemoved.addListener(id => jobs.onTabRemoved(id));

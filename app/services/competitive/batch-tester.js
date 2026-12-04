@@ -13,6 +13,8 @@ const { spawn, exec } = require('child_process');
 const { getCompilerEnv } = require('../compiler/toolchain/detector');
 const { normalizeOutput, compareOutputs } = require('../../shared/judge');
 const { runChecker } = require('./checker');
+const { openRun, stoppedResult, STOP_GRACE_MS } = require('./test-runs');
+const { getStore, readHead } = require('./test-output-store');
 const { describeExit, describeStartError, startErrorCode } = require('../../shared/exit-codes');
 const { wasBuiltThisSession } = require('../compiler/executor');
 const { blockedStartMessage, IS_WIN, IS_LINUX, readProcMemoryKB, killProcessTree, appTempDir, ensurePrivateDir } = require('../../shared/platform');
@@ -20,7 +22,29 @@ const { normalizeFileIO } = require('./test-files');
 const { ensureLauncher, getLauncherIfReady, launcherEnv, newStatsFile, readStats } = require('../compiler/run/run-launcher');
 const languages = require('../compiler/toolchain/languages');
 
-const EXPECTED_PREVIEW_CHARS = 64 * 1024;
+const MAX_EXPECTED_BYTES = 64 * 1024 * 1024;   // an expected output file compared as text
+const MAX_STDERR_CHARS = 1024 * 1024;
+
+/**
+ * Expected files are compared as text, up to four tests at once: together they hold at most
+ * `total` bytes, and a text larger than that waits until it is alone.
+ */
+function createTextBudget(total) {
+    let used = 0;
+    const waiting = [];
+    const admit = () => {
+        while (waiting.length && (used === 0 || used + waiting[0].bytes <= total)) {
+            const { bytes, resolve } = waiting.shift();
+            used += bytes;
+            resolve(() => { used -= bytes; admit(); });
+        }
+    };
+    return (bytes) => new Promise((resolve) => {
+        waiting.push({ bytes, resolve });
+        admit();
+    });
+}
+const takeTextBudget = createTextBudget(96 * 1024 * 1024);
 
 /**
  * Run a single test case
@@ -42,13 +66,36 @@ const EXPECTED_PREVIEW_CHARS = 64 * 1024;
  * @param {{input?: string, output?: string}} [options.fileIO] - a problem judged through files:
  *   the program runs in a private folder holding the input file, and the output file is judged
  * @param {string} [options.interactor] - a compiled testlib interactor that plays and judges
+ * @param {string} [options.runId] - the run this test belongs to, for stopTestRun (test-runs.js);
+ *   a stopped test has status 'STOPPED'
+ * @param {boolean} [options.store] - large output stays on disk, see test-output-store.js
  * @returns {Promise<import('../../shared/types').BatchTestResult>}
  */
-async function runTest({ exePath, input, expectedOutput, timeLimit = 3000, memoryLimit = 0, compare, checker = '', cwd, args = [], debug = false, testMeta = null, profiling = false, inputPath = '', expectedPath = '', fileIO = null, interactor = '', outputMode = 'full' }) {
+async function runTest(options) {
+    const run = openRun(options.runId);
+    try {
+        const finished = await judgeTest(options, run);
+        if (run.stopped) return stoppedResult(finished.executionTime);
+        // A warm-up result is intentionally not used by the renderer.
+        if (options.outputMode === 'discard' && typeof finished.output === 'string') {
+            const { output, ...withoutOutput } = finished;
+            return withoutOutput;
+        }
+        if (options.store !== true || finished.status === 'STOPPED') return finished;
+        const packed = await getStore().pack(finished, run.id);
+        return run.stopped ? stoppedResult(finished.executionTime) : packed;
+    } catch (err) {
+        if (run.stopped) return stoppedResult();
+        throw err;
+    }
+}
+
+async function judgeTest({ exePath, input, expectedOutput, timeLimit = 3000, memoryLimit = 0, compare, checker = '', cwd, args = [], debug = false, testMeta = null, profiling = false, inputPath = '', expectedPath = '', fileIO = null, interactor = '', store = false }, run) {
     memoryLimit = Number.isFinite(+memoryLimit) && +memoryLimit > 0 ? Math.round(+memoryLimit) : 0;
     const programArgs = programArguments(args);
     // Linux judges memory and gives Large Stack only through the launcher: wait for its first build.
     if (IS_LINUX) await ensureLauncher();
+    if (run.stopped) return stoppedResult();
 
     // A test kept on disk: its file may have been moved since it was imported.
     let expectedPreview;
@@ -57,13 +104,13 @@ async function runTest({ exePath, input, expectedOutput, timeLimit = 3000, memor
             return { status: 'RE', error: 'Test file not found', details: `Test file not found: ${file}`, executionTime: 0 };
         }
     }
-    if (expectedPath) {
-        expectedOutput = await fs.promises.readFile(expectedPath, 'utf8');
-        expectedPreview = expectedOutput.slice(0, EXPECTED_PREVIEW_CHARS);
+    if (expectedPath && !store) {
+        expectedPreview = await readHead(expectedPath).catch(() => undefined);
+        if (run.stopped) return stoppedResult();
     }
     if (interactor) {
         const { runInteractive } = require('./interactor');
-        const played = await runInteractive({ exePath, interactor, input, inputPath, expectedOutput, timeLimit, memoryLimit });
+        const played = await runInteractive({ exePath, interactor, input, inputPath, expectedOutput, expectedPath, timeLimit, memoryLimit, run });
         return expectedPreview === undefined ? played : { ...played, expectedPreview };
     }
 
@@ -71,23 +118,31 @@ async function runTest({ exePath, input, expectedOutput, timeLimit = 3000, memor
     // user's own BAI.INP next to the source are never touched.
     const io = normalizeFileIO(fileIO);
     let ioDir = null;
-    if (io) {
-        if (profiling && cwd) {
-            ioDir = cwd;
-        } else {
-            const root = appTempDir('cpp-ide-fileio');
-            ensurePrivateDir(root);
-            ioDir = await fs.promises.mkdtemp(path.join(root, 'run-'));
-            cwd = ioDir;
+    try {
+        if (io) {
+            if (profiling && cwd) {
+                ioDir = cwd;
+            } else {
+                const root = appTempDir('cpp-ide-fileio');
+                ensurePrivateDir(root);
+                ioDir = await fs.promises.mkdtemp(path.join(root, 'run-'));
+                cwd = ioDir;
+            }
+            if (io.input && !run.stopped) {
+                const target = path.join(ioDir, io.input);
+                if (inputPath) await fs.promises.copyFile(inputPath, target);
+                else await fs.promises.writeFile(target, input || '');
+            }
         }
-        if (io.input) {
-            const target = path.join(ioDir, io.input);
-            if (inputPath) await fs.promises.copyFile(inputPath, target);
-            else await fs.promises.writeFile(target, input || '');
-        }
+        if (run.stopped) return stoppedResult();
+        return await execute();
+    } finally {
+        // A profiling run's folder belongs to its caller, which reads gmon.out from it.
+        // Retried: Windows may take a moment to let go of a killed program's folder.
+        if (ioDir && !profiling) await fs.promises.rm(ioDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }).catch(() => { });
     }
 
-    const finished = await new Promise((resolve) => {
+    function execute() { return new Promise((resolve, reject) => {
         if (!exePath || !fs.existsSync(exePath)) {
             // Built a moment ago and gone now: an antivirus quarantined it (executor.js).
             const gone = wasBuiltThisSession(exePath);
@@ -203,6 +258,10 @@ async function runTest({ exePath, input, expectedOutput, timeLimit = 3000, memor
         let settled = false;
         let exitGrace = null;
         let forceFinish = null;
+        const unwatch = run.watch(testProcess, () => {
+            clearTimeout(forceFinish);
+            forceFinish = setTimeout(() => settle(testProcess.exitCode, testProcess.signalCode || 'SIGKILL'), STOP_GRACE_MS);
+        });
         // The launcher stops the program at the limit itself, counted from the program's start;
         // this timer is then only a backstop for a launcher that hangs.
         const timeout = setTimeout(() => {
@@ -217,10 +276,11 @@ async function runTest({ exePath, input, expectedOutput, timeLimit = 3000, memor
         // A program that exits without reading its input closes the pipe; the
         // resulting EPIPE must not surface as an uncaught exception.
         testProcess.stdin.on('error', () => { });
+        let inputStream = null;
         if (inputPath) {
-            const stream = fs.createReadStream(inputPath);
-            stream.on('error', () => { try { testProcess.stdin.end(); } catch (_) { } });
-            stream.pipe(testProcess.stdin);
+            inputStream = fs.createReadStream(inputPath);
+            inputStream.on('error', () => { try { testProcess.stdin.end(); } catch (_) { } });
+            inputStream.pipe(testProcess.stdin);
         } else {
             if (input) {
                 testProcess.stdin.write(input);
@@ -244,7 +304,7 @@ async function runTest({ exePath, input, expectedOutput, timeLimit = 3000, memor
         });
 
         testProcess.stderr.on('data', (data) => {
-            if (errorOutput.length < MAX_CAPTURE_CHARS) errorOutput += data;
+            if (errorOutput.length < MAX_STDERR_CHARS) errorOutput += data;
         });
 
         testProcess.on('exit', (code, signal) => {
@@ -259,10 +319,12 @@ async function runTest({ exePath, input, expectedOutput, timeLimit = 3000, memor
         function settle(code, signal) {
             if (settled) return;
             settled = true;
+            unwatch();
             clearTimeout(timeout);
             if (exitGrace) clearTimeout(exitGrace);
             if (forceFinish) clearTimeout(forceFinish);
             if (memoryPollInterval) clearInterval(memoryPollInterval);
+            if (inputStream) inputStream.destroy();
             // Release pipes another process may still hold, and stop that process
             // (POSIX: the group; the program itself has already exited).
             try { testProcess.stdout.destroy(); } catch (_) { }
@@ -270,6 +332,7 @@ async function runTest({ exePath, input, expectedOutput, timeLimit = 3000, memor
             if (!IS_WIN) killProcessTree(testProcess);
 
             const stats = readStats(statsFile); // also removes the file
+            if (run.stopped) { resolve(stoppedResult(Date.now() - startTime)); return; }
             // startError: the launcher could not start the program at all (antivirus, policy…).
             const startError = stats && Number.isFinite(stats.startError) ? stats.startError : null;
             const timed = stats && Number.isFinite(stats.wallMs) ? stats : null;
@@ -301,6 +364,8 @@ async function runTest({ exePath, input, expectedOutput, timeLimit = 3000, memor
             let details = '';
             let crash = null;
             let useChecker = false;   // the program ran cleanly: the checker decides
+            let useFile = false;      // the same, and the expected output is still on disk
+            const toJudge = !!expectedPath || (expectedOutput !== undefined && expectedOutput !== null);
 
             if (startError !== null) {
                 status = 'RE';
@@ -326,10 +391,15 @@ async function runTest({ exePath, input, expectedOutput, timeLimit = 3000, memor
                 debugInfo.hadStderr = !!(errorOutput && errorOutput.length > 0);
                 debugInfo.stderrPreview = errPreview;
                 details = `Runtime error (${reason})${crash && crash.hint ? `\n${crash.hint}` : ''}${errPreview ? `\nStderr: ${errPreview}` : ''}`;
-            } else if (checker && expectedOutput !== undefined && expectedOutput !== null) {
+            } else if (checker && toJudge) {
                 useChecker = true;
-            } else if (expectedOutput !== undefined && expectedOutput !== null) {
-                const expectedText = String(expectedOutput ?? '');
+            } else if (expectedPath) {
+                useFile = true;
+            } else if (toJudge) {
+                judgeText(String(expectedOutput));
+            }
+
+            function judgeText(expectedText) {
                 const hasExpected = expectedText.trim().length > 0;
 
                 // A blank expected output means run-only: nothing to judge. It used to
@@ -340,7 +410,7 @@ async function runTest({ exePath, input, expectedOutput, timeLimit = 3000, memor
                     details = 'No expected output to compare with';
                 } else {
                     // Compare output using shared judge rules
-                    const compared = compareOutputs(output, expectedOutput, compare);
+                    const compared = compareOutputs(output, expectedText, compare);
                     // Debug is opt-in and logged only for a failed test, so an AC never
                     // normalizes its whole output just to hash it.
                     if (debugInfo.enabled && !compared.matched) {
@@ -354,6 +424,54 @@ async function runTest({ exePath, input, expectedOutput, timeLimit = 3000, memor
                             ? `The program did not create ${io.output}`
                             : `Expected: ${preview(expectedText, 100)}\nGot: ${preview(output, 100)}`;
                     }
+                }
+            }
+
+            /** Compares with the expected file, one that fits in memory next to the other tests'. */
+            async function judgeFile() {
+                let release;
+                let expectedText;
+                try {
+                    const info = await fs.promises.stat(expectedPath);
+                    if (!info.isFile()) throw new Error('Expected a regular file');
+                    const { size } = info;
+                    if (size > MAX_EXPECTED_BYTES) {
+                        status = 'FAIL';
+                        details = `Expected output file is too large to compare (${Math.ceil(size / 1024 / 1024)} MB, the limit is ${MAX_EXPECTED_BYTES / 1024 / 1024} MB)`;
+                        return;
+                    }
+                    release = await takeTextBudget(size + 1 + output.length);
+                    if (run.stopped) return;
+                    // Read at most the admitted size, plus one byte to detect growth.
+                    const file = await fs.promises.open(expectedPath, 'r');
+                    try {
+                        const buffer = Buffer.allocUnsafe(size + 1);
+                        let length = 0;
+                        while (length < buffer.length && !run.stopped) {
+                            const { bytesRead } = await file.read(buffer, length, buffer.length - length, length);
+                            if (!bytesRead) break;
+                            length += bytesRead;
+                        }
+                        if (run.stopped) return;
+                        if (length !== size) {
+                            status = 'FAIL';
+                            details = 'Expected output file changed during the test';
+                            return;
+                        }
+                        expectedText = buffer.toString('utf8', 0, length);
+                    } finally {
+                        await file.close();
+                    }
+                    if (run.stopped) return;
+                    if (debugInfo.enabled) debugInfo.expectedHash = hashText(expectedText);
+                    judgeText(expectedText);
+                } catch (err) {
+                    status = 'RE';
+                    details = err.code === 'ENOENT'
+                        ? 'Test file not found: ' + expectedPath
+                        : 'Cannot read this file: ' + expectedPath;
+                } finally {
+                    release?.();
                 }
             }
 
@@ -371,6 +489,7 @@ async function runTest({ exePath, input, expectedOutput, timeLimit = 3000, memor
             };
 
             const finish = () => {
+                if (run.stopped) { resolve(stoppedResult(executionTime)); return; }
                 if (debugInfo.enabled) {
                     response.debug = {
                         ...debugInfo,
@@ -381,8 +500,16 @@ async function runTest({ exePath, input, expectedOutput, timeLimit = 3000, memor
                 }
                 resolve(response);
             };
+            if (useFile) {
+                judgeFile().then(() => {
+                    response.status = status;
+                    response.details = details;
+                    finish();
+                }).catch(reject);
+                return;
+            }
             if (!useChecker) { finish(); return; }
-            runChecker({ checkerPath: checker, input: input || '', output, answer: String(expectedOutput ?? '') })
+            runChecker({ checkerPath: checker, input: input || '', inputPath, output, answer: String(expectedOutput ?? ''), answerPath: expectedPath, run })
                 .then((judged) => {
                     // The checker's own line ("wrong answer 1st numbers differ - expected: '3',
                     // found: '4'") is the detail shown in TESTS, so it is kept as written.
@@ -403,17 +530,20 @@ async function runTest({ exePath, input, expectedOutput, timeLimit = 3000, memor
                         response.details = msg || 'Wrong answer';
                     }
                     finish();
-                });
+                }).catch(reject);
         }
 
         testProcess.on('error', (err) => {
             if (settled) return;
             settled = true;
+            unwatch();
             clearTimeout(timeout);
             if (exitGrace) clearTimeout(exitGrace);
             if (forceFinish) clearTimeout(forceFinish);
             if (memoryPollInterval) clearInterval(memoryPollInterval);
+            if (inputStream) inputStream.destroy();
             readStats(statsFile);
+            if (run.stopped) { resolve(stoppedResult()); return; }
 
             const response = { status: 'RE', error: err.message, executionTime: 0 };
             // "spawn UNKNOWN": Windows or an antivirus refused to start the file (launcher or program).
@@ -429,18 +559,7 @@ async function runTest({ exePath, input, expectedOutput, timeLimit = 3000, memor
             }
             resolve(response);
         });
-    });
-    // A profiling run's folder belongs to its caller, which reads gmon.out from it.
-    if (ioDir && !profiling) await fs.promises.rm(ioDir, { recursive: true, force: true }).catch(() => { });
-    // A warm-up result is intentionally not used by the renderer. Dropping
-    // stdout before crossing IPC avoids a second large structured-clone while
-    // preserving the legacy full-output shape for every normal caller.
-    if (outputMode === 'discard' && finished && typeof finished.output === 'string') {
-        const withoutOutput = { ...finished };
-        delete withoutOutput.output;
-        return withoutOutput;
-    }
-    return finished;
+    }); }
 }
 
 /**
@@ -528,6 +647,7 @@ function hashText(text) {
 module.exports = {
     runTest,
     runBatchTests,
+    createTextBudget,
     programArguments,
     normalizeOutput,
     compareOutputs,

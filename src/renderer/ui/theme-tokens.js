@@ -282,55 +282,6 @@ const ThemeTokens = {
         'bgPanel-expected': 'bgPanel'
     },
 
-    /**
-     * Get CSS variable name for a key
-     * @param {string} key - Token key
-     * @returns {string|null} CSS variable name
-     */
-    getCssVar(key) {
-        return this.definitions[key]?.cssVar || null;
-    },
-
-    /**
-     * Get token type
-     * @param {string} key - Token key
-     * @returns {string} Token type
-     */
-    getType(key) {
-        return this.definitions[key]?.type || 'raw';
-    },
-
-    /**
-     * Get all keys
-     * @returns {string[]} All token keys
-     */
-    getAllKeys() {
-        return Object.keys(this.definitions);
-    },
-
-    /**
-     * Get keys by group
-     * @param {string} group - Group name
-     * @returns {string[]} Keys in group
-     */
-    getKeysByGroup(group) {
-        return Object.entries(this.definitions)
-            .filter(([_, def]) => def.group === group)
-            .map(([key, _]) => key);
-    },
-
-    /**
-     * Build var mappings object (for backward compatibility)
-     * @returns {Object} key -> cssVar mapping
-     */
-    getVarMappings() {
-        const mappings = {};
-        for (const [key, def] of Object.entries(this.definitions)) {
-            mappings[key] = def.cssVar;
-        }
-        return mappings;
-    },
-
     isVideoBackground(value) {
         return typeof value === 'string' && /(?:\.(?:webm|mp4)(?:[?#].*)?$|^data:video\/)/i.test(value.trim());
     },

@@ -15,6 +15,7 @@ function updateUI() {
     document.getElementById('welcome').style.display = hasTabs ? 'none' : 'flex';
     document.getElementById('editor-section').style.display = hasTabs ? 'flex' : 'none';
     Dock.sync();
+    IconToolbar.refresh();
 }
 
 // ============================================================================
@@ -23,6 +24,7 @@ function updateUI() {
 function initHeader() {
     document.getElementById('btn-new-tab').onclick = () => newFile();
     document.getElementById('btn-new-tab').oncontextmenu = e => { e.preventDefault(); showNewFileMenu(e); };
+    document.getElementById('btn-close-split').onclick = () => { closeSplit(); App.editor.focus(); };
     document.getElementById('btn-buildrun').onclick = buildRun;
     document.getElementById('btn-run-only').onclick = run;
     document.getElementById('btn-stop').onclick = stop;
@@ -30,7 +32,15 @@ function initHeader() {
     document.getElementById('btn-toggle-term').onclick = () => Dock.toggle('terminal');
     document.getElementById('btn-toggle-problems').onclick = () => Dock.toggle('problems');
     document.getElementById('btn-layout').onclick = e => { e.stopPropagation(); closeMenus(); showLayoutPicker(); };
+    document.getElementById('btn-toggle-bottom').onclick = () => Dock.toggleBottom();
     document.getElementById('btn-header-search').onclick = () => QuickOpen.open();
+    document.getElementById('btn-header-find').onclick = () => QuickOpen.open();
+    document.getElementById('btn-editor-run').onclick = buildRun;
+    document.getElementById('btn-editor-stop').onclick = stop;
+    const runMenu = document.getElementById('btn-editor-run-menu');
+    runMenu.onclick = event => { event.stopPropagation(); toggleMenu('menu-runbtn', runMenu); };
+    const project = document.getElementById('btn-header-project');
+    project.onclick = event => { event.stopPropagation(); closeMenus(); FileExplorer.showFolderMenu(project); };
 
     document.getElementById('welcome-new').onclick = newFile;
     document.getElementById('welcome-open').onclick = openFile;
@@ -52,6 +62,7 @@ function initHeader() {
     if (hamburgerBtn && menuGroup) {
         hamburgerBtn.onclick = (e) => {
             e.stopPropagation();
+            closeMenus();
             hamburgerBtn.classList.toggle('active');
             menuGroup.classList.toggle('show');
         };
@@ -67,6 +78,8 @@ function initHeader() {
 
         menuGroup.querySelectorAll('.menu-btn').forEach(btn => {
             btn.addEventListener('click', () => {
+                // Unfolded in the header (Layouts: CLion) the menus stay until a click elsewhere.
+                if (document.body.dataset.dockMenu === 'button' && innerWidth > 1100) return;
                 hamburgerBtn.classList.remove('active');
                 menuGroup.classList.remove('show');
             });

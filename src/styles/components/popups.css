@@ -14,6 +14,15 @@
     --pop-soft: color-mix(in srgb, var(--text-primary) 8%, transparent);
     --pop-soft-hover: color-mix(in srgb, var(--text-primary) 14%, transparent);
     --pop-item-hover: color-mix(in srgb, var(--accent) 16%, transparent);
+    /* Every menu moves as one sheet: this long in, this long out, from this offset. */
+    --menu-in: 140ms;
+    --menu-out: 90ms;
+    --menu-ease: cubic-bezier(0.2, 0, 0, 1);
+    --menu-from: translateY(-5px) scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root { --menu-in: 0s; --menu-out: 0s; }
 }
 
 /* ---- Dim layers ---- */
@@ -297,7 +306,8 @@
     padding: 6px;
     color: var(--text-primary);
     font-size: 13px;
-    animation: pop-in 0.14s ease-out;
+    animation: pop-in var(--menu-in) var(--menu-ease);
+    transform-origin: 0 0;
 }
 
 .tab-context-item {
@@ -353,6 +363,17 @@
 .tab-context-item.has-sub {
     position: relative;
     cursor: default;
+}
+
+.tab-context-icon { flex: none; justify-content: center; min-width: 14px; }
+.tab-context-icon > .ico { width: 14px; height: 14px; fill: currentColor; }
+
+/* A long name of the user's never widens the menu past reading. */
+.tab-context-label {
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .tab-context-arrow {
@@ -423,7 +444,7 @@
 }
 
 @keyframes pop-in {
-    from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+    from { opacity: 0; transform: var(--menu-from); }
     to { opacity: 1; transform: none; }
 }
 
@@ -491,7 +512,29 @@
 .app-container .dropdown {
     min-width: 214px;
     padding: 6px;
+    opacity: 0;
+    transform: var(--menu-from);
+    transform-origin: var(--menu-origin, 24px) 0;
+    pointer-events: none;
+    transition: opacity var(--menu-out) ease-out, transform var(--menu-out) ease-out, display var(--menu-out) allow-discrete;
 }
+
+.app-container .dropdown.show {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    transition-duration: var(--menu-in);
+    transition-timing-function: var(--menu-ease);
+}
+
+@starting-style {
+    .app-container .dropdown.show {
+        opacity: 0;
+        transform: var(--menu-from);
+    }
+}
+
+.menu-swap .dropdown { transition: none !important; }
 
 .app-container .dropdown > .dropdown-item {
     align-items: center;
@@ -521,6 +564,14 @@
 }
 
 .dropdown > .menu-off { display: none; }
+
+.app-container .dropdown > .dropdown-item[aria-disabled="true"],
+.app-container .dropdown > .dropdown-item[aria-disabled="true"]:hover {
+    background: transparent;
+    color: var(--text-primary);
+    opacity: 0.45;
+    cursor: default;
+}
 
 /* View: the panels, as the icons they have everywhere else. */
 .menu-panels {

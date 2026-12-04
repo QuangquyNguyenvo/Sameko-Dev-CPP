@@ -21,23 +21,34 @@ const { _electron } = require('playwright-core');
 const ROOT = path.resolve(__dirname, '..', '..');
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
+/** How every gui suite starts the app: quietly (quiet.js), in English, on this profile. */
+function launchOptions(profile, { visible = false, timeout = 60000 } = {}) {
+    return {
+        executablePath: require('electron'),
+        args: [...(visible ? [] : ['-r', path.join(__dirname, 'quiet.js')]), ROOT, '--user-data-dir=' + profile, '--lang=en-US'],
+        cwd: ROOT,
+        timeout
+    };
+}
+
 /**
  * Starts the app with a temp user-data dir (under the OS temp folder, so the Companion server
  * takes a random port, see competitive-handlers.js) and waits until App.ready.
- * @param {{settings?: object, timeout?: number}} [options] settings: written as settings.json
+ * @param {{settings?: object, timeout?: number, visible?: boolean}} [options] settings: written as
+ *   settings.json; visible: an ordinary window (previews, screenshots for the website)
  * @returns {Promise<{app, page, profile: string, pageErrors: string[], close: () => Promise<void>}>}
  */
-async function launchApp({ settings = {}, timeout = 60000 } = {}) {
+async function launchApp({ settings = {}, timeout = 60000, visible = false } = {}) {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'sameko-test-'));
-    const base = { discord: { enabled: false }, startup: { behavior: 'empty' }, editor: { liveCheck: false, autoSave: false } };
+    const base = {
+        discord: { enabled: false }, startup: { behavior: 'empty' }, editor: { liveCheck: false, autoSave: false },
+        // Terminal and tests in one wide row below, as an older version's settings said it; a new
+        // install's layout (a narrow terminal column) is test/gui/docking.js's business.
+        panels: { terminalDocked: true }
+    };
     const merged = { ...base, ...settings, editor: { ...base.editor, ...(settings.editor || {}) } };
     fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify(merged));
-    const app = await _electron.launch({
-        executablePath: require('electron'),
-        args: [ROOT, '--user-data-dir=' + profile, '--lang=en-US'],
-        cwd: ROOT,
-        timeout
-    });
+    const app = await _electron.launch(launchOptions(profile, { visible, timeout }));
     const close = async () => {
         try { await app.close(); } catch (_) { }
         try { fs.rmSync(profile, { recursive: true, force: true }); } catch (_) { }
@@ -92,4 +103,4 @@ function checker() {
     };
 }
 
-module.exports = { ROOT, launchApp, waitInPage, checker, sleep };
+module.exports = { ROOT, launchOptions, launchApp, waitInPage, checker, sleep };

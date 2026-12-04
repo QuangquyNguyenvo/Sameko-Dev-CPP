@@ -51,11 +51,7 @@ function loadTestStateFromTab(tab) {
         const test = ccProblem.tests[ccTestIndex];
         showTestInBoxes(test);
         const result = batchTestResults.find(r => r.testIndex === ccTestIndex);
-        const actual = result?.actualOutput ?? result?.output;
-        if (result && actual !== undefined) {
-            showTestDiff(test, result, actual);
-            return;
-        }
+        if (result && showTestRunResult(test, result)) return;
     } else {
         showTestInBoxes(null);
     }
@@ -113,6 +109,7 @@ function initCompetitiveCompanion() {
     const importTargetSelect = document.getElementById('cc-import-target');
     const importMergeSelect = document.getElementById('cc-import-merge');
     const importMergeRow = document.getElementById('cc-import-merge-row');
+    const afterImportSelect = document.getElementById('cc-after-import');
 
     if (!App.settings.oj) App.settings.oj = {};
     if (!App.settings.oj.importTarget) App.settings.oj.importTarget = 'new-tab';
@@ -121,6 +118,7 @@ function initCompetitiveCompanion() {
     const updateCCImportUI = () => {
         if (importTargetSelect) importTargetSelect.value = App.settings.oj.importTarget || 'new-tab';
         if (importMergeSelect) importMergeSelect.value = App.settings.oj.importMerge || 'replace';
+        if (afterImportSelect) afterImportSelect.value = App.settings.oj.afterImport === 'first-test' ? 'first-test' : 'keep-input';
         if (importMergeRow) {
             importMergeRow.style.display = (App.settings.oj.importTarget === 'current-tab') ? 'flex' : 'none';
         }
@@ -134,6 +132,11 @@ function initCompetitiveCompanion() {
 
     importMergeSelect?.addEventListener('change', () => {
         App.settings.oj.importMerge = importMergeSelect.value;
+        saveSettings();
+    });
+
+    afterImportSelect?.addEventListener('change', () => {
+        App.settings.oj.afterImport = afterImportSelect.value;
         saveSettings();
     });
 
@@ -460,9 +463,10 @@ async function handleProblemReceived(problem) {
         updateUI();
     }
 
-    // The tests go to the TESTS panel only. The Input / Expected boxes are left alone and no
-    // test is selected, so Run still reads what the user types in the console; a test is used
-    // when the user picks it (TESTS row, the arrows) or presses Run All.
+    // By default the tests go to the TESTS panel only. The Input / Expected boxes are left alone
+    // and no test is selected, so Run still reads what the user types in the console; a test is
+    // used when the user picks it (TESTS row, the arrows) or presses Run All. "After import ›
+    // Select test 1" (#93) selects the first test instead, below.
     const testCount = ccProblem?.tests?.length || 0;
     ccTestIndex = -1;
 
@@ -471,6 +475,7 @@ async function handleProblemReceived(problem) {
 
     updateTestNavUI();
     renderTestResults(); // Initialize list
+    if (App.settings.oj?.afterImport === 'first-test' && testCount > 0) switchTestCase(0);
 
     if (!quiet) Dock.open('io');
 
@@ -535,7 +540,8 @@ function updateTestNavUI() {
 
     if (hasTests) {
         testNav.style.display = 'flex';
-        testLabel.textContent = `${ccTestIndex + 1}/${testCount}`;
+        // "-/N": no test selected, Run uses the Input box as typed (not an empty "test 0").
+        testLabel.textContent = `${ccTestIndex >= 0 ? ccTestIndex + 1 : '-'}/${testCount}`;
         if (deleteBtn) deleteBtn.style.display = 'flex';
     } else {
         // Show only the "Add" button area?
@@ -567,13 +573,8 @@ function switchTestCase(index) {
 
     // Show diff if we have batch test result for this test
     const result = batchTestResults?.find(r => r.testIndex === index);
-    const actualOutput = result?.actualOutput ?? result?.output;
-    if (result && actualOutput !== undefined) {
-        showTestDiff(test, result, actualOutput);
-    } else {
-        // Reset to edit mode if no result
-        switchToExpectedEdit();
-    }
+    // Reset to edit mode if no result
+    if (!result || !showTestRunResult(test, result)) switchToExpectedEdit();
 }
 
 function showTestResultDiff(expectedText, actualText) {

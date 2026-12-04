@@ -12,8 +12,7 @@
     display: flex;
 }
 
-.problems-panel:is([data-view="stress"], [data-view="debug"], [data-view="explorer"]) #btn-run-all-tests,
-.problems-panel[data-view="stress"] #btn-delete-all-tests {
+.problems-panel:is([data-view="stress"], [data-view="debug"], [data-view="explorer"]) #btn-run-all-tests {
     display: none !important;
 }
 

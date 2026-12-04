@@ -4,13 +4,16 @@
  *
  * A layout has three zones (left, right, bottom). A zone is a list of lanes (columns), a lane a
  * stack of groups, a group a set of tabs of which one shows:
- *   { align, tabs, rail, collapsed, height, widths, off: [view], left: [lane], right: [lane], bottom: [lane] }
+ *   { ...OPTIONS, collapsed, height, widths, defaults, off: [view], pinned: [view], left: [lane], right: [lane], bottom: [lane] }
  *   lane  = { size: px | null, grow, groups: [group] }      a bottom lane holds one group
  *   group = { tabs: [view], active: view, open, grow }
- * `off` lists views whose tab is hidden; they keep their place.
+ * `off` lists views whose tab is hidden; they keep their place. `pinned` ones have a tab even where they are
+ * otherwise opened on demand. `height` and `widths` are what the
+ * user dragged; `defaults` holds the sizes the layout starts with until then.
  *
  * Presets are written in a short form, one string per zone:
  *   'a,b' tabs   'a/b' stacked   'a|b' side by side   '!a' starts closed   'b*' shown tab   '@360' lane width
+ * `height` and `widths` of a preset are its `defaults`.
  */
 const DockModel = (() => {
     /**
@@ -26,39 +29,52 @@ const DockModel = (() => {
      *   onDemand      its tab exists only while something opened it
      */
     const PANELS = {
-        explorer: { name: 'Explorer', title: 'Explorer', icon: 'folder-simple-duo', home: 'left', width: 220, element: 'explorer-sidebar', head: '.explorer-header', toggle: 'btn-toggle-explorer', withoutFile: true, selfOpening: true },
+        explorer: { name: 'Explorer', title: 'Explorer', icon: 'folder-simple-duo', home: 'left', width: 240, element: 'explorer-sidebar', head: '.explorer-header', toggle: 'btn-toggle-explorer', withoutFile: true, selfOpening: true },
         io: { name: 'Input/Output', title: 'I/O', icon: 'notepad-duo', home: 'right', width: 260, element: 'io-section', head: '.io-panel > .panel-head', toggle: 'btn-toggle-io' },
         terminal: { name: 'Terminal', title: 'TERMINAL', icon: 'terminal-window-duo', home: 'bottom', width: 340, element: 'terminal-section', head: '.panel-head', toggle: 'btn-toggle-term', actions: ['clear-term'] },
         problems: { name: 'Problems', title: 'PROBLEMS', icon: 'warning-circle-duo', home: 'bottom', width: 320, element: 'problems-list', toggle: 'btn-toggle-problems', badge: 'problem-count' },
         tests: { name: 'Tests', title: 'TESTS', icon: 'list-checks-duo', home: 'bottom', width: 360, element: 'tests-results-list', badge: 'test-results-count', actions: ['btn-test-graph', 'checker-pick', 'btn-run-all-tests', 'oj-submit-group'] },
         stress: { name: 'Stress', title: 'STRESS', icon: 'lightning-duo', home: 'bottom', width: 360, element: 'stress-body', actions: ['btn-stress-run'], hint: 'Stress test: compare your solution with a brute force on random tests' },
-        debug: { name: 'Debugger', title: 'DEBUG', icon: 'bug-duo', home: 'right', width: 344, head: '.sdbg-head-bar', actions: ['sdbg-status', 'sdbg-help'], onDemand: true }
+        debug: { name: 'Debugger', title: 'DEBUG', icon: 'bug-beetle-duo', home: 'right', width: 344, head: '.sdbg-head-bar', actions: ['sdbg-status', 'sdbg-help'], onDemand: true }
     };
     const VIEWS = Object.keys(PANELS);
     const ZONES = ['left', 'right', 'bottom'];
     const OPTIONS = {
         align: ['center', 'left', 'right', 'full'],   // how wide the bottom zone is
         tabs: ['header', 'editor'],                   // where the file tabs are
-        rail: ['off', 'left', 'right']                // the strip of panel icons
+        rail: ['off', 'left', 'right', 'both'],       // the strip of panel icons; 'both': the right panels have their own
+        railItems: ['all', 'side'],                   // what it lists; 'side': the panels of its side, Find in Files and Settings
+        toolbar: ['off', 'codeblocks', 'devcpp'],     // the icon buttons in the header, or under it (icon-toolbar.js)
+        project: ['off', 'on'],                       // the open folder's name in the header
+        menu: ['bar', 'button'],                      // the menus: in the header, or behind a button
+        search: ['bar', 'icon', 'off'],               // Go to File in the header, while the file tabs are on the editor
+        run: ['header', 'editor', 'toolbar'],         // where Run is; 'editor': at the end of the file tabs
+        header: ['normal', 'compact']                 // the title bar's height; 'compact': shorter, code starts higher (#89)
     };
+    // Options that size the window rather than arrange it: not part of signature(), and a preset
+    // keeps the user's choice (Dock.apply).
+    const LOOK_OPTIONS = ['header'];
     // Smallest and largest size a layout may store, in px; the window limits what is drawn.
     const LIMITS = { width: [150, 1200], height: [80, 2000] };
     const MAX_SAVED = 12;
+    const DEFAULT = 'sameko';   // a new install, and Reset Layout
+    const LEGACY_KEYS = ['showIO', 'showTerm', 'showProblems', 'ioDocked', 'terminalDocked'];
 
     const PRESETS = {
-        sameko: { name: 'Sameko', left: '!explorer', right: '!io|!debug', bottom: 'problems,terminal*,tests,stress' },
-        classic: { name: 'Sameko Classic', left: '!explorer', right: 'io|terminal|!debug', bottom: 'problems,tests,stress' },
+        sameko: { name: 'Sameko', left: '!explorer', right: 'io|terminal|!debug', bottom: 'problems,tests,stress' },
         contest: { name: 'Contest', left: '!explorer', right: 'tests,stress,debug/io@360', bottom: 'problems,terminal*' },
-        vscode: { name: 'VS Code', left: 'explorer,debug', right: '!io', bottom: 'problems,terminal*,tests,stress', tabs: 'editor', rail: 'left', collapsed: false },
-        clion: { name: 'CLion', left: 'explorer', right: '!io', bottom: 'terminal,problems,tests,stress,debug', align: 'full', tabs: 'editor', rail: 'left', collapsed: false },
-        visualstudio: { name: 'Visual Studio', left: '!io', right: 'explorer', bottom: 'problems,terminal,tests,stress|debug', tabs: 'editor', collapsed: false },
-        codeblocks: { name: 'Code::Blocks', left: 'explorer', right: '!io|debug', bottom: 'terminal,problems,tests,stress', align: 'full', tabs: 'editor', collapsed: false },
-        devcpp: { name: 'Dev-C++', left: 'explorer,debug', right: '!io', bottom: 'problems,terminal*,tests,stress', align: 'full', tabs: 'editor' }
+        vscode: { name: 'VS Code', left: 'explorer,debug', right: '!io', bottom: 'problems,terminal*,tests,stress', tabs: 'editor', rail: 'left', railItems: 'side', run: 'editor', collapsed: false, height: 240, widths: { explorer: 300, debug: 300 } },
+        clion: { name: 'CLion', left: 'explorer', right: '!io', bottom: 'terminal,problems,tests,stress,debug', align: 'full', tabs: 'editor', rail: 'both', project: 'on', menu: 'button', search: 'icon', collapsed: false },
+        codeblocks: { name: 'Code::Blocks', left: 'explorer', right: '!io|debug', bottom: 'terminal,problems,tests,stress', align: 'right', tabs: 'editor', toolbar: 'codeblocks', search: 'off', run: 'toolbar', collapsed: false },
+        devcpp: { name: 'Dev-C++', left: 'explorer,debug', right: '!io', bottom: 'problems,terminal*,tests,stress', align: 'full', tabs: 'editor', toolbar: 'devcpp', search: 'off', run: 'toolbar', pinned: ['debug'], widths: { explorer: 290, debug: 290 } }
     };
 
     const clone = value => JSON.parse(JSON.stringify(value));
     const number = (value, [min, max]) => Number.isFinite(value) && value > 0 ? Math.min(max, Math.max(min, Math.round(value))) : null;
     const weight = value => Number.isFinite(value) && value > 0 ? Math.min(20, Math.max(0.05, value)) : 1;
+
+    /** The widths of known views, in px. */
+    const validWidths = widths => Object.fromEntries(VIEWS.map(view => [view, number(widths?.[view], LIMITS.width)]).filter(entry => entry[1]));
 
     function newGroup(tabs, extra = {}) {
         return { tabs, active: tabs[0], open: true, grow: 1, ...extra };
@@ -84,7 +100,7 @@ const DockModel = (() => {
     /** A preset (by id) or a spec in the short form, as a full layout. */
     function parse(spec) {
         const source = typeof spec === 'string' ? PRESETS[spec] : spec;
-        const layout = { align: source.align, tabs: source.tabs, rail: source.rail, collapsed: source.collapsed };
+        const layout = { ...source, height: null, widths: {}, defaults: { height: source.height, widths: source.widths } };
         for (const zone of ZONES) layout[zone] = parseZone(source[zone]);
         return normalize(layout);
     }
@@ -96,8 +112,10 @@ const DockModel = (() => {
             height: number(source.height, LIMITS.height),
             collapsed: source.collapsed !== false,
             // The column width the user dragged a panel to; it goes with the panel to any layout.
-            widths: Object.fromEntries(VIEWS.map(view => [view, number(source.widths?.[view], LIMITS.width)]).filter(entry => entry[1])),
+            widths: validWidths(source.widths),
+            defaults: { height: number(source.defaults?.height, LIMITS.height), widths: validWidths(source.defaults?.widths) },
             off: VIEWS.filter(view => Array.isArray(source.off) && source.off.includes(view)),
+            pinned: VIEWS.filter(view => Array.isArray(source.pinned) && source.pinned.includes(view)),
             restore: VIEWS.filter(view => Array.isArray(source.restore) && source.restore.includes(view))
         };
         for (const [key, values] of Object.entries(OPTIONS)) layout[key] = values.includes(source[key]) ? source[key] : values[0];
@@ -135,6 +153,7 @@ const DockModel = (() => {
 
     /** Settings of versions before layouts: where Terminal and I/O were docked, and what was shown. */
     function fromLegacy(panels = {}) {
+        if (!LEGACY_KEYS.some(key => key in panels)) return parse(DEFAULT);
         const ioBelow = !!panels.ioDocked;
         const termBelow = panels.terminalDocked !== false;
         const below = ['problems', ...(termBelow ? ['terminal*'] : []), ...(ioBelow ? ['io'] : []), 'tests', 'stress'];
@@ -240,7 +259,7 @@ const DockModel = (() => {
 
     /** The arrangement without sizes or what is open: equal for a preset and a layout made from it. */
     function signature(layout) {
-        return JSON.stringify([layout.align, layout.tabs, layout.rail, ZONES.map(zone =>
+        return JSON.stringify([...Object.keys(OPTIONS).filter(name => !LOOK_OPTIONS.includes(name)).map(name => layout[name]), ZONES.map(zone =>
             layout[zone].map(lane => lane.groups.map(group => group.tabs.join(',')).join('/')).join('|'))]);
     }
 
@@ -250,7 +269,18 @@ const DockModel = (() => {
         return Object.keys(PRESETS).find(id => signature(parse(id)) === own) || null;
     }
 
-    return { PANELS, LIMITS, VIEWS, ZONES, OPTIONS, PRESETS, MAX_SAVED, parse, normalize, fromLegacy, find, groups, canMove, move, moveToZone, signature, presetOf, clone, number };
+    /**
+     * The column that is one card with the icon bar of its side, or null: the one next to it, where it is as
+     * tall as the bar and shows a single card (Input/Output without tabs is three).
+     */
+    function railLane(layout, side, isVisible, activeOf = group => group.active) {
+        if (layout.align === side || layout.align === 'full') return null;
+        const lane = layout[side].filter(other => other.groups.some(isVisible)).at(side === 'left' ? 0 : -1);
+        const cards = lane ? lane.groups.filter(isVisible) : [];
+        return cards.length === 1 && activeOf(cards[0]) !== 'io' ? lane : null;
+    }
+
+    return { PANELS, LIMITS, VIEWS, ZONES, OPTIONS, LOOK_OPTIONS, PRESETS, DEFAULT, MAX_SAVED, parse, normalize, fromLegacy, find, groups, canMove, move, moveToZone, signature, presetOf, railLane, clone, number };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = DockModel; else window.DockModel = DockModel;

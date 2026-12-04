@@ -4,13 +4,100 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
+const vm = require('node:vm');
+const Module = require('node:module');
 const { searchInFiles } = require('../../app/services/file-search');
 const { firstError, parseDiagnostic } = require('../../src/renderer/app/compile-hints');
 const { punctuationEdits, toRange } = require('../../src/features/suggestions/cpp-language-tools');
 
+async function checkClangdWarmups(root) {
+    const file = path.join(__dirname, '../../app/services/syntax/clangd-service.js');
+    const source = await fs.readFile(file, 'utf8');
+    const requireService = Module.createRequire(file);
+    const load = Module._load;
+    Module._load = (request, ...rest) => request === 'electron' ? { app: { isPackaged: false, getPath: () => root, on() {} } } : load(request, ...rest);
+    const context = vm.createContext({
+        module: { exports: {} },
+        require: requireService,
+        process, console, setTimeout, clearTimeout, setImmediate,
+    });
+    let ready;
+    context.ready = new Promise(resolve => { ready = resolve; });
+    vm.runInContext(source + '\nensureReady = () => ready; sendNotification = () => {};', context);
+    Module._load = load;
+    const { warmup, closeDocument } = context.module.exports;
+    const doc = path.join(root, 'file.cpp');
+    const warm = content => warmup(doc, { filePath: doc, content });
+    const closed = warm('closed source');
+    closeDocument(doc);
+    const old = warm('old source');
+    const current = warm('current source');
+    ready(true);
+    assert.equal((await closed).revision, null);
+    assert.equal((await old).revision, null);
+    assert.ok(Number.isInteger((await current).revision));
+    assert.equal(vm.runInContext('[...documentText.values()][0]', context), 'current source');
+    assert.equal(vm.runInContext('latestWarmups.size', context), 0);
+
+    // Only the latest documents stay open in clangd, and any with unsaved text.
+    const files = [];
+    for (let i = 0; i < 8; i++) {
+        files.push(path.join(root, 'open' + i + '.cpp'));
+        await fs.writeFile(files[i], '// ' + i + '\r\n');
+    }
+    const revisions = [];
+    for (const [i, name] of files.entries()) {
+        const content = i === 1 ? '// not saved yet' : '// ' + i + '\n';
+        revisions.push((await warmup(name, { filePath: name, content })).revision);
+    }
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const open = [...vm.runInContext('[...openedDocuments]', context)].map(uri => path.basename(uri));
+    assert.deepEqual(open, ['open1.cpp', 'open3.cpp', 'open4.cpp', 'open5.cpp', 'open6.cpp', 'open7.cpp']);
+    const known = i => warmup(files[i], { filePath: files[i], knownRevision: revisions[i] });
+    assert.deepEqual([{ ...await known(0) }, { ...await known(4) }], [{ miss: true }, { revision: revisions[4] }]);
+    await warmup(files[0], { filePath: files[0], content: '// 0\n' });
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const then = [...vm.runInContext('[...openedDocuments]', context)].map(uri => path.basename(uri));
+    assert.deepEqual(then, ['open1.cpp', 'open5.cpp', 'open6.cpp', 'open7.cpp', 'open4.cpp', 'open0.cpp'], 'the one asked for was kept');
+    console.log('  PASS  clangd keeps the latest documents open, and unsaved ones');
+
+    let sent = 0;
+    let reads = 0;
+    let evicted = false;
+    const model = { getVersionId: () => 1, getValue: () => { reads++; return 'current source'; } };
+    const renderer = vm.createContext({
+        App: { tabs: [{ model, path: doc }] },
+        window: { electronAPI: { warmupClangd: async (_, { content, knownRevision }) => {
+            if (content === undefined) return evicted ? { miss: true } : { revision: knownRevision };
+            sent++;
+            await context.ready;
+            return { revision: 1 };
+        } } },
+    });
+    const rendererSource = await fs.readFile(path.join(__dirname, '../../src/features/suggestions/cpp-suggestions.js'), 'utf8');
+    vm.runInContext(rendererSource, renderer);
+    renderer.window.registerCppIntellisense({
+        languages: { registerCompletionItemProvider() {}, registerHoverProvider() {} },
+        editor: { getEditors: () => [], onDidCreateEditor() {} },
+    });
+    context.ready = new Promise(resolve => { ready = resolve; });
+    const a = renderer.window.warmClangdDocument(model, doc);
+    const b = renderer.window.warmClangdDocument(model, doc);
+    ready(true);
+    await Promise.all([a, b]);
+    await renderer.window.warmClangdDocument(model, doc);
+    assert.equal(sent, 1);
+    assert.equal(reads, 1);
+    evicted = true;
+    await renderer.window.warmClangdDocument(model, doc);
+    assert.equal(sent, 2, 'sent again after clangd closed it');
+    console.log('  PASS  clangd warm-ups keep the newest source and deduplicate pending model versions');
+}
+
 async function main() {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'sameko-find-files-'));
     try {
+        await checkClangdWarmups(root);
         for (const dir of ['src', 'node_modules', '.git', 'build', 'cmake-build-release']) {
             await fs.mkdir(path.join(root, dir));
             await fs.writeFile(path.join(root, dir, 'a.txt'), 'first\r\nα Widget.7\r\nwidgetx8\r\nwidget.9');

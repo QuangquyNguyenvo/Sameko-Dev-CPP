@@ -300,7 +300,7 @@ const ThemeCustomizer = {
                     reader.onerror = () => reject(new Error('Could not read background file.'));
                     reader.readAsDataURL(file);
                 });
-                // Keep snapshots small: history stores file URLs instead of repeated base64 blobs.
+                // Keep snapshots small: history stores asset URLs instead of repeated base64 blobs.
                 await ThemeManager.externalizeAssets(assets);
             }
             if (generation === this._generation && request === this._assetRequests[key]) {

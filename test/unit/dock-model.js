@@ -19,6 +19,8 @@ function check(name, fn) {
 const zone = (layout, name) => layout[name].map(lane => lane.groups.map(g => g.tabs.join(',')).join('/')).join('|');
 const all = layout => D.groups(layout).flatMap(entry => entry.group.tabs).sort();
 const VIEWS = [...D.VIEWS].sort();
+/** Everything in one row of tabs below, I/O and the debugger in closed columns. */
+const below = () => D.parse({ left: '!explorer', right: '!io|!debug', bottom: 'problems,terminal*,tests,stress' });
 
 check('every preset places every panel once and matches itself', () => {
     const seen = new Set();
@@ -37,7 +39,7 @@ check('every panel is described, and one a saved layout does not know gets its h
         assert.ok(D.ZONES.includes(panel.home), id);
         assert.ok(panel.element || panel.onDemand, `${id} has an element or is built later`);
     }
-    const old = D.parse('sameko');
+    const old = below();
     old.bottom[0].groups[0].tabs = old.bottom[0].groups[0].tabs.filter(view => view !== 'stress');
     old.left = [];
     const layout = D.normalize(old);
@@ -53,6 +55,31 @@ check('the short form reads tabs, stacks, lanes, widths, closed groups and the s
     assert.equal(layout.bottom[0].groups[0].active, 'terminal');
     assert.equal(layout.align, 'center');
     assert.equal(layout.collapsed, true);
+});
+
+check('a preset has sizes of its own, apart from those the user drags', () => {
+    const layout = D.parse('vscode');
+    assert.deepEqual(layout.defaults, { height: 240, widths: { explorer: 300, debug: 300 } });
+    assert.equal(layout.height, null);
+    assert.deepEqual(layout.widths, {});
+    assert.deepEqual(D.normalize(D.clone(layout)), layout);
+    assert.deepEqual(D.parse('sameko').defaults, { height: null, widths: {} });
+    assert.deepEqual(D.normalize({ defaults: { height: 'x', widths: { explorer: -1, nope: 300, io: 9999 } } }).defaults,
+        { height: null, widths: { io: 1200 } });
+});
+
+check('what the icon bar lists is part of the layout; older saved ones list everything', () => {
+    assert.equal(D.parse('vscode').railItems, 'side');
+    assert.equal(D.parse('clion').railItems, 'all');
+    const old = D.clone(D.parse('vscode'));
+    delete old.railItems;
+    delete old.defaults;
+    const layout = D.normalize(old);
+    assert.equal(layout.railItems, 'all');
+    assert.deepEqual(layout.defaults, { height: null, widths: {} });
+    assert.equal(D.normalize({ ...old, railItems: 'nope' }).railItems, 'all');
+    assert.notEqual(D.signature(layout), D.signature(D.parse('vscode')));
+    assert.equal(D.normalize(D.clone(D.parse('vscode'))).railItems, 'side', 'kept when saved');
 });
 
 check('a broken saved layout is repaired', () => {
@@ -79,13 +106,13 @@ check('a broken saved layout is repaired', () => {
 
 check('settings of older versions keep their arrangement', () => {
     const plain = D.fromLegacy({ showIO: false, showTerm: true, showProblems: false, terminalDocked: true });
-    assert.equal(D.presetOf(plain), 'sameko');
+    assert.equal(D.signature(plain), D.signature(below()));
     assert.equal(D.find(plain, 'io').group.open, false);
     assert.equal(D.find(plain, 'problems').group.open, true);
     assert.equal(plain.collapsed, true);
 
     const apart = D.fromLegacy({ showIO: true, showTerm: true, terminalDocked: false, ioWidth: 300, termWidth: 410, problemsHeight: 222 });
-    assert.equal(D.presetOf(apart), 'classic');
+    assert.equal(D.presetOf(apart), 'sameko');
     assert.equal(D.find(apart, 'io').lane.size, 300);
     assert.equal(D.find(apart, 'terminal').lane.size, 410);
     assert.equal(D.find(apart, 'problems').group.open, false);
@@ -94,11 +121,12 @@ check('settings of older versions keep their arrangement', () => {
     const docked = D.fromLegacy({ ioDocked: true, terminalDocked: false, showTerm: false });
     assert.equal(zone(docked, 'bottom'), 'problems,io,tests,stress');
     assert.equal(D.find(docked, 'terminal').group.open, false);
+    assert.equal(D.presetOf(D.fromLegacy({ saved: [] })), D.DEFAULT, 'a new install');
     assert.deepEqual(all(D.fromLegacy(undefined)), VIEWS);
 });
 
 check('a panel joins tabs, reorders them, stacks, and gets a lane of its own', () => {
-    const layout = D.parse('sameko');
+    const layout = below();
     const bottom = () => layout.bottom[0].groups[0];
     assert.equal(D.move(layout, 'io', { group: bottom(), index: 1 }), true);
     assert.equal(zone(layout, 'bottom'), 'problems,io,terminal,tests,stress');
@@ -118,7 +146,7 @@ check('a panel joins tabs, reorders them, stacks, and gets a lane of its own', (
 });
 
 check('a move that changes nothing is refused and leaves the layout alone', () => {
-    const layout = D.parse('classic');
+    const layout = D.parse('sameko');
     const before = JSON.stringify(layout);
     const io = D.find(layout, 'io').group;
     assert.equal(D.move(layout, 'io', { group: io, index: 0 }), false);
@@ -140,7 +168,7 @@ check('the shown tab passes to a neighbour when it leaves', () => {
 });
 
 check('a panel with its own column keeps that width when the column moves', () => {
-    const layout = D.parse('classic');
+    const layout = D.parse('sameko');
     D.find(layout, 'terminal').lane.size = 432;
     D.move(layout, 'terminal', { zone: 'left', index: 0 });
     assert.equal(zone(layout, 'left'), 'terminal|explorer');
@@ -148,7 +176,7 @@ check('a panel with its own column keeps that width when the column moves', () =
 });
 
 check('moving to a zone by menu joins the bottom tabs or stacks in a side column', () => {
-    const layout = D.parse('sameko');
+    const layout = below();
     assert.equal(D.moveToZone(layout, 'io', 'bottom'), true);
     assert.equal(zone(layout, 'bottom'), 'problems,terminal,tests,stress,io');
     assert.equal(D.moveToZone(layout, 'terminal', 'left'), true);
@@ -176,6 +204,19 @@ check('random moves never lose or duplicate a panel', () => {
         assert.ok(layout.bottom.every(lane => lane.groups.length === 1), 'a bottom lane holds one group');
         assert.ok(D.groups(layout).every(entry => entry.group.tabs.includes(entry.group.active)));
     }
+});
+
+check('the icon bar is one card only with a single card as tall as it', () => {
+    const open = group => group.open;
+    const of = (spec, side = 'left') => D.railLane(D.parse({ rail: 'left', ...spec }), side, open);
+    assert.ok(of({ left: 'explorer,debug' }));
+    assert.ok(of({ left: 'explorer', align: 'right' }), 'the bottom panel is on the other side');
+    for (const align of ['left', 'full']) assert.equal(of({ left: 'explorer', align }), null, align);
+    assert.equal(of({ left: '!explorer' }), null, 'closed');
+    assert.equal(of({ left: 'explorer/tests' }), null, 'two cards');
+    assert.ok(of({ left: 'explorer/!tests' }));
+    assert.equal(of({ left: 'io' }), null, 'three cards');
+    assert.equal(of({ right: 'tests|explorer' }, 'right').groups[0].active, 'explorer', 'the column next to the bar');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -16,6 +16,10 @@
  *                                  in the query so URL normalisation cannot change
  *                                  it; Node resolves it. Same origin as the page, so
  *                                  a canvas can read the image (appearance.js blur).
+ *                                  A path ending in theme-assets/<sha1>.<ext> is looked up
+ *                                  in the current data folder first.
+ *   app://app/@asset/<sha1>.<ext>  a theme background in userData/theme-assets
+ *                                  (app/shared/theme-assets.js)
  * @module app/core/app-protocol
  */
 
@@ -27,6 +31,7 @@ const { normalizeLocalMediaPath, resolveLocalMedia } = require('../shared/local-
 
 const SCHEME = 'app';
 const APP_HOST = 'app';
+const ASSET_PREFIX = '/@asset/';
 const MEDIA_EXT = new Set([
     // images
     '.png', '.apng', '.jpg', '.jpeg', '.jpe', '.jfif', '.pjpeg', '.pjp', '.gif', '.webp', '.bmp', '.svg', '.ico', '.cur', '.avif',
@@ -59,8 +64,23 @@ function localFile(q) {
 }
 
 /**
+ * The file that answers a @local or @asset request, or null.
+ * @param {URL} url
+ * @returns {Promise<string|null>}
+ */
+async function mediaFile(url) {
+    const assets = require('../shared/theme-assets');
+    const requested = url.pathname === '/@local' ? localFile(url.searchParams) : null;
+    const name = requested ? assets.assetNameOf(requested)
+        : url.pathname.startsWith(ASSET_PREFIX) ? assets.assetName(url.pathname.slice(ASSET_PREFIX.length)) : null;
+    const media = (name && await assets.resolveThemeAsset(name))
+        || (requested && await resolveLocalMedia(requested));
+    return media && MEDIA_EXT.has(path.extname(media.file).toLowerCase()) ? media.file : null;
+}
+
+/**
  * file:// URL for net.fetch (localFile returns only local paths).
- * @param {string} file
+ * @param {string} file - from mediaFile, a local path, or inside the app root
  * @returns {string}
  */
 function fetchUrl(file) {
@@ -93,12 +113,10 @@ function ensureHandled(root) {
         try { url = new URL(request.url); } catch (_) { return new Response(null, { status: 400 }); }
         if (url.host !== APP_HOST) return notFound();
         let file;
-        const local = url.pathname === '/@local';
+        const local = url.pathname === '/@local' || url.pathname.startsWith(ASSET_PREFIX);
         if (local) {
-            const requested = localFile(url.searchParams);
-            const media = requested && await resolveLocalMedia(requested);
-            if (!media || !MEDIA_EXT.has(path.extname(media.file).toLowerCase())) return notFound();
-            file = media.file;
+            file = await mediaFile(url);
+            if (!file) return notFound();
         } else {
             try { file = path.resolve(base, '.' + decodeURIComponent(url.pathname)); } catch (_) { return notFound(); }
             if (file !== base && !file.startsWith(base + path.sep)) return notFound();

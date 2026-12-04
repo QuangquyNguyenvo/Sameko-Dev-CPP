@@ -25,6 +25,7 @@ const Dock = (() => {
     const zones = {};                 // zone -> { el, lanes } (lanes: the element that holds them)
     const ui = new WeakMap();         // lane or group object -> its elements
     const railButtons = {};
+    let railSearch = null;
     const places = new Map();         // element moved out of its place -> the comment that keeps it
 
     // ------------------------------------------------------------------ state
@@ -33,13 +34,22 @@ const Dock = (() => {
     /** Whether the view has a tab now: it exists, is not turned off, and there is a file it works on. */
     function isAvailable(view) {
         const info = DOCK_VIEWS[view];
-        return !!info.el && (!info.onDemand || info.wanted === true) && !layout.off.includes(view)
+        return !!info.el && (!info.onDemand || info.wanted === true || layout.pinned.includes(view)) && !layout.off.includes(view)
             && (info.withoutFile || App.tabs.length > 0);
     }
 
     const tabsOf = group => group.tabs.filter(isAvailable);
     const activeOf = group => isAvailable(group.active) ? group.active : tabsOf(group)[0];
     const isGroupVisible = group => group.open && tabsOf(group).length > 0;
+
+    /** The icon bar switches the panels of this zone, so their cards need no tabs. */
+    const isOnRail = zone => layout.rail !== 'off' && (layout.railItems === 'all' || railSides().includes(zone));
+
+    /** The sides that have an icon bar. */
+    function railSides() {
+        if (layout.rail === 'off') return [];
+        return layout.rail === 'both' ? ['left', 'right'] : [layout.rail];
+    }
 
     /** The view is on screen: its group is open, it is the tab shown, and the bottom is not folded. */
     function isShown(view) {
@@ -112,9 +122,40 @@ const Dock = (() => {
     /** Takes the view's tab away; it keeps its place and show() brings it back. */
     function close(view) {
         const { group } = at(view);
-        if (DOCK_VIEWS[view].onDemand) DOCK_VIEWS[view].wanted = false;
+        if (DOCK_VIEWS[view].onDemand && !layout.pinned.includes(view)) DOCK_VIEWS[view].wanted = false;
         else if (tabsOf(group).length > 1) layout.off.push(view);
         else group.open = false;
+        render();
+        persist(true);
+    }
+
+    /** The view is done (a debug session ended): its tab goes, or where it always has one, its neighbour shows. */
+    function leave(view) {
+        const { group } = at(view);
+        const other = tabsOf(group).find(tab => tab !== view);
+        if (!layout.pinned.includes(view) || !other) return close(view);
+        group.active = other;
+        render();
+        persist(true);
+    }
+
+    const isBottomShown = () => !layout.collapsed && layout.bottom.some(lane => lane.groups.some(isGroupVisible));
+
+    let closedBelow = [];
+
+    /** The bottom panel as a whole: hides its cards, or brings the same ones back, unfolded. */
+    function toggleBottom() {
+        const groups = layout.bottom.flatMap(lane => lane.groups);
+        if (isBottomShown()) {
+            closedBelow = groups.filter(isGroupVisible);
+            for (const group of closedBelow) group.open = false;
+        } else {
+            if (!groups.some(isGroupVisible)) {
+                const back = groups.filter(group => closedBelow.includes(group));
+                for (const group of back.length ? back : groups) group.open = true;
+            }
+            layout.collapsed = false;
+        }
         render();
         persist(true);
     }
@@ -176,6 +217,8 @@ const Dock = (() => {
     function apply(source, { keep = typeof source === 'string' } = {}) {
         const next = typeof source === 'string' ? DockModel.parse(source) : DockModel.normalize(DockModel.clone(source));
         const taken = new Set();
+        const before = new Map([...workspace.querySelectorAll('.dock-group')]
+            .filter(card => card.getClientRects().length).map(card => [card, card.getBoundingClientRect()]));
         for (const entry of DockModel.groups(next)) {
             const old = at(entry.group.tabs[0]);
             const onScreen = keep ? entry.group.tabs.filter(view => shown.has(view)) : [];
@@ -195,22 +238,32 @@ const Dock = (() => {
                 ui.set(to, ui.get(from));
             }
         }
-        if (keep) Object.assign(next, { height: layout.height, widths: layout.widths });
+        if (keep) {
+            Object.assign(next, { height: layout.height, widths: layout.widths });
+            for (const name of DockModel.LOOK_OPTIONS) next[name] = layout[name];
+        }
         layout = next;
         render();
         persist();
-        // A short fade of the panels, so the eye sees that they moved. Opacity only.
-        if (!document.body.classList.contains('performance-mode') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            for (const { el } of Object.values(zones)) el.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            // What was on screen glides from where it was to where it is now.
+            for (const [card, from] of before) {
+                const to = card.isConnected && card.getClientRects().length && card.getBoundingClientRect();
+                if (!to || (from.left === to.left && from.top === to.top)) continue;
+                card.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)`, opacity: 0.4 }, { transform: 'none', opacity: 1 }],
+                    { duration: 240, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' });
+            }
         }
     }
 
     function reset() {
-        apply(DockModel.parse('sameko'));
+        apply(DockModel.parse(DockModel.DEFAULT));
     }
 
     // --------------------------------------------------------------- elements
-    // Where the lists in the panels were scrolled to before this draw moved anything, or null.
+    // What was scrolled at some time (asking every element would lay out all the rows out of sight),
+    // and where those were before this draw moved anything.
+    const scrollers = new Set();
     let scrolled = null;
 
     /**
@@ -220,11 +273,9 @@ const Dock = (() => {
     function put(parent, node, before) {
         if (!scrolled) {
             scrolled = [];
-            for (const { el } of Object.values(DOCK_VIEWS)) {
-                if (!el?.isConnected || !el.getClientRects().length) continue;
-                for (const part of [el, ...el.querySelectorAll('*')]) {
-                    if (part.scrollTop || part.scrollLeft) scrolled.push([part, part.scrollTop, part.scrollLeft]);
-                }
+            for (const part of scrollers) {
+                if (!part.isConnected) scrollers.delete(part);
+                else if (part.scrollTop || part.scrollLeft) scrolled.push([part, part.scrollTop, part.scrollLeft]);
             }
         }
         parent.insertBefore(node, before);
@@ -256,7 +307,7 @@ const Dock = (() => {
             bindGutter(parts.gutter, 'col-resize', () => resizeLane(parts), () => {
                 parts.lane.size = null;
                 parts.lane.grow = 1;
-                for (const view of laneTabs(parts.lane)) delete layout.widths[view];
+                for (const view of laneTabs(parts.lane, parts.zone)) delete layout.widths[view];
             });
             ui.set(lane, parts);
         }
@@ -311,26 +362,47 @@ const Dock = (() => {
     }
 
     // -------------------------------------------------------------- rendering
+    let drawnOnce = false;
+
+    /** Plays the entrance of a card or panel (panel-layout.css). */
+    function enter(element) {
+        element.classList.add('entering');
+        const done = event => {
+            if (event && event.target !== element) return;   // something inside it
+            element.classList.remove('entering');
+            element.removeEventListener('animationend', done);
+        };
+        element.addEventListener('animationend', done);
+        // Reduced motion and hidden windows play nothing, so nothing would end.
+        setTimeout(done, 400);
+    }
+
     function drawGroup(parts) {
         const { group, zone, card, head } = parts;
         const tabs = tabsOf(group);
         const active = activeOf(group);
         const visible = isGroupVisible(group);
+        if (visible && parts.cell.classList.contains('off') && drawnOnce) enter(parts.cell);
         parts.cell.classList.toggle('off', !visible);
+        parts.cell.dataset.zone = zone;
+        const onRail = isOnRail(zone);
         // A panel alone in a side column with a header of its own is its own card, without a tab strip.
-        const bare = zone !== 'bottom' && tabs.length === 1 && !!DOCK_VIEWS[tabs[0]].head;
+        const bare = zone !== 'bottom' && tabs.length > 0 && (tabs.length === 1 || onRail) && !!DOCK_VIEWS[active].head;
         card.className = bare ? 'dock-group bare' : 'dock-group problems-panel';
         card.classList.toggle('collapsed', zone === 'bottom' && layout.collapsed);
         card.dataset.zone = zone;
         card.dataset.view = active || '';
         head.hidden = bare;
+        head.classList.toggle('titled', onRail);
 
         const actions = [];
         for (const view of group.tabs) {
             const info = DOCK_VIEWS[view];
             if (!info.el) continue;
             if (info.el.parentNode !== card) put(card, info.el, null);
-            info.el.classList.toggle('dock-view-off', view !== active || !tabs.includes(view));
+            const hidden = view !== active || !tabs.includes(view);
+            if (!hidden && info.el.classList.contains('dock-view-off') && drawnOnce) enter(info.el);
+            info.el.classList.toggle('dock-view-off', hidden);
             for (const id of info.actions || []) {
                 const action = byId(id);
                 if (bare) {
@@ -343,12 +415,23 @@ const Dock = (() => {
                 if (info.head) action.classList.toggle('dock-view-off', view !== active);
             }
         }
+        // The tabs not shown wait in the parking place with their counters: the card they were in may go.
+        const titles = bare ? [] : onRail && active ? [active] : tabs;
+        const parking = byId('dock-parking');
+        for (const view of group.tabs) {
+            if (titles.includes(view) || !DOCK_VIEWS[view].tab) continue;
+            for (const node of tabNodes(view)) if (node.parentNode !== parking) put(parking, node, null);
+        }
         if (bare) return;
-        const nodes = [...tabs.flatMap(tabNodes), parts.spacer, ...actions, ...(zone === 'bottom' ? [parts.fold] : []), parts.close];
-        for (const view of tabs) DOCK_VIEWS[view].tab.classList.toggle('active', view === active);
+        const nodes = [...titles.flatMap(tabNodes), parts.spacer, ...actions, ...(zone === 'bottom' ? [parts.fold] : []), parts.close];
+        for (const view of titles) DOCK_VIEWS[view].tab.classList.toggle('active', view === active);
         arrange(head, nodes);
-        // Tabs that are hidden now wait in the parking place with their counters.
-        for (const child of [...head.children]) if (!nodes.includes(child)) put(byId('dock-parking'), child, null);
+        // The card's own buttons go with it: in the parking place they would pile up, one per layout applied.
+        for (const child of [...head.children]) {
+            if (nodes.includes(child)) continue;
+            if (child === parts.fold) child.remove();
+            else put(parking, child, null);
+        }
     }
 
     function render() {
@@ -380,6 +463,11 @@ const Dock = (() => {
         }
         zones.bottom.el.classList.toggle('collapsed', layout.collapsed);
         for (const name of Object.keys(DockModel.OPTIONS)) document.body.setAttribute('data-dock-' + name, layout[name]);
+        // Run is in the header unless the place meant for it is there.
+        if ((layout.run === 'editor' && layout.tabs !== 'editor') || (layout.run === 'toolbar' && layout.toolbar === 'off')) document.body.setAttribute('data-dock-run', 'header');
+        IconToolbar.sync(layout.toolbar, layout.tabs === 'editor' && layout.search !== 'bar');
+        // A compact title bar also starts the code higher in the editor (#89).
+        for (const editor of [App.editor, App.editor2]) editor?.updateOptions({ padding: { top: editorTopPadding() } });
         applySizes();
         placeFileTabs();
         drawRail();
@@ -391,6 +479,7 @@ const Dock = (() => {
             && focused.isConnected && focused.getClientRects().length) {
             focused.focus({ preventScroll: true });
         }
+        drawnOnce = true;
         window.LayoutPicker?.sync();
     }
 
@@ -410,11 +499,52 @@ const Dock = (() => {
             if (on && !before.has(view)) info.onShow?.();
             else if (!on && before.has(view)) info.onHide?.();
         }
+        paintSearch();
     }
 
-    const laneTabs = lane => lane.groups.filter(isGroupVisible).flatMap(tabsOf);
-    const laneWidth = lane => lane.size
-        || Math.max(...laneTabs(lane).map(view => layout.widths[view] || DOCK_VIEWS[view].width), MIN_LANE);
+    /** Find in Files is part of the explorer, with an icon of its own on some icon bars: one of the two is lit. */
+    function paintSearch() {
+        if (!railSearch?.isConnected) return;
+        const searching = isSearching();
+        railSearch.classList.toggle('active', searching);
+        railSearch.setAttribute('aria-pressed', String(searching));
+        const explorer = byId(DOCK_VIEWS.explorer.toggle);
+        explorer.classList.toggle('active', shown.has('explorer') && !searching);
+        explorer.setAttribute('aria-pressed', String(shown.has('explorer') && !searching));
+    }
+
+    const isSearching = () => shown.has('explorer') && FindInFiles.isOpen();
+
+    /** The explorer's icon beside the search's: from the search back to the files, not away. */
+    function leaveSearch() {
+        if (!railSearch?.isConnected || !isSearching()) return false;
+        FindInFiles.close();
+        return true;
+    }
+
+    function searchButton() {
+        if (!railSearch) {
+            railSearch = make('button', 'toggle-btn');
+            railSearch.type = 'button';
+            railSearch.id = 'btn-rail-search';
+            railSearch.title = 'Find in Files';
+            railSearch.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#i-magnifying-glass"/><use class="ico-alt" href="#i-magnifying-glass"/></svg>';
+            railSearch.addEventListener('click', () => (isSearching() ? hide('explorer') : FindInFiles.open()));
+        }
+        return railSearch;
+    }
+
+    /** The panels that share a column's width; on the icon bar also those not opened yet, so that
+     *  opening one does not change it. */
+    const laneTabs = (lane, zone) => lane.groups.filter(isGroupVisible).flatMap(group => (isOnRail(zone) ? group.tabs : tabsOf(group)));
+    function laneWidth(lane, zone) {
+        if (lane.size) return lane.size;
+        const views = laneTabs(lane, zone);
+        // Panels that take turns follow the one the user dragged.
+        const dragged = isOnRail(zone) ? views.map(view => layout.widths[view]).filter(Boolean) : [];
+        return Math.max(...(dragged.length ? dragged
+            : views.map(view => layout.widths[view] || layout.defaults.widths[view] || DOCK_VIEWS[view].width)), MIN_LANE);
+    }
 
     const GAP = 'var(--island-gap)';
 
@@ -427,7 +557,7 @@ const Dock = (() => {
                 const parts = ui.get(lane);
                 for (const cell of parts.cells) cell.cell.style.flex = `${cell.group.grow} 1 0px`;
                 if (!lane.groups.some(isGroupVisible)) continue;
-                const width = laneWidth(lane);
+                const width = laneWidth(lane, zone);
                 parts.el.style.flex = `1 1 calc(${width}px + ${GAP})`;
                 total += width;
                 gutters++;
@@ -439,8 +569,9 @@ const Dock = (() => {
             parts.el.style.flex = `${lane.grow} 1 0px`;
             for (const cell of parts.cells) cell.cell.style.flex = '1 1 0px';
         }
-        if (layout.height) workspace.style.setProperty('--dock-height', layout.height + 'px');
-        else workspace.style.removeProperty('--dock-height');
+        if (layout.height) zones.bottom.lanes.style.setProperty('--dock-height', layout.height + 'px');
+        else if (layout.defaults.height) zones.bottom.lanes.style.setProperty('--dock-height', `clamp(180px, 36vh, ${layout.defaults.height}px)`);
+        else zones.bottom.lanes.style.removeProperty('--dock-height');
     }
 
     /** Leaves a comment where an element is, for putBack(). */
@@ -465,20 +596,81 @@ const Dock = (() => {
         if (tabs.parentNode !== editor) put(editor, tabs, editor.firstChild);
     }
 
-    /** The strip of panel icons takes the header's toggle buttons, so their badges move along. */
+    /**
+     * The strip of panel icons takes the header's toggle buttons, so their badges move along. With
+     * railItems 'side' it lists the panels of its own side, Find in Files and Settings; the header
+     * then has a switch for the bottom panel as a whole, and the Layouts button. With two rails the
+     * right one also has the online judge's button, beside the I/O that it fills.
+     */
     function drawRail() {
-        const rail = byId('dock-rail');
-        rail.hidden = layout.rail === 'off';
-        if (rail.hidden) {
-            for (const view of DockModel.VIEWS) if (DOCK_VIEWS[view].toggle) putBack(byId(DOCK_VIEWS[view].toggle));
-            return;
-        }
-        const buttons = { side: [], bottom: [] };
+        const rails = [byId('dock-rail'), byId('dock-rail-2')];
+        const sides = railSides();
+        const settings = byId('btn-settings');
+        const judge = byId('btn-cc');
+        const sideOnly = sides.length > 0 && layout.railItems === 'side';
+        const lists = rails.map(() => ({ side: [], bottom: [] }));
+
         for (const view of DockModel.VIEWS) {
-            buttons[at(view).zone === 'bottom' ? 'bottom' : 'side'].push(railButton(view));
+            const { zone } = at(view);
+            if (!sides.length || (sideOnly && (zone === 'bottom' || (zone !== sides[0] && DOCK_VIEWS[view].toggle)))) continue;
+            lists[sides.length > 1 && zone === 'right' ? 1 : 0][zone === 'bottom' ? 'bottom' : 'side'].push(railButton(view));
+            if (sideOnly && view === 'explorer') lists[0].side.push(searchButton());
         }
-        const gap = rail.querySelector('.dock-rail-gap') || make('span', 'dock-rail-gap');
-        arrange(rail, [...buttons.side, gap, ...buttons.bottom]);
+        if (sideOnly) {
+            keepPlace(settings);
+            lists[0].bottom.push(settings);
+        }
+        if (sides.length > 1) {
+            keepPlace(judge);
+            lists[1].side.push(judge);
+        }
+        const listed = rails.flatMap((rail, i) => {
+            rail.hidden = !sides[i];
+            rail.classList.toggle('on-right', sides[i] === 'right');
+            const gap = rail.querySelector('.dock-rail-gap') || make('span', 'dock-rail-gap');
+            const nodes = [...lists[i].side, gap, ...lists[i].bottom];
+            arrange(rail, nodes);
+            return nodes;
+        });
+        for (const button of [settings, judge]) if (!listed.includes(button)) putBack(button);
+        for (const view of DockModel.VIEWS) {
+            const button = DOCK_VIEWS[view].toggle && byId(DOCK_VIEWS[view].toggle);
+            if (!button || listed.includes(button)) continue;
+            if (sideOnly && at(view).zone === 'bottom') {
+                keepPlace(button);
+                if (button.parentNode !== byId('dock-parking')) put(byId('dock-parking'), button, null);
+            } else {
+                putBack(button);
+            }
+        }
+        for (const rail of rails) dropOthers(rail, listed);
+        document.body.classList.toggle('dock-rail-search', listed.includes(railSearch));
+        drawWindowButtons(sideOnly);
+        joinRail();
+    }
+
+    /** At the right of the header where the icon bar leaves the bottom panels out. */
+    function drawWindowButtons(on) {
+        const switchBottom = byId('btn-toggle-bottom');
+        const buttons = [switchBottom, byId('btn-layout')];
+        if (!on) return buttons.forEach(putBack);
+        buttons.forEach(keepPlace);
+        const actions = document.querySelector('.header-actions');
+        buttons.forEach((button, i) => {
+            if (button.parentNode !== actions) put(actions, button, buttons[i + 1]?.parentNode === actions ? buttons[i + 1] : null);
+        });
+        switchBottom.disabled = !layout.bottom.some(lane => lane.groups.some(group => tabsOf(group).length));
+        switchBottom.classList.toggle('active', isBottomShown());
+        switchBottom.setAttribute('aria-pressed', String(isBottomShown()));
+    }
+
+    /** A rail and the column beside it are drawn as one card (panel-layout.css) where they fit together. */
+    function joinRail() {
+        const joined = railSides()
+            .map(side => ({ side, lane: DockModel.railLane(layout, side, isGroupVisible, activeOf) }))
+            .filter(entry => entry.lane);
+        for (const lane of [...layout.left, ...layout.right]) ui.get(lane).el.classList.toggle('at-rail', joined.some(entry => entry.lane === lane));
+        workspace.dataset.railJoined = joined.map(entry => entry.side).join(' ');
     }
 
     function railButton(view) {
@@ -533,7 +725,7 @@ const Dock = (() => {
         const direction = parts.zone === 'left' ? 1 : -1;
         return dx => {
             parts.lane.size = Math.round(Math.min(max, Math.max(MIN_LANE, start + direction * dx)));
-            for (const view of laneTabs(parts.lane)) layout.widths[view] = parts.lane.size;
+            for (const view of laneTabs(parts.lane, parts.zone)) layout.widths[view] = parts.lane.size;
             applySizes();
         };
     }
@@ -586,6 +778,7 @@ const Dock = (() => {
             const el = byId('dock-' + zone);
             zones[zone] = { el, lanes: el.querySelector('.dock-lanes') };
         }
+        workspace.addEventListener('scroll', event => scrollers.add(event.target), { capture: true, passive: true });
         bindGutter(byId('dock-bottom-gutter'), 'row-resize', resizeBottom, () => { layout.height = null; });
 
         const saved = App.settings.panels;
@@ -599,7 +792,8 @@ const Dock = (() => {
         const hooks = {
             explorer: { onShow: () => FileExplorer.onDockShow(), onHide: () => FileExplorer.onDockHide() },
             stress: { onShow: () => onStressViewShown() },
-            tests: { onShow: () => renderTestResults() }
+            // The list follows every change by itself; this is for the first time it is looked at.
+            tests: { onShow: () => { if (!byId('tests-results-list').childElementCount) renderTestResults(); } }
         };
         for (const [view, info] of Object.entries(DOCK_VIEWS)) if (info.element) attach(view, byId(info.element), hooks[view]);
         render();
@@ -618,7 +812,7 @@ const Dock = (() => {
     }
 
     return {
-        init, sync, register, show, open, hide, toggle, toggleGroup, toggleAll, close, setCollapsed, setOption,
+        init, sync, register, show, open, hide, toggle, toggleGroup, toggleBottom, toggleAll, close, leave, paintSearch, leaveSearch, setCollapsed, setOption,
         move, moveToZone, apply, reset, isShown, isShared, isAvailable, adoptWidth,
         isOpen: view => isGroupVisible(at(view).group),
         get layout() { return layout; },

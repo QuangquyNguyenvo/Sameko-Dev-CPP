@@ -336,8 +336,6 @@ async function runNow(clearTerminal) {
     }
 }
 
-// Removed sendNextInput() - no longer needed
-
 async function stop() {
     if (App.runTimeout) {
         clearTimeout(App.runTimeout);
@@ -569,11 +567,13 @@ function clearTerm() {
 function setRunning(v) {
     App.isRunning = v;
     document.getElementById('btn-stop').disabled = !v;
+    document.getElementById('btn-editor-stop').disabled = !v;
     document.getElementById('terminal-in').disabled = !v;
     document.getElementById('btn-send').disabled = !v;
     document.getElementById('btn-buildrun')?.classList.toggle('running', v);
     document.getElementById('btn-run-only')?.classList.toggle('running', v);
     document.getElementById('btn-stop')?.classList.toggle('running', v);
+    IconToolbar.refresh();
 
     if (v) document.getElementById('terminal-in').focus();
 }

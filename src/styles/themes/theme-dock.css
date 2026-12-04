@@ -1,6 +1,5 @@
 /* ===== DOCK TABS SYSTEM ===== */
 
-
 /* Dock tabs: flat, with an accent underline on the active one. Only a card's own strip: the
    panels inside it (I/O) have heads of their own. */
 :root .problems-panel > .panel-head {
@@ -64,7 +63,6 @@
     font-weight: 700;
     margin-left: -4px;
 }
-
 
 /* Terminal when docked inside problems panel — use real elements, no clones */
 .problems-panel .terminal-body {
@@ -183,7 +181,6 @@
 .dock-zone.off {
     display: none !important;
 }
-
 
 /* ============================================================================
    RESPONSIVE DESIGN

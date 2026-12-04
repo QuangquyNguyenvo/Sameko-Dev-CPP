@@ -187,13 +187,6 @@ function python3Behind(file, prefix) {
     return real;
 }
 
-function runsAsPython3(file, prefix) {
-    try {
-        const out = execFileSync(file, [...prefix, '--version'], { encoding: 'utf8', windowsHide: true, timeout: 5000, stdio: ['ignore', 'pipe', 'pipe'] });
-        return /Python 3\./.test(out);
-    } catch (_) { return false; }
-}
-
 function settingsOverride(langId) {
     try {
         const { readSettings } = require('../../../shared/settings-store');

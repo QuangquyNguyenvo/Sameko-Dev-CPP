@@ -15,19 +15,22 @@
 // ============================================================================
 
 let currentShortcutMap = new Map();
+let debugShortcutMap = new Map();      // only during a debug session, and before the others
 let ctrlKTimer = null;
 let ctrlKPressed = false;
 
 // Action dispatcher
 const ACTION_HANDLERS = {
     'compile': () => compileOnly(),
-    // While a debug session is live, F11/F10 act as Step Into / Step Over
-    // (standard IDE behavior); otherwise they build/run as usual.
-    'buildRun': () => (window.Debugger && window.Debugger.isActive()) ? window.Debugger.stepInto() : buildRun(),
-    'run': () => (window.Debugger && window.Debugger.isActive()) ? window.Debugger.stepOver() : run(),
+    'buildRun': () => buildRun(),
+    'run': () => run(),
     'stop': () => { if (window.Debugger && window.Debugger.isActive()) window.Debugger.stop(); else stop(); },
     'debugStart': () => { if (window.Debugger) window.Debugger.start(); },
-    'debugStepOut': () => { if (window.Debugger && window.Debugger.isActive()) window.Debugger.stepOut(); },
+    'debugContinue': () => window.Debugger?.continue(),
+    'debugStepOver': () => window.Debugger?.stepOver(),
+    'debugStepInto': () => window.Debugger?.stepInto(),
+    'debugStepOut': () => window.Debugger?.stepOut(),
+    'toggleBreakpoint': () => window.Debugger?.toggleBreakpointAtCursor(),
     'save': () => window.ThemeCustomizer?.popup ? ThemeCustomizer.save() : save(),
     'saveAs': () => window.ThemeCustomizer?.popup ? ThemeCustomizer.save({ asNew: true }) : saveAs(),
     'newFile': () => newFile(),
@@ -47,6 +50,7 @@ const ACTION_HANDLERS = {
     'findAllReferences': () => getActiveEditor()?.trigger('keyboard', 'editor.action.referenceSearch.trigger'),
     'quickFix': () => getActiveEditor()?.trigger('keyboard', 'editor.action.quickFix'),
     'commentLine': () => getActiveEditor()?.getAction('editor.action.commentLine')?.run(),
+    'deleteLine': () => getActiveEditor()?.getAction('editor.action.deleteLines')?.run(),
     'selectNextOccurrence': () => getActiveEditor()?.getAction('editor.action.addSelectionToNextFindMatch')?.run(),
     'selectAllOccurrences': () => getActiveEditor()?.getAction('editor.action.selectHighlights')?.run(),
     'moveLineUp': () => getActiveEditor()?.getAction('editor.action.moveLinesUpAction')?.run(),
@@ -70,12 +74,23 @@ const ACTION_HANDLERS = {
         if (Dock.isShown('terminal')) document.getElementById('terminal-in').focus();
     },
     'toggleAllPanels': () => Dock.toggleAll(),
+    'toggleWordWrap': () => toggleWordWrap(),
 };
 
 // Shortcuts added after a user may already have given the same key to something else: they are
 // applied first, so the user's own binding keeps the key.
 const NEWER_SHORTCUTS = new Set(['openFolder', 'quickOpen', 'commandPalette', 'goToSymbol', 'renameSymbol',
-    'reopenClosedTab', 'closeAllTabs', 'toggleSidebar', 'toggleTerminal', 'toggleAllPanels']);
+    'reopenClosedTab', 'closeAllTabs', 'toggleSidebar', 'toggleTerminal', 'toggleAllPanels', 'deleteLine', 'toggleWordWrap']);
+
+/** Alt+Z: flips Settings › Editor › Word Wrap for every editor (write-ups always wrap). */
+function toggleWordWrap() {
+    App.settings.editor.wordWrap = !App.settings.editor.wordWrap;
+    for (const editor of [App.editor, App.editor2]) if (editor) applyFileTypeOptions(editor);
+    const box = document.getElementById('set-wordWrap');
+    if (box) box.checked = App.settings.editor.wordWrap;
+    saveSettings();
+    setStatus(I18n.t(App.settings.editor.wordWrap ? 'Word wrap: on' : 'Word wrap: off'), 'ready');
+}
 
 /** Runs a Monaco action on the active editor, which must hold focus for its widget to open. */
 function focusedEditorAction(id) {
@@ -143,26 +158,16 @@ function normalizeKeyCombo(e) {
     return parts.join('+');
 }
 
-/** The settings key of a keybinding profile: Vim Mode has its own ('keybindingsVim'). */
-function keybindingProfile(vim = !!App.settings.editor?.vimMode) {
-    return vim ? 'keybindingsVim' : 'keybindings';
-}
-
-function getEffectiveKeybindings(profile = keybindingProfile()) {
-    return { ...DEFAULT_SETTINGS[profile], ...(App.settings[profile] || {}) };
-}
-
 function updateShortcutMap() {
     currentShortcutMap.clear();
+    debugShortcutMap.clear();
     const bindings = getEffectiveKeybindings();
 
     const entries = Object.entries(bindings);
     const ordered = [...entries.filter(([action]) => NEWER_SHORTCUTS.has(action)),
         ...entries.filter(([action]) => !NEWER_SHORTCUTS.has(action))];
     for (const [action, combo] of ordered) {
-        if (combo) {
-            currentShortcutMap.set(combo, action);
-        }
+        if (combo) (Keymaps.DEBUG_ONLY.includes(action) ? debugShortcutMap : currentShortcutMap).set(combo, action);
     }
 
     updateMenuShortcutLabels();
@@ -189,8 +194,8 @@ function updateMenuShortcutLabels() {
         'mdpreview': 'markdownPreview',
         'debugstart': 'debugStart',
         'debugstepout': 'debugStepOut',
-        'debugstepover': 'run',
-        'debugstepinto': 'buildRun',
+        'debugstepover': 'debugStepOver',
+        'debugstepinto': 'debugStepInto',
     };
 
     const bindings = getEffectiveKeybindings();
@@ -202,9 +207,7 @@ function updateMenuShortcutLabels() {
 
         const combo = bindings[keybindingKey];
         const keySpan = item.querySelector('.key');
-        if (keySpan && combo) {
-            keySpan.textContent = combo;
-        }
+        if (keySpan) keySpan.textContent = combo || '';
     });
 }
 
@@ -279,10 +282,13 @@ function initShortcuts() {
             }
         }
 
+        // In the explorer's tree F2 renames the selected file.
+        if (e.key === 'F2' && e.target.id === 'explorer-tree') return;
+
         const combo = normalizeKeyCombo(e);
         if (!combo) return;
 
-        const actionName = currentShortcutMap.get(combo);
+        const actionName = (window.Debugger?.isActive() && debugShortcutMap.get(combo)) || currentShortcutMap.get(combo);
         if (actionName && ACTION_HANDLERS[actionName]) {
             e.preventDefault(); // Stop default browser action (e.g. Ctrl+P, Ctrl+S)
             // Capture phase + stopPropagation: the app's table wins over Monaco's

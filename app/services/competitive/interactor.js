@@ -18,10 +18,12 @@ const { getLauncherIfReady, launcherEnv, newStatsFile, readStats } = require('..
 const { describeExit, describeStartError } = require('../../shared/exit-codes');
 const { IS_WIN, appTempDir, ensurePrivateDir, killProcessTree } = require('../../shared/platform');
 const { verdictOf } = require('./checker');
+const { openRun, stoppedResult, STOP_GRACE_MS } = require('./test-runs');
 
 const TRANSCRIPT_CHARS = 256 * 1024;
 const MESSAGE_CHARS = 2000;
 const EXIT_GRACE_MS = 2000;
+const PIPE_LIMIT = 4 * 1024 * 1024;   // what one side may print ahead of the other's reading
 
 /** Turns the two processes' outcome into a verdict. Exported for the unit tests. */
 function interactiveVerdict({ timedOut, memoryHit, solutionCode, solutionSignal, interactorCode, interactorKilled }) {
@@ -39,7 +41,40 @@ function appendCapped(current, text) {
     return current.length < TRANSCRIPT_CHARS ? current + text.slice(0, TRANSCRIPT_CHARS - current.length) : current;
 }
 
-function play({ exePath, interactor, dir, timeLimit, memoryLimit }) {
+/**
+ * Passes a text stream on to the other program, holding at most about `limit` for it: the source
+ * is paused while its reader is behind. Once the reader is gone the rest is read and dropped, so
+ * the source still ends.
+ * @returns {{release: () => void, flush: () => void}} release: the reader is gone; flush: the
+ *   source's program has exited, so the little it left behind is passed on without pausing
+ */
+function pipeBounded(source, dest, onText, limit = PIPE_LIMIT) {
+    let open = true;
+    let pausing = true;
+    let paused = false;
+    const resume = () => {
+        if (!paused) return;
+        paused = false;
+        source.resume();
+    };
+    const release = () => { open = false; resume(); };
+    source.on('data', (text) => {
+        if (onText) onText(text);
+        if (!open || !dest.writable) return;
+        dest.write(text);
+        if (pausing && !paused && dest.writableLength > limit) {
+            paused = true;
+            source.pause();
+        }
+    });
+    source.on('end', () => { try { dest.end(); } catch (_) { } });
+    dest.on('drain', resume);
+    dest.on('error', release);
+    dest.on('close', release);
+    return { release, flush: () => { pausing = false; resume(); } };
+}
+
+function play({ exePath, interactor, dir, timeLimit, memoryLimit, run }) {
     return new Promise((resolve) => {
         let command;
         try {
@@ -77,23 +112,22 @@ function play({ exePath, interactor, dir, timeLimit, memoryLimit }) {
         let settled = false;
         let graceTimer = null;
 
-        for (const stream of [solution.stdin, judge.stdin]) stream.on('error', () => { });
         solution.stdout.setEncoding('utf8');
         judge.stdout.setEncoding('utf8');
         solution.stderr.setEncoding('utf8');
         judge.stderr.setEncoding('utf8');
-        solution.stdout.on('data', (text) => {
-            transcript = appendCapped(transcript, text);
-            if (judge.stdin.writable) judge.stdin.write(text);
-        });
-        judge.stdout.on('data', (text) => {
-            transcript = appendCapped(transcript, text);
-            if (solution.stdin.writable) solution.stdin.write(text);
-        });
-        solution.stdout.on('end', () => { try { judge.stdin.end(); } catch (_) { } });
-        judge.stdout.on('end', () => { try { solution.stdin.end(); } catch (_) { } });
+        const record = (text) => { transcript = appendCapped(transcript, text); };
+        const toJudge = pipeBounded(solution.stdout, judge.stdin, record);
+        const toSolution = pipeBounded(judge.stdout, solution.stdin, record);
+        solution.on('exit', () => { toSolution.release(); toJudge.flush(); });
+        judge.on('exit', () => { toJudge.release(); toSolution.flush(); });
         solution.stderr.on('data', (text) => { solutionErr = appendCapped(solutionErr, text); });
         judge.stderr.on('data', (text) => { judgeErr = appendCapped(judgeErr, text); });
+
+        const unwatch = [solution, judge].map(child => run.watch(child, () => {
+            clearTimeout(graceTimer);
+            graceTimer = setTimeout(finish, STOP_GRACE_MS);
+        }));
 
         // The launcher enforces the limit on the program; this also ends two processes that
         // wait for each other, or a run without the launcher.
@@ -129,9 +163,13 @@ function play({ exePath, interactor, dir, timeLimit, memoryLimit }) {
             settled = true;
             clearTimeout(limitTimer);
             clearTimeout(graceTimer);
+            unwatch.forEach(off => off());
             killProcessTree(solution);
             killProcessTree(judge);
+            toJudge.release();
+            toSolution.release();
             const stats = readStats(statsFile);
+            if (run.stopped) { resolve(stoppedResult(Date.now() - startedAt)); return; }
             const timed = stats && Number.isFinite(stats.wallMs) ? stats : null;
             const code = solutionExit ? solutionExit.code : null;
             const signal = solutionExit ? solutionExit.signal : null;
@@ -168,9 +206,10 @@ function play({ exePath, interactor, dir, timeLimit, memoryLimit }) {
 
 /**
  * @param {{exePath: string, interactor: string, input?: string, inputPath?: string,
- *   expectedOutput?: string, timeLimit: number, memoryLimit: number}} options
+ *   expectedOutput?: string, expectedPath?: string, timeLimit: number, memoryLimit: number,
+ *   run?: object}} options - run: the test run it belongs to (test-runs.js)
  */
-async function runInteractive({ exePath, interactor, input = '', inputPath = '', expectedOutput = '', timeLimit = 3000, memoryLimit = 0 }) {
+async function runInteractive({ exePath, interactor, input = '', inputPath = '', expectedOutput = '', expectedPath = '', timeLimit = 3000, memoryLimit = 0, run = openRun('') }) {
     if (!exePath || !fs.existsSync(exePath) || !interactor || !fs.existsSync(interactor)) {
         return { status: 'RE', error: 'Executable not found', details: 'Executable not found', executionTime: 0 };
     }
@@ -178,13 +217,16 @@ async function runInteractive({ exePath, interactor, input = '', inputPath = '',
     ensurePrivateDir(root);
     const dir = await fs.promises.mkdtemp(path.join(root, 'run-'));
     try {
-        if (inputPath) await fs.promises.copyFile(inputPath, path.join(dir, 'input.txt'));
-        else await fs.promises.writeFile(path.join(dir, 'input.txt'), input);
-        await fs.promises.writeFile(path.join(dir, 'answer.txt'), expectedOutput ?? '');
-        return await play({ exePath, interactor, dir, timeLimit, memoryLimit });
+        const put = (name, text, file) => file
+            ? fs.promises.copyFile(file, path.join(dir, name))
+            : fs.promises.writeFile(path.join(dir, name), text ?? '');
+        if (!run.stopped) await put('input.txt', input, inputPath);
+        if (!run.stopped) await put('answer.txt', expectedOutput, expectedPath);
+        if (run.stopped) return stoppedResult();
+        return await play({ exePath, interactor, dir, timeLimit, memoryLimit, run });
     } finally {
-        await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => { });
+        await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }).catch(() => { });
     }
 }
 
-module.exports = { runInteractive, interactiveVerdict };
+module.exports = { runInteractive, interactiveVerdict, pipeBounded };

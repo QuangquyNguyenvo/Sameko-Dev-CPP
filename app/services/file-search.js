@@ -87,27 +87,56 @@ async function scan({ folder, query, caseSensitive, regex }) {
     return { status: 'ok', count, files, capped: false };
 }
 
-async function searchInFiles(options) {
+// Main can read our bundled source from ASAR. Node workers can then start
+// without needing an unpacked copy of the module.
+let workerSource = null;
+function readWorkerSource() {
+    if (!workerSource) {
+        workerSource = fs.readFile(__filename, 'utf8');
+        workerSource.catch(() => { workerSource = null; });
+    }
+    return workerSource;
+}
+
+// The running search of each owner (a window's webContents id).
+const searches = new Map();
+let liveWorkers = 0;
+
+/** Ends the owner's search, if one runs: it answers 'cancelled' and its worker stops. */
+function cancelSearch(owner = null) {
+    searches.get(owner)?.({ status: 'cancelled' });
+}
+
+/** Search a folder in a worker. Only the owner's newest search runs: it cancels the one before. */
+async function searchInFiles(options, owner = null, timeoutMs = 10000) {
+    cancelSearch(owner);
     if (typeof options?.folder !== 'string' || typeof options.query !== 'string') {
         return { status: 'invalid-query' };
     }
-    // Main can read our bundled source from ASAR. Node workers can then start
-    // without needing an unpacked copy of the module.
-    const source = await fs.readFile(__filename, 'utf8');
     return new Promise(resolve => {
-        // An expensive user regex must never block Electron's main process.
-        const worker = new Worker(source, { eval: true, workerData: options });
+        let worker = null;
+        let timer = null;
+        let done = false;
         const finish = result => {
+            if (done) return;
+            done = true;
             clearTimeout(timer);
+            if (searches.get(owner) === finish) searches.delete(owner);
+            void worker?.terminate();
             resolve(result);
         };
-        const timer = setTimeout(() => {
-            void worker.terminate();
-            finish({ status: 'timeout' });
-        }, 10000);
-        worker.once('message', finish);
-        worker.once('error', () => finish({ status: 'unavailable' }));
-        worker.once('exit', () => finish({ status: 'unavailable' }));
+        searches.set(owner, finish);
+        readWorkerSource().then(source => {
+            if (done) return;   // cancelled before its worker started
+            // An expensive user regex must never block Electron's main process.
+            worker = new Worker(source, { eval: true, workerData: options });
+            liveWorkers++;
+            worker.once('exit', () => liveWorkers--);
+            timer = setTimeout(finish, timeoutMs, { status: 'timeout' });
+            worker.once('message', finish);
+            worker.on('error', () => finish({ status: 'unavailable' }));
+            worker.once('exit', () => finish({ status: 'unavailable' }));
+        }).catch(() => finish({ status: 'unavailable' }));
     });
 }
 
@@ -140,8 +169,73 @@ async function listFiles(folder) {
     return { files, capped: false };
 }
 
+const FILTER_MAX_FILES = 3000;
+const FILTER_MAX_DEPTH = 8;
+const FILTER_READS = 16;   // folders read at once
+
+/** Compiler output, as in the explorer (isBuildOutput in file-explorer-tree.js). */
+function isBuildOutput(name, isDirectory) {
+    if (isDirectory) return /\.dSYM$/i.test(name);
+    return /\.(exe|o|obj|ilk|pdb|gch)$/i.test(name);
+}
+
+/**
+ * The files the explorer's filter searches: depth first, in the order the folders list them,
+ * capped. Folders are read ahead, side by side, in that same order.
+ * @returns {Promise<Array<{name: string, path: string}>>}
+ */
+async function listFilterFiles(root) {
+    if (typeof root !== 'string' || !path.isAbsolute(root)) return [];
+    const out = [];
+    const ahead = [];   // folders found and not asked for yet, the next one last
+    let reading = 0;
+    let seen = 0;
+    let done = false;
+
+    const read = async (node) => {
+        reading++;
+        try {
+            for (const entry of await fs.readdir(node.dir, { withFileTypes: true })) {
+                const { name } = entry;
+                if (name.startsWith('.') || name === 'node_modules' || name === '__pycache__') continue;
+                const isDirectory = entry.isDirectory();
+                if (isBuildOutput(name, isDirectory)) continue;
+                const full = `${node.dir}/${name}`.replace(/\\/g, '/');
+                if (!isDirectory) {
+                    node.items.push({ name, path: full });
+                    seen++;
+                } else if (node.depth < FILTER_MAX_DEPTH) {
+                    node.items.push({ dir: full, depth: node.depth + 1, items: [], listing: null });
+                }
+            }
+        } catch (_) { /* unreadable: skipped */ }
+        reading--;
+        for (let i = node.items.length - 1; i >= 0; i--) if (node.items[i].dir) ahead.push(node.items[i]);
+        readAhead();
+    };
+    const list = (node) => (node.listing ??= read(node));
+    const readAhead = () => {
+        // Enough files are known once the limit is seen: whatever is still missing is read in order.
+        while (!done && reading < FILTER_READS && seen < FILTER_MAX_FILES && ahead.length) {
+            void list(ahead.pop());
+        }
+    };
+    const walk = async (node) => {
+        await list(node);
+        for (const item of node.items) {
+            if (out.length >= FILTER_MAX_FILES) return;
+            if (item.dir) await walk(item);
+            else out.push(item);
+        }
+    };
+
+    await walk({ dir: root.replace(/\\/g, '/'), depth: 0, items: [], listing: null });
+    done = true;
+    return out;
+}
+
 if (isMainThread) {
-    module.exports = { searchInFiles, listFiles };
+    module.exports = { searchInFiles, cancelSearch, listFiles, listFilterFiles, liveSearchWorkers: () => liveWorkers };
 } else {
     scan(workerData).then(result => parentPort.postMessage(result));
 }

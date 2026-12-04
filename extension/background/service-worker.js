@@ -12,8 +12,16 @@
 const APP_URL = 'http://127.0.0.1:27121';
 
 const MANIFEST = chrome.runtime.getManifest();
-const CONTENT_FILES = Array.from(new Set((MANIFEST.content_scripts || []).flatMap(c => c.js || [])));
-const ADAPTER_FILES = CONTENT_FILES.filter(f => f.startsWith('adapters/'));
+const CONTENT_SCRIPTS = MANIFEST.content_scripts || [];
+const ADAPTER_FILES = Array.from(new Set(CONTENT_SCRIPTS.flatMap(c => c.js || []))).filter(f => f.startsWith('adapters/'));
+
+/** The scripts of a page: the entry of the manifest that names its host (each judge has its own). */
+function contentFilesFor(url) {
+    let pattern = '';
+    try { const u = new URL(url); pattern = `${u.protocol}//${u.hostname}/*`; } catch (_) { /* no page */ }
+    const entry = CONTENT_SCRIPTS.find(c => (c.matches || []).includes(pattern));
+    return entry ? entry.js : [];
+}
 
 // Firefox runs this file as an event page whose manifest lists every script itself
 // (scripts/pack-extension.js writes that manifest); there is no importScripts there.
@@ -43,7 +51,7 @@ const jobs = SamekoJobs.create({
     adapters: SamekoAdapters,
     emit: (ev) => bridge.postEvent(ev),
     isConnected: () => bridge.state.state === 'connected',
-    contentFiles: CONTENT_FILES,
+    contentFilesFor,
     pageWorld: SamekoPageWorld,
     log
 });

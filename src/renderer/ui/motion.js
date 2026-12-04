@@ -1,83 +1,45 @@
 /**
  * Sameko Dev C++ IDE - Motion
- * GSAP effects that CSS transitions handle poorly: menu items that cascade in, the Settings
- * popup springing open, and the Run button reacting to a build result.
- *
- * GSAP is not part of startup. Its UMD bundle (which sets window.gsap) is loaded once the
- * editor is up and the page is idle. Until then, and while Performance
- * Mode or the OS "reduce motion" setting is on, every call does nothing and the UI simply
- * appears in its final state.
+ * The Run button reacting to a build result. Menus and popups open with CSS alone
+ * (components/popups.css). Nothing moves while the OS "reduce motion" setting is on.
  *
  * @module src/renderer/ui/motion
  */
 
 const Motion = (() => {
-    const GSAP_PATH = '../node_modules/gsap/dist/gsap.min.js';
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let gsap = null;
-    let loading = null;
 
-    function load() {
-        if (!loading) {
-            loading = loadScript(GSAP_PATH).then(() => {
-                gsap = window.gsap || null;
-            }, (err) => {
-                console.warn('[Motion] GSAP failed to load:', err && err.message ? err.message : err);
-            });
-        }
-        return loading;
-    }
-
-    /** Loads GSAP once the editor is ready and the page has a quiet moment. */
-    function loadWhenIdle() {
-        const start = () => (window.requestIdleCallback || setTimeout)(load, { timeout: 4000 });
-        // App is a top-level const in core.js, so it is not a window property.
-        const wait = () => (typeof App !== 'undefined' && App.ready ? start() : setTimeout(wait, 250));
-        wait();
-    }
-
-    function enabled() {
-        return !!gsap && !reducedMotion.matches;
-    }
-
-    /** Dropdown menu: items slide in one after another. */
-    function menuIn(menu) {
-        if (!enabled() || !menu) return;
-        const items = menu.querySelectorAll(':scope > .dropdown-item, :scope > .dropdown-sep');
-        gsap.fromTo(items, { opacity: 0, x: -8 }, {
-            opacity: 1, x: 0, duration: 0.28, stagger: 0.025, ease: 'power3.out', clearProps: 'opacity,transform',
-        });
-    }
-
-    /** Modal popup: the backdrop fades, the card springs up from slightly smaller. */
-    function popIn(overlay, card) {
-        if (!enabled() || !card) return;
-        gsap.killTweensOf([overlay, card]);
-        if (overlay) gsap.fromTo(overlay, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power1.out', clearProps: 'opacity' });
-        gsap.fromTo(card, { opacity: 0, scale: 0.94, y: 14 }, {
-            opacity: 1, scale: 1, y: 0, duration: 0.5, ease: 'back.out(1.5)', clearProps: 'opacity,transform',
-        });
-    }
+    /** Falls back and bounces three times, each lower. */
+    const BOUNCE = (() => {
+        const n = 7.5625;
+        const at = (t) => {
+            if (t < 1 / 2.75) return n * t * t;
+            if (t < 2 / 2.75) return n * (t - 1.5 / 2.75) ** 2 + 0.75;
+            if (t < 2.5 / 2.75) return n * (t - 2.25 / 2.75) ** 2 + 0.9375;
+            return n * (t - 2.625 / 2.75) ** 2 + 0.984375;
+        };
+        return `linear(${Array.from({ length: 41 }, (_, i) => at(i / 40).toFixed(3)).join(', ')})`;
+    })();
 
     /** Run button after a build: a bounce on success, a shake on failure. */
     function buildResult(button, ok) {
-        if (!enabled() || !button) return;
+        if (!button || reducedMotion.matches) return;
         const icon = button.querySelector('.ico');
-        gsap.killTweensOf([button, icon]);
+        for (const el of [button, icon]) el?.getAnimations().filter(a => a.id === 'build-result').forEach(a => a.cancel());
         if (ok) {
-            gsap.timeline({ defaults: { clearProps: 'transform' } })
-                .to(icon, { y: -6, scale: 1.25, duration: 0.16, ease: 'power2.out' })
-                .to(icon, { y: 0, scale: 1, duration: 0.5, ease: 'bounce.out' });
+            const up = 'translateY(-6px) scale(1.25)';
+            icon?.animate([
+                { transform: 'none', easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)' },
+                { transform: up, offset: 0.16 / 0.66, easing: BOUNCE },
+                { transform: 'none' }
+            ], { duration: 660, id: 'build-result' });
         } else {
-            gsap.fromTo(button, { x: 0 }, {
-                keyframes: { x: [0, -6, 6, -4, 4, -2, 0] }, duration: 0.42, ease: 'power1.out', clearProps: 'transform',
-            });
+            button.animate([0, -6, 6, -4, 4, -2, 0].map(x => ({ transform: `translateX(${x}px)`, easing: 'ease-in-out' })),
+                { duration: 420, id: 'build-result' });
         }
     }
 
-    loadWhenIdle();
-
-    return { load, enabled, menuIn, popIn, buildResult };
+    return { buildResult };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Motion; else window.Motion = Motion;

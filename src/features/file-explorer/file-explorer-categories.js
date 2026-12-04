@@ -374,17 +374,9 @@ Object.assign(FileExplorer, {
             });
 
         let html = '<div class="cp-sub-contest-section">';
-        html += `<div class="cat-section-header">
-            <button class="cat-section-toggle ${this.contestSectionCollapsed ? 'collapsed' : ''}" data-action="toggle-section" data-section="contest" title="${this.contestSectionCollapsed ? 'Expand' : 'Collapse'} Contest section">
-                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
-            </button>
-            <span class="cat-section-title">
-                <svg class="icon-contest" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#ffa726" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;margin-right:4px"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>CONTEST
-            </span>
-            <button class="cat-add-btn" data-action="new-sub-contest" title="New Contest">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            </button>
-        </div>`;
+        html += this.renderSectionHeader('contest', 'CONTEST', this.contestSectionCollapsed, {
+            count: contestCats.length, pin: 1, extra: this.renderAddButton('new-sub-contest', 'New Contest')
+        });
 
         if (this.contestSectionCollapsed) {
             html += '</div>';
@@ -392,11 +384,6 @@ Object.assign(FileExplorer, {
         }
 
         if (contestCats.length === 0) {
-            html += `
-                <div class="cat-empty-hint">
-                    <span style="font-size:11px;opacity:0.5">No contests — click + to create one</span>
-                </div>
-            `;
             html += '</div>';
             return html;
         }
@@ -536,15 +523,9 @@ Object.assign(FileExplorer, {
             });
 
         let html = '<div class="cat-section">';
-        html += `<div class="cat-section-header">
-            <button class="cat-section-toggle ${this.collectionsSectionCollapsed ? 'collapsed' : ''}" data-action="toggle-section" data-section="collections" title="${this.collectionsSectionCollapsed ? 'Expand' : 'Collapse'} Collections section">
-                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
-            </button>
-            <span class="cat-section-title">${this.ICONS.collection} COLLECTIONS</span>
-            <button class="cat-add-btn" data-action="new-category" title="New Collection">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            </button>
-        </div>`;
+        html += this.renderSectionHeader('collections', 'COLLECTIONS', this.collectionsSectionCollapsed, {
+            count: collectionCats.length, pin: 0, extra: this.renderAddButton('new-category', 'New Collection')
+        });
 
         if (this.collectionsSectionCollapsed) {
             html += '</div>';
@@ -552,11 +533,6 @@ Object.assign(FileExplorer, {
         }
 
         if (collectionCats.length === 0) {
-            html += `
-                <div class="cat-empty-hint">
-                    <span style="font-size:11px;opacity:0.5">Create a collection to organize problems</span>
-                </div>
-            `;
             html += '</div>';
             return html;
         }

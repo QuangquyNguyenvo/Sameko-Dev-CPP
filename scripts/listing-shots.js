@@ -163,7 +163,7 @@ for (const theme of ['kawaii-light', 'sakura', 'dracula', 'nord', 'catppuccin-mo
 
 async function shoot(name, out) {
     const { theme, language = 'en', run } = SCENES[name];
-    const { app, page, profile, pageErrors, close } = await launchApp({
+    const { app, page, profile, pageErrors, close } = await launchApp({ visible: true,
         settings: { appearance: { theme, language }, windowBounds: SIZE, editor: { liveCheck: true } },
     });
     try {

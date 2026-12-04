@@ -347,19 +347,37 @@ function setSnippetsStatus(message, type) {
     el.hidden = !message;
 }
 
-/** Import files as snippets: the trigger is the file name, the language its extension's. */
+/**
+ * Import files as snippets: the trigger is the file name, the language its extension's. A
+ * VS Code snippets file (.json, .code-snippets) adds every snippet in it instead (#95).
+ */
 function addSnippetFromFile() {
     const input = document.createElement('input');
     input.type = 'file';
     input.multiple = true;
-    input.accept = ['h', 'txt', ...Object.keys(SNIPPET_EXT_LANGS)].map(e => '.' + e).join(',');
+    input.accept = ['h', 'txt', 'json', 'code-snippets', ...Object.keys(SNIPPET_EXT_LANGS)].map(e => '.' + e).join(',');
 
     input.onchange = async (e) => {
         const files = Array.from(e.target.files || []);
         if (!App.settings.snippets) App.settings.snippets = [];
         currentEditingIndex = null;
         let imported = 0;
+        let found = 0;   // snippets offered: one per code file, every entry of a VS Code file
         for (const file of files) {
+            if (/\.(json|code-snippets)$/i.test(file.name)) {
+                let snippets = [];
+                try {
+                    snippets = VsCodeSnippets.parse(await file.text(), file.name);
+                } catch (_) { found++; continue; }   // not a snippets file: one failure
+                found += snippets.length;
+                for (const s of snippets) {
+                    if (!s.trigger || snippetTriggerExists(s.trigger, s.lang)) continue;
+                    pushSnippet(s);
+                    imported++;
+                }
+                continue;
+            }
+            found++;
             try {
                 const trigger = file.name.replace(/\.[^/.]+$/, '').trim().replace(/\s+/g, '_');
                 const lang = SNIPPET_EXT_LANGS[(file.name.match(/\.([^.]+)$/)?.[1] || '').toLowerCase()] || 'c-cpp';
@@ -372,7 +390,7 @@ function addSnippetFromFile() {
         renderSnippetsList();
         if (imported && typeof saveSettings === 'function') saveSettings();
 
-        const failed = files.length - imported;
+        const failed = found - imported;
         if (!files.length) return;
         if (!failed) setSnippetsStatus(I18n.t('Imported {0} snippet(s).', imported), 'success');
         else setSnippetsStatus(I18n.t('Imported {0} snippet(s). {1} skipped: empty, or the trigger is taken.', imported, failed), imported ? 'warning' : 'error');

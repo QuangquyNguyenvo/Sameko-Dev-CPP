@@ -12,46 +12,30 @@ Object.assign(FileExplorer, {
 
     /**
      * Every source-like file under the open folder, for the filter box. Walked once per
-     * refresh (collapsed folders are not loaded into this.tree) and capped so a huge folder
-     * cannot stall the renderer.
+     * refresh by the main process (collapsed folders are not loaded into this.tree) and capped
+     * (app/services/file-search.js).
      */
     async collectAllFiles() {
-        if (this._allFiles || !this.currentFolder) return this._allFiles || [];
-        // One walk per refresh, shared by the filter keystrokes that arrive while it
-        // runs (each keystroke used to start its own recursive walk).
-        const gen = this._allFilesGen;
-        if (this._allFilesScan && this._allFilesScan.gen === gen) return this._allFilesScan.promise;
         const root = this.currentFolder;
-        const promise = this._walkAllFiles(root).then((out) => {
-            if (gen === this._allFilesGen && root === this.currentFolder) this._allFiles = out;
+        if (!root) return [];
+        // One walk per refresh, shared by the filter keystrokes that arrive while it runs.
+        const gen = this._allFilesGen;
+        const current = walk => walk && walk.gen === gen && walk.root === root;
+        if (current(this._allFilesAt)) return this._allFiles;
+        if (current(this._allFilesScan)) return this._allFilesScan.promise;
+        const promise = window.electronAPI.listFilterFiles(root).catch(() => []).then((out) => {
+            if (gen === this._allFilesGen && root === this.currentFolder) {
+                this._allFiles = out;
+                this._allFilesAt = { gen, root };
+            }
             return out;
         });
-        this._allFilesScan = { gen, promise };
+        this._allFilesScan = { gen, root, promise };
         try {
             return await promise;
         } finally {
             if (this._allFilesScan && this._allFilesScan.promise === promise) this._allFilesScan = null;
         }
-    },
-
-    async _walkAllFiles(root) {
-        const out = [];
-        const LIMIT = 3000;
-        const walk = async (dir, depth) => {
-            if (depth > 8 || out.length >= LIMIT) return;
-            let items = [];
-            try { items = await window.electronAPI.readDirectory(dir); } catch (_) { return; }
-            for (const item of items) {
-                if (out.length >= LIMIT) return;
-                if (item.name.startsWith('.') || item.name === 'node_modules' || item.name === '__pycache__') continue;
-                if (this.isBuildOutput(item.name, item.isDirectory)) continue;
-                const full = `${dir}/${item.name}`.replace(/\\/g, '/');
-                if (item.isDirectory) await walk(full, depth + 1);
-                else out.push({ name: item.name, path: full });
-            }
-        };
-        await walk(root.replace(/\\/g, '/'), 0);
-        return out;
     },
 
     async setFilter(text) {
@@ -63,16 +47,39 @@ Object.assign(FileExplorer, {
         this.renderTree();
     },
 
-    /** Header shows the open folder's name; the filter and folder buttons only make sense with one. */
+    /**
+     * Header shows the open folder's name, or "Explorer" where the contest row right below already
+     * does (the path is its tooltip); the filter and folder buttons only make sense with a folder.
+     */
     updateHeader() {
         const title = document.getElementById('explorer-title');
+        const label = document.getElementById('explorer-title-name');
         const sidebar = this.elements.sidebar;
         if (title) {
             const name = this.currentFolder ? this.currentFolder.split(/[/\\]/).filter(Boolean).pop() : '';
-            title.textContent = name || 'Explorer';
+            const rowShowsIt = this.displayMode === 'contest' && !!this.tree?.length && this.contestMeta?.name === name;
+            const generic = !name || rowShowsIt;
+            label.setAttribute('translate', generic ? 'yes' : 'no');
+            title.classList.toggle('generic', generic);
+            label.textContent = generic ? 'Explorer' : name;
             title.title = this.currentFolder || '';
         }
+        this.updateProjectName();
         sidebar?.classList.toggle('has-folder', !!this.currentFolder);
+    },
+
+    /** The open folder in the header, with the letters on its badge ("my-project" is MP). */
+    updateProjectName() {
+        const button = document.getElementById('btn-header-project');
+        const label = document.getElementById('header-project-name');
+        if (!button || !label) return;
+        const name = this.currentFolder ? this.baseOf(this.currentFolder) || this.currentFolder : '';
+        const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+        label.setAttribute('translate', name ? 'no' : 'yes');
+        label.textContent = name || 'Open Folder';
+        button.title = this.currentFolder || '';
+        button.classList.toggle('empty', !name);
+        document.getElementById('header-project-badge').textContent = words.slice(0, 2).map(word => word[0]).join('').toUpperCase();
     },
 
     /**
@@ -123,10 +130,12 @@ Object.assign(FileExplorer, {
     },
 
     /**
-     * Render the file tree
+     * Render the file tree. With ifChanged (a refresh) the tree on screen stays when the new one is
+     * the same, so it keeps its scrolling and the row under the pointer.
      */
-    renderTree() {
-        if (!this.elements.tree) return;
+    renderTree({ ifChanged = false } = {}) {
+        // A name being typed in the tree is not swept away; the tree is drawn when it is done.
+        if (!this.elements.tree || this._editing) return;
         this.updateHeader();
 
         if ((!this.tree || this.tree.length === 0) && !this.currentFolder) {
@@ -134,20 +143,22 @@ Object.assign(FileExplorer, {
             return;
         }
 
+        const before = this._treeHtml;
+        this._treeHtml = null;
+
         // If folder is open but tree is empty, show contest section + categories + new file option
         if ((!this.tree || this.tree.length === 0) && this.currentFolder) {
             const contestSectionHtml = this.renderContestSection();
             const categoriesHtml = this.renderCategories();
             this.elements.tree.innerHTML = `
+                <div class="explorer-files-section"><div class="explorer-items"></div></div>
+                <div class="explorer-empty">
+                    <p class="explorer-empty-title">Empty folder</p>
+                    <button class="explorer-open-btn" data-action="new-file-here">New File</button>
+                </div>
+                <div class="explorer-fill"></div>
                 ${contestSectionHtml}
                 ${categoriesHtml}
-                <div class="explorer-empty" style="padding:20px 16px">
-                    <p style="font-size:12px;opacity:0.6">Empty folder</p>
-                    <button class="explorer-open-btn" data-action="new-file-here" style="font-size:11px;padding:6px 12px">
-                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                        New File
-                    </button>
-                </div>
             `;
             // Attach new file action
             this.elements.tree.querySelectorAll('[data-action="new-file-here"]').forEach(btn => {
@@ -166,49 +177,80 @@ Object.assign(FileExplorer, {
 
         const recentHtml = this.renderRecentSection();
 
-        // ==================== CONTEST MODE RENDERING ====================
-        if (this.displayMode === 'contest' && this.contestMeta) {
+        // A filter replaces the whole view with a flat list of matches.
+        if (this.filterText) {
+            this._treeHtml = this.renderFilterResults();
+        } else if (this.displayMode === 'contest' && this.contestMeta) {
             const contestHeader = this.renderContestHeader();
             const progressBar = this.contestCollapsed ? '' : this.renderProgressBar();
             const problemList = this.renderContestProblemList();
 
-            this.elements.tree.innerHTML = `
+            this._treeHtml = `
                 ${contestHeader}
                 ${progressBar}
                 ${problemList}
+                ${this.renderSectionHeader('files', 'FILES', this.filesSectionCollapsed)}
+                ${this.filesSectionCollapsed ? '' : this.renderFilesSection()}
+                <div class="explorer-fill"></div>
+                ${recentHtml}
                 ${contestSectionHtml}
                 ${categoriesHtml}
-                ${recentHtml}
             `;
         } else {
-            // ==================== NORMAL MODE ====================
-            // A filter replaces the whole view with a flat list of matches.
-            this.elements.tree.innerHTML = this.filterText
-                ? this.renderFilterResults()
-                : `
-                    ${recentHtml}
-                    ${this.renderFilesSection()}
-                    ${contestSectionHtml}
-                    ${categoriesHtml}
-                `;
+            this.filesSectionCollapsed = false;   // only beside a contest's problems
+            this._treeHtml = `
+                ${this.renderFilesSection()}
+                <div class="explorer-fill"></div>
+                ${recentHtml}
+                ${contestSectionHtml}
+                ${categoriesHtml}
+            `;
         }
+        if (ifChanged && this._treeHtml === before) return;
+        this.elements.tree.innerHTML = this._treeHtml;
 
         // Attach event listeners
         this.attachTreeEventListeners();
         this.attachContestEventListeners();
         this.attachCategoryEventListeners();
+        this.restoreRowMarks();
     },
 
-    /** A collapsible section header, styled like the Contest and Collections ones. */
-    renderSectionHeader(section, title, collapsed, extraHtml = '') {
-        return `<div class="cat-section-header ex-section-header" data-action="toggle-section" data-section="${section}">
-            <button class="cat-section-toggle ${collapsed ? 'collapsed' : ''}" data-action="toggle-section" data-section="${section}" title="${collapsed ? 'Expand' : 'Collapse'}">
+    /**
+     * A collapsible section header. With `pin` (its place from the bottom, 0 the last) it stays in
+     * sight at the bottom edge while its section is further down.
+     */
+    renderSectionHeader(section, title, collapsed, { count = -1, pin = -1, extra = '' } = {}) {
+        return `<div class="cat-section-header ex-section-header ${pin >= 0 ? 'pinned' : ''} ${count === 0 ? 'empty' : ''}" ${pin >= 0 ? `style="--pin: ${pin}"` : ''} data-action="toggle-section" data-section="${section}">
+            <span class="cat-section-toggle ${collapsed ? 'collapsed' : ''}">
                 <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
-            </button>
+            </span>
             <span class="cat-section-title">${title}</span>
-            ${extraHtml}
+            ${count > 0 ? `<span class="ex-section-count">${count}</span>` : ''}
+            ${extra}
         </div>`;
     },
+
+    renderAddButton(action, title) {
+        return `<button class="cat-add-btn" data-action="${action}" title="${title}"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button>`;
+    },
+
+    /** Whether what a pinned header stands for is below what the tree shows. */
+    sectionBelowFold(header) {
+        const first = header.nextElementSibling;
+        if (!header.classList.contains('pinned') || !first) return false;
+        return first.getBoundingClientRect().top >= header.getBoundingClientRect().bottom + 2;
+    },
+
+    showSection(header) {
+        const first = header?.nextElementSibling;
+        if (!first) return;
+        header.parentElement.lastElementChild.scrollIntoView({ block: 'nearest' });
+        first.scrollIntoView({ block: 'nearest' });
+    },
+
+    /** Where the text of a row starts, by how deep it is. */
+    indent(depth) { return depth * 14 + 6; },
 
     /**
      * Status pill at the right end of a source-file row. Empty until the file is marked; the
@@ -229,33 +271,34 @@ Object.assign(FileExplorer, {
         if (recent.length === 0) return '';
 
         let html = '<div class="explorer-recent-section">';
-        html += this.renderSectionHeader('recent', 'RECENT', this.recentSectionCollapsed);
-        if (!this.recentSectionCollapsed) {
-            html += recent.map(path => {
-                const name = path.split(/[/\\]/).pop();
-                const isSource = /\.(cpp|c|cc|cxx)$/i.test(name);
-                return `
-                    <div class="explorer-item file recent-item ${this.isActiveFile(path) ? 'active' : ''}" data-path="${escHtml(path)}" style="padding-left: 12px">
-                        ${this.getFileIcon(name)}
-                        <span class="explorer-item-name">${escHtml(name)}</span>
-                        ${isSource ? this.renderStatusBadge(path) : ''}
-                    </div>`;
-            }).join('');
-        }
+        html += this.renderSectionHeader('recent', 'RECENT', this.recentSectionCollapsed, { pin: 2 });
+        if (!this.recentSectionCollapsed) html += recent.map(path => this.renderLooseFile(path, 'recent-item')).join('');
         return html + '</div>';
     },
 
-    /** The folder tree, with a note for the compiler output it hides. */
+    /** A file outside the tree's order: recent or pinned. */
+    renderLooseFile(path, kind) {
+        const name = this.baseOf(path);
+        return `
+            <div class="explorer-item file ${kind} ${this.isActiveFile(path) ? 'active' : ''}" data-path="${escHtml(path)}" style="padding-left: ${this.indent(0)}px" title="${escHtml(path)}">
+                <span class="explorer-file-spacer">${kind === 'pinned-item' ? this.menuIcon('push-pin') : ''}</span>
+                ${this.getFileIcon(name)}
+                <span class="explorer-item-name">${escHtml(name)}</span>
+                ${/\.(cpp|c|cc|cxx)$/i.test(name) ? this.renderStatusBadge(path) : ''}
+            </div>`;
+    },
+
+    /** The folder tree: pinned files first, at the end a note for the compiler output it hides. */
     renderFilesSection() {
-        let html = '<div class="explorer-files-section">';
-        html += this.renderSectionHeader('files', 'FILES', this.filesSectionCollapsed);
-        if (!this.filesSectionCollapsed) {
-            html += `<div class="explorer-items">${this.renderItems(this.tree, 0)}</div>`;
-            if (this.hiddenBuildCount > 0 || this.showBuildFiles) {
-                html += `<button class="explorer-build-toggle" data-action="toggle-build-files">${this.showBuildFiles
-                    ? 'Hide build files'
-                    : `${this.hiddenBuildCount} build file${this.hiddenBuildCount === 1 ? '' : 's'} hidden · Show`}</button>`;
-            }
+        const root = this.norm(this.currentFolder) + '/';
+        const pinned = this.pinnedItems.filter(path => this.norm(path).startsWith(root));
+        this._doneByFolder = null;
+        let html = pinned.length ? `<div class="explorer-pins">${pinned.map(path => this.renderLooseFile(path, 'pinned-item')).join('')}</div>` : '';
+        html += `<div class="explorer-files-section"><div class="explorer-items">${this.renderItems(this.tree, 0)}</div>`;
+        if (this.hiddenBuildCount > 0 || this.showBuildFiles) {
+            html += `<button class="explorer-build-toggle" data-action="toggle-build-files">${this.showBuildFiles
+                ? 'Hide build files'
+                : `${this.hiddenBuildCount} build file${this.hiddenBuildCount === 1 ? '' : 's'} hidden · Show`}</button>`;
         }
         return html + '</div>';
     },
@@ -264,7 +307,7 @@ Object.assign(FileExplorer, {
     renderFilterResults() {
         const q = this.filterText.toLowerCase();
         const root = (this.currentFolder || '').replace(/\\/g, '/');
-        const hits = (this._allFiles || [])
+        const hits = (this._allFilesAt?.root === this.currentFolder ? this._allFiles : [])
             .filter(f => f.name.toLowerCase().includes(q))
             .sort((a, b) => {
                 const pa = a.name.toLowerCase().startsWith(q) ? 0 : 1;
@@ -282,7 +325,7 @@ Object.assign(FileExplorer, {
             const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
             const isSource = /\.(cpp|c|cc|cxx)$/i.test(f.name);
             return `
-                <div class="explorer-item file filter-hit ${this.isActiveFile(f.path) ? 'active' : ''}" data-path="${escHtml(f.path)}" style="padding-left: 12px">
+                <div class="explorer-item file filter-hit ${this.isActiveFile(f.path) ? 'active' : ''}" data-path="${escHtml(f.path)}" style="padding-left: 10px" title="${escHtml(rel)}">
                     ${this.getFileIcon(f.name)}
                     <span class="explorer-item-name">${name}</span>
                     ${dir ? `<span class="explorer-item-dir">${escHtml(dir)}</span>` : ''}
@@ -291,14 +334,20 @@ Object.assign(FileExplorer, {
         }).join('');
     },
 
-    /** Files marked Done anywhere under a folder. */
+    /** Files marked Done anywhere under a folder. Counted once per draw, for every folder. */
     countDoneUnder(folderPath) {
-        const prefix = folderPath.replace(/\\/g, '/') + '/';
-        let n = 0;
-        for (const [p, s] of Object.entries(this.fileStatuses)) {
-            if (s === 'done' && p.replace(/\\/g, '/').startsWith(prefix)) n++;
+        if (!this._doneByFolder) {
+            this._doneByFolder = new Map();
+            for (const [p, status] of Object.entries(this.fileStatuses)) {
+                if (status !== 'done') continue;
+                const parts = p.replace(/\\/g, '/').split('/');
+                for (let i = parts.length - 1; i > 0; i--) {
+                    const folder = parts.slice(0, i).join('/');
+                    this._doneByFolder.set(folder, (this._doneByFolder.get(folder) || 0) + 1);
+                }
+            }
         }
-        return n;
+        return this._doneByFolder.get(folderPath.replace(/\\/g, '/')) || 0;
     },
 
     /**
@@ -363,7 +412,6 @@ Object.assign(FileExplorer, {
         if (this.contestCollapsed) return '';
 
         let html = '<div class="cp-problem-list">';
-        html += '<div class="cp-list-label">PROBLEMS</div>';
         html += '<div class="cp-problem-rows">';
 
         this.contestMeta.problems.forEach((prob, idx) => {
@@ -381,7 +429,7 @@ Object.assign(FileExplorer, {
                     <span class="cp-row-status">${icon}</span>
                     <span class="cp-row-id">${escHtml(prob.id)}</span>
                     <span class="cp-row-label">${escHtml(prob.label || '')}</span>
-                    <span class="cp-row-badge cp-badge-${prob.status || 'todo'}" title="${escHtml(statusInfo.label)}">${escHtml(statusInfo.badge || statusInfo.label)}</span>
+                    ${(prob.status || 'todo') === 'todo' ? '' : `<span class="cp-row-badge cp-badge-${prob.status}" title="${escHtml(statusInfo.label)}">${escHtml(statusInfo.badge || statusInfo.label)}</span>`}
                     ${timeStr ? `<span class="cp-row-time">${escHtml(timeStr)}</span>` : ''}
                 </div>
             `;
@@ -424,7 +472,7 @@ Object.assign(FileExplorer, {
      */
     renderItems(items, depth) {
         return items.map(item => {
-            const indent = depth * 12;
+            const indent = this.indent(depth);
             const isExpanded = this.expandedFolders.has(item.path);
 
             if (item.isDirectory) {
@@ -432,7 +480,7 @@ Object.assign(FileExplorer, {
                 return `
                     <div class="explorer-item folder ${isExpanded ? 'expanded' : ''} ${item.isBuild ? 'build-file' : ''}"
                          data-path="${escHtml(item.path)}"
-                         style="padding-left: ${indent + 8}px">
+                         style="padding-left: ${indent}px">
                         <span class="explorer-item-arrow">
                             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2">
                                 <polyline points="9 18 15 12 9 6"/>
@@ -443,7 +491,7 @@ Object.assign(FileExplorer, {
                         ${done ? `<span class="explorer-folder-done" title="${done} marked Done">${this.ICONS.check}${done}</span>` : ''}
                     </div>
                     ${isExpanded && item.children ?
-                        `<div class="explorer-children" style="--guide: ${indent + 14}px">${this.renderItems(item.children, depth + 1)}</div>`
+                        `<div class="explorer-children" style="--guide: ${indent + 7}px">${this.renderItems(item.children, depth + 1)}</div>`
                         : ''}
                 `;
             } else {
@@ -470,10 +518,10 @@ Object.assign(FileExplorer, {
                     if (hasMetaApproaches) childCount += metaApproaches.length;
 
                     let html = `
-                        <div class="explorer-item file cp-file has-status cp-status-${cpStatus} ${hasChildren ? 'has-children' : ''} ${isFileExpanded ? 'expanded' : ''}" 
+                        <div class="explorer-item file cp-file has-status cp-status-${cpStatus} ${hasChildren ? 'has-children' : ''} ${isFileExpanded ? 'expanded' : ''} ${this.isActiveFile(item.path) ? 'active' : ''}" 
                              data-path="${escHtml(item.path)}" data-problem-id="${escHtml(baseName)}"
                              ${hasNote ? `title="${note.replace(/"/g, '&quot;')}"` : ''}
-                             style="padding-left: ${indent + 8}px">
+                             style="padding-left: ${indent}px">
                             ${hasChildren ? `
                                 <span class="explorer-file-arrow" data-action="toggle-file">
                                     <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2">
@@ -481,12 +529,12 @@ Object.assign(FileExplorer, {
                                     </svg>
                                 </span>
                             ` : '<span class="explorer-file-spacer"></span>'}
-                            <span class="cp-status-icon" title="${escHtml(cpStatusInfo.label)}">${cpIcon}</span>
                             ${this.getFileIcon(item.name)}
                             <span class="explorer-item-name">${escHtml(item.name)}</span>
+                            ${cpStatus === 'todo' ? '' : `<span class="cp-status-icon" title="${escHtml(cpStatusInfo.label)}">${cpIcon}</span>`}
                             ${hasNote ? '<span class="explorer-note-icon" title="Click to edit">' + this.ICONS.note + '</span>' : ''}
                             ${timeStr ? `<span class="cp-time-display">${escHtml(timeStr)}</span>` : ''}
-                            ${hasChildren ? `<span class="child-count">[${childCount}]</span>` : ''}
+                            ${hasChildren ? `<span class="child-count" title="${childCount} child item(s)">${childCount}</span>` : ''}
                         </div>
                     `;
 
@@ -499,13 +547,12 @@ Object.assign(FileExplorer, {
                             html += `<div class="cp-approach-group"><div class="cp-group-label">Approaches</div>`;
                             for (const appr of metaApproaches) {
                                 const isActive = prob.activeApproach === appr.id;
-                                const apprStatus = this.CP_STATUSES[appr.status] || this.CP_STATUSES.todo;
                                 const apprIcon = this.STATUS_ICONS[appr.status] || this.STATUS_ICONS.todo;
                                 html += `
                                     <div class="explorer-item approach cp-approach ${isActive ? 'current' : ''}" 
                                          data-path="${escHtml(item.path)}" data-problem-id="${escHtml(baseName)}"
                                          data-approach-id="${escHtml(appr.id)}"
-                                         style="padding-left: ${indent + 32}px">
+                                         style="padding-left: ${indent + 28}px">
                                         <span class="cp-approach-icon">${apprIcon}</span>
                                         <span class="explorer-item-name">${escHtml(appr.name)}</span>
                                         ${isActive ? '<span class="current-marker" title="Active">' + this.ICONS.check + '</span>' : ''}
@@ -522,7 +569,7 @@ Object.assign(FileExplorer, {
                                 html += `
                                     <div class="explorer-item file companion" 
                                          data-path="${escHtml(comp.path)}" 
-                                         style="padding-left: ${indent + 32}px">
+                                         style="padding-left: ${indent + 28}px">
                                         ${this.getFileIcon(comp.name)}
                                         <span class="explorer-item-name">${escHtml(comp.name)}</span>
                                     </div>
@@ -551,7 +598,7 @@ Object.assign(FileExplorer, {
                     <div class="explorer-item file ${status ? 'has-status status-' + status : ''} ${hasChildren ? 'has-children' : ''} ${isFileExpanded ? 'expanded' : ''} ${item.isBuild ? 'build-file' : ''} ${this.isActiveFile(item.path) ? 'active' : ''}"
                          data-path="${escHtml(item.path)}"
                          ${hasNote ? `title="${escHtml(note)}"` : ''}
-                         style="padding-left: ${indent + 8}px">
+                         style="padding-left: ${indent}px">
                         ${hasChildren ? `
                             <span class="explorer-file-arrow" data-action="toggle-file">
                                 <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2">
@@ -580,7 +627,7 @@ Object.assign(FileExplorer, {
                                 <div class="explorer-item approach ${isCurrent ? 'current' : ''}" 
                                      data-path="${escHtml(item.path)}"
                                      data-approach-id="${escHtml(approach.id)}"
-                                     style="padding-left: ${indent + 32}px">
+                                     style="padding-left: ${indent + 28}px">
                                     <svg class="explorer-icon approach-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#9c27b0" stroke-width="2">
                                         <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                                     </svg>
@@ -598,7 +645,7 @@ Object.assign(FileExplorer, {
                             html += `
                                 <div class="explorer-item file companion" 
                                      data-path="${escHtml(comp.path)}" 
-                                     style="padding-left: ${indent + 32}px">
+                                     style="padding-left: ${indent + 28}px">
                                     ${this.getFileIcon(comp.name)}
                                     <span class="explorer-item-name">${escHtml(comp.name)}</span>
                                 </div>
@@ -624,9 +671,13 @@ Object.assign(FileExplorer, {
 
         const hasCollections = this.categories.some(c => c.type !== 'contest');
         const categoriesHtml = hasCollections ? this.renderCategories() : '';
+        const recent = this.otherFolders().slice(0, 5).map(path => `
+            <button type="button" class="explorer-recent-folder" data-folder="${escHtml(path)}" title="${escHtml(path)}" translate="no">
+                ${this.menuIcon('folder-simple-duo')}<span>${escHtml(this.baseOf(path) || path)}</span><small>${escHtml(this.baseOf(this.dirOf(path)))}</small>
+            </button>`).join('');
 
+        this._treeHtml = null;
         this.elements.tree.innerHTML = `
-            ${categoriesHtml}
             <div class="explorer-empty">
                 <svg class="ico explorer-empty-icon" width="44" height="44"><use href="#i-folder-open-duo"/></svg>
                 <p class="explorer-empty-title">No folder opened</p>
@@ -639,7 +690,13 @@ Object.assign(FileExplorer, {
                     </button>
                 </div>
             </div>
+            ${recent ? `<div class="explorer-recent-folders"><div class="explorer-recent-label">Recent folders</div>${recent}</div>` : ''}
+            <div class="explorer-fill"></div>
+            ${categoriesHtml}
         `;
+        for (const button of this.elements.tree.querySelectorAll('.explorer-recent-folder')) {
+            button.addEventListener('click', () => this.openFolder(button.dataset.folder));
+        }
 
         // Attach open folder event
         const openBtn = document.getElementById('btn-explorer-open-empty');
@@ -659,104 +716,11 @@ Object.assign(FileExplorer, {
      * Attach event listeners to tree items
      */
     attachTreeEventListeners() {
+        // Rows are handled by the tree itself (bindTree in file-explorer-nav.js).
         this.elements.tree.querySelector('[data-action="toggle-build-files"]')?.addEventListener('click', () => {
             this.showBuildFiles = !this.showBuildFiles;
             this.saveState();
-            this.refreshTree();
-        });
-
-        const items = this.elements.tree.querySelectorAll('.explorer-item');
-
-        items.forEach(item => {
-            item.addEventListener('click', (e) => {
-                // Check if clicked on file arrow (to toggle expand/collapse)
-                if (e.target.closest('.explorer-file-arrow')) {
-                    e.stopPropagation();
-                    const path = item.dataset.path;
-                    this.toggleFileExpansion(path);
-                    return;
-                }
-
-                // Check if clicked on mark button
-                if (e.target.classList.contains('explorer-mark-btn')) {
-                    e.stopPropagation();
-                    this.cycleStatus(item.dataset.path);
-                    return;
-                }
-
-                const path = item.dataset.path;
-
-                // Track selection
-                this.selectedFilePath = path;
-                this.elements.tree.querySelectorAll('.explorer-item.selected').forEach(el => el.classList.remove('selected'));
-                item.classList.add('selected');
-
-                // Handle approach click (contest mode uses .sameko approaches)
-                if (item.classList.contains('approach')) {
-                    if (item.classList.contains('cp-approach') && item.dataset.problemId) {
-                        // Contest mode approach — load from .sameko
-                        const problemId = item.dataset.problemId;
-                        const approachId = item.dataset.approachId;
-                        this.loadApproachFromMeta(problemId, approachId, path);
-                    } else {
-                        // Legacy approach
-                        const approachId = item.dataset.approachId;
-                        this.switchToApproach(path, approachId);
-                    }
-                    return;
-                }
-
-                // Handle folder click
-                if (item.classList.contains('folder')) {
-                    this.toggleFolder(path);
-                } else if (!item.classList.contains('companion') && !item.classList.contains('build-file')) {
-                    // Handle file click (compiler output is binary, so it is never opened)
-                    this.openFile(path);
-                    // In contest mode, track timer for this problem
-                    if (this.displayMode === 'contest' && item.dataset.problemId) {
-                        this.SessionTimer.onFileOpen(item.dataset.problemId);
-                    }
-                }
-            });
-
-            item.addEventListener('dblclick', (e) => {
-                const path = item.dataset.path;
-                if (!item.classList.contains('folder') && !item.classList.contains('approach') && !item.classList.contains('build-file')) {
-                    this.openFile(path, true);
-                }
-            });
-
-            // Right-click context menu for files and approaches
-            if (item.classList.contains('file')) {
-                item.addEventListener('contextmenu', (e) => {
-                    const path = item.dataset.path;
-                    e.preventDefault();
-
-                    if (this.displayMode === 'contest' && item.dataset.problemId) {
-                        this.showContestFileContextMenu(e, path, item.dataset.problemId);
-                    } else if (/\.(cpp|c|cc|cxx|h|hpp)$/i.test(path)) {
-                        this.showContextMenu(e, path);
-                    } else {
-                        this.showSimpleContextMenu(e, path);
-                    }
-                });
-            } else if (item.classList.contains('folder')) {
-                item.addEventListener('contextmenu', (e) => {
-                    e.preventDefault();
-                    this.showFolderContextMenu(e, item.dataset.path);
-                });
-            } else if (item.classList.contains('approach')) {
-                item.addEventListener('contextmenu', (e) => {
-                    e.preventDefault();
-                    const path = item.dataset.path;
-                    const approachId = item.dataset.approachId;
-                    if (item.classList.contains('cp-approach') && item.dataset.problemId) {
-                        this.showContestApproachContextMenu(e, path, item.dataset.problemId, approachId);
-                    } else {
-                        this.showApproachContextMenu(e, path, approachId);
-                    }
-                });
-            }
+            this.refreshTree({ filesChanged: false });
         });
     },
 

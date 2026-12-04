@@ -100,6 +100,7 @@ Without --screenshot the app stays open for interaction. Preview uses a temporar
         { cwd: ROOT, stdio: ['ignore', 'inherit', 'inherit'] });
     const theme = values.theme;
     const { page, profile, pageErrors, close } = await launchApp({
+        visible: true,
         settings: { appearance: { theme, language: 'en' }, windowBounds: SIZE },
     });
     try {

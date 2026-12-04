@@ -81,6 +81,7 @@ function createHarness(options = {}) {
     vm.runInNewContext(source, context, { filename: 'theme-manager.js' });
     return {
         manager: context.window.ThemeManager,
+        ThemeTokens: context.window.ThemeTokens,
         state,
         writes,
         local,
@@ -255,6 +256,111 @@ async function testPortableExport() {
     assert.strictEqual(parsed.colors.appBackground, 'data:image/png;base64,AQID');
 }
 
+const HASH = 'a94a8fe5ccb19ba61c4c0873d391e987982fbbd3';
+const ASSET = `app://app/@asset/${HASH}`;
+
+async function testPortableExportOfStoredAsset() {
+    const fetched = [];
+    const harness = createHarness({
+        useTokens: true,
+        fetch: async (url) => {
+            fetched.push(url);
+            return { ok: true, headers: { get() { return null; } }, async arrayBuffer() { return Uint8Array.from([1, 2, 3]).buffer; } };
+        }
+    });
+    const manager = harness.manager;
+    manager.registerTheme({ id: 'portable', name: 'Portable', colors: { appBackground: `${ASSET}.webm`, editorBackground: 'assets/backgrounds/x.webm' } });
+    const { colors } = JSON.parse(await manager.exportThemePortable('portable'));
+    assert.strictEqual(colors.appBackground, 'data:video/webm;base64,AQID');
+    assert.strictEqual(colors.editorBackground, 'assets/backgrounds/x.webm', 'bundled backgrounds stay references');
+    assert.deepStrictEqual(fetched, [`${ASSET}.webm`]);
+}
+
+async function testOldAssetUrlsAreKept() {
+    const old = (ext) => `file:///D:/Sameko%20(zip)/data/theme-assets/${HASH}.${ext}`;
+    const state = new Map([['themes', {
+        version: 1,
+        themes: [{ id: 'mine', name: 'Mine', colors: { appBackground: old('png') } }],
+        backgrounds: { nord: { appBackground: old('webm'), bgOpacity: 70 } }
+    }]]);
+    const harness = createHarness({ state, useTokens: true });
+    const manager = harness.manager;
+    await manager.loadUserThemes();
+    await manager.loadBackgroundOverrides();
+    assert.strictEqual(harness.writes.length, 0, 'loading must not write');
+
+    // The old place is the only trace of a file that still has to be brought along (theme-assets.js).
+    await manager._saveUserThemes();
+    const saved = state.get('themes');
+    assert.strictEqual(saved.themes[0].colors.appBackground, old('png'));
+    assert.strictEqual(saved.backgrounds.nord.appBackground, old('webm'));
+}
+
+// #85: Monaco throws on a non-hex token colour, so a see-through rgba() editor background
+// left all code one colour. Every colour handed to Monaco is hex.
+function testMonacoColorsAreHex() {
+    const manager = createHarness().manager;
+    assert.strictEqual(manager._monacoColor('rgba(21, 37, 53, 0.25)'), '#15253540');
+    assert.strictEqual(manager._monacoColor('rgb(255 0 0 / 50%)'), '#ff000080');
+    assert.strictEqual(manager._monacoColor('rgba(0,0,0,1)'), '#000000');
+    assert.strictEqual(manager._monacoColor('#ABC'), '#aabbcc');
+    assert.strictEqual(manager._monacoColor('#11223344'), '#11223344');
+    assert.strictEqual(manager._monacoColor('nope'), '');
+}
+
+async function testStillBackgrounds() {
+    const harness = createHarness({ useTokens: true, state: new Map([['video-posters', { [`${ASSET}.webm`]: `${ASSET}.webp` }]]) });
+    const manager = harness.manager;
+    await manager._loadPosters();
+    const attrs = new Map();
+    const listeners = [];
+    const video = {
+        getAttribute: n => attrs.get(n) ?? null, setAttribute: (n, v) => attrs.set(n, v), hasAttribute: n => attrs.has(n),
+        removeAttribute: n => attrs.delete(n), pause() {}, load() {}, set src(v) { attrs.set('src', v); },
+        addEventListener: (type, fn) => listeners.push([type, fn])
+    };
+    const shown = () => Object.fromEntries(attrs);
+    let animated = false;
+    manager._isBackgroundAnimated = () => animated;
+
+    manager._setBackgroundSource(video, 'assets/backgrounds/nord.webm');
+    assert.deepStrictEqual(shown(), { poster: 'assets/backgrounds/posters/nord.webp' }, 'bundled: its picture, no video');
+    manager._setBackgroundSource(video, `${ASSET}.webm`);
+    assert.deepStrictEqual(shown(), { poster: `${ASSET}.webp` }, 'own video with a kept frame');
+    manager._setBackgroundSource(video, 'https://example.com/a.webm');
+    assert.deepStrictEqual(shown(), { src: 'https://example.com/a.webm' }, 'one nothing is known about: the paused video');
+    assert.strictEqual(listeners.length, 0, 'and no frame of it is kept');
+    manager._setBackgroundSource(video, `${ASSET}.mp4`);
+    assert.deepStrictEqual([shown().src, listeners.map(l => l[0])], [`${ASSET}.mp4`, ['loadeddata']], 'own video seen for the first time');
+
+    animated = true;
+    manager._setBackgroundSource(video, 'assets/backgrounds/nord.webm');
+    assert.deepStrictEqual(shown(), { src: 'assets/backgrounds/nord.webm' });
+    animated = false;
+    manager._setBackgroundSource(video, 'assets/backgrounds/nord.webm');
+    assert.deepStrictEqual(shown(), { poster: 'assets/backgrounds/posters/nord.webp' }, 'turned off: the video goes');
+    for (const name of fs.readdirSync(path.join(__dirname, '../../src/assets/backgrounds')).filter(f => /\.(webm|mp4)$/.test(f))) {
+        assert.ok(fs.existsSync(path.join(__dirname, '../../src', manager._posterOf('assets/backgrounds/' + name))), 'a picture of ' + name);
+    }
+}
+
+async function testAssetUrlIsAValidBackground() {
+    const harness = createHarness({ useTokens: true });
+    const { ThemeTokens } = harness;
+    assert.ok(ThemeTokens.isVideoBackground(`${ASSET}.webm`) && ThemeTokens.isVideoBackground(`${ASSET}.mp4#t=1`));
+    assert.ok(!ThemeTokens.isVideoBackground(`${ASSET}.png`));
+    const imported = harness.manager.importTheme(JSON.stringify({ id: 'shared', name: 'Shared', colors: { appBackground: `${ASSET}.png` } }));
+    assert.strictEqual(imported.success, true, 'a theme file naming a stored asset imports');
+    await imported.persistence;
+
+    const boot = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'renderer', 'boot.js'), 'utf8');
+    const localUrl = vm.runInNewContext(`(${/function localUrl\(url\) \{[\s\S]*?\r?\n\}/.exec(boot)[0]})`);
+    assert.strictEqual(localUrl(`${ASSET}.webm#t=1`), `${ASSET}.webm#t=1`);
+    const set = {};
+    ThemeTokens.applyValue({ style: { setProperty(name, value) { set[name] = value; } } }, 'appBackground', `${ASSET}.png`);
+    assert.strictEqual(set['--app-bg-image'], `url('${ASSET}.png')`);
+}
+
 /** Run a case whose write fails on purpose without printing the expected error. */
 async function quietly(fn) {
     const { error, warn } = console;
@@ -272,6 +378,11 @@ async function quietly(fn) {
     await testAssetMigrationSharesBackgroundQueue();
     await quietly(testSaveFailurePropagates);
     await testPortableExport();
+    await testPortableExportOfStoredAsset();
+    await testOldAssetUrlsAreKept();
+    testMonacoColorsAreHex();
+    await testStillBackgrounds();
+    await testAssetUrlIsAValidBackground();
     console.log('theme-manager tests passed');
 })().catch((error) => {
     console.error(error.stack || error);

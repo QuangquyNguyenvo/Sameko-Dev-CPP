@@ -84,6 +84,7 @@ window.registerCppIntellisense = function (monaco) {
     // the WeakMap key, so closing a tab releases this state without retaining
     // its source text in the renderer or preload.
     const clangdDocumentStates = new WeakMap();
+    const pendingWarmups = new WeakMap();
     const clangdModelVersion = (model) => {
         if (!model || (typeof model !== 'object' && typeof model !== 'function')) return null;
         return typeof model.getVersionId === 'function'
@@ -95,6 +96,32 @@ window.registerCppIntellisense = function (monaco) {
         if (cancellationToken && cancellationToken.isCancellationRequested) return false;
         if (typeof model.isDisposed === 'function' && model.isDisposed()) return false;
         return clangdModelVersion(model) === modelVersion && clangdFileId(model) === filePath;
+    };
+
+    /**
+     * Have clangd open a shown document, so its preamble is ready for the first completion.
+     * The text is not sent when clangd already has this version of it.
+     */
+    window.warmClangdDocument = async (model, filePath) => {
+        const modelVersion = clangdModelVersion(model);
+        if (modelVersion === null || !isCurrentClangdModel(model, modelVersion, filePath)) return;
+        const cached = clangdDocumentStates.get(model);
+        const previous = pendingWarmups.get(model);
+        if (previous?.modelVersion === modelVersion && previous.filePath === filePath) return;
+        const pending = { modelVersion, filePath };
+        pendingWarmups.set(model, pending);
+        try {
+            // It may have closed a document that was not used for a while.
+            if (cached && cached.modelVersion === modelVersion && cached.filePath === filePath && Number.isInteger(cached.mainRevision)) {
+                const known = await window.electronAPI.warmupClangd(filePath, { filePath, knownRevision: cached.mainRevision });
+                if (!known?.miss || !isCurrentClangdModel(model, modelVersion, filePath)) return;
+            }
+            const res = await window.electronAPI.warmupClangd(filePath, { filePath, content: model.getValue() });
+            if (!Number.isInteger(res?.revision) || !isCurrentClangdModel(model, modelVersion, filePath)) return;
+            clangdDocumentStates.set(model, { modelVersion, filePath, mainRevision: res.revision });
+        } finally {
+            if (pendingWarmups.get(model) === pending) pendingWarmups.delete(model);
+        }
     };
 
     // The Settings switches have to be honoured HERE, not only through Monaco's

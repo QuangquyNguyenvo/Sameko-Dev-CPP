@@ -26,7 +26,8 @@
     "https://dmoj.ca/*",
     "https://hnoj.edu.vn/*",
     "https://laptrinhonline.club/*",
-    "https://oj.28tech.com.vn/*"
+    "https://oj.28tech.com.vn/*",
+    "https://qoj.ac/*"
   ],
   "content_scripts": [
     {
@@ -34,9 +35,39 @@
         "https://codeforces.com/*",
         "https://m1.codeforces.com/*",
         "https://m2.codeforces.com/*",
-        "https://m3.codeforces.com/*",
-        "https://atcoder.jp/*",
-        "https://cses.fi/*",
+        "https://m3.codeforces.com/*"
+      ],
+      "js": [
+        "shared/adapters.js",
+        "adapters/codeforces.js",
+        "content/main.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://atcoder.jp/*"
+      ],
+      "js": [
+        "shared/adapters.js",
+        "adapters/atcoder.js",
+        "content/main.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://cses.fi/*"
+      ],
+      "js": [
+        "shared/adapters.js",
+        "adapters/cses.js",
+        "content/main.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
         "https://oj.vnoi.info/*",
         "https://lqdoj.edu.vn/*",
         "https://dmoj.ca/*",
@@ -46,10 +77,18 @@
       ],
       "js": [
         "shared/adapters.js",
-        "adapters/codeforces.js",
-        "adapters/atcoder.js",
-        "adapters/cses.js",
         "adapters/dmoj.js",
+        "content/main.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://qoj.ac/*"
+      ],
+      "js": [
+        "shared/adapters.js",
+        "adapters/qoj.js",
         "content/main.js"
       ],
       "run_at": "document_idle"

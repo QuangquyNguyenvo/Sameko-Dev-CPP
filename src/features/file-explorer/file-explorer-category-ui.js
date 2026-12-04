@@ -12,17 +12,18 @@ Object.assign(FileExplorer, {
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 const section = btn.dataset.section;
-                if (section === 'contest') {
-                    this.contestSectionCollapsed = !this.contestSectionCollapsed;
-                } else if (section === 'collections') {
-                    this.collectionsSectionCollapsed = !this.collectionsSectionCollapsed;
-                } else if (section === 'recent') {
-                    this.recentSectionCollapsed = !this.recentSectionCollapsed;
-                } else if (section === 'files') {
-                    this.filesSectionCollapsed = !this.filesSectionCollapsed;
+                const key = section + 'SectionCollapsed';
+                const header = btn.closest('.cat-section-header');
+                if (header.classList.contains('empty')) return;
+                // Open but below the fold (its header is pinned to the bottom): shown rather than closed.
+                if (!this[key] && this.sectionBelowFold(header)) {
+                    this.showSection(header);
+                    return;
                 }
+                this[key] = !this[key];
                 this.saveState();
-                this.renderTree ? this.renderTree() : this.renderEmptyState();
+                this.renderTree();
+                if (!this[key]) this.showSection(this.elements.tree.querySelector(`.cat-section-header[data-section="${section}"]`));
             });
         });
 
@@ -258,35 +259,7 @@ Object.assign(FileExplorer, {
             });
         });
 
-        // Make tree items draggable into categories with custom drag preview
-        this.elements.tree.querySelectorAll('.explorer-item.file').forEach(item => {
-            if (!item.getAttribute('draggable')) {
-                item.setAttribute('draggable', 'true');
-                item.addEventListener('dragstart', (e) => {
-                    const path = item.dataset.path;
-                    if (path) {
-                        e.dataTransfer.setData('text/explorer-path', path);
-                        e.dataTransfer.effectAllowed = 'copyMove';
-                        item.classList.add('dragging');
-
-                        // Create custom drag preview
-                        const ghost = this._createDragGhost(item);
-                        document.body.appendChild(ghost);
-                        e.dataTransfer.setDragImage(ghost, 12, 12);
-                        setTimeout(() => ghost.remove(), 0);
-
-                        // Show all drop zones
-                        this.elements.tree.querySelectorAll('.cat-group').forEach(g => g.classList.add('drag-target-hint'));
-                    }
-                });
-                item.addEventListener('dragend', () => {
-                    item.classList.remove('dragging');
-                    // Hide all drop zone hints
-                    this.elements.tree.querySelectorAll('.cat-group').forEach(g => g.classList.remove('drag-target-hint'));
-                    this.elements.tree.querySelectorAll('.cat-drop-zone').forEach(z => z.classList.remove('visible'));
-                });
-            }
-        });
+        // Rows of the tree can be dragged into categories: bindTreeDrag (file-explorer-nav.js).
 
         // Reorder support within categories (drag between list items)
         this.elements.tree.querySelectorAll('.cat-items-list').forEach(list => {
@@ -557,8 +530,6 @@ Object.assign(FileExplorer, {
             };
         }
 
-        /* legacy single-action delete removed in favor of submenu choices */
-
         setTimeout(() => {
             document.addEventListener('click', function closeMenu() {
                 menu.remove();
@@ -818,25 +789,6 @@ Object.assign(FileExplorer, {
         } catch (e) {
             console.error('[FileExplorer] Browse failed:', e);
         }
-    },
-
-    /**
-     * Prompt to create a new file in the current folder
-     */
-    promptNewFile() {
-        if (!this.currentFolder) return;
-        this.showInputDialog('New File Name', 'solution.cpp', (fileName) => {
-            if (!fileName || !fileName.trim()) return;
-            const filePath = `${this.currentFolder}/${fileName.trim()}`.replace(/\\/g, '/');
-
-            let template = '';
-            if (/\.(cpp|c|cc|cxx)$/i.test(fileName)) {
-                const baseName = fileName.replace(/\.[^.]+$/, '');
-                template = this.newFileTemplate(baseName, fileName.trim());
-            }
-
-            this.createFileFromTemplate(filePath, template);
-        });
     },
 
     /** True when `dir` holds a file named `fileName` (case-insensitive, so it errs on "exists"). */

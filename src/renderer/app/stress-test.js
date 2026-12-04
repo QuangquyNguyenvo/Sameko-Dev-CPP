@@ -70,10 +70,6 @@ function stressDirOf(filePath) {
     return i > 0 ? filePath.substring(0, i) : null;
 }
 
-function stressBaseName(filePath) {
-    return filePath.split(/[/\\]/).pop();
-}
-
 function stressJoin(dir, name) {
     const sep = dir.includes('\\') && !dir.includes('/') ? '\\' : '/';
     return dir.replace(/[/\\]+$/, '') + sep + name;
@@ -271,7 +267,7 @@ async function startStressTest() {
     const run = {
         tabId: tab.id, solName: tab.name, genName: choice.gen, bruteName: choice.brute,
         total, seconds, done: 0, phase: 'compile', compiling: '', startedAt: 0,
-        solMax: 0, bruteMax: 0, result: null
+        solMax: 0, bruteMax: 0, result: null, runId: newTestRunId()
     };
     Stress.run = run;
     Stress.running = true;
@@ -329,7 +325,7 @@ async function startStressTest() {
         if (!run.result && !Stress.stopping) {
             run.phase = 'test';
             run.startedAt = Date.now();
-            run.result = await runStressTests(run, { exes, cwd: folder, timeLimit, judge, bruteFileIO });
+            run.result = await runStressTests(run, { exes, cwd: folder, timeLimit, judge, bruteFileIO, runId: run.runId });
         } else if (!run.result) {
             run.result = { kind: 'stopped' };
         }
@@ -346,9 +342,9 @@ async function startStressTest() {
 }
 
 /** The solution on one test, judged against the brute force's answer. */
-async function runStressSolution(exes, input, expected, { cwd, timeLimit, judge }) {
+async function runStressSolution(exes, input, expected, { cwd, timeLimit, judge, runId }) {
     const sol = await window.electronAPI.runTest({
-        exePath: exes.sol, input, expectedOutput: expected, timeLimit, ...judge, cwd
+        exePath: exes.sol, input, expectedOutput: expected, timeLimit, ...judge, cwd, runId
     });
     // The brute force printing nothing makes runTest say RAN (no answer to judge); here an
     // empty answer is the answer, so any output from the solution is wrong.
@@ -357,30 +353,38 @@ async function runStressSolution(exes, input, expected, { cwd, timeLimit, judge 
     return { sol, verdict };
 }
 
+/** Stop was pressed: whatever this program returned, it may be one that Stop killed. */
+function stressStopped(result) {
+    return Stress.stopping || result.status === 'STOPPED';
+}
+
 /**
- * One test: generator, brute force, solution.
- * @returns {Promise<{ok: true}|{error: object}|{fail: object}>}
+ * One test: generator, brute force, solution. Stop ends it at the running step.
+ * @returns {Promise<{ok: true}|{stopped: true}|{error: object}|{fail: object}>}
  */
 async function runStressTest(i, seed, run, ctx) {
-    const { exes, cwd } = ctx;
+    const { exes, cwd, runId } = ctx;
     const gen = await window.electronAPI.runTest({
         exePath: exes.gen, input: '', expectedOutput: null,
-        timeLimit: STRESS_HELPER_TIME_LIMIT, memoryLimit: 0, cwd, args: [String(seed)]
+        timeLimit: STRESS_HELPER_TIME_LIMIT, memoryLimit: 0, cwd, args: [String(seed)], runId
     });
+    if (stressStopped(gen)) return { stopped: true };
     if (gen.status !== 'AC') return { error: stressHelperError('gen', run.genName, gen, seed) };
     const input = gen.output || '';
     if (!input.trim()) return { error: { kind: 'error', seed, title: `The generator ${run.genName} printed nothing`, detail: '' } };
 
     const brute = await window.electronAPI.runTest({
         exePath: exes.brute, input, expectedOutput: null,
-        timeLimit: STRESS_HELPER_TIME_LIMIT, memoryLimit: 0, cwd,
+        timeLimit: STRESS_HELPER_TIME_LIMIT, memoryLimit: 0, cwd, runId,
         ...(ctx.bruteFileIO ? { fileIO: ctx.bruteFileIO } : {})
     });
+    if (stressStopped(brute)) return { stopped: true };
     if (brute.status !== 'AC') return { error: stressHelperError('brute', run.bruteName, brute, seed) };
     const expected = brute.output || '';
     run.bruteMax = Math.max(run.bruteMax, brute.executionTime || 0);
 
     const { sol, verdict } = await runStressSolution(exes, input, expected, ctx);
+    if (stressStopped(sol)) return { stopped: true };
     run.solMax = Math.max(run.solMax, sol.executionTime || 0);
     if (verdict === 'AC') return { ok: true };
     return {
@@ -416,6 +420,7 @@ async function runStressTests(run, ctx) {
             if (Date.now() - run.startedAt >= run.seconds * 1000) { timeUp = true; return; }
             const i = next++;
             const r = await runStressTest(i, seedBase + i, run, ctx);
+            if (r.stopped) return;
             if (r.error) keep(r.error, i);
             else if (r.fail && r.fail.verdict === 'TLE' && poolSize > 1) {
                 suspects.push(r.fail);
@@ -435,6 +440,7 @@ async function runStressTests(run, ctx) {
         for (const s of queue) {
             if (Stress.stopping) break;
             const again = await runStressSolution(ctx.exes, s.input, s.expected, ctx);
+            if (stressStopped(again.sol)) break;
             if (again.verdict !== 'AC') {
                 keep({
                     ...s, verdict: again.verdict, output: again.sol.output || '', time: again.sol.executionTime || 0,
@@ -454,8 +460,11 @@ async function runStressTests(run, ctx) {
 }
 
 function stopStressTest() {
-    if (!Stress.running) return;
+    if (!Stress.running || Stress.stopping) return;
     Stress.stopping = true;
+    // Ends the programs that are running too, not only the next ones.
+    const stop = window.electronAPI.stopTestRun(Stress.run?.runId);
+    if (stop && stop.catch) stop.catch(() => { });
     renderStressView();
 }
 

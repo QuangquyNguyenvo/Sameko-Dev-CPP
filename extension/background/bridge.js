@@ -118,9 +118,16 @@
             }
         }
 
+        let savedTheme = '';
         async function saveTheme(theme) {
             if (!theme || typeof theme !== 'object') return;
-            try { await chrome.storage.local.set({ theme }); } catch (e) { log('theme save', e); }
+            // It comes with every poll, twice a minute, and rarely changes.
+            const text = JSON.stringify(theme);
+            if (text === savedTheme) return;
+            try {
+                await chrome.storage.local.set({ theme });
+                savedTheme = text;
+            } catch (e) { log('theme save', e); }
         }
 
         function keepAlive() {

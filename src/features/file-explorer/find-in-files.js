@@ -9,6 +9,8 @@ const FindInFiles = (() => {
     let panel;
     let folder;
     let request = 0;
+    let running = 0;           // the request being answered, 0 when none is
+    let interrupted = false;   // pause() stopped a search: resume() runs it again
     let typeTimer = null;
 
     const t = (s, ...args) => (typeof I18n !== 'undefined' ? I18n.t(s, ...args) : s.replace('{0}', args[0]));
@@ -80,18 +82,33 @@ const FindInFiles = (() => {
         panel.hidden = false;
         explorer.elements.sidebar.classList.add('explorer-searching');
         document.getElementById('btn-find-in-files').setAttribute('aria-expanded', 'true');
+        Dock.paintSearch();
         const query = panel.querySelector('#find-files-query');
         query.focus();
         query.select();
+        resume();
     }
 
     function close() {
         if (!panel || panel.hidden) return;
         panel.hidden = true;
+        pause();
         window.FileExplorer.elements.sidebar.classList.remove('explorer-searching');
         const toggle = document.getElementById('btn-find-in-files');
         toggle.setAttribute('aria-expanded', 'false');
         toggle.focus();
+        Dock.paintSearch();
+    }
+
+    /** The panel went off screen, by close() or with the explorer: nothing is searched for nobody. */
+    function pause() {
+        if (!running && !typeTimer) return;
+        stopSearch();
+        interrupted = true;
+    }
+
+    function resume() {
+        if (interrupted && !panel.hidden) search();
     }
 
     function setStatus(text, kind = '') {
@@ -100,23 +117,36 @@ const FindInFiles = (() => {
         status.className = 'fif-status' + (kind ? ' ' + kind : '');
     }
 
+    /** Drops the search being typed or answered; a response on its way is ignored. */
+    function stopSearch() {
+        clearTimeout(typeTimer);
+        typeTimer = null;
+        request++;
+        if (!running) return;
+        running = 0;
+        window.electronAPI.cancelSearchInFiles().catch(() => {});
+    }
+
     function folderChanged() {
         if (!panel || folder === window.FileExplorer.currentFolder) return;
         folder = window.FileExplorer.currentFolder;
-        request++;
+        stopSearch();
+        interrupted = false;
         panel.querySelector('.fif-results').replaceChildren();
         setStatus(folder ? '' : t('Open a folder to search its files.'));
     }
 
     async function search() {
         clearTimeout(typeTimer);
+        typeTimer = null;
+        interrupted = false;
         folderChanged();
         if (!folder) return;
         const form = panel.querySelector('form');
         const query = form.querySelector('#find-files-query').value;
         const results = panel.querySelector('.fif-results');
-        const id = ++request;
         if (!query) {
+            stopSearch();
             results.replaceChildren();
             setStatus('');
             return;
@@ -124,10 +154,13 @@ const FindInFiles = (() => {
         const caseSensitive = form.elements.caseSensitive.checked;
         const regex = form.elements.regex.checked;
         setStatus(t('Searching files…'));
+        const id = ++request;
+        running = id;   // main ends the search before this one
         const response = await window.electronAPI.searchInFiles({ folder, query, caseSensitive, regex })
             .catch(() => ({ status: 'unavailable' }));
+        if (running === id) running = 0;
         folderChanged();
-        if (request !== id) return;   // a newer search or another folder
+        if (request !== id || response.status === 'cancelled') return;   // a newer search, another folder, closed
         if (response.status !== 'ok') {
             results.replaceChildren();
             setStatus(t({
@@ -207,7 +240,7 @@ const FindInFiles = (() => {
         root.replaceChildren(groups);
     }
 
-    return { init, open, close, folderChanged };
+    return { init, open, close, pause, resume, folderChanged, isOpen: () => !!panel && !panel.hidden };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = FindInFiles;

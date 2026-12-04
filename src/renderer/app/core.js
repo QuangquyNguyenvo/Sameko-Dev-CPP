@@ -22,9 +22,12 @@ const DEFAULT_SETTINGS = {
         tabSize: 4,
         indentWithTabs: false, // New/empty files indent with tabs; other files keep their detected style
         scrollBeyondLastLine: false,
-        vimMode: false,     // Vim keybindings (vim-mode.js); switches to the keybindingsVim profile
+        vimMode: false,     // Vim keybindings (vim-mode.js); switches to the Vim keyboard profile
         minimap: true,
         wordWrap: false,
+        cursorBlinking: 'smooth',   // blink | smooth | phase | expand | solid (#88)
+        cursorStyle: 'line',        // line | line-thin | block | block-outline | underline | underline-thin
+        cursorSmoothCaret: false,   // animate the caret's movement
         multiCursorModifier: 'ctrlCmd',
         colorScheme: 'auto',
         autoSave: true,
@@ -88,7 +91,8 @@ const DEFAULT_SETTINGS = {
     oj: {
         verified: false,
         importTarget: 'new-tab',   // 'new-tab' | 'current-tab'
-        importMerge: 'replace'     // 'replace' | 'append' (only used when importTarget = 'current-tab')
+        importMerge: 'replace',    // 'replace' | 'append' (only used when importTarget = 'current-tab')
+        afterImport: 'keep-input'  // 'keep-input' (no test selected) | 'first-test' (#93)
     },
     localHistory: {
         enabled: true,
@@ -113,53 +117,11 @@ int main() {
 `,
         newFileType: 'cpp'   // what Ctrl+N and the + button create (tabs.js newFile)
     },
-    keybindings: {
-        compile: 'F9',
-        buildRun: 'F11',
-        run: 'F10',
-        stop: 'Shift+F5',
-        debugStart: 'F5',
-        debugStepOut: 'Shift+F11',
-        save: 'Ctrl+S',
-        saveAs: 'Ctrl+Shift+S',
-        newFile: 'Ctrl+N',
-        openFile: 'Ctrl+O',
-        newTab: 'Ctrl+T',
-        closeTab: 'Ctrl+W',
-        nextTab: 'Ctrl+Tab',
-        prevTab: 'Ctrl+Shift+Tab',
-        toggleProblems: 'Ctrl+J',
-        settings: 'Ctrl+,',
-        toggleSplit: 'Ctrl+\\',
-        formatCode: 'Ctrl+Shift+A',
-        markdownPreview: 'Ctrl+Shift+V',
-        toggleExplorer: 'Ctrl+E',
-        findInFiles: 'Ctrl+Shift+F',
-        goToDefinition: 'F12',
-        findAllReferences: 'Shift+F12',
-        quickFix: 'Ctrl+.',
-        commentLine: 'Ctrl+/',
-        selectNextOccurrence: 'Ctrl+D',
-        selectAllOccurrences: 'Ctrl+Shift+L',
-        moveLineUp: 'Alt+Up',
-        moveLineDown: 'Alt+Down',
-        copyLineUp: 'Shift+Alt+Up',
-        copyLineDown: 'Shift+Alt+Down',
-        uiZoomIn: 'Ctrl+=',
-        uiZoomOut: 'Ctrl+-',
-        uiZoomReset: 'Ctrl+0',
-        submitToOJ: 'Ctrl+Alt+S',
-        openFolder: 'Ctrl+K Ctrl+O',
-        quickOpen: 'Ctrl+P',
-        commandPalette: 'Ctrl+Shift+P',
-        goToSymbol: 'Ctrl+Shift+O',
-        renameSymbol: 'F2',
-        reopenClosedTab: 'Ctrl+Shift+T',
-        closeAllTabs: 'Ctrl+K Ctrl+W',
-        toggleSidebar: 'Ctrl+B',
-        toggleTerminal: 'Ctrl+`',
-        toggleAllPanels: 'Ctrl+Shift+F12'
-    },
+    // The shortcuts are in renderer/keymaps.js; only what the user changed is stored, per profile.
+    keymap: 'default',       // a profile of Keymaps.PROFILES; Vim Mode has its own
+    keymaps: {},             // { <profile>: { <action>: combo } }
+    keybindings: {},         // the same, for the Sameko profile
+    keybindingsVim: {},      // and for Vim Mode
     snippets: [
         { trigger: 'hello', name: 'Hello World', content: '#include <iostream>\nusing namespace std;\n\nint main() {\n\tcout << "Hello World!";\n\treturn 0;\n}', lang: 'cpp' },
     ],
@@ -173,25 +135,6 @@ int main() {
     }
 };
 
-// The keybinding profile used while Vim Mode is on: the app's Ctrl shortcuts that Vim needs
-// itself (Ctrl+D half page, Ctrl+O jump back, Ctrl+W window, Ctrl+E scroll, Ctrl+T, Ctrl+J)
-// move to Ctrl+Shift so Vim receives them (Open File to Ctrl+Alt+O: Ctrl+Shift+O is Monaco's
-// Go to Symbol). Edited separately in Settings › Keybindings.
-DEFAULT_SETTINGS.keybindingsVim = {
-    ...DEFAULT_SETTINGS.keybindings,
-    openFile: 'Ctrl+Alt+O',
-    newTab: 'Ctrl+Shift+T',
-    closeTab: 'Ctrl+Shift+W',
-    toggleProblems: 'Ctrl+Shift+J',
-    toggleExplorer: 'Ctrl+Shift+E',
-    selectNextOccurrence: 'Ctrl+Shift+D',
-    // Vim uses Ctrl+K (digraphs), Ctrl+B (page up), and New Tab has Ctrl+Shift+T here.
-    openFolder: 'Ctrl+Alt+F',
-    closeAllTabs: 'Ctrl+Alt+W',
-    reopenClosedTab: 'Ctrl+Alt+T',
-    toggleSidebar: 'Ctrl+Alt+B'
-};
-
 // ============================================================================
 // APPLICATION STATE
 // ============================================================================
@@ -200,8 +143,11 @@ const App = {
     editor2: null,
     activeEditor: 1,
     isSplit: false,
+    splitDirection: 'row',      // 'row': side by side, 'column': stacked
+    splitRatio: 0.5,            // share of the first pane
     tabs: [],
     activeTabId: null,
+    previousTabId: null,        // the tab the focus came from
     splitTabId: null,
     exePath: null,
     isRunning: false,
@@ -244,10 +190,6 @@ function setTabDiagnostics(tabId, diagnostics = []) {
         App.tabDiagnostics[tabId] = summary;
     }
     renderTabs();
-}
-
-function setActiveTabDiagnostics(diagnostics = []) {
-    setTabDiagnostics(getPreferredTabId(), diagnostics);
 }
 
 if (typeof window !== 'undefined') {
@@ -532,6 +474,20 @@ function getTabForModel(model) {
 }
 
 let clangdWarmupRequested = false;
+let clangdWarmupTimer = null;
+const CLANGD_WARMUP_DELAY = 200;
+
+/** Let clangd open the C++ files on screen once tab switching pauses (cpp-suggestions.js). */
+function scheduleClangdWarmup() {
+    clearTimeout(clangdWarmupTimer);
+    clangdWarmupTimer = setTimeout(() => {
+        if (App.settings.editor.intellisense === false) return;
+        for (const editor of [App.editor, App.isSplit ? App.editor2 : null]) {
+            const tab = getTabForModel(editor?.getModel());
+            if (tab && isCppTab(tab)) window.warmClangdDocument?.(tab.model, tab.path || tab.id).catch(() => { });
+        }
+    }, CLANGD_WARMUP_DELAY);
+}
 
 /** Attach a tab's model to an editor. */
 function showTabInEditor(editor, tab) {
@@ -545,6 +501,7 @@ function showTabInEditor(editor, tab) {
         clangdWarmupRequested = true;
         window.electronAPI.warmupClangd(tab.path).catch(() => { clangdWarmupRequested = false; });
     }
+    if (isCppTab(tab) && App.settings.editor.intellisense !== false) scheduleClangdWarmup();
 }
 
 /** Detach whatever is shown, leaving the editor on its empty placeholder model. */
@@ -953,6 +910,29 @@ function buildQuickSuggestions() {
     return { other: on, comments: false, strings: on };
 }
 
+/** Space above the first line of code: less under a compact title bar (Layouts › Customize, #89). */
+function editorTopPadding() {
+    return document.body.dataset.dockHeader === 'compact' ? 4 : 12;
+}
+
+const CURSOR_BLINKING = ['blink', 'smooth', 'phase', 'expand', 'solid'];
+const CURSOR_STYLES = ['line', 'line-thin', 'block', 'block-outline', 'underline', 'underline-thin'];
+
+/**
+ * Settings › Editor › Cursor for the code editors. Vim Mode sets its own cursor per mode, so it
+ * gets only the caret animation. Performance mode stops the animated blinks (a plain blink stays).
+ */
+function cursorOptions() {
+    const ed = App.settings.editor;
+    const opts = { cursorSmoothCaretAnimation: ed.cursorSmoothCaret && !App.settings.appearance.performanceMode ? 'on' : 'off' };
+    if (typeof isVimModeOn === 'function' && isVimModeOn()) return opts;
+    let blinking = CURSOR_BLINKING.includes(ed.cursorBlinking) ? ed.cursorBlinking : 'smooth';
+    if (App.settings.appearance.performanceMode && blinking !== 'blink') blinking = 'solid';
+    opts.cursorBlinking = blinking;
+    opts.cursorStyle = CURSOR_STYLES.includes(ed.cursorStyle) ? ed.cursorStyle : 'line';
+    return opts;
+}
+
 /** What the suggestion switches of Settings mean for an editor: every one that takes code has these. */
 function suggestionOptions() {
     const on = App.settings.editor.intellisense !== false;
@@ -983,8 +963,24 @@ document.addEventListener('mouseover', (e) => {
     e.stopPropagation();
 }, true);
 
+/**
+ * Where Monaco's suggestions and hovers go, and in the box around it its menus (POPUPS in
+ * build-monaco.js): over the panels, which cover the editor's own element and what hangs out of it.
+ */
+function editorPopupLayer() {
+    let layer = document.getElementById('editor-popups');
+    if (!layer) {
+        layer = Object.assign(document.createElement('div'), { id: 'editor-popups', className: 'monaco-editor' });
+        layer.append(document.createElement('div'));
+        document.body.append(layer);
+    }
+    return layer.firstElementChild;
+}
+
 function createEditor(containerId) {
     const editor = monaco.editor.create(document.getElementById(containerId), {
+        overflowWidgetsDomNode: editorPopupLayer(),
+        fixedOverflowWidgets: true,
         value: '',
         language: 'cpp',
         theme: App.settings.appearance.theme || 'kawaii-dark',
@@ -1001,7 +997,7 @@ function createEditor(containerId) {
         insertSpaces: !App.settings.editor.indentWithTabs,
         detectIndentation: true,
         emptySelectionClipboard: false,
-        cursorBlinking: App.settings.appearance.performanceMode ? 'solid' : 'smooth',
+        ...cursorOptions(),
         smoothScrolling: false,
         bracketPairColorization: { enabled: !App.settings.appearance.performanceMode },
         // Monaco defaults this to false, which silently collapses the glyph margin
@@ -1009,7 +1005,7 @@ function createEditor(containerId) {
         // dots, the paused-line arrow, compiler error glyphs) was being drawn into
         // a strip with no width. Breakpoints only ever showed as a tinted line.
         glyphMargin: true,
-        padding: { top: 12 },
+        padding: { top: editorTopPadding() },
         // Editor zoom is handled solely by initCtrlWheelZoom + fontSize. Monaco's
         // built-in mouseWheelZoom applies a separate global zoom that re-applies on
         // relayout (e.g. dragging a panel divider), shrinking only the editor. (#36)
@@ -1038,14 +1034,9 @@ function createEditor(containerId) {
             scale: 1
         },
 
-        quickSuggestions: buildQuickSuggestions(),
-        suggestOnTriggerCharacters: App.settings.editor.intellisense !== false,
+        ...suggestionOptions(),
         acceptSuggestionOnEnter: 'on',
-        tabCompletion: 'on',
-        wordBasedSuggestions: 'off',
-        parameterHints: { enabled: App.settings.editor.intellisense !== false },
         snippetSuggestions: 'top',
-        suggest: buildSuggestOptions(),
         suggestSelection: 'first',
         suggestFontSize: 13.5,
         suggestLineHeight: 26
@@ -1231,6 +1222,12 @@ function createEditor(containerId) {
         contextMenuOrder: 2,
         precondition: 'editorLangId == cpp && !editorReadonly',
         run: (ed) => addFunctionPrototypes(ed),
+    });
+    // Command Palette only: the key (Alt+Z) is in ACTION_HANDLERS like every other shortcut.
+    editor.addAction({
+        id: 'sameko-toggle-word-wrap',
+        label: I18n.t('Toggle Word Wrap'),
+        run: () => toggleWordWrap(),
     });
 
     return editor;

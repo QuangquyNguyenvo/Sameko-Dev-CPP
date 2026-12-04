@@ -22,7 +22,15 @@ const ROOT = path.resolve(__dirname, '..');
 const HTML = path.join(ROOT, 'src', 'index.html');
 const ASSETS = path.join(ROOT, 'node_modules', '@phosphor-icons', 'core', 'assets');
 const JS_ICONS = [['folder-open', 'duo'], ['plus', 'bold'], ['check', 'bold'], ['list-checks', 'duo'], ['lightning', 'duo'],
-    ['eye', 'bold'], ['eye-slash', 'bold'], ['arrows-out-simple', 'bold'], ['drop', 'duo'], ['info', 'bold']];
+    ['eye', 'bold'], ['eye-slash', 'bold'], ['arrows-out-simple', 'bold'], ['arrows-in-line-vertical', 'bold'], ['drop', 'duo'], ['info', 'bold'],
+    // The icon toolbar (icon-toolbar.js).
+    ...['file-plus', 'folder-open', 'floppy-disk', 'x-square', 'x-circle', 'copy', 'clipboard-text', 'magnifying-glass', 'gear-six', 'app-window', 'check-fat',
+        'bug-beetle'].map(name => [name, 'duo']),
+    ...['arrow-u-up-left', 'arrow-u-up-right', 'scissors', 'swap', 'function', 'hash', 'arrow-arc-right', 'arrow-line-down', 'arrow-line-up', 'x'].map(name => [name, 'bold']),
+    ['play', 'fill'], ['stop', 'fill'],
+    // The explorer's menus (file-explorer-edit.js).
+    ...['scissors', 'clipboard-text', 'check-circle', 'columns', 'note-pencil', 'git-branch', 'push-pin', 'push-pin-slash', 'arrow-up',
+        'arrow-square-out', 'folder-open', 'stack', 'copy', 'pencil-simple'].map(name => [name, 'bold'])];
 
 const ICON_TAG = /<svg class="ico([^"]*)" data-icon="([a-z0-9-]+)"([^>]*)>[\s\S]*?<\/svg>/g;
 const attr = (attrs, name) => (attrs.match(new RegExp(`${name}="([a-z]+)"`)) || [])[1];

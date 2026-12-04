@@ -88,7 +88,7 @@ const PanelDrag = (() => {
                 box: rect(card.card),
                 laneBox: rect(card.laneEl),
                 headBox: card.head.hidden ? null : rect(card.head),
-                tabBoxes: card.head.hidden ? [] : card.tabs.map(tab => ({ view: tab, box: rect(DOCK_VIEWS[tab].tab) }))
+                tabBoxes: card.head.hidden ? [] : card.tabs.filter(tab => card.head.contains(DOCK_VIEWS[tab].tab)).map(tab => ({ view: tab, box: rect(DOCK_VIEWS[tab].tab) }))
             })),
             ghost: Object.assign(document.createElement('div'), { className: 'dock-ghost' }),
             preview: Object.assign(document.createElement('div'), { className: 'dock-preview' })
@@ -116,7 +116,7 @@ const PanelDrag = (() => {
         drag.ghost.classList.toggle('refused', !usable);
         if (!usable) return;
         const { x, y, width, height } = found.box;
-        Object.assign(drag.preview.style, { transform: `translate(${x}px, ${y}px)`, width: width + 'px', height: height + 'px' });
+        Object.assign(drag.preview.style, { left: x + 'px', top: y + 'px', width: width + 'px', height: height + 'px' });
         drag.label.textContent = found.label;
     }
 

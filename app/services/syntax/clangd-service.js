@@ -8,8 +8,8 @@
 
 const { spawn } = require('child_process');
 const path = require('path');
-const fs = require('fs');
 const os = require('os');
+const fs = require('fs');
 const url = require('url');
 const { app } = require('electron');
 const { getCompilerBinDir, getBasePath, getWritableBasePath, getDetectedCompiler } = require('../compiler/toolchain/detector');
@@ -60,8 +60,12 @@ let gccIncludePathsRequest = null;
 let nextRequestId = 1;
 const pendingRequests = new Map(); // id -> { resolve, reject, timeout }
 const latestCompletions = new Map(); // uri -> pending completion
+const latestWarmups = new Map(); // uri -> pending warm-up
 
-const openedDocuments = new Set();
+const openedDocuments = new Set();   // least recently used first
+// clangd keeps a preamble (~15 MB with bits/stdc++.h) and an AST for every open document, so only
+// the latest ones stay open; an older one is opened again when its tab is shown.
+const MAX_OPEN_DOCUMENTS = 5;
 /** Bumped by closeDocument: a request that was waiting for clangd to start must not reopen the file. */
 const closeGeneration = new Map();
 const closeGen = (uri) => closeGeneration.get(uri) || 0;
@@ -493,7 +497,8 @@ async function spawnProcess() {
         // only helps a real project: it stays off until a file has a compile_commands.json.
         ...(wantsBackgroundIndex
             ? ['--background-index', '--background-index-priority=low']
-            : ['--background-index=false']),
+            // Each worker (one per core otherwise) keeps memory of its own; single files need a few.
+            : ['--background-index=false', `-j=${Math.max(2, Math.min(4, os.cpus().length))}`]),
         // bundled groups function overloads into a single entry ("assign(…)
         // [3 overloads]") instead of one line per overload — a shorter, less
         // noisy completion list, better suited to competitive programming.
@@ -829,10 +834,39 @@ function prepareProjectIndex(filePath) {
     if (!wantsBackgroundIndex && hasCompileDatabase(path.dirname(filePath))) wantsBackgroundIndex = true;
 }
 
-/** Start clangd without opening a document or making an LSP completion request. */
-function warmup(filePath) {
+/**
+ * Start clangd without making an LSP completion request. With a document, clangd also opens it,
+ * so its preamble is built before the first completion.
+ * @param {string} [filePath]
+ * @param {{filePath: string, content?: string, knownRevision?: number}} [document] knownRevision
+ *   instead of the content asks whether clangd still has it
+ * @returns {Promise<boolean|{revision: number|null}|{miss: true}>}
+ */
+async function warmup(filePath, document) {
     if (typeof filePath === 'string' && path.isAbsolute(filePath)) prepareProjectIndex(filePath);
-    return ensureReady();
+    if (typeof document?.filePath !== 'string'
+        || (typeof document.content !== 'string' && !Number.isInteger(document.knownRevision))) return ensureReady();
+
+    const fileUri = getFileUri(document.filePath);
+    if (Number.isInteger(document.knownRevision)) {
+        if (documentRevisions.get(fileUri) !== document.knownRevision) return { miss: true };
+        touchDocument(fileUri);
+        return { revision: document.knownRevision };
+    }
+    const gen = closeGen(fileUri);
+    const before = documentRevisions.get(fileUri);
+    const pending = {};
+    latestWarmups.set(fileUri, pending);
+    try {
+        const ready = await ensureReady();
+        if (!ready || latestWarmups.get(fileUri) !== pending || closeGen(fileUri) !== gen) return { revision: null };
+        // A request that came meanwhile has sent a newer text.
+        const now = documentRevisions.get(fileUri);
+        if (now !== undefined && now !== before) return { revision: null };
+        return { revision: syncDocument(fileUri, document.content) };
+    } finally {
+        if (latestWarmups.get(fileUri) === pending) latestWarmups.delete(fileUri);
+    }
 }
 
 /**
@@ -864,6 +898,7 @@ function getFileUri(filePath) {
  * @param {string} content 
  */
 function syncDocument(fileUri, content) {
+    touchDocument(fileUri);
     if (!openedDocuments.has(fileUri)) {
         const didOpenParams = {
             textDocument: {
@@ -877,6 +912,7 @@ function syncDocument(fileUri, content) {
         openedDocuments.add(fileUri);
         documentVersions[fileUri] = 1;
         documentText.set(fileUri, content);
+        trimDocuments();
         return bumpDocumentRevision(fileUri);
     } else {
         // Hover and repeated completions usually arrive with unchanged text;
@@ -902,6 +938,46 @@ function syncDocument(fileUri, content) {
     }
 }
 
+/** The document is in use: it becomes the last one trimDocuments() would close. */
+function touchDocument(fileUri) {
+    if (openedDocuments.delete(fileUri)) openedDocuments.add(fileUri);
+}
+
+let trimming = null;
+/**
+ * Close all but the MAX_OPEN_DOCUMENTS used last. One with unsaved text stays: for an #include of
+ * it clangd would read the file instead.
+ */
+function trimDocuments() {
+    if (!trimming) trimming = new Promise(setImmediate).then(closeUnusedDocuments).finally(() => { trimming = null; });
+}
+
+async function closeUnusedDocuments() {
+    const seen = new Set();
+    for (;;) {
+        const old = [...openedDocuments].slice(0, -MAX_OPEN_DOCUMENTS).find(uri => !seen.has(uri));
+        if (!old) return;
+        seen.add(old);
+        const text = documentText.get(old);
+        let saved = true;   // an untitled tab has no file that another one could include
+        try { saved = sameText(await fs.promises.readFile(localPathFromUri(old), 'utf8'), text); } catch (_) { }
+        const unused = [...openedDocuments].slice(0, -MAX_OPEN_DOCUMENTS).includes(old);
+        if (!saved || !unused || latestCompletions.has(old) || diagnosticWaiters.has(old) || documentText.get(old) !== text) continue;
+        if (isEnabled && isInitialized) sendNotification('textDocument/didClose', { textDocument: { uri: old } });
+        forgetDocument(old);
+    }
+}
+
+const sameText = (a, b) => a === b || (typeof b === 'string' && a.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n') === b.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n'));
+
+function forgetDocument(fileUri) {
+    openedDocuments.delete(fileUri);
+    documentText.delete(fileUri);
+    documentRevisions.delete(fileUri);
+    publishedDiagnostics.delete(fileUri);
+    delete documentVersions[fileUri];
+}
+
 /**
  * Tell clangd a document is no longer open so it can drop the AST and
  * preamble it keeps for it. Without this every tab ever shown stayed loaded
@@ -913,6 +989,7 @@ function closeDocument(filePath) {
     // Even before clangd is ready: a completion waiting in ensureReady() would
     // otherwise open the closed tab's document once initialization finishes.
     closeGeneration.set(fileUri, closeGen(fileUri) + 1);
+    latestWarmups.delete(fileUri);
     const completion = latestCompletions.get(fileUri);
     latestCompletions.delete(fileUri);
     if (completion) cancelRequest(completion.id);
@@ -920,11 +997,7 @@ function closeDocument(filePath) {
     if (isEnabled && isInitialized && wasOpen) {
         sendNotification('textDocument/didClose', { textDocument: { uri: fileUri } });
     }
-    openedDocuments.delete(fileUri);
-    documentText.delete(fileUri);
-    documentRevisions.delete(fileUri);
-    publishedDiagnostics.delete(fileUri);
-    delete documentVersions[fileUri];
+    forgetDocument(fileUri);
 }
 
 /**

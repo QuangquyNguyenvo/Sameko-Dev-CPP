@@ -163,7 +163,7 @@
     background: var(--island-border);
 }
 
-.header-bar > .sep {
+.header-bar .sep {
     display: none;
 }
 
@@ -378,12 +378,10 @@
  * faked, and the real blur re-rendered the background video under the whole window. */
 .local-history-overlay,
 .confirm-dialog-overlay,
-.confirm-overlay,
 .snippet-editor-overlay,
 .note-dialog-overlay,
 .update-overlay,
 .cc-overlay,
-.tc-overlay,
 .fullscreen-popup-overlay {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
@@ -711,9 +709,15 @@
 .io-verdict.running { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
 .io-verdict.stopped { background: color-mix(in srgb, var(--text-primary) 10%, transparent); color: var(--text-secondary); }
 
-/* ---- Explorer: folder name, filter pill, then Recent / Files / Contest / Collections ---- */
+/* ---- Explorer: folder name, filter, the files, then Recent / Contest / Collections ---- */
+.explorer-sidebar {
+    --row: 27px;            /* a file or folder */
+    --section: 28px;        /* a section's header */
+    --row-inset: 6px;       /* rows end this far from the card's edges */
+}
+
 .explorer-sidebar > .explorer-header {
-    padding: 10px 8px 6px 16px;
+    padding: 8px 8px 4px 8px;
     gap: 6px;
     background: transparent;
     border-bottom: none;
@@ -722,35 +726,59 @@
 /* Explorer text is Nunito, the body face: Fredoka (theme.css) reads heavy at tree size. */
 .explorer-sidebar .explorer-title,
 .explorer-sidebar .explorer-item,
-.explorer-sidebar .explorer-folder-name,
-.explorer-sidebar .explorer-section-title,
 .explorer-sidebar .cat-section-title,
 .explorer-sidebar .cp-contest-name,
+.explorer-sidebar .cp-row-id,
+.explorer-sidebar .cat-name,
 .explorer-sidebar .explorer-open-btn {
     font-family: 'Nunito', 'Segoe UI', sans-serif;
 }
 
+/* The folder's name opens the menu of folders. */
 .explorer-sidebar .explorer-title {
+    display: flex;
+    align-items: center;
+    gap: 4px;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    height: 28px;
+    padding: 0 6px 0 8px;
+    border-radius: 9px;
     font-size: 14px;
     font-weight: 800;
     letter-spacing: 0;
     text-transform: none;
     color: var(--text-primary);
+    cursor: pointer;
 }
 
+.explorer-title-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.explorer-title > .ico {
+    flex: none;
+    width: 11px;
+    height: 11px;
+    fill: currentColor;
+    opacity: 0.6;
+}
+
+.explorer-title:hover { background: color-mix(in srgb, var(--text-primary) 8%, transparent); }
+.explorer-title:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
 .explorer-sidebar .explorer-actions {
-    gap: 2px;
+    gap: 0;
+    margin-left: auto;
     flex-shrink: 0;
 }
 
 .explorer-sidebar .explorer-action-btn {
-    width: 28px;
-    height: 28px;
-    border-radius: 999px;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
 }
 
 .explorer-sidebar:not(.has-folder) .folder-only {
@@ -761,19 +789,19 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    height: 32px;
-    margin: 0 10px 4px;
-    padding: 0 6px 0 12px;
+    height: 30px;
+    margin: 0 8px 6px;
+    padding: 0 5px 0 10px;
     flex-shrink: 0;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--text-primary) 6%, transparent);
     color: var(--text-muted);
     cursor: text;
     transition: background-color 0.15s ease;
 }
 
 .explorer-filter:focus-within {
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
     color: var(--accent);
 }
 
@@ -801,10 +829,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
     border: none;
-    border-radius: 999px;
+    border-radius: 7px;
     background: color-mix(in srgb, var(--text-primary) 10%, transparent);
     color: var(--text-secondary);
     cursor: pointer;
@@ -814,83 +842,208 @@
     display: none;
 }
 
+/* A column, so that the sections after the files sit at the bottom edge when there is room. */
 .explorer-sidebar .explorer-tree {
-    padding: 0 0 10px;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    scroll-padding: 4px 0 calc(var(--section) * 3 + 4px);
 }
 
-/* Section headers: no rules between sections, the whole header toggles. */
+/* Their children too, which are its items where a section has no box (below). */
+.explorer-sidebar .explorer-tree > *,
+.explorer-sidebar :is(.cat-section, .cp-sub-contest-section, .explorer-recent-section) > * { flex: none; }
+.explorer-sidebar .explorer-tree > .explorer-fill { flex: 1 0 8px; }
+
+/* No boxes of their own: a pinned header can then travel the whole tree. */
 .explorer-sidebar .cat-section,
 .explorer-sidebar .cp-sub-contest-section,
-.explorer-sidebar .explorer-recent-section {
-    border-bottom: none;
-    padding: 0;
-    margin: 0;
-    opacity: 1;
-}
+.explorer-sidebar .explorer-recent-section { display: contents; }
 
 .explorer-sidebar .cat-section-header {
-    margin: 6px 0 2px;
-    padding: 6px 12px 4px 10px;
-}
-
-.explorer-sidebar .cat-empty-hint {
-    display: none;
-}
-
-.explorer-sidebar .ex-section-header {
+    box-sizing: border-box;
+    flex: none;
+    gap: 4px;
+    height: var(--section);
+    margin: 0;
+    padding: 0 6px 0 calc(var(--row-inset) + 6px);
     cursor: pointer;
+}
+
+/* Always in sight: at the bottom edge while the section is further down. */
+.explorer-sidebar .cat-section-header.pinned {
+    position: sticky;
+    bottom: calc(var(--pin) * var(--section));
+    z-index: 2;
+    /* --island-bg, made opaque: rows pass under it. */
+    background: linear-gradient(var(--bg-panel), var(--bg-panel)), rgb(from var(--editor-bg) r g b);
+    border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.explorer-sidebar .cat-section-header:hover .cat-section-title { color: var(--text-primary); }
+
+.explorer-sidebar .cat-section-toggle {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    color: var(--text-muted);
+    background: none;
+    cursor: inherit;
 }
 
 .explorer-sidebar .cat-section-title {
     font-size: 11px;
     font-weight: 800;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    transition: color var(--duration-instant);
+}
+
+/* Nothing in it: nothing to open. */
+.explorer-sidebar .cat-section-header.empty { cursor: default; }
+.explorer-sidebar .cat-section-header.empty > .cat-section-toggle { visibility: hidden; }
+
+.ex-section-count {
+    margin-left: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    opacity: 0.8;
+}
+
+.explorer-sidebar .cat-add-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
     color: var(--text-muted);
 }
 
-/* Rows: pills inset from the card edge. */
-.explorer-sidebar .explorer-item {
-    gap: 7px;
-    margin: 1px 8px;
-    padding-top: 6px;
-    padding-bottom: 6px;
-    padding-right: 6px;
-    border-radius: 999px;
+.explorer-sidebar .cat-add-btn > .ico { width: 13px; height: 13px; fill: currentColor; }
+.explorer-sidebar .cat-add-btn:hover { color: var(--accent); }
+
+/* Too short for pinned headers: they scroll along. */
+.explorer-sidebar { container: explorer / size; }
+
+/* Too narrow for the folder's name and every button: this one is in the name's menu as well. */
+@container explorer (width < 236px) {
+    .explorer-sidebar #btn-explorer-collapse { display: none; }
+}
+
+@container explorer (height < 300px) {
+    .explorer-sidebar .cat-section-header.pinned { position: static; }
+    .explorer-sidebar .explorer-tree { scroll-padding-bottom: 4px; }
+}
+
+/* ---- Rows ---- */
+.explorer-sidebar .explorer-item,
+.explorer-edit-row {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    gap: 6px;
+    height: var(--row);
+    margin: 0 var(--row-inset);
+    padding: 0 6px;
+    border-radius: 8px;
+    font-size: 13px;
     font-weight: 600;
 }
+
+.explorer-sidebar .explorer-item { transition: background-color var(--duration-instant); }
 
 .explorer-sidebar .explorer-item-name {
     font-size: 13px;
     font-weight: 600;
 }
 
-.explorer-sidebar .explorer-item.active .explorer-item-name {
-    font-weight: 700;
+/* Right after one another, so that the tree is one column of names. */
+.explorer-sidebar :is(.explorer-item-arrow, .explorer-file-arrow, .explorer-file-spacer) {
+    display: grid;
+    place-items: center;
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    color: var(--text-muted);
 }
 
-.explorer-sidebar .explorer-item.has-status:not(:hover):not(.active) {
-    background: transparent;
+.explorer-sidebar .explorer-file-spacer > .ico {
+    width: 11px;
+    height: 11px;
+    fill: var(--accent);
 }
+
+.explorer-sidebar .explorer-icon {
+    width: 18px;
+    flex: none;
+}
+
+.explorer-sidebar svg.explorer-icon { height: 16px; }
+
+.explorer-sidebar .file-sheet {
+    fill: color-mix(in srgb, var(--text-primary) 55%, transparent);
+}
+
+/* A language's letters in its colour, lifted towards the text colour so that every theme can read them. */
+.file-tag {
+    flex: none;
+    width: 18px;
+    color: color-mix(in srgb, var(--tag) 78%, var(--text-primary));
+    font: 900 9.5px/16px 'Nunito', 'Segoe UI', sans-serif;
+    letter-spacing: -0.04em;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.explorer-sidebar .explorer-item:hover { background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
 
 .explorer-sidebar .explorer-item.selected {
     outline: none;
-    background: color-mix(in srgb, var(--accent) 12%, transparent) !important;
+    background: color-mix(in srgb, var(--text-primary) 10%, transparent) !important;
 }
 
+/* The file in the editor. */
 .explorer-sidebar .explorer-item.active,
 .explorer-sidebar .explorer-item.active.selected {
-    background: var(--btn-primary-bg, var(--accent)) !important;
-    color: var(--btn-primary-text, #fff);
+    position: relative;
+    background: color-mix(in srgb, var(--accent) 20%, transparent) !important;
+    color: var(--text-primary);
     box-shadow: none;
 }
 
-.explorer-sidebar .explorer-item.active .explorer-icon {
-    color: inherit !important;
+.explorer-sidebar .explorer-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 6px;
+    bottom: 6px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--accent);
 }
+
+.explorer-sidebar .explorer-item.active .explorer-item-name { font-weight: 800; }
+
+.explorer-tree:focus-visible .explorer-item.selected { box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+.explorer-sidebar .explorer-item.has-status:not(:hover):not(.active):not(.selected) { background: transparent; }
 
 .explorer-sidebar .explorer-item.build-file {
     opacity: 0.5;
     cursor: default;
+}
+
+.explorer-sidebar .explorer-item.companion { font-size: 13px; opacity: 0.85; }
+
+/* Unsaved changes. */
+.explorer-sidebar .explorer-item.modified .explorer-item-name::after {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    vertical-align: middle;
 }
 
 /* Indent guide under an open folder, through the centre of its arrow (--guide from JS). */
@@ -901,58 +1054,142 @@
 .explorer-sidebar .explorer-children::before {
     content: '';
     position: absolute;
-    top: 2px;
-    bottom: 2px;
-    left: calc(var(--guide, 14px) + 8px);
-    width: 1.5px;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+    top: 0;
+    bottom: 0;
+    left: calc(var(--guide, 13px) + var(--row-inset) - 0.5px);
+    width: 1px;
+    background: color-mix(in srgb, var(--text-primary) 13%, transparent);
     pointer-events: none;
 }
 
-/* Status pill at the end of a row: hidden until hover, solid once set; click cycles it. */
+.explorer-sidebar .explorer-file-children {
+    margin-left: 0;
+    border-left: none;
+}
+
+/* Pinned files, apart from the tree by a line. */
+.explorer-pins {
+    margin-bottom: 4px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+/* New File and New Folder of the folder under the pointer. */
+.explorer-row-actions {
+    display: none;
+    flex: none;
+    gap: 1px;
+    margin-right: -2px;
+}
+
+.explorer-item:hover > .explorer-row-actions { display: flex; }
+.explorer-item:hover > .explorer-folder-done:has(+ .explorer-row-actions) { display: none; }
+
+.explorer-row-actions > button {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: 7px;
+    background: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.explorer-row-actions > button:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.explorer-row-actions .ico { width: 14px; height: 14px; fill: currentColor; }
+
+/* A name being typed in place. */
+.explorer-name-box {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+
+.explorer-name-box > input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 23px;
+    padding: 0 6px;
+    border: 1.5px solid var(--accent);
+    border-radius: 7px;
+    outline: none;
+    background: var(--editor-bg);
+    color: var(--text-primary);
+    font: 600 13px 'Nunito', 'Segoe UI', sans-serif;
+}
+
+.explorer-name-box > input.bad { border-color: var(--error); }
+
+.explorer-name-note {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 3;
+    margin-top: 3px;
+    padding: 4px 8px;
+    border: 1px solid var(--error);
+    border-radius: 7px;
+    background: var(--pop-bg);
+    color: var(--text-primary);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.explorer-name-note[hidden] { display: none; }
+/* Its row may not clip the note. */
+.explorer-item:has(> .explorer-name-box) { content-visibility: visible; }
+
+/* Status pill at the end of a row: a ring on hover, solid once set; a click goes to the next. */
 .explorer-sidebar .explorer-mark-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    width: auto;
-    min-width: 16px;
-    height: 18px;
+    box-sizing: border-box;
+    width: 14px;
+    min-width: 14px;
+    height: 14px;
     margin-left: auto;
-    padding: 0 7px;
+    padding: 0;
+    border: 1.5px solid color-mix(in srgb, var(--text-primary) 40%, transparent);
     border-radius: 999px;
-    background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+    background: none;
     color: var(--text-secondary);
     font-size: 10.5px;
     font-weight: 800;
     opacity: 0;
 }
 
-.explorer-sidebar .explorer-item:hover .explorer-mark-btn {
-    opacity: 0.8;
-}
+.explorer-sidebar .explorer-item:hover .explorer-mark-btn { opacity: 0.8; }
+.explorer-sidebar .explorer-mark-btn:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 24%, transparent) !important; }
 
 .explorer-sidebar .explorer-mark-btn.set,
 .explorer-sidebar .explorer-item:hover .explorer-mark-btn.set {
+    width: auto;
+    height: 18px;
+    padding: 0 7px;
+    border: none;
     opacity: 1;
 }
 
-.explorer-sidebar .explorer-mark-btn.status-done { background: color-mix(in srgb, var(--success, #4caf50) 22%, transparent) !important; color: var(--success, #4caf50); }
-.explorer-sidebar .explorer-mark-btn.status-stuck { background: color-mix(in srgb, var(--error, #f44336) 20%, transparent) !important; color: var(--error, #f44336); }
-.explorer-sidebar .explorer-mark-btn.status-working { background: color-mix(in srgb, var(--warning, #ffc107) 24%, transparent) !important; color: color-mix(in srgb, var(--warning, #ffc107) 80%, var(--text-primary)); }
-.explorer-sidebar .explorer-mark-btn.status-review { background: color-mix(in srgb, var(--accent) 22%, transparent) !important; color: var(--accent); }
+.explorer-sidebar .explorer-mark-btn.status-done { background: color-mix(in srgb, var(--success, #4caf50) 20%, transparent) !important; color: var(--success, #4caf50); }
+.explorer-sidebar .explorer-mark-btn.status-stuck { background: color-mix(in srgb, var(--error, #f44336) 18%, transparent) !important; color: var(--error, #f44336); }
+.explorer-sidebar .explorer-mark-btn.status-working { background: color-mix(in srgb, var(--warning, #ffc107) 22%, transparent) !important; color: color-mix(in srgb, var(--warning, #ffc107) 80%, var(--text-primary)); }
+.explorer-sidebar .explorer-mark-btn.status-review { background: color-mix(in srgb, var(--accent) 20%, transparent) !important; color: var(--accent); }
 
-.explorer-sidebar .explorer-item.active .explorer-mark-btn {
-    background: color-mix(in srgb, var(--btn-primary-text, #fff) 24%, transparent) !important;
-    color: var(--btn-primary-text, #fff);
-}
-
+/* The count ends every row it is on; the status goes before it. */
 .explorer-sidebar .child-count {
+    order: 1;
     margin-left: 0;
     padding: 0 6px;
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 800;
+    line-height: 16px;
     background: color-mix(in srgb, var(--text-primary) 10%, transparent);
     color: var(--text-secondary);
 }
@@ -966,10 +1203,6 @@
     font-size: 11px;
     font-weight: 800;
     color: var(--success, #4caf50);
-}
-
-.explorer-item.active .explorer-folder-done {
-    color: inherit;
 }
 
 /* Filter results: matched text highlighted, the folder it lives in after the name. */
@@ -992,14 +1225,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 10.5px;
-    font-weight: 700;
+    font-size: 11px;
+    font-weight: 600;
     color: var(--text-muted);
-}
-
-.explorer-item.active .explorer-item-dir {
-    color: inherit;
-    opacity: 0.75;
 }
 
 .explorer-filter-empty {
@@ -1012,22 +1240,145 @@
 
 .explorer-build-toggle {
     display: block;
-    margin: 6px auto 2px;
-    padding: 4px 12px;
+    margin: 4px var(--row-inset) 0;
+    padding: 3px 8px 3px 26px;
     border: none;
-    border-radius: 999px;
+    border-radius: 8px;
     background: transparent;
     color: var(--text-muted);
     font-family: inherit;
     font-size: 11px;
-    font-weight: 700;
+    font-weight: 600;
     cursor: pointer;
 }
 
 .explorer-build-toggle:hover {
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    background: color-mix(in srgb, var(--text-primary) 7%, transparent);
     color: var(--text-primary);
 }
+
+/* ---- Dropping a file or folder ---- */
+.explorer-sidebar .explorer-items.drop-into,
+.explorer-sidebar .explorer-item.drop-into {
+    background: color-mix(in srgb, var(--accent) 18%, transparent) !important;
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.explorer-sidebar .explorer-items.drop-into { border-radius: 10px; }
+.explorer-sidebar .explorer-item.dragging { opacity: 0.45; }
+
+/* ---- No folder ---- */
+.explorer-sidebar .explorer-empty { padding: 28px 16px 20px; }
+.explorer-sidebar .explorer-empty .explorer-empty-title { color: var(--text-primary); }
+
+.explorer-recent-folders { padding: 0 var(--row-inset); }
+
+.explorer-recent-label {
+    padding: 4px 8px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.explorer-recent-folder {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 30px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    color: var(--text-primary);
+    font: 600 13px 'Nunito', 'Segoe UI', sans-serif;
+    text-align: left;
+    cursor: pointer;
+}
+
+.explorer-recent-folder:hover { background: color-mix(in srgb, var(--text-primary) 8%, transparent); }
+.explorer-recent-folder > .ico { flex: none; width: 15px; height: 15px; fill: var(--accent); }
+.explorer-recent-folder > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.explorer-recent-folder > small {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 11px;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---- A contest's problems ---- */
+.explorer-sidebar .cp-contest-header {
+    height: 32px;
+    padding: 0 6px 0 calc(var(--row-inset) + 6px);
+    border-bottom: none;
+    background: none;
+}
+
+.explorer-sidebar .cp-contest-collapse {
+    display: grid;
+    place-items: center;
+    width: 14px;
+    height: 14px;
+    padding: 0;
+    color: var(--text-muted);
+}
+
+.explorer-sidebar .cp-contest-name { font-size: 13px; font-weight: 800; }
+.explorer-sidebar .cp-contest-actions { gap: 0; }
+.explorer-sidebar .cp-action-btn { width: 26px; height: 26px; border-radius: 8px; }
+
+.explorer-sidebar .cp-progress-section {
+    padding: 0 14px 6px calc(var(--row-inset) + 6px);
+    border-bottom: none;
+}
+
+.explorer-sidebar .cp-progress-bar { height: 4px; }
+.explorer-sidebar .cp-progress-text { font-size: 11px; }
+
+.explorer-sidebar .cp-problem-list {
+    padding: 0 0 6px;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.explorer-sidebar .cp-problem-rows { gap: 0; padding: 0 var(--row-inset); }
+
+.explorer-sidebar .cp-problem-row-item {
+    gap: 8px;
+    height: 30px;
+    min-height: 0;
+    padding: 0 8px 0 6px;
+    border: none;
+    border-radius: 8px;
+    background: none;
+}
+
+.explorer-sidebar .cp-problem-row-item:hover { background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
+.explorer-sidebar .cp-problem-row-item.active { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.explorer-sidebar .cp-problem-row-item.cp-chip-selected { box-shadow: inset 0 0 0 1.5px var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent) !important; }
+.explorer-sidebar .cp-row-id { min-width: 18px; font-size: 13px; }
+.explorer-sidebar .cp-row-badge { margin-left: auto; padding: 2px 7px; border-radius: 999px; font-size: 10px; letter-spacing: 0; text-transform: none; }
+.explorer-sidebar .cp-file.cp-file { border-left: none; }
+.explorer-sidebar .cp-status-icon { display: grid; margin-left: auto; }
+
+/* ---- Contests and collections ---- */
+.explorer-sidebar .cat-group {
+    margin: 0 var(--row-inset) 4px;
+    border: none;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+    box-shadow: none;
+}
+
+.explorer-sidebar .cat-group:hover { box-shadow: none; }
+.explorer-sidebar .cat-group.drag-target-hint { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--cat-color, var(--accent)) 55%, transparent); }
+.explorer-sidebar .cat-group.drag-over { box-shadow: inset 0 0 0 2px var(--cat-color, var(--accent)); }
+.explorer-sidebar .cat-header { min-height: 30px; padding: 0 6px; border-bottom: none; background: none; }
+.explorer-sidebar .cat-name { font-size: 13px; font-weight: 700; }
 
 /* The editor section only stacks the editor and the bottom panel; each is its own card. */
 /* Performance Mode paints panels solid (theme.css); this wrapper must stay clear, or it fills the
@@ -1286,3 +1637,14 @@ body.performance-mode .main .editor-section {
         display: none;
     }
 }
+
+/* ---- Layouts › Customize › Title bar: Compact (#89): a shorter bar, closer to the editor ---- */
+body[data-dock-header="compact"] .app-container > .header-bar { height: 44px; }
+body[data-dock-header="compact"] .header-bar .header-island { height: 36px; border-radius: 16px; }
+body[data-dock-header="compact"] .header-bar .run-split { height: 30px; }
+body[data-dock-header="compact"][data-dock-tabs="editor"] .app-container > .header-bar {
+    height: 36px;
+    margin: 4px 12px;
+    border-radius: 16px;
+}
+body[data-dock-header="compact"][data-dock-tabs="editor"] .header-search { height: 26px; }

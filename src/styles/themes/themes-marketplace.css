@@ -333,16 +333,6 @@
     padding: 24px;
 }
 
-.fullscreen-popup-footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    padding: 16px 24px;
-    border-top: 1px solid var(--border);
-    background: var(--bg-header);
-    border-radius: 0 0 12px 12px;
-}
-
 /* ============================================================================
    THEME MARKETPLACE v3.0
    ============================================================================ */
@@ -909,19 +899,6 @@
     color: var(--button-text-on-accent, #fff);
     border-radius: 3px;
     font-weight: 600;
-}
-
-/* Customizer Preview Hint */
-.customizer-preview-hint {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 10px;
-    padding: 8px 12px;
-    background: rgba(0, 0, 0, 0.2);
-    border-radius: 6px;
-    font-size: 11px;
-    color: var(--text-muted);
 }
 
 @keyframes slideUp {

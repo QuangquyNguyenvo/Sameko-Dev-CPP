@@ -170,7 +170,6 @@ Object.assign(FileExplorer, {
         const prob = this.getProblemMeta(problemId);
         const currentStatus = prob ? prob.status : 'todo';
         const hasNote = !!this.fileNotes[filePath];
-        const isPinned = this.pinnedItems.includes(filePath);
 
         const menu = document.createElement('div');
         menu.className = 'explorer-context-menu';
@@ -189,6 +188,10 @@ Object.assign(FileExplorer, {
         }
 
         menu.innerHTML = `
+            <div class="context-item" data-action="open-side">
+                Open to the Side
+            </div>
+            <div class="context-separator"></div>
             <div class="context-item has-submenu" data-action="status-menu">
                 <span>Mark Status</span>
                 <span class="submenu-arrow">${this.ICONS.submenuArrow}</span>
@@ -233,6 +236,7 @@ Object.assign(FileExplorer, {
         `;
 
         this.positionMenu(menu, e.clientX, e.clientY);
+        this.bindOpenToSide(menu, filePath);
 
         // Status submenu hover
         const statusMenuItem = menu.querySelector('[data-action="status-menu"]');
@@ -505,7 +509,7 @@ Object.assign(FileExplorer, {
             this.displayMode = 'normal';
             this.contestMeta = null;
             this.contestFolder = null;
-            this.refreshTree();
+            this.refreshTree({ filesChanged: false });
         };
 
         menu.querySelector('[data-action="delete-contest-folder"]').onclick = () => {
@@ -726,14 +730,37 @@ Object.assign(FileExplorer, {
         }
     },
 
-    /**
-     * Paste file from clipboard into current folder
-     */
-    async pasteFile() {
+    /** Pastes the copied or cut file where the selection is (targetFolder); beside itself as a copy with a name of its own. */
+    async pasteFile(folder = this.targetFolder()) {
         if (!this.clipboardFile || !this.currentFolder) return;
-        const { path: srcPath, mode } = this.clipboardFile;
+        const { path, mode } = this.clipboardFile;
+        if (mode === 'copy' && this.norm(folder) === this.dirOf(path)) await this.duplicateFile(path);
+        else await this.transferFile(path, folder, mode);
+    },
+
+    async duplicateFile(path) {
+        const dir = this.dirOf(path);
+        const name = this.baseOf(path);
+        const dot = name.lastIndexOf('.') > 0 ? name.lastIndexOf('.') : name.length;
+        try {
+            for (let i = 1; i < 100; i++) {
+                const copy = `${dir}/${name.slice(0, dot)} copy${i > 1 ? ' ' + i : ''}${name.slice(dot)}`;
+                const result = await window.electronAPI.copyFile(path, copy, false);
+                if (result?.exists) continue;
+                if (!result || result.success === false) throw new Error(result?.error || 'unknown error');
+                this.selectedFilePath = copy;
+                await this.refreshTree();
+                return;
+            }
+        } catch (err) {
+            showToast(String(err?.message || err).replace(/^Error invoking remote method '[^']*': (Error: )?/, ''), 'error');
+        }
+    },
+
+    /** Copies or moves ('cut') a file into a folder. */
+    async transferFile(srcPath, folder, mode) {
         const fileName = srcPath.split(/[/\\]/).pop();
-        const destPath = `${this.currentFolder}/${fileName}`.replace(/\\/g, '/');
+        const destPath = `${folder}/${fileName}`.replace(/\\/g, '/');
 
         const key = (p) => (typeof pathKey === 'function' ? pathKey(p) : String(p || '').replace(/\\/g, '/'));
         if (key(srcPath) === key(destPath)) return;

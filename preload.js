@@ -47,7 +47,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // File Explorer operations
     showOpenDialog: (options) => ipcRenderer.invoke('show-open-dialog', options),
     readDirectory: (dirPath) => ipcRenderer.invoke('read-directory', dirPath),
+    watchFolders: (root, folders) => ipcRenderer.invoke('watch-folders', { root, folders }),
+    onFoldersChanged: (callback) => ipcRenderer.on('folders-changed', () => callback()),
     searchInFiles: (options) => ipcRenderer.invoke('search-in-files', options),
+    cancelSearchInFiles: () => ipcRenderer.invoke('cancel-search-in-files'),
+    listFilterFiles: (folder) => ipcRenderer.invoke('list-filter-files', folder),
     listWorkspaceFiles: (folder) => ipcRenderer.invoke('list-workspace-files', folder),
     readFile: (filePath) => ipcRenderer.invoke('read-file', filePath),
     renameFile: (oldPath, newPath) => ipcRenderer.invoke('rename-file', { oldPath, newPath }),
@@ -156,6 +160,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
     // Batch testing - run single test case
     runTest: (data) => ipcRenderer.invoke('run-test', data),
+    stopTestRun: (runId) => ipcRenderer.invoke('stop-test-run', runId),
+    readTestOutput: (request) => ipcRenderer.invoke('test-output-read', request),
 
     // Shared judge utils (same rules as main process batch judge)
     judgeNormalizeOutput: (text) => {
@@ -187,7 +193,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
     // Real-time syntax checking
     syntaxCheck: (content, filePath, docId) => ipcRenderer.invoke('syntax-check', { content, filePath, docId }),
-    warmupClangd: (filePath) => ipcRenderer.invoke('clangd-warmup', filePath),
+    // document (optional): { filePath, content } for clangd to open right away.
+    warmupClangd: (filePath, document) => ipcRenderer.invoke('clangd-warmup', { filePath, document }),
     getClangdCompletions: (filePath, content, line, character, knownRevision) =>
         ipcRenderer.invoke('get-clangd-completions', clangdPositionPayload(filePath, content, line, character, knownRevision)),
     getClangdHover: (filePath, content, line, character, knownRevision) =>

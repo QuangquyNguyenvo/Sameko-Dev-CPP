@@ -70,35 +70,6 @@
     color: var(--text-primary) !important;
 }
 
-/* Appearance controls h3 */
-[data-theme-variant="dark"] .appearance-controls h3 {
-    color: var(--text-secondary);
-}
-
-/* Preview bg controls */
-[data-theme-variant="dark"] .preview-bg-controls {
-    background: var(--bg-input);
-    border-color: var(--border);
-}
-
-[data-theme-variant="dark"] .bg-control-row label {
-    color: var(--text-secondary);
-}
-
-/* Preview window for dark themes - remove glow, use theme colors */
-[data-theme-variant="dark"] .preview-window {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-    border-color: var(--border);
-    background: var(--bg-panel);
-    /* Ensure preview is clear and not affected by backdrop-filter */
-    isolation: isolate;
-    position: relative;
-    z-index: 101;
-    transform: translateZ(0);
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-}
-
 /* Universal rule: Remove backdrop-filter from settings overlay for all themes to keep preview clear */
 [data-theme] .settings-overlay {
     backdrop-filter: none !important;
@@ -171,25 +142,6 @@
     background: var(--bg-input);
 }
 
-[data-theme-variant="dark"] .cc-step-num {
-    background: var(--bg-ocean-deep);
-    color: var(--btn-primary-text, #fff);
-    box-shadow: none;
-}
-
-[data-theme-variant="dark"] .cc-step-text {
-    color: var(--text-primary);
-}
-
-[data-theme-variant="dark"] .cc-step-text strong {
-    color: var(--accent);
-}
-
-[data-theme-variant="dark"] .cc-footer {
-    background: var(--bg-panel);
-    border-top-color: var(--border);
-}
-
 [data-theme-variant="dark"] .cc-btn.secondary {
     background: var(--bg-button);
     border-color: var(--border);
@@ -210,17 +162,6 @@
 
 [data-theme-variant="dark"] .cc-btn.primary:hover {
     filter: brightness(1.1);
-}
-
-/* CC Step dark theme overrides */
-[data-theme-variant="dark"] .cc-step {
-    background: var(--bg-button);
-    border-color: var(--border);
-}
-
-[data-theme-variant="dark"] .cc-step:hover {
-    background: var(--bg-button-hover);
-    border-color: var(--border-strong);
 }
 
 /* ============================================================================
@@ -246,17 +187,6 @@
 /* ============================================================================
    DIFF COMPARISON DARK THEME STYLES
    ============================================================================ */
-[data-theme-variant="dark"] .diff-verdict.verdict-pass {
-    background: linear-gradient(135deg, rgba(104, 211, 145, 0.2) 0%, rgba(80, 250, 123, 0.2) 100%);
-    color: var(--success);
-    border-color: var(--success);
-}
-
-[data-theme-variant="dark"] .diff-verdict.verdict-fail {
-    background: linear-gradient(135deg, rgba(255, 85, 85, 0.2) 0%, rgba(255, 121, 198, 0.2) 100%);
-    color: var(--error);
-    border-color: var(--error);
-}
 
 [data-theme-variant="dark"] .diff-line.correct {
     background: rgba(80, 250, 123, 0.1);
@@ -267,80 +197,19 @@
     color: var(--success);
 }
 
-[data-theme-variant="dark"] .diff-line.incorrect {
-    background: rgba(255, 85, 85, 0.1);
-    border-left-color: var(--error);
-}
-
-[data-theme-variant="dark"] .diff-line.incorrect .diff-line-content {
-    color: var(--error);
-}
-
-[data-theme-variant="dark"] .diff-actual {
-    color: var(--error);
-    background: rgba(255, 85, 85, 0.15);
+@container style(--component-style: sakura) {
 }
 
 @container style(--component-style: sakura) {
-    :root .diff-actual {
-        color: var(--error);
-        background: rgba(255, 85, 85, 0.15);
-    }
-}
-
-
-/* Character-level diff for dark themes */
-[data-theme-variant="dark"] .char-correct {
-    background: rgba(80, 250, 123, 0.3);
-    color: var(--success);
 }
 
 @container style(--component-style: sakura) {
-    :root .char-correct {
-        background: rgba(80, 250, 123, 0.3);
-        color: var(--success);
-    }
-}
-
-
-[data-theme-variant="dark"] .char-incorrect {
-    background: rgba(255, 85, 85, 0.35);
-    color: var(--error);
 }
 
 @container style(--component-style: sakura) {
-    :root .char-incorrect {
-        background: rgba(255, 85, 85, 0.35);
-        color: var(--error);
-    }
-}
-
-
-/* Line-level diff for dark themes */
-[data-theme-variant="dark"] .line-correct {
-    background: rgba(80, 250, 123, 0.25);
-    color: var(--success);
 }
 
 @container style(--component-style: sakura) {
-    :root .line-correct {
-        background: rgba(80, 250, 123, 0.25);
-        color: var(--success);
-    }
-}
-
-
-[data-theme-variant="dark"] .line-incorrect {
-    background: rgba(255, 85, 85, 0.3);
-    color: var(--error);
-}
-
-@container style(--component-style: sakura) {
-    :root .line-incorrect {
-        background: rgba(255, 85, 85, 0.3);
-        color: var(--error);
-    }
-
 
     /* ===== SAKURA TEST RESULTS - Darker text for light background =====
        Now token-driven: summary passed/failed and status.pending are handled by the
@@ -352,23 +221,19 @@
         color: var(--test-pass);
     }
 
-
     :root .test-result-status.WA {
         background: rgba(192, 57, 43, 0.15);
         color: var(--test-fail);
     }
-
 
     :root .test-result-item.item-ac {
         background: rgba(45, 138, 45, 0.08);
         border-left: 3px solid var(--test-pass);
     }
 
-
     :root .run-all-btn {
         color: var(--text-primary);
     }
-
 
     :root .run-all-btn.danger {
         background: var(--test-fail);
@@ -376,20 +241,17 @@
     }
 }
 
-
 [data-theme-variant="dark"] .dock-tab {
     background: rgba(255, 255, 255, 0.08);
     border-color: rgba(255, 255, 255, 0.1);
     color: var(--text-muted);
 }
 
-
 [data-theme-variant="dark"] .dock-tab.active {
     background: var(--bg-primary);
     border-bottom-color: var(--bg-primary);
     color: var(--text-primary);
 }
-
 
 /* Docked terminal view - dark themes */
 [data-theme-variant="dark"] .problems-panel .terminal-body {
@@ -403,12 +265,10 @@
     color: var(--bg-ocean-dark);
 }
 
-
 /* Fix Nord sidebar text color contrast (nord's --text-primary = #eceff4) */
 @container style(--component-style: nord) {
     :root .settings-tab {
         color: var(--text-primary) !important;
     }
 }
-
 

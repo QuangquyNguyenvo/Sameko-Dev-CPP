@@ -212,13 +212,17 @@
 .tab.drag-over-left::before {
     content: '';
     position: absolute;
-    left: -6px;
+    left: -2px;
     top: 4px;
     bottom: 4px;
-    width: 4px;
-    background: var(--bg-ocean-deep);
+    width: 3px;
+    background: var(--accent);
     border-radius: 2px;
-    animation: dropIndicatorPulse 0.5s ease-in-out infinite alternate;
+}
+
+/* The strip cuts off what sticks out of it. */
+.tab.drag-over-left:first-child::before {
+    left: 1px;
 }
 
 .tab.drag-over-right {
@@ -228,41 +232,101 @@
 .tab.drag-over-right::after {
     content: '';
     position: absolute;
-    right: -6px;
+    right: 0;
     top: 4px;
     bottom: 4px;
-    width: 4px;
-    background: var(--bg-ocean-deep);
+    width: 3px;
+    background: var(--accent);
     border-radius: 2px;
-    animation: dropIndicatorPulse 0.5s ease-in-out infinite alternate;
 }
 
-@keyframes dropIndicatorPulse {
-    from {
-        opacity: 0.6;
-        transform: scaleY(0.9);
-    }
-
-    to {
-        opacity: 1;
-        transform: scaleY(1);
-    }
+/* On the active tab, which has the accent colour itself. */
+.tab.active.drag-over-left:first-child::before,
+.tab.active.drag-over-right::after {
+    background: currentColor;
 }
 
-/* Cursor feedback during drag */
-.tabs-container.dragging-over {
-    cursor: grab;
+/* The editor while a file is dragged (editor-drop.js): takes the drag before Monaco does. */
+.editor-drop {
+    position: fixed;
+    z-index: 800;
 }
 
 /* ===== SPLIT AND FOCUSED TAB INDICATORS ===== */
-/* Split tab - tab shown in split editor (secondary) */
-.tab.split {
-    border-style: dashed;
-    border-color: var(--bg-ocean-deep);
+/* The other pane's file: a quiet version of the active tab. */
+.tabs-wrap .tabs-container .tab.split:not(.active) {
+    position: relative;
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--text-primary);
 }
 
-.tab.split:not(.focused) {
-    opacity: 0.85;
+/* Which half of the editor shows the file. In the tab's own padding, so nothing moves. */
+.tab-half {
+    position: absolute;
+    left: 5px;
+    top: 50%;
+    width: 9px;
+    height: 9px;
+    box-sizing: border-box;
+    margin-top: -4.5px;
+    border: 1px solid currentColor;
+    border-radius: 2.5px;
+    background: linear-gradient(currentColor, currentColor) no-repeat;
+    opacity: 0.8;
+}
+
+.tab-half + .tab-name {
+    transform: translateX(3px);
+}
+
+.tab-half[data-half="left"] { background-size: 50% 100%; }
+.tab-half[data-half="right"] { background-size: 50% 100%; background-position: right; }
+.tab-half[data-half="top"] { background-size: 100% 50%; }
+.tab-half[data-half="bottom"] { background-size: 100% 50%; background-position: bottom; }
+
+/* ===== SPLIT EDITOR ===== */
+body.split-active .editor-pane {
+    position: relative;
+}
+
+/* The pane with the focus. */
+body.split-active .editor-pane.focused::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 6;
+    height: 2px;
+    background: var(--accent);
+    opacity: 0.65;
+    pointer-events: none;
+}
+
+/* Stacked: the panes need height instead of width. */
+body.split-column .editors-container {
+    flex-direction: column;
+}
+
+body.split-active.split-column .editor-pane {
+    min-width: 0;
+    min-height: min(80px, calc(50% - 6px));
+}
+
+body.split-active.split-column .content-wrapper {
+    --dock-editor-width: 340px;
+    --dock-editor-height: 240px;
+}
+
+body.split-column #resizer-split {
+    width: auto;
+    height: 9px;
+    margin: -4px 0;
+    background-size: 100% 1px;
+    cursor: row-resize;
+}
+
+body.split-column #resizer-split::after {
+    width: 40px;
+    height: 5px;
 }
 
 /* Focused tab - the tab being actively edited (either active or split) */
@@ -343,75 +407,11 @@
     cursor: pointer;
 }
 
-.diff-token {
-    padding: 1px 3px;
-    border-radius: 3px;
-    display: inline;
-}
-
-.diff-token.correct {
-    background: rgba(163, 217, 165, 0.5);
-    color: var(--success-dark, #1b5e37);
-}
-
-.diff-token.incorrect {
-    background: rgba(255, 100, 100, 0.45);
-    color: var(--error-dark, #a8071a);
-}
-
 /* ===== CHARACTER-LEVEL DIFF COMPARISON ===== */
-.char-correct {
-    background: rgba(104, 211, 145, 0.4);
-    color: var(--success-dark, #1b7d3f);
-}
-
-.char-incorrect {
-    background: rgba(255, 100, 100, 0.5);
-    color: var(--error-dark, #a8071a);
-}
 
 /* ===== LINE-LEVEL DIFF COMPARISON ===== */
-.line-correct {
-    padding: 4px 8px;
-    margin: 2px 0;
-    border-radius: 4px;
-    background: rgba(104, 211, 145, 0.35);
-    color: var(--success-dark, #1b7d3f);
-    font-family: 'JetBrains Mono', Consolas, monospace;
-    font-size: 12px;
-}
-
-.line-incorrect {
-    padding: 4px 8px;
-    margin: 2px 0;
-    border-radius: 4px;
-    background: rgba(255, 100, 100, 0.4);
-    color: var(--error-dark, #a8071a);
-    font-family: 'JetBrains Mono', Consolas, monospace;
-    font-size: 12px;
-}
 
 /* ===== LEETCODE-STYLE DIFF COMPARISON ===== */
-.diff-verdict {
-    padding: 10px 16px;
-    margin-bottom: 12px;
-    border-radius: 10px;
-    font-weight: 700;
-    font-size: 15px;
-    text-align: center;
-}
-
-.diff-verdict.verdict-pass {
-    background: linear-gradient(135deg, rgba(163, 217, 165, 0.3) 0%, rgba(104, 211, 145, 0.3) 100%);
-    color: var(--success-dark, #1b7d3f);
-    border: 2px solid #a3d9a5;
-}
-
-.diff-verdict.verdict-fail {
-    background: linear-gradient(135deg, rgba(255, 143, 171, 0.3) 0%, rgba(255, 100, 100, 0.3) 100%);
-    color: var(--error-dark, #a8071a);
-    border: 2px solid #ff8fab;
-}
 
 .diff-line {
     display: flex;
@@ -429,19 +429,6 @@
     border-left: 3px solid #68d391;
 }
 
-.diff-line.incorrect {
-    background: rgba(255, 143, 171, 0.15);
-    border-left: 3px solid #ff8fab;
-}
-
-.diff-line-num {
-    min-width: 24px;
-    color: var(--text-muted);
-    font-size: 11px;
-    text-align: right;
-    opacity: 0.7;
-}
-
 .diff-line-content {
     flex: 1;
     color: var(--text-primary);
@@ -449,21 +436,6 @@
 
 .diff-line.correct .diff-line-content {
     color: var(--success-dark, #1b7d3f);
-}
-
-.diff-line.incorrect .diff-line-content {
-    color: var(--error-dark, #a8071a);
-    text-decoration: line-through;
-    opacity: 0.7;
-}
-
-.diff-actual {
-    font-size: 12px;
-    color: var(--error, #e06c75);
-    padding: 2px 8px;
-    background: rgba(255, 100, 100, 0.15);
-    border-radius: 4px;
-    margin-left: auto;
 }
 
 /* ===== MONACO EDITOR CUSTOMIZATIONS ===== */
@@ -580,7 +552,8 @@
     height: calc(100% + 2 * var(--editor-video-bleed));
     object-fit: cover;
     object-position: var(--editor-bg-position, center center);
-    opacity: var(--editor-bg-opacity, 0.15);
+    /* Never fully opaque: see #app-bg-video in base.css. */
+    opacity: min(var(--editor-bg-opacity, 0.15), 0.998);
     filter: var(--editor-bg-filter, none);
     image-rendering: auto;
     pointer-events: none;
@@ -600,12 +573,24 @@
     background-color: transparent !important;
 }
 
+/* Monaco's menus, suggestions and hovers (editorPopupLayer): over the panels, under the app's own popups. */
+#editor-popups {
+    position: fixed;
+    inset: 0;
+    z-index: 600;
+    background: none !important;
+    pointer-events: none;
+}
+
+#editor-popups > *,
+#editor-popups > :first-child > * > * { pointer-events: auto; }
+#editor-popups > :first-child { pointer-events: none; }
+
 /* Keep the editor content above the background */
 .editor-area>* {
     position: relative;
     z-index: 1;
 }
-
 
 /* Ensure editor section has proper min-width */
 .editor-section {
@@ -753,16 +738,6 @@
 }
 
 /* ===== FETCH TEST BUTTON ===== */
-.fetch-btn {
-    color: #22c55e !important;
-    border-color: #86efac !important;
-}
-
-.fetch-btn:hover {
-    background: #dcfce7 !important;
-    color: #16a34a !important;
-    border-color: #22c55e !important;
-}
 
 /* ===== COMPETITIVE COMPANION POPUP ===== */
 .cc-overlay {
@@ -861,58 +836,6 @@
     background: var(--bg-panel, #fff);
 }
 
-/* CC Steps */
-.cc-steps {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.cc-step {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 14px 16px;
-    background: var(--bg-button, #f8fbfe);
-    border-radius: 14px;
-    border: 2px solid var(--border, #e0f0f8);
-    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
-}
-
-.cc-step:hover {
-    background: var(--bg-button-hover, #f0f8fc);
-    border-color: var(--border-strong, #c0e0f0);
-    transform: translateX(4px);
-}
-
-.cc-step-num {
-    width: 28px;
-    height: 28px;
-    background: var(--accent, #6bb8e0);
-    color: var(--btn-primary-text, #fff);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: 'Fredoka', sans-serif;
-    font-size: 13px;
-    font-weight: 600;
-    flex-shrink: 0;
-}
-
-.cc-step-text {
-    color: var(--text-secondary, #5a9fc8);
-    font-family: 'Nunito', sans-serif;
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.5;
-}
-
-.cc-step-text strong {
-    color: var(--accent, #5a9fc8);
-    font-weight: 700;
-}
-
 /* CC Options */
 .cc-options {
     margin-top: 14px;
@@ -962,16 +885,6 @@
 .cc-option-select:focus {
     outline: none;
     border-color: var(--accent, #6bb8e0);
-}
-
-/* CC Footer */
-.cc-footer {
-    padding: 16px 24px;
-    background: var(--bg-glass, linear-gradient(135deg, #f0f8ff 0%, #e8f4fc 100%));
-    border-top: 2px solid var(--border, #d0e8f5);
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
 }
 
 .cc-btn {

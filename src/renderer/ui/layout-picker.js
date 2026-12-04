@@ -8,13 +8,18 @@ const LayoutPicker = (() => {
     const OPTIONS = [
         ['align', 'Bottom panel', [['center', 'Under the editor'], ['left', 'Editor and left'], ['right', 'Editor and right'], ['full', 'Full width']]],
         ['tabs', 'File tabs', [['header', 'In the title bar'], ['editor', 'On the editor']]],
-        ['rail', 'Icon bar', [['off', 'Off'], ['left', 'Left'], ['right', 'Right']]]
+        ['rail', 'Icon bar', [['off', 'Off'], ['left', 'Left'], ['right', 'Right'], ['both', 'Both sides']]],
+        ['toolbar', 'Toolbar', [['off', 'Off'], ['codeblocks', 'Code::Blocks'], ['devcpp', 'Dev-C++']]],
+        ['project', 'Folder name in the title bar', [['off', 'Off'], ['on', 'On']]],
+        ['header', 'Title bar', [['normal', 'Normal'], ['compact', 'Compact']]]
     ];
-    // The miniature stands for a window about 1400 px wide.
-    const MINI = { scale: 9.5, maxLane: 40 };
+    const PAGES = [['layouts', 'Layouts'], ['customize', 'Customize']];
+    // The miniature stands for a window about 1400 px wide; icons: how many a block has room for.
+    const MINI = { scale: 7.6, minLane: 24, maxLane: 46, icons: 4 };
 
     let root = null;
     let anchor = null;
+    let page = PAGES[0][0];
 
     const icon = name => `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
@@ -33,25 +38,43 @@ const LayoutPicker = (() => {
         return node;
     }
 
+    /** The shortcuts that go with a preset: those of the same IDE, else the app's own. */
+    const keymapOf = preset => preset && (Keymaps.PROFILES[preset] ? preset : 'default');
+
     // -------------------------------------------------------------- miniature
     /** A drawing of a layout. Panels that start hidden are faint; those opened on demand are left out. */
     function miniature(layout) {
         const map = el('span', 'lp-map');
         map.dataset.align = layout.align;
-        map.dataset.rail = layout.rail;
         map.setAttribute('aria-hidden', 'true');
-        if (layout.rail !== 'off') map.append(el('i', 'lp-rail'));
-        const shown = group => group.tabs.filter(view => !DOCK_VIEWS[view].onDemand && !layout.off.includes(view));
+        if (layout.toolbar !== 'off') {
+            const bar = el('i', 'lp-toolbar');
+            for (let i = 0; i < 3; i++) bar.append(el('b'));
+            map.append(bar);
+        }
+        // As in the window: a rail is one card with an open column beside it.
+        const beside = new Set();
+        for (const side of layout.rail === 'both' ? ['left', 'right'] : layout.rail === 'off' ? [] : [layout.rail]) {
+            const lane = DockModel.railLane(layout, side, group => group.open);
+            const rail = el('i', `lp-rail lp-rail-${side}` + (lane ? ' lp-joined' : ''));
+            rail.append(...Array.from({ length: side === 'right' && layout.rail === 'both' ? 1 : 3 }, () => el('b')));
+            map.append(rail);
+            if (lane) beside.add(lane);
+        }
+        const shown = group => group.tabs.filter(view => (!DOCK_VIEWS[view].onDemand || layout.pinned.includes(view)) && !layout.off.includes(view));
         for (const zone of DockModel.ZONES) {
             const box = el('span', `lp-zone lp-${zone}`);
             for (const lane of layout[zone]) {
                 const groups = lane.groups.filter(group => shown(group).length);
                 if (!groups.length) continue;
-                const laneBox = el('span', 'lp-lane');
-                if (zone !== 'bottom') laneBox.style.width = Math.min(MINI.maxLane, (lane.size || Math.max(...groups.flatMap(shown).map(view => DOCK_VIEWS[view].width))) / MINI.scale) + 'px';
+                const laneBox = el('span', 'lp-lane' + (beside.has(lane) ? ' lp-beside' : ''));
+                if (zone !== 'bottom') {
+                    const px = lane.size || Math.max(...groups.flatMap(shown).map(view => layout.defaults.widths[view] || DOCK_VIEWS[view].width));
+                    laneBox.style.width = Math.max(MINI.minLane, Math.min(MINI.maxLane, px / MINI.scale)) + 'px';
+                }
                 for (const group of groups) {
                     const block = el('span', 'lp-block' + (group.open ? '' : ' lp-closed'));
-                    block.innerHTML = shown(group).slice(0, zone === 'bottom' ? 5 : 2).map(view => icon(DOCK_VIEWS[view].icon)).join('');
+                    block.innerHTML = shown(group).slice(0, zone === 'bottom' ? MINI.icons : 2).map(view => icon(DOCK_VIEWS[view].icon)).join('');
                     laneBox.append(block);
                 }
                 box.append(laneBox);
@@ -108,12 +131,16 @@ const LayoutPicker = (() => {
             remove.innerHTML = icon('x');
             wrap.append(pick, remove);
             return wrap;
-        }), ...(saved().length < DockModel.MAX_SAVED ? [saveCard()] : []));
+        }));
+        box.hidden = !saved().length;
+        root.querySelector('.lp-save').replaceWith(saveForm());
     }
 
-    function saveCard() {
+    /** In the title row of My layouts: a button that turns into the field for the name. */
+    function saveForm() {
         const form = el('form', 'lp-save');
-        form.innerHTML = `<button type="button" class="lp-card lp-add">${icon('plus')}<span>Save current layout</span></button>
+        form.hidden = saved().length >= DockModel.MAX_SAVED;
+        form.innerHTML = `<button type="button" class="lp-link lp-add">${icon('plus')}<span>Save current layout</span></button>
             <input type="text" maxlength="40" placeholder="Layout name" aria-label="Layout name" spellcheck="false" autocomplete="off" hidden>`;
         const [add, input] = form.children;
         const editing = on => { add.hidden = on; input.hidden = !on; };
@@ -159,10 +186,25 @@ const LayoutPicker = (() => {
         root.setAttribute('aria-label', 'Layouts');
 
         const head = el('div', 'lp-head');
-        head.append(el('h2', '', 'Layouts'), el('p', '', 'Start from the IDE you know, then drag any panel by its title.'));
+        const tabs = el('div', 'lp-pages');
+        tabs.setAttribute('role', 'tablist');
+        for (const [id, name] of PAGES) {
+            const tab = button('lp-page-tab', '', () => showPage(id));
+            tab.id = 'lp-tab-' + id;
+            tab.setAttribute('role', 'tab');
+            tab.setAttribute('aria-controls', 'lp-page-' + id);
+            tab.append(el('span', '', name));
+            tabs.append(tab);
+        }
+        tabs.addEventListener('keydown', event => {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            showPage(page === PAGES[0][0] ? PAGES[1][0] : PAGES[0][0]);
+            document.getElementById('lp-tab-' + page).focus();
+        });
+        head.append(tabs, el('p', '', 'Start from the IDE you know, then drag any panel by its title.'));
         const presets = el('div', 'lp-grid lp-presets');
         for (const [id, preset] of Object.entries(DockModel.PRESETS)) {
-            const node = card(DockModel.parse(id), preset.name, { translate: id === 'contest' || id === 'classic', onPick: () => Dock.apply(id) });
+            const node = card(DockModel.parse(id), preset.name, { translate: id === 'contest', onPick: () => Dock.apply(id) });
             node.dataset.preset = id;
             presets.append(node);
         }
@@ -195,16 +237,43 @@ const LayoutPicker = (() => {
         hideAll.append(el('span', '', 'Hide All Panels'));
         const reset = button('lp-link', '', () => resetLayout());
         reset.append(el('span', '', 'Reset Layout'));
-        foot.append(hideAll, reset);
+        const keys = button('lp-link lp-keys', '', () => { setKeymap(keymapOf(DockModel.presetOf(Dock.layout))); update(); });
+        keys.hidden = true;
+        keys.append(el('span'));
+        foot.append(hideAll, keys, reset);
 
-        const section = (title, body) => {
+        const section = (title, body, ...extra) => {
             const box = el('section', 'lp-section');
-            box.append(el('h3', '', title), body);
+            const row = el('div', 'lp-title');
+            row.append(el('h3', '', title), ...extra);
+            box.append(row, body);
             return box;
         };
-        root.append(head, presets, section('My layouts', el('div', 'lp-grid lp-saved')), section('Window', options), section('Panels', panels), foot);
+        const content = el('div', 'lp-content');
+        const pages = { layouts: [presets, section('My layouts', el('div', 'lp-grid lp-saved'), el('form', 'lp-save'))], customize: [section('Window', options), section('Panels', panels)] };
+        for (const [id] of PAGES) {
+            const box = el('div', 'lp-page');
+            box.id = 'lp-page-' + id;
+            box.setAttribute('role', 'tabpanel');
+            box.setAttribute('aria-labelledby', 'lp-tab-' + id);
+            box.append(...pages[id]);
+            content.append(box);
+        }
+        root.append(head, content, foot);
         document.body.append(root);
         renderSaved();
+    }
+
+    /** Both pages lie in one place, as tall as the taller one: changing between them moves nothing. */
+    function showPage(id) {
+        page = id;
+        for (const [other] of PAGES) {
+            document.getElementById('lp-page-' + other).classList.toggle('off', other !== id);
+            const tab = document.getElementById('lp-tab-' + other);
+            tab.setAttribute('aria-selected', String(other === id));
+            tab.tabIndex = other === id ? 0 : -1;
+        }
+        root.scrollTop = 0;
     }
 
     const isOn = view => Dock.isAvailable(view) ? Dock.isOpen(view) : false;
@@ -218,6 +287,10 @@ const LayoutPicker = (() => {
         const layout = Dock.layout;
         const own = DockModel.signature(layout);
         const preset = DockModel.presetOf(layout);
+        const keys = root.querySelector('.lp-keys');
+        const profile = keymapOf(preset) !== activeKeymap() && Keymaps.PROFILES[keymapOf(preset)];
+        keys.hidden = !profile;
+        if (profile) keys.firstChild.textContent = I18n.t('Use {0} shortcuts too', profile.name);
         for (const node of root.querySelectorAll('[data-preset]')) press(node, node.dataset.preset === preset);
         for (const node of root.querySelectorAll('[data-saved]')) {
             press(node, DockModel.signature(DockModel.normalize(saved()[node.dataset.saved]?.layout)) === own);
@@ -267,6 +340,7 @@ const LayoutPicker = (() => {
             build();
         }
         root.hidden = false;
+        showPage(PAGES[0][0]);
         update();
         place();
         anchor.setAttribute('aria-expanded', 'true');

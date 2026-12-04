@@ -403,10 +403,10 @@
             '.explorer-more{color:var(--text-secondary);font-weight:800;letter-spacing:1px;}',
             '.explorer-filter{display:flex;align-items:center;gap:7px;height:32px;margin:0 10px 4px;padding:0 12px;border-radius:999px;background:color-mix(in srgb,var(--text-primary) 7%,transparent);color:var(--text-muted);font-size:12.5px;font-weight:600;}.explorer-filter .ico{width:15px;height:15px;}',
             '.cat-title{margin:8px 0 2px;padding:4px 12px 4px 16px;color:var(--text-secondary);font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;}',
-            '.explorer-item{display:flex;align-items:center;gap:7px;margin:1px 8px;padding:6px 10px;border-radius:999px;color:var(--text-primary);font-size:13px;font-weight:700;white-space:nowrap;}',
+            '.explorer-item{display:flex;align-items:center;gap:7px;margin:1px 8px;padding:5px 10px;border-radius:8px;color:var(--text-primary);font-size:13px;font-weight:600;white-space:nowrap;}',
             '.explorer-item .ico{width:17px;height:17px;color:var(--text-secondary);}.explorer-item .folder{color:var(--folder-icon-open,var(--accent));}',
             '.explorer-item.child{margin-left:26px;}',
-            '.explorer-item.active{background:var(--btn-primary-bg,var(--accent));color:var(--btn-primary-text,#fff);}.explorer-item.active .ico{color:inherit;}',
+            '.explorer-item.active{background:color-mix(in srgb,var(--accent) 20%,transparent);box-shadow:inset 3px 0 0 var(--accent);font-weight:800;}',
             '.main{display:flex;flex:1 1 auto;min-width:0;gap:10px;padding:2px 12px 12px 10px;}',
             '.editor-section{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;}',
             '.editors-container{position:relative;flex:1 1 auto;min-height:0;border:var(--tcf-line);border-radius:22px;background:var(--editor-bg);overflow:hidden;}',
@@ -500,7 +500,7 @@
             '<div class="explorer-filter">' + icon('i-magnifying-glass') + 'Filter files</div>',
             '<div class="cat-title">Files</div>',
             '<div class="explorer-item">' + icon('i-caret-down') + '<span class="folder">' + icon('i-folder-open-duo') + '</span>src</div>',
-            '<div class="explorer-item child active"' + target('btnPrimaryBg', 'Edit selected file color') + '>' + icon('i-file-text-duo') + 'main.cpp</div>',
+            '<div class="explorer-item child active"' + target('accent', 'Edit selected file color') + '>' + icon('i-file-text-duo') + 'main.cpp</div>',
             '<div class="explorer-item child">' + icon('i-file-text-duo') + 'utils.h</div>',
             '<div class="explorer-item">' + icon('i-caret-right') + '<span class="folder">' + icon('i-folder-simple-duo') + '</span>tests</div>',
             '<div class="explorer-item">' + icon('i-file-text-duo') + 'input.txt</div>',
@@ -835,7 +835,7 @@
         if (target.matches('[data-tcf-bg-url]')) {
             var backgroundKey = target.getAttribute('data-key');
             var value = target.value.trim();
-            if (value && !/^(?:https?:|file:|data:|assets[/\\]|[/\\]|none$)/i.test(value)) {
+            if (value && !/^(?:https?:|file:|data:|app:\/\/app\/@asset\/|assets[/\\]|[/\\]|none$)/i.test(value)) {
                 target.setAttribute('aria-invalid', 'true');
                 return;
             }

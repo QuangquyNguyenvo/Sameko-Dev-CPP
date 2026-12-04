@@ -305,7 +305,7 @@ xcode-select --install
 brew install gcc astyle
 ```
 
-<img src="src/assets/vectors/features/number-2.svg" alt="" width="30" align="absmiddle" /> **Download** `mac-arm64.dmg` from [Releases](https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/latest) and drag Sameko into Applications
+<img src="src/assets/vectors/features/number-2.svg" alt="" width="30" align="absmiddle" /> **Download** `sameko-dev-cpp-<version>-mac-arm64.dmg` from [Releases](https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/latest) and drag Sameko into Applications
 
 <img src="src/assets/vectors/features/number-3.svg" alt="" width="30" align="absmiddle" /> **Allow the first launch**, because the app is not signed by Apple
 
@@ -343,7 +343,7 @@ On Windows, also put the bundled compiler in `Sameko-GCC/`. [CONTRIBUTING.md](CO
 | :--- | :--- |
 | `npm start` | Run the app |
 | `npm run dev` | Run the app with logging |
-| `npm run clean-start` | Delete your local settings, history and snippets, then run the app |
+| `npm run clean-start` | Delete the default user-data folder, including settings, history, snippets, sessions and custom themes, then run the app |
 | `npm run dev:preview -- <scenario>` | Open `theme-customizer` or `test-graph` on a temporary profile. Add `--screenshot` to save a PNG |
 | `npm run build:monaco` | Rebuild the editor bundle by hand. `npm start` does it when needed |
 
@@ -388,17 +388,18 @@ Finished files go to `samekodevcpp/`.
 
 ```bash
 # Tests
-npm test                     # run every test suite
+npm test                     # run all unit suites and GUI/E2E suites that cover changed files
+npm run test:all             # run every test suite
 npm test -- --list           # list suite IDs, names and files
 npm test -- 2-3 6            # run suites by ID or range
 npm test -- unit theme       # run suites matching "theme" in the unit group
-npm run test:unit            # pure logic, no app window
+npm run test:unit            # unit group, including hidden Electron tests for browser adapters
 npm run test:gui             # the real app on a temporary profile
-npm run test:e2e             # the bundled toolchain
+npm run test:e2e             # GDB integration tests, requires g++ and gdb
 npm run test:debugger        # debugger tests only
 
 # Cleanup
-npm run clean                # delete your local settings, history and snippets
+npm run clean                # delete the default user-data folder, including sessions and themes
 npm run clean:dist           # delete samekodevcpp/
 
 # Maintenance
@@ -434,13 +435,13 @@ node scripts/listing-shots.js <folder>   # take app screenshots for the README a
 | `Ctrl + Shift + F`    | Find in files                   |
 | `F12` / `Shift + F12` | Go to definition / references   |
 | `F2` / `Ctrl + .`     | Rename symbol / Quick fix       |
-| `Ctrl + J`            | Toggle Panel                    |
+| `Ctrl + J`            | Toggle the Problems panel group |
 | `Ctrl + \`            | Split Editor                    |
 | `Ctrl + Shift + A`    | Auto Format (AStyle)            |
 | `Ctrl + Shift + V`    | Toggle Markdown preview         |
 | `Ctrl + Shift + P`    | Command Palette                 |
 
-On a Mac, use `⌘` instead of `Ctrl`.
+On macOS, use `⌘` for shortcuts shown with `Ctrl`. Run All Tests uses `Control + Shift + F11`.
 
 #### While debugging
 

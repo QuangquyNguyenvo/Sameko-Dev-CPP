@@ -8,17 +8,73 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **Layouts.** Arrange the window like the IDE you know: VS Code, CLion, Visual Studio, Code::Blocks, Dev-C++, a contest layout with tests beside the editor, or the two Sameko ones. Open them from the button at the right end of the status bar or **View → Layouts**, and save your own arrangements by name.
+- **Layouts.** Arrange the window like the IDE you know: VS Code, CLion, Code::Blocks, Dev-C++, a contest layout with tests beside the editor, or Sameko's own. Open them from the button at the right end of the status bar or **View → Layouts**, and save your own arrangements by name. Its second page, **Customize**, places each panel.
 - **Move any panel.** Drag a panel by its title or tab to the left, right or bottom, stack it, put it in a new column, or make it a tab; a preview shows where it will land. Right-click a title to move it without dragging. Problems, Tests, Stress and the debugger can now be placed separately.
 - **Window options.** The bottom panel can span the editor or the full width, file tabs can sit on the editor, and an icon bar can hold the panel buttons.
+- **Keyboard profiles** in Settings → Keybindings: VS Code, Visual Studio, CLion, Code::Blocks, Dev-C++ and Vim, beside the shortcuts Sameko comes with. Changes are kept per profile, clashes are shown, and a shortcut can be removed with Backspace. A layout modelled on an IDE offers its shortcuts too, and Sameko's own layouts offer Sameko's.
+- **Vim Mode**: the Vim profile lists Vim's commands, and more of them work: `gd`, `gr`, `K`, `]d`, `gcc`, `za`, `gt`, `Ctrl+W` for panes, `:e`, `:sp`, `:vs`, `:bn`, `:tabnew`, `:wa`, `:qa`, `:make`. `zz` / `zt` / `zb`, `H` / `M` / `L` and `cc` on the first line do what they should.
+- **Toggle Breakpoint**, **Delete Line**, **Step Over**, **Step Into** and **Continue** can be given keys of their own.
+- **Explorer**: follows files made, renamed or deleted outside the IDE and the file in the editor, and can be used with the keyboard (arrows, Home/End, letters, Enter, Space, F2).
+- **Explorer, naming in place**: New File, New Folder and Rename are typed in the tree. A name without an extension is a C++ file, `graphs/bfs` also makes the folder, and a name that is taken says so. Folders can be renamed, and tabs, statuses and collections follow.
+- **Explorer, folders**: the folder's name opens a menu with recent folders, the parent folder and Close Folder; with no folder open the recent ones are listed.
+- **Explorer, moving**: drag files and folders onto a folder or the empty part; a copy pasted beside its original becomes "name copy".
+- **Drag a file to split.** Drop a tab, a file of the explorer or a file from the system on an edge of the editor to split it left, right, up or down, on a pane to open it there, or on the far side of the other pane to swap; a preview shows the result. To go back to one editor, drop either tab in the middle, pull the divider over a pane, or press the button beside the tabs; the file you were in stays. The tab's right-click menu has Split Right and Split Down, the explorer's Open to the Side. Split direction and sizes come back with the session.
 - **Hide All Panels** (Ctrl+Shift+F12) clears the window around the editor and brings the same panels back.
+- **Alt+Z** turns word wrap on and off, as in VS Code; it is also in the command palette (#86).
+- **Cursor** options in Settings → Editor: its shape (line, block, underline and thin variants), how it blinks (blink, smooth, phase, expand, solid) and smooth movement (#88).
+- **Compact title bar** in Layouts → Customize → Title bar: a shorter title bar, so the code starts higher and more lines fit. Switching to another preset keeps it (#89).
+- **After import** in the Companion options: keep your own input with no test selected (as before), or select test 1 right away (#93). With no test selected the counter reads `-/N` instead of `0/N`.
+- **Import VS Code snippets**: Settings → Snippets → Import from File(s) also takes a VS Code snippets file (`cpp.json`, `*.code-snippets`) and adds every snippet in it (#95).
+- **Sameko Companion: QOJ.ac** problems can be fetched and submitted (#84).
 
 ### Changed
 
-- **Menus** list only what can be used at the moment: Swap Editors with a split open, the step commands while debugging, Markdown Preview for a Markdown file. **View** switches panels with one row of icons, Settings moved to **File**, and shortcuts follow your keybindings.
+- **Menus** list what fits the moment: Swap Editors with a split open, the step commands while debugging, Markdown Preview for a Markdown file. What needs an open file is dimmed without one. **View** switches panels with one row of icons, Settings moved to **File**, and shortcuts follow your keybindings.
 - **Problem options** has a clearer layout and also holds the checker, which a narrow TESTS panel has no room for.
+- Header menus open and close as one sheet instead of line by line, and with one open, pointing at another moves to it.
+- With file tabs on the editor, the header is one title bar with **Go to File** in its centre, and the icon bar joins a column beside it that is one card of its height. The VS Code layout keeps only side panels in the icon bar, with the bottom panel's switch and Settings below.
+- **Layouts closer to their IDEs.** Code::Blocks and Dev-C++ have their **toolbar** of icons, in the title bar where it fits (about 1280 px) and in a row below otherwise; in Code::Blocks the left column is as tall as the window. In VS Code the side bar keeps its width, and no tabs appear, when Debug takes it over. CLion shows the open folder in the header, and its bottom panel only the name of what is open. The toolbar and the folder name can be added to any layout. Also: VS Code has Find in Files on the icon bar, Run at the end of the file tabs, and the panel and layout buttons in the title bar; CLion has its menus behind a button, search as an icon and an icon bar on each side; Code::Blocks and Dev-C++ run from the toolbar, with the pictures known from there; Dev-C++ keeps a Debug tab beside the explorer.
+- **Debugging guide** (the ? of the debugger): cards with the very icons of the buttons and the gutter, and the keys of your keyboard profile. The three-step card for the first time looks the same.
+- A video wallpaper no longer makes menus, dividers and drags stutter on Windows.
 - The Input/Output panel keeps its Output card when it is docked at the bottom.
 - The bottom panel reopens as it was left instead of always starting folded.
+- The explorer is denser and calmer: more files on screen, each with its language's letters, a soft mark on the open file that leaves its status readable, a dot on unsaved files, and buttons for a new file or folder on the folder under the pointer. Recent, Contest and Collections stay in sight at the bottom edge.
+- A contest folder lists its other files below the problems, and the filter works there.
+- **Pin to Top** in the explorer shows the file above the tree; it did nothing before.
+- Right-click menus close with Escape, and one opened by a click no longer closes at once after an item of another was chosen.
+- Explorer sorts names as people count (2.cpp before 10.cpp), and a refresh that finds nothing new leaves the list and its scrolling alone.
+- Dragging a divider, opening a panel and switching its tabs are smoother, and panels slide into place.
+- **Panels covered the editor's popups**: the right-click menu, the suggestions and Quick Fix of a line near the bottom or the edge of the editor went under the terminal and the other panels (reported by JuggyBob).
+- While debugging, F10 and F11 step even when Run or Compile & Run was given another key.
+
+### Fixed
+
+- A custom theme with a see-through editor (an `rgba()` colour) lost its code colours and showed all code in one colour (#85).
+- The template editor and the snippet editor follow **Intellisense** and **Snippets** in Settings; suggestions opened there with both off.
+- **Stress Test: Stop** ends the programs that are running and starts none after it. The brute force and the solution used to follow a generator that was running.
+- **Windows portable: samekodev:// links** stay with an installed copy; opening the portable build took them over.
+- **Windows portable: custom backgrounds** are kept when the folder moves, and come along when a portable copy takes over the settings of %APPDATA%.
+- A checker of a test kept on disk gets that test's input file; it got an empty one.
+- An interactor or a solution that prints faster than the other side reads no longer fills the memory.
+- A session that could not be written is written again at the next checkpoint.
+
+### Performance
+
+- **Run All Tests** keeps large outputs on disk until their test is opened, limits the memory of a whole run, and compares expected files up to 64 MB.
+- Switching tabs no longer asks clangd for completions with the whole file, and sends nothing when IntelliSense is off.
+- The session checkpoint of an unchanged session costs almost nothing, also with many large tests.
+- The explorer's filter reads a folder tree several times faster, and Find in Files stops a search that is no longer wanted.
+- **Animated Background** off shows a still picture and loads no video, which takes about 100 MB less memory.
+- **clangd** keeps the five C++ files used last open (and those with unsaved text): with 20 tabs it takes about 130 MB instead of 350.
+- **Debugger**: with large containers a step takes about 0.1 s instead of over a second, and a session starts in less than half the time. The values recorded for **Back** are shorter when they are slow to read. Output of a program that prints much faster than it can be shown is cut in the middle, and one that has printed 256 MB is paused.
+- **Graph Preview**: hovering, dragging and zooming a large graph no longer stutters.
+- In Vietnamese and Chinese, text that the app adds is translated several times faster.
+- Applying layouts again and again left a little behind each time.
+- **Browser companion**: a judge's page loads only that judge's adapter, half the code or less.
+
+### Development
+
+- GSAP is gone (the Run button uses the browser's own animations), and so are unused styles, translations and functions.
 
 ## [1.5.2] - 2026-11-29
 

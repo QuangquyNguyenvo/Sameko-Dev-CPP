@@ -15,7 +15,6 @@
  * @license MIT
  */
 
-
 /* Custom Toggle for Sakura (True Pastel) */
 @container style(--component-style: sakura) {
     :root .switch input:checked+.slider {
@@ -23,13 +22,11 @@
         border-color: var(--bg-ocean-deep);
     }
 
-
     :root .switch input:checked+.slider::before {
         background: white;
         filter: drop-shadow(0 0 4px var(--bg-ocean-deep));
     }
 }
-
 
 /* ============================================================================
    DARK THEME COMPONENT STYLES
@@ -94,21 +91,10 @@
     border-style: solid;
 }
 
-/* Tab drag and drop indicators for dark themes */
+/* Dragged tab for dark themes */
 [data-theme-variant="dark"] .tab.dragging {
     opacity: 0.5;
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
-}
-
-[data-theme-variant="dark"] .tab.drag-over-left::before,
-[data-theme-variant="dark"] .tab.drag-over-right::after {
-    background: var(--bg-ocean-deep);
-}
-
-/* Split tab indicator for dark themes */
-[data-theme-variant="dark"] .tab.split {
-    border-style: dashed;
-    border-color: var(--bg-ocean-deep);
 }
 
 /* Focused tab indicator for dark themes */
@@ -380,10 +366,6 @@
     color: var(--text-primary);
 }
 
-[data-theme-variant="dark"] .settings-section h3 {
-    color: var(--bg-ocean-deep);
-}
-
 [data-theme-variant="dark"] .settings-footer {
     border-top-color: var(--border);
 }
@@ -426,16 +408,6 @@
 [data-theme-variant="dark"] .tooltip {
     background: var(--bg-ocean-medium);
     color: var(--text-secondary);
-}
-
-[data-theme-variant="dark"] .btn-upload {
-    background: var(--bg-button);
-    border-color: var(--border);
-    color: var(--text-secondary);
-}
-
-[data-theme-variant="dark"] .btn-upload:hover {
-    background: var(--bg-button-hover);
 }
 
 [data-theme-variant="dark"] .btn-reset-bg {

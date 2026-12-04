@@ -19,10 +19,6 @@
     /* Hover effects, tooltips, small fades */
     --duration-medium: 350ms;
     /* Dropdowns, dialogs, entering elements */
-    --duration-slow: 500ms;
-    /* Large layout changes, section transitions */
-    --duration-page: 800ms;
-    /* Initial app startup sequence */
 
     /* ========================================================================
      * EASING TOKENS (Physics-based)
@@ -31,17 +27,11 @@
 
     /* Decelerate: Starts fast, ends slow. Best for elements ENTERING screen. */
     --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
-    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-
-    /* Accelerate: Starts slow, ends fast. Best for elements EXITING screen. */
-    --ease-in-quart: cubic-bezier(0.11, 0, 0.5, 0);
 
     /* Smooth: Good for color/opacity changes or hovering */
     --ease-standard: cubic-bezier(0.4, 0.0, 0.2, 1);
     /* Material Design Standard */
 
-    /* Elastic: Bouncy, organic feel (use sparingly for mascot or indicators) */
-    --ease-elastic: cubic-bezier(0.68, -0.6, 0.32, 1.6);
     /* Spring: overshoots slightly, then settles. Hover lifts and indicators. */
     --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -62,10 +52,6 @@
     }
 }
 
-.animate-fade-in {
-    animation: fadeIn var(--duration-medium) var(--ease-out-quart) forwards;
-}
-
 /* Slide Up & Fade In (Standard Entry) */
 @keyframes slideUpFade {
     from {
@@ -81,23 +67,6 @@
 
 .animate-slide-up {
     animation: slideUpFade var(--duration-medium) var(--ease-out-quart) forwards;
-}
-
-/* Scale In (Pop effect) */
-@keyframes scaleIn {
-    from {
-        opacity: 0;
-        transform: scale(0.95);
-    }
-
-    to {
-        opacity: 1;
-        transform: scale(1);
-    }
-}
-
-.animate-scale-in {
-    animation: scaleIn var(--duration-fast) var(--ease-out-expo) forwards;
 }
 
 /* Slide In from Right (Sidebar) */
@@ -119,8 +88,6 @@
         --duration-instant: 0ms;
         --duration-fast: 0ms;
         --duration-medium: 0ms;
-        --duration-slow: 0ms;
-        --duration-page: 0ms;
     }
 
     *,

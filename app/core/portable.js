@@ -16,6 +16,13 @@ const path = require('path');
 const fs = require('fs');
 
 let cached;
+let replacedDir = null;
+
+/** Whether this exe belongs to an installed copy: the installer puts its uninstaller next to it. */
+function isInstalledExe(exePath) {
+    const product = path.basename(exePath, path.extname(exePath));
+    return fs.existsSync(path.join(path.dirname(exePath), `Uninstall ${product}.exe`));
+}
 
 /** @returns {string|null} the folder of the exe when this is the zip build, else null */
 function portableAppDir() {
@@ -24,10 +31,8 @@ function portableAppDir() {
     // electron-builder's single-exe "portable" target (not shipped, kept for old builds).
     if (process.env.PORTABLE_EXECUTABLE_DIR) return (cached = process.env.PORTABLE_EXECUTABLE_DIR);
     if (process.platform !== 'win32' || !app.isPackaged) return cached;
-    const exeDir = path.dirname(process.execPath);
-    const product = path.basename(process.execPath, path.extname(process.execPath));
     try {
-        if (!fs.existsSync(path.join(exeDir, `Uninstall ${product}.exe`))) cached = exeDir;
+        if (!isInstalledExe(process.execPath)) cached = path.dirname(process.execPath);
     } catch (_) { /* treat as installed */ }
     return cached;
 }
@@ -36,7 +41,13 @@ function isPortable() {
     return portableAppDir() !== null;
 }
 
+/** @returns {string|null} the default data folder setup() replaced with data\, else null */
+function carriedOverFrom() {
+    return replacedDir;
+}
+
 // Small files that hold what the user set up. Caches, logs and local history are left behind.
+// Theme backgrounds may be large: theme-assets.js copies them once the window has loaded.
 const CARRIED_OVER = ['settings.json', 'snippets.json', 'state'];
 
 /**
@@ -64,6 +75,7 @@ function setup() {
     }
     const oldDir = app.getPath('userData');
     app.setPath('userData', dataDir);
+    replacedDir = oldDir;
     console.log(`[Portable] Data folder: ${dataDir}`);
     if (!firstRun) return;
     for (const name of CARRIED_OVER) {
@@ -76,4 +88,4 @@ function setup() {
     }
 }
 
-module.exports = { setup, isPortable, portableAppDir };
+module.exports = { setup, isPortable, portableAppDir, isInstalledExe, carriedOverFrom };

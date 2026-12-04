@@ -227,6 +227,19 @@
     transform: rotate(90deg) scale(1.12);
 }
 
+/* Beside it while the editor is split: back to one pane. */
+body:not(.split-active) .tabs-wrap .tab-unsplit {
+    display: none;
+}
+
+.tabs-wrap .tab-unsplit:hover > .ico {
+    transform: scale(1.12);
+}
+
+body.split-column .tabs-wrap .tab-unsplit > .ico {
+    rotate: 90deg;
+}
+
 /* ---- Window buttons ---- */
 /* In their own island (index.html): bare, they vanished over a bright background, and the
  * close button lit up as a square block against the window edge. */

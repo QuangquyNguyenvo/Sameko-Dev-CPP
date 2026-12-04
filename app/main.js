@@ -62,6 +62,7 @@ app.whenReady().then(async () => {
         deferredStarted = true;
         startDeferredCompilerWork();
         require('./core/url-scheme').register();
+        require('./shared/theme-assets').importMissing();
         setTimeout(() => {
             require('./services/auto-update-service').initialize(mainWindow);
             require('./services/discord-rpc-service').connect();

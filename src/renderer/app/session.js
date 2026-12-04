@@ -33,12 +33,14 @@ let sessionPeriodicTimer = null;
 let sessionRestored = false;
 let sessionRestorePending = false;   // the restore prompt is waiting for an answer
 let pendingStoredSession = null;     // the last run's session while that prompt waits
-// What session.json last received (everything but `timestamp`) and when. An
+// What session.json last received (a snapshot of everything but `timestamp`) and when. An
 // unchanged session is not rewritten until the timestamp nears staleness, so an
 // idle IDE no longer rewrites the file every 30 s.
 const SESSION_REFRESH_AGE = 60 * 60 * 1000;
-let lastSessionWriteKey = null;
+let lastSessionSnapshot = null;
 let lastSessionWriteTime = 0;
+let sessionWriteSeq = 0;
+let sessionTexts = new WeakMap();   // model -> { version, text } read by the last checkpoint
 let sessionClearGeneration = 0;
 
 function normalizeTabPath(filePath) {
@@ -225,13 +227,63 @@ async function reopenSessionTabs(session, { includeUnsaved }) {
     if (splitTab) {
         ensureMonaco().then(() => {
             if (App.isSplit || !App.tabs.includes(splitTab)) return;
-            openSplit();
-            if (App.isSplit && App.splitTabId !== splitTab.id) showInSplitPane(splitTab);
+            openSplit({ tabId: splitTab.id, direction: session.splitDirection, ratio: session.splitRatio });
         }).catch(() => { });
     }
 
     updateUI();
     return restoredIds.size;
+}
+
+const SNAPSHOT_ARRAY = Symbol('array');
+const SNAPSHOT_OBJECT = Symbol('object');
+const SNAPSHOT_END = Symbol('end');
+
+/**
+ * The value as JSON would write it, flattened into one array of primitives, keys and markers.
+ * It shares the value's strings, so comparing unchanged data costs no reading of them, and it
+ * notices data that was edited in place.
+ */
+function sessionSnapshot(value) {
+    const out = [];
+    const omitted = v => v === undefined || typeof v === 'function' || typeof v === 'symbol';
+    const visit = (v) => {
+        if (v && typeof v.toJSON === 'function') v = v.toJSON();
+        if (omitted(v) || (typeof v === 'number' && !Number.isFinite(v))) v = null;
+        if (Array.isArray(v)) {
+            out.push(SNAPSHOT_ARRAY, v.length);
+            for (let i = 0; i < v.length; i++) visit(v[i]);
+        } else if (v && typeof v === 'object') {
+            out.push(SNAPSHOT_OBJECT);
+            for (const key of Object.keys(v)) {
+                if (omitted(v[key])) continue;
+                out.push(key);
+                visit(v[key]);
+            }
+            out.push(SNAPSHOT_END);
+        } else {
+            out.push(v);
+        }
+    };
+    visit(value);
+    return out;
+}
+
+function sameSessionSnapshot(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+}
+
+/** A tab's text; the string the last checkpoint read when the model has not changed since. */
+function sessionText(tab, texts) {
+    const model = tab.model;
+    if (!model || model.isDisposed()) return tab.content;
+    const version = model.getVersionId();
+    let known = texts.get(model) || sessionTexts.get(model);
+    if (!known || known.version !== version) known = { version, text: model.getValue() };
+    texts.set(model, known);
+    return known.text;
 }
 
 /**
@@ -252,19 +304,17 @@ function saveSession(sync = false) {
         }
 
         // Sync current editor content to active tab
-        if (App.activeTabId && App.editor && App.ready) {
-            const activeTab = App.tabs.find(t => t.id === App.activeTabId);
-            if (activeTab) activeTab.content = App.editor.getValue();
-        }
-        if (App.splitTabId && App.editor2 && App.ready) {
-            const splitTab = App.tabs.find(t => t.id === App.splitTabId);
-            if (splitTab) splitTab.content = App.editor2.getValue();
+        const texts = new WeakMap();
+        for (const [id, editor] of [[App.activeTabId, App.editor], [App.splitTabId, App.editor2]]) {
+            const tab = id && editor && App.ready ? App.tabs.find(t => t.id === id) : null;
+            if (!tab) continue;
+            tab.content = tab.model && editor.getModel() === tab.model ? sessionText(tab, texts) : editor.getValue();
         }
 
         // Test cases are edited in place; make sure the active tab carries them.
         saveTestStateToTab(App.tabs.find(t => t.id === getPreferredTabId()));
 
-        const tabsForSession = App.tabs.filter(t => t.path || t.modified || ((t.content || '') !== (t.original || '')));
+        const tabsForSession = App.tabs.filter(t => t.path || t.modified || ((sessionText(t, texts) || '') !== (t.original || '')));
         if (tabsForSession.length === 0) {
             if (!sessionRestorePending) clearSession();
             return;
@@ -277,7 +327,7 @@ function saveSession(sync = false) {
                 path: t.path || null,
                 untitledHistoryKey: t.untitledHistoryKey || null,
                 // Always save content for unsaved/modified tabs; for saved unmodified tabs, skip content (re-read from disk)
-                content: (!t.path || t.modified) ? (t.content || '') : null,
+                content: (!t.path || t.modified) ? (sessionText(t, texts) || '') : null,
                 // A file on disk is re-read on restore, so its baseline text is
                 // not stored (it doubled the checkpoint for every open file).
                 original: t.path ? '' : (t.original || ''),
@@ -287,6 +337,8 @@ function saveSession(sync = false) {
             activeTabId: App.activeTabId,
             splitTabId: App.splitTabId,
             isSplit: App.isSplit,
+            splitDirection: App.splitDirection,
+            splitRatio: App.splitRatio,
             timestamp: Date.now(),
         };
         if (sessionRestorePending && pendingStoredSession) {
@@ -300,20 +352,28 @@ function saveSession(sync = false) {
                 && !(t.path && paths.has(normalizeTabPath(t.path)) && !(t.modified && t.content != null)));
             session.tabs = kept.concat(session.tabs);
         }
+        sessionTexts = texts;
 
         const { timestamp, ...content } = session;
-        const key = JSON.stringify(content);
+        // Taken in the same turn as the copy IPC makes, so both hold the same data.
+        const snapshot = sessionSnapshot(content);
 
         if (sync && window.electronAPI?.stateWriteSync) {
-            window.electronAPI.stateWriteSync('session', session);
-            lastSessionWriteKey = key;
+            sessionWriteSeq++;
+            lastSessionSnapshot = null;
+            if (window.electronAPI.stateWriteSync('session', session) === false) return;
+            lastSessionSnapshot = snapshot;
             lastSessionWriteTime = timestamp;
         } else if (window.electronAPI?.stateWrite) {
-            if (key === lastSessionWriteKey && (timestamp - lastSessionWriteTime) < SESSION_REFRESH_AGE) return;
+            if (sameSessionSnapshot(snapshot, lastSessionSnapshot) && (timestamp - lastSessionWriteTime) < SESSION_REFRESH_AGE) return;
             const generation = sessionClearGeneration;
-            window.electronAPI.stateWrite('session', session).then(() => {
+            const seq = ++sessionWriteSeq;
+            // What the file holds is unknown until the newest write has answered.
+            lastSessionSnapshot = null;
+            window.electronAPI.stateWrite('session', session).then((result) => {
                 if (generation !== sessionClearGeneration) return; // cleared meanwhile
-                lastSessionWriteKey = key;
+                if (seq !== sessionWriteSeq || result?.success === false) return;
+                lastSessionSnapshot = snapshot;
                 lastSessionWriteTime = timestamp;
             }).catch(() => { });
         }
@@ -346,7 +406,7 @@ function startSessionPeriodicSave() {
  * Clear saved session (called after successful restore or when user explicitly closes all tabs)
  */
 function clearSession() {
-    lastSessionWriteKey = null;
+    lastSessionSnapshot = null;
     lastSessionWriteTime = 0;
     sessionClearGeneration++;
     try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch (_) { }

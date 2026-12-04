@@ -151,11 +151,6 @@ function which(bin) {
     }
 }
 
-/** `which()` nhưng chỉ trả boolean. */
-function commandExists(bin) {
-    return which(bin) !== null;
-}
-
 /**
  * Đọc memory của 1 pid trên Linux qua /proc/<pid>/status.
  *
@@ -282,7 +277,6 @@ module.exports = {
     systemBinDirs,
     homebrewBinDirs,
     which,
-    commandExists,
     readProcMemoryKB,
     killPosixTree,
     killProcessTree,

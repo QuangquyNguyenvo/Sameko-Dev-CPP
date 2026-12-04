@@ -13,6 +13,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { _electron: electron } = require('playwright-core');
+const { launchOptions } = require('../helpers/app');
 const ROOT = path.join(__dirname, '..', '..');
 const artifacts = path.join(ROOT, 'plans', '_smoke-artifacts');
 const profile = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sameko-theme-gui-')));
@@ -27,8 +28,7 @@ const errors = [];
 let passed = 0;
 
 async function launch() {
-    application = await electron.launch({ executablePath: require('electron'),
-        args: [ROOT, '--user-data-dir=' + profile, '--lang=en-US'], cwd: ROOT, timeout: 60000 });
+    application = await electron.launch(launchOptions(profile));
     application.on('window', window => window.on('pageerror', error => errors.push(error.message)));
     const deadline = Date.now() + 60000;
     while (Date.now() < deadline) {
@@ -361,7 +361,7 @@ async function main() {
                 page.locator('[data-background-card="app"] [data-tcf-action="choose-background"]').click()
             ]);
             await chooser.setFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: bytes });
-            await page.waitForFunction(() => /^file:|^data:image\//.test(ThemeCustomizer.workingTheme?.colors?.appBackground || ''),
+            await page.waitForFunction(() => /^app:|^data:image\//.test(ThemeCustomizer.workingTheme?.colors?.appBackground || ''),
                 null, { timeout: 5000 });
             const result = await page.evaluate(async () => {
                 const t = ThemeCustomizer;
@@ -374,7 +374,7 @@ async function main() {
             });
             assert.ok(result.saved, 'Custom theme save failed');
             assert.equal(result.id, 'customizer-regression');
-            assert.ok(result.asset.startsWith('file:'));
+            assert.match(result.asset, /^app:\/\/app\/@asset\/[0-9a-f]{40}\.png$/);
             assert.ok(result.embedded);
             assert.equal(result.scheme, 'dracula');
         });

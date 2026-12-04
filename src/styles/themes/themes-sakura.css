@@ -12,29 +12,24 @@
         color: white;
     }
 
-
     :root .menu-group {
         background: var(--bg-button);
         border: 1px solid var(--border);
     }
 
-
     :root .menu-btn {
         color: var(--text-secondary);
     }
-
 
     :root .menu-btn:hover {
         background: var(--bg-button-hover);
         color: var(--text-primary);
     }
 
-
     :root .menu-btn.active {
         background: var(--bg-ocean-deep);
         color: white;
     }
-
 
     /* Sakura Tabs */
     :root .tab {
@@ -43,12 +38,10 @@
         color: var(--text-secondary);
     }
 
-
     :root .tab:hover {
         border-color: var(--accent);
         color: var(--text-primary);
     }
-
 
     :root .tab.active {
         background: var(--bg-ocean-medium);
@@ -56,13 +49,11 @@
         color: var(--text-primary);
     }
 
-
     :root .tab-add {
         background: var(--bg-button);
         border-color: var(--border);
         color: var(--accent);
     }
-
 
     /* Sakura Toggle & Action buttons */
     :root .toggle-btn {
@@ -71,17 +62,14 @@
         border: 1px solid var(--border);
     }
 
-
     :root .toggle-btn:hover {
         background: var(--bg-button-hover);
     }
-
 
     :root .toggle-btn.active {
         background: var(--accent);
         color: white;
     }
-
 
     :root .action-btn {
         background: var(--bg-button);
@@ -89,13 +77,11 @@
         color: var(--text-primary);
     }
 
-
     :root .action-btn.primary {
         background: var(--accent);
         border-color: var(--accent);
         color: white;
     }
-
 
     /* Sakura Editor & Panels */
     :root .editor-section {
@@ -103,40 +89,33 @@
         border: 2px solid var(--border) !important;
     }
 
-
     :root .editor-pane {
         background: var(--editor-bg);
     }
-
 
     :root .editor-area {
         background-color: var(--editor-bg);
         border: none !important;
     }
 
-
     :root .terminal-section {
         border: 2px solid var(--border);
     }
-
 
     :root .terminal-body {
         background: var(--terminal-bg);
         color: var(--terminal-text);
     }
 
-
     :root .terminal-input {
         background: var(--terminal-bg);
         border-top-color: var(--border);
     }
 
-
     :root .terminal-input input,
     :root .terminal-input textarea {
         color: var(--terminal-text);
     }
-
 
     /* Sakura IO Panels */
     :root .io-panel {
@@ -144,59 +123,49 @@
         border: 2px solid var(--border);
     }
 
-
     /* Sakura Expected Panel - Use correct background variable */
     :root .io-panel.io-panel-expected {
         background: var(--editor-bg) !important;
         color: var(--terminal-text);
     }
 
-
     :root .io-panel.io-panel-expected .diff-display {
         background: transparent;
         color: var(--terminal-text);
     }
 
-
     :root .io-section {
         border-color: var(--border);
     }
-
 
     /* Custom Diff Overrides for Sakura */
     :root .diff-line.match-compact {
         background: rgba(163, 217, 165, 0.25) !important;
     }
 
-
     :root .diff-line.mismatch-compact {
         background: rgba(255, 120, 150, 0.25) !important;
     }
-
 
     :root .panel-head {
         background: var(--bg-glass-heavy);
         border-bottom: 2px solid var(--border);
     }
 
-
     :root .panel-title {
         color: var(--text-secondary);
     }
-
 
     :root .panel-textarea {
         background: var(--editor-bg);
         color: var(--terminal-text);
     }
 
-
     /* Sakura Problems Panel */
     :root .problems-panel {
         --dock-surface: var(--bg-panel);
         border-top: 2px solid var(--border);
     }
-
 
     /* Sakura Status Bar */
     :root .status-bar {
@@ -205,23 +174,19 @@
         color: var(--text-secondary);
     }
 
-
     /* Sakura Dropdowns */
     :root .dropdown {
         background: var(--bg-panel);
         border-color: var(--border);
     }
 
-
     :root .dropdown-item {
         color: var(--text-primary);
     }
 
-
     :root .dropdown-item:hover {
         background: var(--bg-button-hover);
     }
-
 
     /* Sakura Settings Popup */
     :root .settings-popup {
@@ -229,44 +194,27 @@
         border-color: var(--border);
     }
 
-
     :root .settings-header {
         background: var(--bg-ocean-medium);
         border-bottom-color: var(--border);
     }
 
-
     :root .settings-header h2 {
         color: var(--text-primary);
     }
-
 
     :root .settings-sidebar {
         background: var(--bg-button);
         border-color: var(--border);
     }
 
-
     :root .settings-content {
         background: var(--bg-panel);
     }
 
-
     :root .settings-tab {
         color: var(--text-secondary);
     }
-
-
-    /* Sakura Preview Window - Make it more solid to avoid blur effect */
-    :root .preview-window {
-        background: linear-gradient(135deg, #fff5f8 0%, #fff0f5 100%) !important;
-        /* Use solid colors instead of transparent rgba */
-        position: relative;
-        z-index: 10;
-        /* Ensure it's not affected by backdrop-filter */
-        isolation: isolate;
-    }
-
 
     /* Remove backdrop blur completely for sakura theme to make preview crystal clear */
     :root .settings-overlay {
@@ -275,40 +223,28 @@
         background: rgba(255, 182, 193, 0.3) !important;
     }
 
-
     :root .settings-tab.active {
         background: var(--accent);
         color: white;
     }
 
-
     :root .settings-tab.active svg {
         color: white;
     }
-
-
-    :root .settings-section h3 {
-        color: var(--accent);
-        border-bottom-color: var(--border);
-    }
-
 
     :root .settings-footer {
         background: var(--bg-ocean-medium);
         border-top-color: var(--border);
     }
 
-
     :root .setting-row {
         background: var(--bg-button);
         border-color: var(--border);
     }
 
-
     :root .setting-row label {
         color: var(--text-secondary);
     }
-
 
     /* Sakura Form Controls */
     :root select,
@@ -319,45 +255,23 @@
         color: var(--text-primary);
     }
 
-
     :root select:focus,
     :root input:focus {
         border-color: var(--accent);
     }
-
 
     :root .problems-panel .terminal-body {
         background: var(--terminal-bg);
         color: var(--terminal-text);
     }
 
-
-    /* Sakura CC Popup */
-    :root .cc-step-num {
-        background: var(--accent);
-        color: #fff;
-    }
-
-
-    :root .cc-step-text {
-        color: var(--text-primary);
-    }
-
-
-    :root .cc-step-text strong {
-        color: var(--accent);
-    }
-
-
     /* Sakura Scrollbars */
     :root ::-webkit-scrollbar-thumb {
         background-color: rgba(255, 105, 180, 0.4);
     }
 
-
     :root ::-webkit-scrollbar-thumb:hover {
         background-color: var(--accent);
     }
 }
-
 

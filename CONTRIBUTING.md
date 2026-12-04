@@ -59,7 +59,7 @@ git clone https://github.com/YOUR_USERNAME/Sameko-Dev-CPP.git
 cd Sameko-Dev-CPP
 
 # 3. Create a new branch
-git checkout -b feature/your-feature-name
+git checkout -b feat/your-feature-name
 
 # 4. Install dependencies
 npm install
@@ -71,7 +71,7 @@ npm start
 git commit -m "feat: add XYZ feature"
 
 # 7. Push to your fork
-git push origin feature/your-feature-name
+git push origin feat/your-feature-name
 
 # 8. Open a Pull Request on GitHub
 ```
@@ -113,8 +113,11 @@ npm install
 # Run dev mode
 npm start
 
-# Run all tests (~15 s)
+# Run unit tests and suites covering changed files
 npm test
+
+# Run every suite
+npm run test:all
 
 # Build for production
 npm run build:win
@@ -124,35 +127,36 @@ npm run build:win
 
 ## 🧰 Bundled Compiler (Sameko-GCC)
 
-The IDE ships its own GCC so users install nothing. To develop with it, put the toolchain in
-`Sameko-GCC/` at the repo root (gitignored):
+The Windows build ships with MinGW GCC. For local Windows development, put the toolchain in
+`Sameko-GCC/` at the repo root (gitignored).
 
-1. Download `Sameko-GCC-16.x.x.zip` from the
-   [Releases page](https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases), or
-   **GCC 16.x + MinGW-w64 (UCRT) – Win64, without LLVM** from [winlibs.com](https://winlibs.com/).
+1. Download **GCC 16.x + MinGW-w64 (UCRT), Win64, POSIX threads, without LLVM** from [WinLibs](https://winlibs.com/#download).
 2. Extract it so that `Sameko-GCC/bin/g++.exe` exists. The folder must be named exactly
-   `Sameko-GCC`; it is the only bundled location the IDE looks in.
-3. Run `npm start` and check the log for `[System] Compiler: Bundled Sameko-GCC 16.x.x`.
+   `Sameko-GCC`. For IntelliSense, put `clangd.exe` next to `g++.exe`. GDB and AStyle can also
+   be placed there, or installed separately and made available on `PATH`.
+3. Run `npm start` and check the log for `[Compiler] Selected bundled:`.
 4. Before a release built from a new toolchain, run `node scripts/patch-toolchain-utf8.js`
-   (needs `mt.exe` from the Windows SDK). It gives binutils and two GCC helpers the UTF-8 code
-   page, without which nothing builds for a Windows user whose folder name has letters such as
-   `ễ` (`C:\Users\Nguyễn\...` is both `%TEMP%` and the default install folder).
-   `scripts/check-toolchain-deps.js` fails until it is done.
+   (needs `mt.exe` from the Windows SDK). The script checks `as.exe`, `ld.exe`, `ld.bfd.exe`,
+   `collect2.exe`, `lto-wrapper.exe`, and `lto1.exe`, and patches only files that need the UTF-8
+   code-page manifest. Run `node scripts/patch-toolchain-utf8.js --check` to see what remains.
+   This matters for Windows paths such as `C:\Users\Nguyễn\...`, which can also be used for
+   `%TEMP%` and the default install folder. `scripts/check-toolchain-deps.js` fails until the
+   required files are fixed.
 5. `npm run build:win` packs the toolchain into its own archive (`build/toolchain/`, once per
    toolchain, a few minutes), so that updates which keep the same GCC do not reinstall it. Any
    change to the files in `Sameko-GCC/` gives it a new id, and the next update reinstalls it.
 
-Without it the IDE falls back to a system compiler (`C:\TDM-GCC-64`, `C:\MinGW`,
-`C:\msys64\mingw64`, or `g++` on `PATH`). Optional tools picked up from `Sameko-GCC/bin` when
-present: `gdb` (debugger), `clangd` (IntelliSense and live checking), `astyle` (formatting),
-`ld.lld` (faster linker).
+Without it the IDE falls back to a system compiler (`C:\TDM-GCC-64`, `C:\TDM-GCC-32`,
+`C:\MinGW`, `C:\MinGW64`, `C:\msys64\mingw64`, `C:\msys64\mingw32`, or `g++` on `PATH`).
+Optional tools picked up from `Sameko-GCC/bin` when present are `gdb` (debugger), `clangd`
+(IntelliSense and live checking), `astyle` (formatting), and `ld.lld` (faster linker).
 
 | Problem | Check |
 | :------ | :---- |
-| `bits/stdc++.h` not found | `Sameko-GCC/include/c++/16.x.x/bits/stdc++.h` exists |
+| `bits/stdc++.h` not found | Check that the selected compiler is MinGW GCC and that the archive's C++ headers were fully extracted |
 | `g++.exe` not found | `Sameko-GCC/bin/g++.exe` exists |
-| Slow first start | The precompiled header is built once (~5–10 s), later runs are instant |
-| Compile fails | No special characters in the path; antivirus is not blocking `gcc.exe` |
+| Slow first start | The compiler warm-up and default precompiled header build run in the background after launch |
+| Compile fails | Run `node scripts/patch-toolchain-utf8.js --check` for non-ANSI Windows paths and check that antivirus is not blocking the toolchain executables |
 
 <br />
 

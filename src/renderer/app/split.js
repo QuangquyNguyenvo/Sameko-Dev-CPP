@@ -1,5 +1,5 @@
 /**
- * Sameko Dev C++ IDE - renderer: Split editor, tab drag-and-drop, split resizer.
+ * Sameko Dev C++ IDE - renderer: the split editor (two panes, side by side or stacked) and its divider.
  *
  * One of the files that used to be the single renderer/app.js. They are plain
  * <script> files sharing one global scope and are loaded by index.html in a
@@ -20,19 +20,29 @@ function toggleSplit() {
     }
 }
 
-function openSplit() {
-    if (App.isSplit || App.tabs.length < 1) return;
+const tabById = id => App.tabs.find(t => t.id === id) || null;
 
+/** What a second pane shows next to `id`: the file used before it, else its neighbour, else itself. */
+function tabBeside(id) {
+    if (App.previousTabId !== id && tabById(App.previousTabId)) return App.previousTabId;
+    const i = App.tabs.findIndex(t => t.id === id);
+    return (App.tabs[i - 1] || App.tabs[i + 1] || App.tabs[i])?.id ?? null;
+}
+
+/** @param {{tabId?: string, direction?: 'row'|'column', ratio?: number}} [options] tabId: what the new pane shows */
+function openSplit({ tabId = tabBeside(App.activeTabId), direction = 'row', ratio = 0.5 } = {}) {
+    if (App.isSplit || !App.editor || !tabById(tabId)) return;
+    showSplitPane(direction, ratio);
+    assignPanes(App.activeTabId, tabId, 1);
+}
+
+/** Shows the second pane; assignPanes() says what is in it. */
+function showSplitPane(direction, ratio = 0.5) {
     App.isSplit = true;
     document.body.classList.add('split-active');
-
-
-    const pane2 = document.getElementById('editor-pane-2');
-    const resizer = document.getElementById('resizer-split');
-
-    pane2.style.display = 'flex';
-    resizer.style.display = 'block';
-
+    document.getElementById('editor-pane-2').style.display = 'flex';
+    document.getElementById('resizer-split').style.display = 'block';
+    setSplitDirection(direction, ratio);
 
     if (!App.editor2) {
         App.editor2 = createEditor('editor-container-2');
@@ -42,28 +52,128 @@ function openSplit() {
             try { window.Debugger.attachEditor(App.editor2); } catch (_) { }
         }
     }
+    App.editor.updateOptions({ minimap: { enabled: false } });
+    App.editor2.updateOptions({ minimap: { enabled: false } });
+    refreshEditorLayout();
+}
 
+/** 'row': side by side; 'column': one above the other. */
+function setSplitDirection(direction, ratio = 0.5) {
+    App.splitDirection = direction === 'column' ? 'column' : 'row';
+    document.body.classList.toggle('split-column', App.isSplit && App.splitDirection === 'column');
+    setSplitRatio(ratio);
+}
 
-    if (App.editor) App.editor.updateOptions({ minimap: { enabled: false } });
-    if (App.editor2) App.editor2.updateOptions({ minimap: { enabled: false } });
+/** The share of the first pane, 0-1. */
+function setSplitRatio(ratio) {
+    App.splitRatio = ratio > 0 && ratio < 1 ? ratio : 0.5;
+    // Flex weights divide the space left after the divider, without overflow.
+    document.getElementById('editor-pane-1').style.flex = `${App.splitRatio * 100} 1 0px`;
+    document.getElementById('editor-pane-2').style.flex = `${(1 - App.splitRatio) * 100} 1 0px`;
+}
 
+/**
+ * Puts a tab in each pane and the focus in one, in one step: every file keeps its cursor and
+ * scrolling, and the Input/Expected boxes and tests follow the focused file.
+ */
+function assignPanes(firstId, secondId, focus) {
+    const before = tabById(getPreferredTabId());
+    if (before) { persistCurrentTabIO(); saveTestStateToTab(before); }
 
-    if (App.tabs.length > 1) {
-
-        const otherTab = App.tabs.find(t => t.id !== App.activeTabId);
-        if (otherTab) {
-            App.splitTabId = otherTab.id;
-            showTabInEditor(App.editor2, otherTab);
-        }
-    } else {
-
-        App.splitTabId = App.activeTabId;
-        const tab = App.tabs.find(t => t.id === App.activeTabId);
-        if (tab) showTabInEditor(App.editor2, tab);
+    const panes = [
+        { editor: App.editor, from: App.activeTabId, to: firstId },
+        { editor: App.editor2, from: App.splitTabId, to: secondId }
+    ];
+    for (const { editor, from, to } of panes) {
+        const tab = from !== to && tabById(from);
+        if (tab) tab.viewState = editor.saveViewState();
     }
 
+    App.activeTabId = firstId;
+    App.splitTabId = secondId;
+    App.activeEditor = focus;
 
+    clearEditorDecorationsBeforeSwitch();
+    for (const { editor, from, to } of panes) {
+        const tab = from !== to && tabById(to);
+        if (!tab) continue;
+        showTabInEditor(editor, tab);
+        if (tab.viewState) editor.restoreViewState(tab.viewState);
+    }
+    if (window.Debugger) { try { window.Debugger.onFileShown(); } catch (_) { } }
+
+    const after = tabById(getPreferredTabId());
+    if (after && after !== before) {
+        restoreTabIO(after.id);
+        loadTestStateFromTab(after);
+        if (after.path) window.FileExplorer?.handleFileOpened?.(after.path);
+        updateDiscordPresence(after, 1, 1);
+    }
+    renderTabs();
+    scheduleSessionSave();
+}
+
+/** What is in the panes now, to place a file against what was there before it was opened. */
+function panesNow() {
+    return { first: App.activeTabId, second: App.isSplit ? App.splitTabId : null, focus: App.activeEditor };
+}
+
+/**
+ * Puts a tab at a place of the editor and focuses it.
+ * @param {{side?: 'left'|'right'|'top'|'bottom', pane?: 1|2, whole?: boolean}} target side: that half,
+ *   splitting or re-orienting as needed; pane: that pane, swapping the two when the file is in the
+ *   other one; whole: the whole editor, closing the split
+ * @param {object} [was] panesNow() from before the tab was opened
+ */
+function placeTab(tabId, target, was = panesNow()) {
+    if (!tabById(tabId)) return;
+    if (!App.editor || (!target.side && !App.isSplit)) { setActive(tabId); return; }
+    if (target.whole) {
+        const shown = [App.activeTabId, App.splitTabId];
+        closeSplit({ keep: shown[App.activeEditor - 1] === tabId ? App.activeEditor : shown.indexOf(tabId) + 1 });
+        App.editor.focus();
+        return;
+    }
+
+    if (target.side) {
+        const focused = was.focus === 2 && was.second ? was.second : was.first;
+        const rest = focused === was.first ? was.second : was.first;
+        const other = [focused, rest].find(id => id !== tabId && tabById(id)) || tabBeside(tabId);
+        const direction = target.side === 'top' || target.side === 'bottom' ? 'column' : 'row';
+        if (!App.isSplit) showSplitPane(direction);
+        else if (App.splitDirection !== direction) setSplitDirection(direction);
+        if (target.side === 'left' || target.side === 'top') assignPanes(tabId, other, 1);
+        else assignPanes(other, tabId, 2);
+    } else {
+        const ids = [was.first, was.second].map(id => (tabById(id) ? id : tabId));
+        const at = target.pane - 1;
+        if (ids[1 - at] === tabId) ids[1 - at] = ids[at];
+        ids[at] = tabId;
+        assignPanes(ids[0], ids[1], target.pane);
+    }
     refreshEditorLayout();
+    (App.activeEditor === 2 ? App.editor2 : App.editor).focus();
+}
+
+/** Opens a file in the pane that is not focused, splitting first when there is one. */
+async function openToTheSide(filePath) {
+    const was = panesNow();
+    await openFileFromPath(filePath);
+    const tab = App.tabs.find(t => t.path && pathKey(t.path) === pathKey(filePath));
+    if (!tab) return;
+    await ensureMonaco();
+    placeTab(tab.id, was.second ? { pane: was.focus === 2 ? 1 : 2 } : { side: 'right' }, was);
+}
+
+/** Which half of the editor shows a tab, for its mark in the tab strip; null when it is not shown. */
+function tabHalf(id) {
+    if (!App.isSplit) return null;
+    const first = id === App.activeTabId;
+    const second = id === App.splitTabId;
+    if (first && second) return 'both';
+    if (!first && !second) return null;
+    if (App.splitDirection === 'column') return first ? 'top' : 'bottom';
+    return first ? 'left' : 'right';
 }
 
 /**
@@ -107,14 +217,22 @@ function showInSplitPane(tab) {
     renderTabs();
 }
 
-function closeSplit() {
+/** @param {{keep?: 1|2}} [options] keep: the pane whose file stays, the focused one by default */
+function closeSplit({ keep = App.activeEditor } = {}) {
     if (!App.isSplit) return;
     if (cancelSplitResize) cancelSplitResize();
 
+    // The first pane is the one that remains, so the file that stays moves there.
+    const typing = !!App.editor2?.hasTextFocus();
+    if (keep === 2 && App.splitTabId !== App.activeTabId) assignPanes(App.splitTabId, App.activeTabId, 1);
+    else if (keep === 2) App.editor.restoreViewState(App.editor2.saveViewState());
 
     if (App.splitTabId && App.editor2) {
         const tab = App.tabs.find(t => t.id === App.splitTabId);
-        if (tab) tab.content = App.editor2.getValue();
+        if (tab) {
+            tab.content = App.editor2.getValue();
+            if (tab.id !== App.activeTabId) tab.viewState = App.editor2.saveViewState();
+        }
     }
 
     // Hand the panels back to the left tab before the right pane goes away.
@@ -127,6 +245,7 @@ function closeSplit() {
 
     document.getElementById('editor-pane-2').style.display = 'none';
     document.getElementById('resizer-split').style.display = 'none';
+    setSplitDirection('row');
 
 
     const minimapEnabled = App.settings?.editor?.minimap !== false
@@ -142,259 +261,63 @@ function closeSplit() {
         pane.style.width = '';
         pane.style.maxWidth = '';
     }
+    renderTabs();
     refreshEditorLayout();
+    if (typing) App.editor.focus();
+    scheduleSessionSave();
 }
 
-// Swap files between left and right editors
+/** Swaps the files of the two panes. */
 function swapSplitEditors() {
     if (!App.isSplit || !App.editor2) return;
-
-
-    const leftTab = App.tabs.find(t => t.id === App.activeTabId);
-    const rightTab = App.tabs.find(t => t.id === App.splitTabId);
-
-    if (leftTab) leftTab.content = App.editor.getValue();
-    if (rightTab) rightTab.content = App.editor2.getValue();
-
-
-    // The focused pane now shows the other file: its Input/Expected and tests go with it.
-    const focusedBefore = App.tabs.find(t => t.id === getPreferredTabId()) || null;
-    if (focusedBefore) { persistCurrentTabIO(); saveTestStateToTab(focusedBefore); }
-
-    const tempId = App.activeTabId;
-    App.activeTabId = App.splitTabId;
-    App.splitTabId = tempId;
-
-    const focusedAfter = App.tabs.find(t => t.id === getPreferredTabId()) || null;
-    if (focusedAfter && focusedAfter !== focusedBefore) {
-        restoreTabIO(focusedAfter.id);
-        loadTestStateFromTab(focusedAfter);
-    }
-
-
-    // Swap the documents themselves, so each keeps its own undo history.
-    clearEditorDecorationsBeforeSwitch();
-    const leftModel = App.editor.getModel();
-    const rightModel = App.editor2.getModel();
-    App.editor.setModel(rightModel);
-    App.editor2.setModel(leftModel);
-    if (window.Debugger) { try { window.Debugger.onFileShown(); } catch (_) { } }
-
-
-    renderTabs();
+    assignPanes(App.splitTabId, App.activeTabId, App.activeEditor);
 }
-
-function initTabDrag() {
-
-    const container = document.getElementById('tabs-container');
-    const editorPane1 = document.getElementById('editor-pane-1');
-    const editorPane2 = document.getElementById('editor-pane-2');
-
-    let draggedTabId = null;
-    let draggedTabEl = null;
-    let dropIndicator = null;
-
-
-    function createDropIndicator() {
-        if (!dropIndicator) {
-            dropIndicator = document.createElement('div');
-            dropIndicator.className = 'tab-drop-indicator';
-        }
-        return dropIndicator;
-    }
-
-    // Tab positions measured once per drag, so dragover does not force layout.
-    let cachedTabs = [];
-
-    container.addEventListener('dragstart', e => {
-        const tab = e.target.closest('.tab');
-        if (tab) {
-            draggedTabId = tab.dataset.id;
-            draggedTabEl = tab;
-            e.dataTransfer.effectAllowed = 'move';
-            tab.classList.add('dragging');
-
-            // Custom type so the editor does not accept the drop as text.
-            e.dataTransfer.setData('application/x-sameko-tab', tab.dataset.id);
-            e.dataTransfer.setDragImage(tab, tab.offsetWidth / 2, tab.offsetHeight / 2);
-
-            cachedTabs = [...container.querySelectorAll('.tab:not(.dragging)')].map(child => ({
-                element: child,
-                rect: child.getBoundingClientRect()
-            }));
-        }
-    });
-
-    container.addEventListener('dragend', e => {
-        const tab = e.target.closest('.tab');
-        if (tab) tab.classList.remove('dragging');
-        draggedTabId = null;
-        draggedTabEl = null;
-
-        if (dropIndicator && dropIndicator.parentNode) {
-            dropIndicator.parentNode.removeChild(dropIndicator);
-        }
-
-        cachedTabs = []; // Clear cache
-        container.querySelectorAll('.tab').forEach(t => t.classList.remove('drag-over-left', 'drag-over-right'));
-    });
-
-
-    let dragOverRafId = null;
-    container.addEventListener('dragover', e => {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'move';
-
-        if (!draggedTabEl) return;
-
-        if (dragOverRafId) return;
-
-        dragOverRafId = requestAnimationFrame(() => {
-            const afterElement = getDragAfterElement(container, e.clientX);
-            const indicator = createDropIndicator();
-
-            container.querySelectorAll('.tab').forEach(t => t.classList.remove('drag-over-left', 'drag-over-right'));
-
-            if (afterElement) {
-                afterElement.classList.add('drag-over-left');
-            } else {
-                const lastTab = container.querySelector('.tab:last-of-type');
-                if (lastTab && lastTab !== draggedTabEl) {
-                    lastTab.classList.add('drag-over-right');
-                }
-            }
-            dragOverRafId = null;
-        });
-    });
-
-    container.addEventListener('dragleave', e => {
-
-        if (e.target === container) {
-            container.querySelectorAll('.tab').forEach(t => t.classList.remove('drag-over-left', 'drag-over-right'));
-        }
-    });
-
-    container.addEventListener('drop', e => {
-        e.preventDefault();
-
-        if (!draggedTabId) return;
-
-
-        const droppedOnTab = e.target.closest('.tab');
-        const droppedOnContainer = e.target.closest('.tabs-container');
-
-        if (droppedOnContainer || droppedOnTab) {
-
-            const draggedIndex = App.tabs.findIndex(t => t.id === draggedTabId);
-            if (draggedIndex === -1) return;
-
-            const afterElement = getDragAfterElement(container, e.clientX);
-            let targetIndex;
-
-            if (afterElement) {
-                const afterId = afterElement.dataset.id;
-                targetIndex = App.tabs.findIndex(t => t.id === afterId);
-            } else {
-                targetIndex = App.tabs.length;
-            }
-
-
-            if (draggedIndex !== targetIndex && draggedIndex !== targetIndex - 1) {
-                const [draggedTab] = App.tabs.splice(draggedIndex, 1);
-
-                if (draggedIndex < targetIndex) {
-                    targetIndex--;
-                }
-                App.tabs.splice(targetIndex, 0, draggedTab);
-                renderTabs();
-            }
-        }
-
-
-        container.querySelectorAll('.tab').forEach(t => t.classList.remove('drag-over-left', 'drag-over-right'));
-    });
-
-
-    function getDragAfterElement(container, x) {
-        // Use cached tabs if available, otherwise query (fallback)
-        const elementsInfo = cachedTabs.length > 0 ? cachedTabs :
-            [...container.querySelectorAll('.tab:not(.dragging)')].map(child => ({
-                element: child,
-                rect: child.getBoundingClientRect()
-            }));
-
-        return elementsInfo.reduce((closest, childInfo) => {
-            const box = childInfo.rect;
-            const offset = x - box.left - box.width / 2;
-
-            if (offset < 0 && offset > closest.offset) {
-                return { offset: offset, element: childInfo.element };
-            } else {
-                return closest;
-            }
-        }, { offset: Number.NEGATIVE_INFINITY }).element;
-    }
-
-
-    [editorPane1, editorPane2].forEach((pane, idx) => {
-        pane.addEventListener('dragover', e => {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
-            pane.classList.add('drop-target');
-        });
-
-        pane.addEventListener('dragleave', () => {
-            pane.classList.remove('drop-target');
-        });
-
-        pane.addEventListener('drop', e => {
-            e.preventDefault();
-            pane.classList.remove('drop-target');
-
-            if (!draggedTabId) return;
-
-
-            if (e.target.closest('.tabs-container')) return;
-
-            const tab = App.tabs.find(t => t.id === draggedTabId);
-            if (!tab) return;
-
-            if (idx === 0) {
-
-                setActive(draggedTabId);
-            } else {
-
-                if (!App.isSplit) openSplit();
-                showInSplitPane(tab);
-            }
-        });
-    });
-}
-
 
 function setupSplitResizer() {
     const resizer = document.getElementById('resizer-split');
     const pane1 = document.getElementById('editor-pane-1');
     const pane2 = document.getElementById('editor-pane-2');
+    const areas = ['editor-container', 'editor-container-2'].map(id => document.getElementById(id));
+    const MIN = { row: 200, column: 80 };
     let dragging = false;
-    let startX, startW1, startW2, latestX, lastWidth;
+    let start, first, total, latest, last;
     let rafId = null;
+    let closing = 0;         // the pane a release now closes: the divider is pulled over most of it
+    let preview = null;
+
+    const along = e => (App.splitDirection === 'column' ? e.clientY : e.clientX);
+    const layoutEditors = () => {
+        // Both sizes are read before either editor draws, so a frame reflows once.
+        const sizes = areas.map(area => ({ width: area.clientWidth, height: area.clientHeight }));
+        App.editor?.layout(sizes[0]);
+        App.editor2?.layout(sizes[1]);
+    };
+
+    /** Shows what a release does: the other pane takes the whole editor. */
+    const setClosing = pane => {
+        closing = pane;
+        if (!pane === !preview) return;
+        if (!pane) { preview.remove(); preview = null; return; }
+        const { left, top, width, height } = document.getElementById('editors-container').getBoundingClientRect();
+        preview = Object.assign(document.createElement('div'), { className: 'dock-preview' });
+        preview.append(Object.assign(document.createElement('span'), { textContent: 'Close Split' }));
+        Object.assign(preview.style, { left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px' });
+        document.body.append(preview);
+        void preview.offsetWidth;       // so that it fades in
+        preview.classList.add('on');
+    };
 
     const resize = () => {
         rafId = null;
-        if (!dragging || !App.isSplit) return;
-        const totalWidth = startW1 + startW2;
-        if (totalWidth <= 0) return;
-        const minWidth = Math.min(200, totalWidth / 2);
-        const newW1 = Math.max(minWidth, Math.min(totalWidth - minWidth, startW1 + latestX - startX));
-        if (newW1 === lastWidth) return;
-        lastWidth = newW1;
-
-        // Flex weights divide the space left after the divider, without overflow.
-        pane1.style.flex = `${newW1} 1 0px`;
-        pane2.style.flex = `${totalWidth - newW1} 1 0px`;
-        if (App.editor) App.editor.layout();
-        if (App.editor2) App.editor2.layout();
+        if (!dragging || !App.isSplit || total <= 0) return;
+        const min = Math.min(MIN[App.splitDirection], total / 2);
+        const wanted = first + latest - start;
+        setClosing(wanted < min / 2 ? 1 : wanted > total - min / 2 ? 2 : 0);
+        const size = Math.max(min, Math.min(total - min, wanted));
+        if (size === last) return;
+        last = size;
+        setSplitRatio(size / total);
+        layoutEditors();
     };
 
     cancelSplitResize = () => {
@@ -402,35 +325,49 @@ function setupSplitResizer() {
         rafId = null;
         if (!dragging) return;
         dragging = false;
+        setClosing(0);
         resizer.classList.remove('dragging');
         document.body.style.cursor = '';
+        scheduleSessionSave();
     };
 
     resizer.onmousedown = e => {
         if (e.button !== 0 || !App.isSplit) return;
         cancelSplitResize();
         dragging = true;
-        startX = latestX = e.clientX;
-        startW1 = pane1.getBoundingClientRect().width;
-        startW2 = pane2.getBoundingClientRect().width;
-        lastWidth = startW1;
+        const side = App.splitDirection === 'column' ? 'height' : 'width';
+        start = latest = along(e);
+        first = pane1.getBoundingClientRect()[side];
+        total = first + pane2.getBoundingClientRect()[side];
+        last = first;
         resizer.classList.add('dragging');
-        document.body.style.cursor = 'col-resize';
+        document.body.style.cursor = side === 'height' ? 'row-resize' : 'col-resize';
         e.preventDefault();
+    };
+
+    resizer.ondblclick = () => {
+        if (!App.isSplit) return;
+        setSplitRatio(0.5);
+        layoutEditors();
+        scheduleSessionSave();
     };
 
     document.addEventListener('mousemove', e => {
         if (!dragging) return;
-        latestX = e.clientX;
+        latest = along(e);
         if (rafId === null) rafId = requestAnimationFrame(resize);
     });
 
     document.addEventListener('mouseup', e => {
         if (!dragging) return;
-        latestX = e.clientX;
+        latest = along(e);
         if (rafId !== null) cancelAnimationFrame(rafId);
         resize();
+        const keep = closing && 3 - closing;
         cancelSplitResize();
+        if (!keep) return;
+        closeSplit({ keep });
+        App.editor.focus();
     });
     window.addEventListener('blur', cancelSplitResize);
 }

@@ -43,6 +43,22 @@ function showTabContextMenu(e, tab) {
         },
         { divider: true },
         {
+            icon: MENU_ICON('<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/>'),
+            label: 'Split Right',
+            action: () => placeTab(tab.id, { side: 'right' })
+        },
+        {
+            icon: MENU_ICON('<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="12" x2="21" y2="12"/>'),
+            label: 'Split Down',
+            action: () => placeTab(tab.id, { side: 'bottom' })
+        },
+        ...(App.isSplit ? [{
+            icon: MENU_ICON('<rect x="3" y="4" width="18" height="16" rx="2"/>'),
+            label: 'Close Split',
+            action: () => closeSplit()
+        }] : []),
+        { divider: true },
+        {
             icon: MENU_ICON('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>'),
             label: 'Close',
             action: () => closeTab(tab.id)
@@ -103,8 +119,10 @@ function contextMenuRow(item) {
 
     const menuItem = document.createElement('div');
     menuItem.className = 'tab-context-item' + (item.disabled ? ' disabled' : '') + (item.children ? ' has-sub' : '');
-    menuItem.innerHTML = `<span class="tab-context-icon">${item.icon}</span><span>${escHtml(item.label)}</span>`
-        + (item.hint ? `<span class="tab-context-hint">${escHtml(item.hint)}</span>` : '')
+    const raw = item.raw ? ' translate="no"' : '';
+    if (item.title) menuItem.title = item.title;
+    menuItem.innerHTML = `<span class="tab-context-icon">${item.icon}</span><span class="tab-context-label"${raw}>${escHtml(item.label)}</span>`
+        + (item.hint ? `<span class="tab-context-hint"${raw}>${escHtml(item.hint)}</span>` : '')
         + (item.children ? '<span class="tab-context-hint tab-context-arrow">›</span>' : '');
 
     if (item.children) {
@@ -132,7 +150,7 @@ function contextMenuRow(item) {
     return menuItem;
 }
 
-/** A small menu at the mouse. items: {icon, label, hint?, action, disabled?}, {icon, label, children} or {divider: true}. */
+/** A small menu at the mouse. items: {icon, label, hint?, title?, action, disabled?, raw?: a name of the user's}, {icon, label, children} or {divider: true}. */
 function openContextMenu(e, items) {
     if (tabContextMenu) tabContextMenu.remove();
 
@@ -146,19 +164,29 @@ function openContextMenu(e, items) {
     tabContextMenu.style.left = '0px';
     tabContextMenu.style.top = '0px';
     document.body.appendChild(tabContextMenu);
-    const rect = tabContextMenu.getBoundingClientRect();
-    tabContextMenu.style.left = `${Math.max(4, Math.min(e.clientX, window.innerWidth - rect.width - 8))}px`;
-    tabContextMenu.style.top = `${Math.max(4, Math.min(e.clientY, window.innerHeight - rect.height - 8))}px`;
+    // offsetWidth, not getBoundingClientRect: the opening motion scales the menu.
+    const { offsetWidth: width, offsetHeight: height } = tabContextMenu;
+    tabContextMenu.style.left = `${Math.max(4, Math.min(e.clientX, window.innerWidth - width - 8))}px`;
+    tabContextMenu.style.top = `${Math.max(4, Math.min(e.clientY, window.innerHeight - height - 8))}px`;
 
-    // Close on click outside
+    // Closes on a click outside or Escape. A menu that is gone (an item was chosen, another one
+    // opened) only takes its listeners away: they must not close the next menu.
+    const menu = tabContextMenu;
     const closeMenu = (e) => {
-        if (tabContextMenu && !tabContextMenu.contains(e.target)) {
-            tabContextMenu.remove();
+        if (menu === tabContextMenu) {
+            if (e.type === 'keydown' ? e.key !== 'Escape' : menu.contains(e.target)) return;
+            if (e.type === 'keydown') e.stopPropagation();
+            menu.remove();
             tabContextMenu = null;
-            document.removeEventListener('click', closeMenu);
         }
+        document.removeEventListener('click', closeMenu);
+        document.removeEventListener('keydown', closeMenu, true);
     };
-    setTimeout(() => document.addEventListener('click', closeMenu), 0);
+    setTimeout(() => {
+        document.addEventListener('click', closeMenu);
+        document.addEventListener('keydown', closeMenu, true);
+    }, 0);
+    return menu;
 }
 
 // ============================================================================

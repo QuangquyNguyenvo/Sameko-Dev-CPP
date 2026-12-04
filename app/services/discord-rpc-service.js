@@ -220,10 +220,6 @@ function isRpcConnected() {
     return isConnected;
 }
 
-function isRpcEnabled() {
-    return isEnabled;
-}
-
 module.exports = {
     connect,
     updatePresence,
@@ -232,5 +228,4 @@ module.exports = {
     disable,
     destroy,
     isRpcConnected,
-    isRpcEnabled,
 };

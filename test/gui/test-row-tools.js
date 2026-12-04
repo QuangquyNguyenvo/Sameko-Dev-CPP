@@ -75,20 +75,29 @@ async function main() {
             // The format is guessed and drawn at once; changing an option redraws.
             assert.equal(await dialog.locator('select[name=format]').inputValue(), 'nm');
             assert.equal(await dialog.locator('.test-graph circle').count(), 4);
-            assert.equal(await dialog.locator('.test-graph-edge[marker-end]').count(), 2);
-            assert.equal(await dialog.locator('.test-graph-weight').textContent(), '7');
+            assert.equal(await dialog.locator('.test-graph-layer .test-graph-edge[marker-end]').count(), 2);
+            assert.equal(await dialog.locator('.test-graph-layer .test-graph-weight').textContent(), '7');
             assert.match(await dialog.locator('details').textContent(), /Line 4\s*bad edge/);
             // A node follows the mouse when dragged; its edges follow it.
-            const node = dialog.locator('.test-graph-node').first();
+            const node = dialog.locator('.test-graph-layer .test-graph-node').first();
             const before = await node.getAttribute('transform');
-            const edgeBefore = await dialog.locator('.test-graph-edge').first().getAttribute('x1');
+            await node.hover();
+            assert.deepEqual(await dialog.evaluate(el => [
+                el.querySelector('.test-graph').classList.contains('focus'),
+                el.querySelectorAll('.test-graph-focus .test-graph-node').length >= 2,
+                el.querySelectorAll('.test-graph-focus .test-graph-node.hover').length,
+                el.querySelectorAll('.test-graph-layer .hl').length,
+            ]), [true, true, 1, 0], 'the node and its neighbours are lit');
+            const edgeBefore = await dialog.locator('.test-graph-layer .test-graph-edge').first().getAttribute('x1');
             const box = await node.boundingBox();
             await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
             await page.mouse.down();
             await page.mouse.move(box.x + box.width / 2 + 70, box.y + box.height / 2 + 40, { steps: 5 });
             await page.mouse.up();
             assert.notEqual(await node.getAttribute('transform'), before, 'the node moved');
-            assert.notEqual(await dialog.locator('.test-graph-edge').first().getAttribute('x1'), edgeBefore, 'its edge moved');
+            assert.notEqual(await dialog.locator('.test-graph-layer .test-graph-edge').first().getAttribute('x1'), edgeBefore, 'its edge moved');
+            assert.equal(await dialog.locator('.test-graph-focus .test-graph-edge').first().getAttribute('x1'),
+                await dialog.locator('.test-graph-layer .test-graph-edge').first().getAttribute('x1'), 'and so did the lit copy');
             await shot('graph');
             await page.keyboard.press('Escape');
             await dialog.waitFor({ state: 'detached' });
@@ -126,13 +135,13 @@ async function main() {
             await dialog.getByRole('button', { name: 'Draw graph' }).click();
             assert.equal(await dialog.locator('select[name=base]').inputValue(), '0');
             assert.equal(await dialog.locator('.test-graph circle').count(), 3);
-            assert.equal(await dialog.locator('.test-graph-edge').count(), 2);
+            assert.equal(await dialog.locator('.test-graph-layer .test-graph-edge').count(), 2);
             await source.fill('0 0\n1 0');
             await dialog.locator('select[name=format]').selectOption('matrix');
             await dialog.locator('select[name=direction]').selectOption('directed');
             await dialog.getByRole('button', { name: 'Draw graph' }).click();
             assert.equal(await dialog.locator('.test-graph circle').count(), 2);
-            assert.equal(await dialog.locator('.test-graph-edge[marker-end]').count(), 1);
+            assert.equal(await dialog.locator('.test-graph-layer .test-graph-edge[marker-end]').count(), 1);
             await shot('standalone-graph');
             await closeDialog();
             assert.equal(await page.locator('#input-area').inputValue(), '99\n');
@@ -144,10 +153,10 @@ async function main() {
             await tool(5, 'graph').click();
             await dialog.locator('select[name=format]').selectOption('matrix');
             assert.equal(await dialog.locator('.test-graph-summary').textContent(), '3 nodes · 2 edges');
-            assert.deepEqual(await dialog.locator('.test-graph-weight').allTextContents(), ['1', '4']);
+            assert.deepEqual(await dialog.locator('.test-graph-layer .test-graph-weight').allTextContents(), ['1', '4']);
             await dialog.locator('select[name=direction]').selectOption('directed');
-            assert.equal(await dialog.locator('.test-graph-edge[marker-end]').count(), 4);
-            const labels = await dialog.locator('.test-graph-weight').evaluateAll(elements => elements.map(el => [el.getAttribute('x'), el.getAttribute('y')]));
+            assert.equal(await dialog.locator('.test-graph-layer .test-graph-edge[marker-end]').count(), 4);
+            const labels = await dialog.locator('.test-graph-layer .test-graph-weight').evaluateAll(elements => elements.map(el => [el.getAttribute('x'), el.getAttribute('y')]));
             assert.notDeepEqual(labels[0], labels[1], 'weights on opposite edges stay readable');
             await closeDialog();
         });
@@ -157,7 +166,7 @@ async function main() {
             await tool(5, 'graph').click();
             const source = dialog.getByRole('textbox', { name: 'Graph input' });
             const original = await page.evaluate(() => JSON.parse(JSON.stringify(ccProblem.tests[5])));
-            const nodes = dialog.locator('.test-graph-node');
+            const nodes = dialog.locator('.test-graph-layer .test-graph-node');
 
             await nodes.nth(0).click({ button: 'right' });
             await dialog.getByRole('button', { name: 'Connect edge', exact: true }).click();
@@ -171,13 +180,17 @@ async function main() {
                 'connecting a preview does not mutate the test yet');
 
             const openFirstEdge = async () => {
-                const edgeHit = dialog.locator('.test-graph-edge-hit').first();
-                const point = await edgeHit.evaluate(edge => {
-                    const midpoint = edge.getPointAtLength(edge.getTotalLength() / 2).matrixTransform(edge.getScreenCTM());
-                    return { x: midpoint.x, y: midpoint.y };
-                });
-                await page.mouse.click(point.x, point.y, { button: 'right' });
+                // Beside the line: it is thinner than what can be clicked.
+                await page.mouse.click(...await besideFirstEdge(4), { button: 'right' });
             };
+            const besideFirstEdge = pixels => dialog.locator('.test-graph-layer .test-graph-edge').first().evaluate((edge, pixels) => {
+                const at = part => edge.getPointAtLength(edge.getTotalLength() * part).matrixTransform(edge.getScreenCTM());
+                const [a, b, middle] = [at(0), at(1), at(0.5)];
+                const length = Math.hypot(b.x - a.x, b.y - a.y);
+                return [middle.x - (b.y - a.y) / length * pixels, middle.y + (b.x - a.x) / length * pixels];
+            }, pixels);
+            await page.mouse.click(...await besideFirstEdge(14), { button: 'right' });
+            assert.equal(await dialog.locator('.test-graph-context').isVisible(), false, 'too far from the edge');
             await openFirstEdge();
             const weight = dialog.getByRole('textbox', { name: 'Weight', exact: true });
             await weight.fill('9');
@@ -193,9 +206,9 @@ async function main() {
 
             await openFirstEdge();
             await dialog.getByRole('button', { name: 'Delete edge', exact: true }).click();
-            assert.equal(await dialog.locator('.test-graph-edge').count(), 2);
+            assert.equal(await dialog.locator('.test-graph-layer .test-graph-edge').count(), 2);
             await dialog.getByRole('button', { name: 'Undo graph edit', exact: true }).click();
-            assert.equal(await dialog.locator('.test-graph-edge').count(), 3);
+            assert.equal(await dialog.locator('.test-graph-layer .test-graph-edge').count(), 3);
 
             await dialog.getByRole('button', { name: 'Update test', exact: true }).click();
             await page.waitForFunction(() => ccProblem.tests[5].input.includes('9'));

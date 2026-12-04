@@ -43,6 +43,21 @@ function batchTestTransportOptions(index) {
     return { debug: true, testMeta: { index, name: `Test ${index + 1}` } };
 }
 
+let testRunSeq = 0;
+
+/** A fresh id for runTest's runId: what stopTestRun stops, and whose output budget is used. */
+function newTestRunId() {
+    return `${Date.now().toString(36)}-${++testRunSeq}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** A counted run's result as the TESTS list keeps it; a large output stays in main (testResultOutput). */
+function tagTestResult(result, index) {
+    result.testIndex = index;
+    result.testName = `Test ${index + 1}`;
+    if (!result.outputRef && !result.outputUnavailable) result.output = result.output ?? '';
+    return result;
+}
+
 function resetTestRunResults() {
     batchTestResults = [];
     showTestInBoxes(null);
@@ -267,6 +282,7 @@ async function runAllTests() {
             ? 1
             : Math.max(1, Math.min(4, totalTests, Math.floor((navigator.hardwareConcurrency || 2) / 2)));
         const results = new Array(totalTests);
+        const runId = newTestRunId();
         let nextIndex = 0;
         let finished = 0;
         const worker = async () => {
@@ -281,12 +297,11 @@ async function runAllTests() {
                     ...judge,
                     ...runOptions,
                     cwd: sourceDir,
+                    runId,
+                    store: true,
                     ...batchTestTransportOptions(i)
                 });
-                result.testIndex = i;
-                result.testName = `Test ${i + 1}`;
-                result.actualOutput = result.output ?? '';
-                results[position] = result;
+                results[position] = tagTestResult(result, i);
                 finished++;
                 setStatus(`Testing ${finished}/${totalTests}...`, '');
             }
@@ -311,12 +326,11 @@ async function runAllTests() {
                     ...judge,
                     ...runOptions,
                     cwd: sourceDir,
+                    runId,
+                    store: true,
                     ...batchTestTransportOptions(i)
                 });
-                again.testIndex = i;
-                again.testName = `Test ${i + 1}`;
-                again.actualOutput = again.output ?? '';
-                results[position] = again;
+                results[position] = tagTestResult(again, i);
             }
         }
 
@@ -456,7 +470,7 @@ async function runSingleTestByIndex(testIndex) {
         const sourceDir = lastSlash !== -1 ? tab.path.substring(0, lastSlash) : null;
 
         setStatus(`Running test ${testIndex + 1}...`, '');
-        const result = await window.electronAPI.runTest({
+        const result = tagTestResult(await window.electronAPI.runTest({
             exePath: tab.exePath,
             ...testRunArgs(test),
             timeLimit: timeLimit,
@@ -464,12 +478,10 @@ async function runSingleTestByIndex(testIndex) {
             ...judging,
             ...runOptions,
             cwd: sourceDir,
+            runId: newTestRunId(),
+            store: true,
             ...batchTestTransportOptions(testIndex)
-        });
-
-        result.testIndex = testIndex;
-        result.testName = `Test ${testIndex + 1}`;
-        result.actualOutput = result.output ?? '';
+        }), testIndex);
 
         const live = getPreferredTabId() === tab.id && ccProblem === problem;
         const owned = live ? batchTestResults : (tab.testState && tab.testState.problem === problem ? tab.testState.results : null);
@@ -530,6 +542,8 @@ function renderTestResults() {
     // Use ccProblem.tests as base if available, otherwise fall back to batch results
     const tests = ccProblem && ccProblem.tests ? ccProblem.tests : [];
     const results = batchTestResults || [];
+    const resultOf = new Map();   // by test index; the first one counts, as find() had it
+    for (const r of results) if (!resultOf.has(r.testIndex)) resultOf.set(r.testIndex, r);
     const total = tests.filter(t => !t.disabled).length;   // the tests a run covers
 
     // Calculate passed from results that match existing tests
@@ -558,7 +572,7 @@ function renderTestResults() {
         const summaryClass = allPassed ? 'test-results-summary all-passed' : 'test-results-summary has-failed';
         // One segment per test, in its verdict's color.
         const bar = tests.flatMap((t, idx) => {
-            const r = results.find(x => x.testIndex === idx);
+            const r = resultOf.get(idx);
             if (t.disabled && !r) return [];
             return [`<span class="${r ? escHtml(r.status) : 'pending'}"></span>`];
         }).join('');
@@ -578,7 +592,7 @@ function renderTestResults() {
     const tab = App.tabs.find(t => t.id === getPreferredTabId());
     tests.forEach((test, idx) => {
         // Find result for this test index
-        const result = results.find(r => r.testIndex === idx);
+        const result = resultOf.get(idx);
 
         let status = test.disabled ? 'OFF' : 'PENDING';
         let timeStr = '';
@@ -623,7 +637,7 @@ function renderTestResults() {
                         </svg>
                     </button>
                     ${TestRowTools.buttons(tab, result)}
-                    ${result && result.status !== 'AC' && typeof (result.actualOutput ?? result.output) === 'string' ? `<button type="button" class="test-tool-btn test-use-output" data-use-output="${idx}" title="Use this output as expected" aria-label="Use this output as expected">
+                    ${result && result.status !== 'AC' && hasTestOutput(result) ? `<button type="button" class="test-tool-btn test-use-output" data-use-output="${idx}" title="Use this output as expected" aria-label="Use this output as expected">
                         <svg class="ico" width="16" height="16" viewBox="0 0 256 256" aria-hidden="true"><use href="#i-download-simple"/></svg>
                     </button>` : ''}
                     <button class="test-delete-btn" data-delete-index="${idx}" title="Delete this test case">
@@ -650,54 +664,37 @@ function renderTestResults() {
 
     container.innerHTML = html;
     container.classList.toggle('hide-ac', !!ccProblem?.hideAC);
+    bindTestResults(container);
+}
 
-    container.querySelectorAll('.test-enable').forEach(box => {
-        box.addEventListener('click', e => e.stopPropagation());
-        box.addEventListener('change', () => setTestEnabled(Number(box.dataset.enableIndex), box.checked));
+/** One set of listeners for all the rows: they are drawn anew after every run and tab switch. */
+function bindTestResults(container) {
+    if (container.dataset.bound) return;
+    container.dataset.bound = '1';
+    container.addEventListener('change', e => {
+        const box = e.target.closest('.test-enable');
+        if (box) setTestEnabled(Number(box.dataset.enableIndex), box.checked);
     });
-    container.querySelectorAll('.test-use-output').forEach(btn => {
-        btn.addEventListener('click', e => {
-            e.stopPropagation();
-            useOutputAsExpected(Number(btn.dataset.useOutput));
-        });
+    container.addEventListener('click', e => {
+        const at = selector => e.target.closest(selector);
+        const item = at('.test-result-item');
+        if (!item) {
+            if (at('#btn-list-add-test')) addTestCaseForEditing();
+            return;
+        }
+        const index = Number(item.dataset.index);
+        const tool = at('.test-tool-btn[data-test-tool]');
+        const button = tool || at('.test-enable, .test-use-output, .test-run-btn, .test-delete-btn');
+        if (button) e.stopPropagation();
+        if (tool) TestRowTools.runAction(tool.dataset.testTool, index);
+        else if (at('.test-use-output')) useOutputAsExpected(index);
+        else if (at('.test-run-btn')) runSingleTestByIndex(index);
+        else if (at('.test-delete-btn')) deleteTestCaseByIndex(index);
+        else if (!button && ccProblem && ccProblem.tests[index]) {
+            switchTestCase(index);
+            Dock.show('io');
+        }
     });
-
-    container.querySelectorAll('.test-result-item').forEach(item => {
-        item.addEventListener('click', (e) => {
-            if (e.target.closest('.test-delete-btn')) return;
-            const idx = parseInt(item.dataset.index);
-            if (ccProblem && ccProblem.tests[idx]) {
-                switchTestCase(idx);
-                Dock.show('io');
-            }
-        });
-    });
-
-    container.querySelectorAll('.test-run-btn').forEach(btn => {
-        btn.addEventListener('click', async (e) => {
-            e.stopPropagation();
-            const idx = parseInt(btn.dataset.runIndex);
-            await runSingleTestByIndex(idx);
-        });
-    });
-
-    container.querySelectorAll('.test-tool-btn[data-test-tool]').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            return TestRowTools.runAction(btn.dataset.testTool, Number(btn.closest('.test-result-item').dataset.index));
-        });
-    });
-
-    container.querySelectorAll('.test-delete-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const idx = parseInt(btn.dataset.deleteIndex);
-            deleteTestCaseByIndex(idx);
-        });
-    });
-
-    const addBtn = container.querySelector('#btn-list-add-test');
-    addBtn?.addEventListener('click', () => addTestCaseForEditing());
 }
 
 function showTestsTab() {
@@ -727,11 +724,12 @@ function judgeOptions(problem) {
 function translateTestDetails(result) {
     let text = result.details || '';
     if (typeof I18n === 'undefined' || !text) return text;
-    // The two antivirus texts are whole templates with the folder in them (locale files).
-    if (/^(The program built a moment ago is gone|Windows or an antivirus blocked)/.test(text)) return I18n.t(text);
+    // Whole templates with a folder or a size in them (locale files).
+    if (/^(The program built a moment ago is gone|Windows or an antivirus blocked|Expected output file is too large|Test file not found:|Cannot read this file:)/.test(text)) return I18n.t(text);
     const pieces = [result.crash && result.crash.name, result.crash && result.crash.hint, result.startErrorMessage,
         'Runtime error', 'Time limit exceeded', 'Memory limit exceeded', 'No expected output to compare with',
-        'Output limit exceeded (more than 16 MB printed)', 'Wrong answer', 'Partial points', 'Checker failed'];
+        'Output limit exceeded (more than 16 MB printed)', 'Wrong answer', 'Partial points', 'Checker failed',
+        'Expected output file changed during the test'];
     for (const piece of pieces) {
         if (piece && text.includes(piece)) text = text.replace(piece, I18n.t(piece));
     }

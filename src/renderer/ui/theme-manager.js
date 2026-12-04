@@ -34,6 +34,10 @@ const ThemeManager = {
     _themeStateDocument: null,
     _legacyThemesFound: false,
     _editorBackgroundObserver: null,
+    _backgroundTheme: null,
+    _backgroundAnimated: null,
+    POSTERS_STATE_NAME: 'video-posters',
+    _posters: {},                // the user's own video -> its first frame as a picture
 
     // Current active theme ID
     activeThemeId: null,
@@ -68,6 +72,7 @@ const ThemeManager = {
                 await this.loadUserThemes();
                 await this.loadBackgroundOverrides();
                 await this._migrateLegacyState();
+                await this._loadPosters();
             })().finally(() => { this.initialized = true; });
         }
         return this._initPromise;
@@ -267,6 +272,17 @@ const ThemeManager = {
     ASSET_KEYS: ['appBackground', 'editorBackground'],
 
     /**
+     * Prefix of a file in userData/theme-assets (app/core/app-protocol.js). Versions up to 1.5.2
+     * stored absolute file:// URLs of it; those stay as they are and are found by their name.
+     */
+    ASSET_URL: 'app://app/@asset/',
+
+    /** A file on this machine, which a portable export embeds. */
+    _isLocalAsset(value) {
+        return typeof value === 'string' && (value.startsWith('file:') || value.startsWith(this.ASSET_URL));
+    },
+
+    /**
      * Fields owned by the separate builtin-background override document.  A
      * missing field restores the hardcoded baseline; an empty image URL is an
      * explicit disable sentinel.
@@ -279,7 +295,7 @@ const ThemeManager = {
     ],
 
     /**
-     * Replace inline `data:` assets in a colors object with file URLs
+     * Replace inline `data:` assets in a colors object with asset URLs
      * (userData/theme-assets). Mutates and returns `colors`; values that are
      * not data URLs, and any that fail to save, are left untouched.
      * @param {Object} colors
@@ -511,10 +527,6 @@ const ThemeManager = {
 
     // Singular aliases keep older experimental customizer builds working while
     // the public contract uses the plural names above.
-    saveBackgroundOverride(themeId, settings) {
-        return this.saveBackgroundOverrides(themeId, settings);
-    },
-
     resetBackgroundOverrides(themeId) {
         return this.clearBackgroundOverride(themeId);
     },
@@ -608,6 +620,38 @@ const ThemeManager = {
     },
 
     /**
+     * A CSS colour as Monaco wants it (#rrggbb or #rrggbbaa), or '' if it cannot be read.
+     * Takes hex, rgb()/rgba() and, in the browser, any other CSS colour (names, hsl()).
+     */
+    _monacoColor(value) {
+        if (typeof value !== 'string' || !value.trim()) return '';
+        let color = value.trim();
+        const hex = color.match(/^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i);
+        if (hex) {
+            const digits = hex[1].length <= 4 ? hex[1].replace(/./g, c => c + c) : hex[1];
+            return '#' + digits.toLowerCase();
+        }
+        if (!/^rgba?\(/i.test(color) && typeof document?.createElement === 'function') {
+            // The canvas normalises any colour it accepts to #rrggbb or rgba(r, g, b, a).
+            const ctx = (this._colorCanvas ||= document.createElement('canvas')).getContext?.('2d');
+            if (!ctx) return '';
+            ctx.fillStyle = '#010203';
+            ctx.fillStyle = color;
+            if (ctx.fillStyle === '#010203' && !/^#010203$/i.test(color)) return '';
+            color = ctx.fillStyle;
+            if (color.startsWith('#')) return this._monacoColor(color);
+        }
+        const rgb = color.match(/^rgba?\(\s*([\d.]+%?)[\s,]+([\d.]+%?)[\s,]+([\d.]+%?)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i);
+        if (!rgb) return '';
+        const channel = (v, max) => {
+            const n = v.endsWith('%') ? parseFloat(v) / 100 * max : parseFloat(v);
+            return Math.round(Math.min(max, Math.max(0, n)) * (max === 1 ? 255 : 1)).toString(16).padStart(2, '0');
+        };
+        const alpha = rgb[4] === undefined ? '' : channel(rgb[4], 1);
+        return '#' + channel(rgb[1], 255) + channel(rgb[2], 255) + channel(rgb[3], 255) + (alpha === 'ff' ? '' : alpha);
+    },
+
+    /**
      * Define Monaco Editor theme from normalized theme data
      */
     _defineMonacoTheme(theme) {
@@ -641,6 +685,12 @@ const ThemeManager = {
             rules.push({ token: 'delimiter.square', foreground: syntax.bracket.color });
         }
 
+        // Monaco takes only hex colours: an rgba()/rgb()/#rgb value (a see-through editor in the
+        // customizer, #85) makes it throw while building token colours, and all code turns one colour.
+        for (const rule of rules) {
+            const hex = this._monacoColor(rule.foreground);
+            if (hex) rule.foreground = hex; else delete rule.foreground;
+        }
         const monacoTheme = {
             base: editorConfig.base || 'vs-dark',
             inherit: editorConfig.inherit !== false,
@@ -658,6 +708,10 @@ const ThemeManager = {
                 'scrollbarSlider.activeBackground': editorConfig.scrollbarActive || '#88c9ea80'
             }
         };
+        for (const [key, value] of Object.entries(monacoTheme.colors)) {
+            const hex = this._monacoColor(value);
+            if (hex) monacoTheme.colors[key] = hex; else delete monacoTheme.colors[key];
+        }
         // Bracket pair colours (Monaco's defaults are gold, orchid and blue).
         if (Array.isArray(editorConfig.bracketPairs)) {
             editorConfig.bracketPairs.slice(0, 6).forEach((color, i) => {
@@ -927,7 +981,7 @@ const ThemeManager = {
     },
 
     async _assetToDataUrl(assetUrl) {
-        if (typeof assetUrl !== 'string' || !assetUrl.startsWith('file:')) return assetUrl;
+        if (!this._isLocalAsset(assetUrl)) return assetUrl;
 
         const api = this._electronAPI();
         if (typeof api?.readThemeAsset === 'function') {
@@ -957,7 +1011,7 @@ const ThemeManager = {
     /**
      * Export a portable copy.  The synchronous exportTheme() contract remains
      * unchanged for existing marketplace callers; this method embeds local
-     * file:// assets and is the API for the new customizer/export flow.
+     * assets and is the API for the new customizer/export flow.
      */
     async exportThemePortable(themeId) {
         const theme = this.getEffectiveTheme(themeId);
@@ -970,7 +1024,7 @@ const ThemeManager = {
         const normalized = theme.id && theme.colors ? theme : this._normalizeTheme(theme);
         const data = this._exportData(normalized);
         for (const key of this.ASSET_KEYS) {
-            if (typeof data.colors[key] === 'string' && data.colors[key].startsWith('file:')) {
+            if (this._isLocalAsset(data.colors[key])) {
                 data.colors[key] = await this._assetToDataUrl(data.colors[key]);
             }
         }
@@ -1039,7 +1093,81 @@ const ThemeManager = {
         area?.classList?.remove('editor-bg-video-active');
     },
 
-    _ensureEditorBackgroundVideo(area, src) {
+    _isBackgroundAnimated() {
+        return (typeof App === 'undefined' || App.settings?.appearance?.animatedBackground !== false)
+            && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    },
+
+    /**
+     * The first frame of a video as a picture, or '': of a bundled one from
+     * scripts/make-theme-thumbs.js, of the user's own from _keepPoster().
+     */
+    _posterOf(bgPath) {
+        const bundled = /^assets\/backgrounds\/([\w-]+)\.(?:webm|mp4)$/i.exec(bgPath || '');
+        return bundled ? `assets/backgrounds/posters/${bundled[1]}.webp` : this._posters[bgPath] || '';
+    },
+
+    async _loadPosters() {
+        try {
+            const { data } = await this._readState(this.POSTERS_STATE_NAME);
+            if (data && typeof data === 'object') this._posters = data;
+        } catch (_) { /* taken again */ }
+    },
+
+    /**
+     * The user's own video, shown paused: keep its first frame, so that the next start needs no
+     * video. Only of files in theme-assets, whose name says what is in them.
+     */
+    _keepPoster(video, bgPath) {
+        if (!/\/(?:theme-assets|@asset)\/[0-9a-f]{40}\.\w+$/.test(bgPath)) return;
+        const src = video.getAttribute('src');
+        video.addEventListener('loadeddata', async () => {
+            if (video.getAttribute('src') !== src || this._isBackgroundAnimated()) return;
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                canvas.getContext('2d').drawImage(video, 0, 0);
+                const saved = await this._electronAPI().saveThemeAsset(canvas.toDataURL('image/webp', 0.9));
+                if (!saved?.success) return;
+                const kept = Object.entries({ ...this._posters, [bgPath]: saved.url }).slice(-20);
+                this._posters = Object.fromEntries(kept);
+                await this._writeState(this.POSTERS_STATE_NAME, this._posters);
+            } catch (err) {
+                console.warn('[ThemeManager] Could not keep the first frame of a video:', err && err.message);
+            }
+        }, { once: true });
+    },
+
+    /**
+     * What a background video element shows: the video, or with the animation off its poster. A
+     * loaded video, even a paused one, keeps ~100 MB of frames and decoder in the GPU process, so
+     * none is loaded then.
+     */
+    _setBackgroundSource(video, bgPath) {
+        const animated = this._isBackgroundAnimated();
+        const poster = animated ? '' : this._posterOf(bgPath);
+        if (poster) {
+            if (video.getAttribute('poster') !== poster) video.setAttribute('poster', poster);
+            if (!video.hasAttribute('src')) return;
+            video.pause();
+            video.removeAttribute('src');
+            video.load();
+            return;
+        }
+        // Re-assigning the same src restarts the video and shows a blank frame; the theme
+        // is applied twice at startup (settings, then once Monaco has loaded).
+        const src = typeof localUrl === 'function' ? localUrl(bgPath) : bgPath;
+        if (video.getAttribute('src') === src) return;
+        video.pause();
+        video.src = src;
+        if (!animated) this._keepPoster(video, bgPath);
+        video.load();
+        // Without it the next video would start on this one's picture.
+        video.removeAttribute('poster');
+    },
+
+    _ensureEditorBackgroundVideo(area, bgPath) {
         let video = area.querySelector('.editor-bg-video');
         if (!video) {
             video = document.createElement('video');
@@ -1053,11 +1181,7 @@ const ThemeManager = {
             video.setAttribute('aria-hidden', 'true');
             area.insertBefore(video, area.firstChild);
         }
-        if (video.getAttribute('src') !== src) {
-            video.pause();
-            video.src = src;
-            video.load();
-        }
+        this._setBackgroundSource(video, bgPath);
         area.classList.add('editor-bg-video-active');
         return video;
     },
@@ -1089,8 +1213,7 @@ const ThemeManager = {
             return;
         }
 
-        const src = typeof localUrl === 'function' ? localUrl(bgPath) : bgPath;
-        areas.forEach(area => this._ensureEditorBackgroundVideo(area, src));
+        areas.forEach(area => this._ensureEditorBackgroundVideo(area, bgPath));
         this._syncEditorBackgroundObserver(areas);
     },
 
@@ -1099,22 +1222,21 @@ const ThemeManager = {
      * @param {Object} theme
      */
     _updateBackground(theme) {
+        this._backgroundTheme = theme;
+        this._backgroundAnimated = this._isBackgroundAnimated();
         const bgVideo = document.getElementById('app-bg-video');
 
         // Before init() the user's background is unknown: show none rather than the default.
         const bgPath = this.isLoading() ? '' : theme.colors?.appBackground;
 
         if (bgVideo && typeof ThemeTokens !== 'undefined' && ThemeTokens.isVideoBackground(bgPath)) {
-            // Re-assigning the same src restarts the video and shows a blank frame; the theme
-            // is applied twice at startup (settings, then once Monaco has loaded).
-            const src = typeof localUrl === 'function' ? localUrl(bgPath) : bgPath;
-            if (bgVideo.getAttribute('src') !== src) bgVideo.src = src;
+            this._setBackgroundSource(bgVideo, bgPath);
             bgVideo.style.display = 'block';
             document.documentElement.style.setProperty('--app-bg-image', 'none');
         } else if (bgVideo) {
             bgVideo.style.display = 'none';
-            bgVideo.src = '';
             bgVideo.removeAttribute('src');
+            bgVideo.removeAttribute('poster');
             bgVideo.load();
         }
 
@@ -1131,15 +1253,18 @@ const ThemeManager = {
      * not pause them.
      */
     syncBackgroundVideo() {
+        // The animation was turned on or off: from the still picture to the video or back.
+        if (this._backgroundTheme && this._isBackgroundAnimated() !== this._backgroundAnimated) {
+            this._updateBackground(this._backgroundTheme);
+            return;
+        }
         const bgVideo = document.getElementById('app-bg-video');
         const editorVideos = typeof document.querySelectorAll === 'function'
             ? Array.from(document.querySelectorAll('.editor-bg-video')) : [];
         const hasAppVideo = !!bgVideo?.getAttribute('src');
         if (!hasAppVideo && !editorVideos.length) return;
 
-        const animated = (typeof App === 'undefined' || App.settings?.appearance?.animatedBackground !== false)
-            && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        const windowVisible = animated && !document.hidden && document.hasFocus();
+        const windowVisible = this._isBackgroundAnimated() && !document.hidden && document.hasFocus();
 
         if (hasAppVideo) {
             const play = windowVisible && bgVideo.style.display !== 'none';

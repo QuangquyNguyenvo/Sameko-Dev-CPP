@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+'use strict';
+
+/*
+ * The pipes between a solution and its interactor hold a bounded amount of text
+ * (pipeBounded in app/services/competitive/interactor.js).
+ */
+
+const assert = require('node:assert/strict');
+const childProcess = require('node:child_process');
+const { PassThrough, Writable } = require('node:stream');
+const { nodeProgram, cleanup, sleep } = require('../helpers/test-run');
+const { checker } = require('../helpers/app');
+
+// The children of an interactive run, to look at their queues.
+const spawned = [];
+const spawn = childProcess.spawn;
+childProcess.spawn = (...args) => { const child = spawn(...args); spawned.push(child); return child; };
+const { runTest } = require('../../app/services/competitive/batch-tester');
+const { pipeBounded } = require('../../app/services/competitive/interactor');
+
+const KB = 1024;
+
+/** A reader that takes a chunk only when letThrough() is called. */
+function slowSink() {
+    const held = [];
+    const sink = new Writable({ highWaterMark: 16 * KB, write(chunk, enc, done) { held.push({ chunk, done }); } });
+    sink.letThrough = () => { const h = held.shift(); if (h) h.done(); return h; };
+    return sink;
+}
+function newSource(chunks) {
+    const src = new PassThrough({ highWaterMark: 64 * KB });
+    src.setEncoding('utf8');
+    for (let i = 0; i < chunks; i++) src.write('x'.repeat(10 * KB));
+    src.end();
+    return src;
+}
+const ends = (src) => Promise.race([
+    new Promise(r => src.on('end', r)),
+    sleep(2000).then(() => { throw new Error('still paused'); }),
+]);
+
+async function main() {
+    const t = checker();
+
+    await t.check('pauses past the limit, resumes on drain, and loses nothing', async () => {
+        const src = newSource(100);
+        const sink = slowSink();
+        let seen = 0;
+        let received = 0;
+        let finished = false;
+        sink.on('finish', () => { finished = true; });
+        pipeBounded(src, sink, (text) => { seen += text.length; }, 100 * KB);
+        await sleep(50);
+        assert.ok(src.isPaused());
+        assert.ok(sink.writableLength > 100 * KB && sink.writableLength <= 200 * KB, String(sink.writableLength));
+        for (let i = 0; i < 5000 && !finished; i++) {
+            const h = sink.letThrough();
+            if (h) received += h.chunk.length;
+            assert.ok(sink.writableLength <= 200 * KB);
+            await new Promise(setImmediate);
+        }
+        assert.ok(finished);
+        assert.equal(received, 1000 * KB);
+        assert.equal(seen, 1000 * KB);
+    });
+
+    for (const how of ['close', 'error', 'release']) {
+        await t.check(`a reader that is gone (${how}): the source is read to its end`, async () => {
+            const src = newSource(50);
+            const sink = slowSink();
+            const pipe = pipeBounded(src, sink, null, 20 * KB);
+            await sleep(30);
+            assert.ok(src.isPaused());
+            const end = ends(src);
+            if (how === 'release') pipe.release();
+            else sink.destroy(how === 'error' ? new Error('EPIPE') : undefined);
+            await end;
+        });
+    }
+
+    await t.check('flush: what an exited source left behind is passed on without waiting', async () => {
+        const src = newSource(30);
+        const sink = slowSink();
+        const pipe = pipeBounded(src, sink, null, 20 * KB);
+        await sleep(30);
+        const end = ends(src);
+        pipe.flush();
+        await end;
+        assert.equal(sink.writableLength, 300 * KB);
+    });
+
+    const FLOOD = `const b = 'q'.repeat(65536); (function go() { while (process.stdout.write(b)); process.stdout.once('drain', go); })();`;
+    const DEAF = 'setTimeout(() => {}, 20000);';
+    for (const [name, solution, judge, reader] of [['solution', FLOOD, DEAF, 1], ['interactor', DEAF, FLOOD, 0]]) {
+        await t.check(`the ${name} prints forever and the other never reads: TLE, with a bounded queue`, async () => {
+            const exePath = nodeProgram(solution);
+            let most = 0;
+            let children = null;
+            const watch = setInterval(() => {
+                // The run's own two processes, not the launcher's build.
+                children = children || (spawned.length >= 2 && spawned.slice(-2)) || null;
+                if (children) most = Math.max(most, children[reader].stdin.writableLength);
+            }, 5);
+            spawned.length = 0;
+            const t0 = Date.now();
+            const r = await runTest({ exePath, input: judge, interactor: process.execPath, expectedOutput: '', timeLimit: 1500, memoryLimit: 0 });
+            clearInterval(watch);
+            assert.equal(r.status, 'TLE');
+            assert.ok(Date.now() - t0 < 6000, `${Date.now() - t0} ms`);
+            assert.ok(most > 3 * KB * KB, `the buffer is used (${most})`);
+            assert.ok(most <= 4 * KB * KB + 256 * KB, `${most} in the queue`);
+        });
+    }
+
+    await t.check('a lot printed before reading still gets through', async () => {
+        const size = 3 * KB * KB;
+        const solution = `process.stdout.write('a'.repeat(${size})); let n = 0;
+            process.stdin.on('data', d => { n += d.length; if (n >= ${size}) process.stdout.write('', () => process.exit(0)); });`;
+        const judge = `process.stdout.write('b'.repeat(${size})); let n = 0;
+            process.stdin.on('data', d => { n += d.length; });
+            process.stdin.on('end', () => { process.exitCode = n === ${size} ? 0 : 1; });`;
+        const r = await runTest({ exePath: nodeProgram(solution), input: judge, interactor: process.execPath, expectedOutput: '', timeLimit: 10000, memoryLimit: 0 });
+        assert.equal(r.status, 'AC', JSON.stringify({ ...r, output: '' }));
+    });
+
+    cleanup();
+    t.finish();
+}
+
+main().catch((err) => { console.error(err); cleanup(); process.exit(1); });

@@ -238,6 +238,14 @@
             if (!msg || msg.type !== 'getProblem') return false;
             let problem = null, error = null;
             try { problem = adapter.parseProblem(doc, win.location.href) || null; } catch (e) { error = String(e && e.message || e); }
+            // Optional: an adapter may fetch what the page does not show (QOJ's sample zip).
+            if (problem && typeof adapter.completeProblem === 'function') {
+                Promise.resolve()
+                    .then(() => adapter.completeProblem(problem, doc, win.location.href))
+                    .then(full => sendResponse({ problem: full || problem, error }),
+                        () => sendResponse({ problem, error }));
+                return true;   // keeps the message channel open for the async answer
+            }
             sendResponse({ problem, error });
             return false;
         });

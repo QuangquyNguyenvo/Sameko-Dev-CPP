@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en" >
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+				<title>边三连通分量 - Problem - QOJ.ac</title>
+		
+		<script type="text/javascript">uojHome = '//qoj.ac'</script>
+		<script type="text/javascript">uojServerTimeZone = "Asia\/Shanghai"</script>
+	
+		<!-- jQuery (necessary for Bootstrap\'s JavaScript plugins) -->
+		<script type="text/javascript" src="//qoj.ac/js/jquery.min.js"></script>
+
+		<!-- jQuery autosize -->
+		<script type="text/javascript" src="//qoj.ac/js/jquery.autosize.min.js"></script>		<script type="text/javascript">
+			$(document).ready(function() {
+				$('textarea').autosize();
+			});
+		</script>
+		
+		<!-- jQuery cookie -->
+		<script type="text/javascript" src="//qoj.ac/js/jquery.cookie.min.js"></script>		
+		<!-- jQuery modal -->
+		<script type="text/javascript" src="//qoj.ac/js/jquery.modal.js"></script>		
+				<!-- Bootstrap core CSS -->
+		<link type="text/css" rel="stylesheet" href="//qoj.ac/css/bootstrap.min.css?v=2019.5.31" />		<!-- Bootstrap Glyphicons CSS-->
+		<link type="text/css" rel="stylesheet" href="//qoj.ac/css/bootstrap-glyphicons.min.css?v=2019.5.31" />
+		<!-- Custom styles for this template -->
+		<link type="text/css" rel="stylesheet" href="//qoj.ac/css/uoj-theme.css?v=4.3.4" />		<link type="text/css" rel="stylesheet" href="//qoj.ac/css/markdown-spoiler.css" />		<!-- Include all compiled plugins (below), or include individual files as needed -->
+		<script type="text/javascript" src="//qoj.ac/js/popper.min.js?v=2019.5.31"></script>		<script type="text/javascript" src="//qoj.ac/js/bootstrap.min.js?v=2019.5.31"></script>		
+		<!-- Color converter -->
+		<script type="text/javascript" src="//qoj.ac/js/color-converter.min.js"></script>		
+		<!-- uoj -->
+		<script type="text/javascript" src="//qoj.ac/js/uoj.js?v=2026.12.01"></script>		
+		<!-- readmore -->
+		<script type="text/javascript" src="//qoj.ac/js/readmore/readmore.min.js"></script>		
+		<!-- LAB -->
+		<script type="text/javascript" src="//qoj.ac/js/LAB.min.js"></script>
+		<link rel="shortcut icon" href="/" />
+
+		<link type="text/css" rel="stylesheet" href="//qoj.ac/css/flag-icon-css/css/flag-icon.css" />		
+				
+		
+<link type="text/css" rel="stylesheet" href="//qoj.ac/css/font-awesome/5.13.0/all.min.css" />
+				
+				
+				
+				<!-- MathJax -->
+		<script type="text/x-mathjax-config">
+			MathJax.Hub.Config({
+				showProcessingMessages: false,
+				tex2jax: {
+					inlineMath: [["$", "$"], ["\\\\(", "\\\\)"]],
+					processEscapes:true
+				},
+				menuSettings: {
+					zoom: "Hover"
+    			}
+			});
+		</script>
+		<script src="/js/mathjax/MathJax.js?config=TeX-AMS_SVG"></script>
+				
+				<!-- jquery form -->
+		<script type="text/javascript" src="//qoj.ac/js/jquery.form.min.js"></script>				
+		
+				
+				
+				
+				
+				<!-- shjs -->
+		<link type="text/css" rel="stylesheet" href="//qoj.ac/css/sh_typical.min.css" />		<script type="text/javascript" src="//qoj.ac/js/sh_main.min.js"></script>		<script type="text/javascript">$(document).ready(function(){sh_highlightDocument()})</script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/a11y-light.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+
+				
+		
+		
+				<!-- HTML5 shim and Respond.js IE8 support of HTML5 elements and media queries -->
+		<!--[if lt IE 9]>
+			<script src="https://oss.maxcdn.com/html5shiv/3.7.2/html5shiv.min.js"></script>
+			<script src="https://oss.maxcdn.com/respond/1.4.2/respond.min.js"></script>
+		<![endif]-->
+		
+		<script type="text/javascript">
+		before_window_unload_message = null;
+		$(window).on('beforeunload', function() {
+			if (before_window_unload_message !== null) {
+			    return before_window_unload_message;
+			}
+		});
+		</script>
+		
+			</head>
+	<body role="document">
+		<div class="container" role="main">
+						<div>
+				<ul class="nav nav-pills float-right" role="tablist">
+									<li class="nav-item" role="presentation"><a class="nav-link" href="//qoj.ac/login">Login</a></li>
+					<li class="nav-item" role="presentation"><a class="nav-link" href="//qoj.ac/register">Register</a></li>
+								</ul>
+				<h1 class="d-none d-sm-block">QOJ.ac</h1>
+				<h1 class="d-block d-sm-none">QOJ</h1>
+			</div>
+			
+			<div class="navbar navbar-light navbar-expand-md bg-light mb-4" role="navigation">
+	<a class="navbar-brand" href="//qoj.ac">QOJ</a>
+	<button type="button" class="navbar-toggler collapsed" data-toggle="collapse" data-target=".navbar-collapse">
+		<span class="navbar-toggler-icon"></span>
+	</button>
+	<div class="collapse navbar-collapse" id="navbarSupportedContent">
+				<ul class="nav navbar-nav mr-auto navbar-transparent">
+			<li class="nav-item"><a class="nav-link" href="//qoj.ac/contests"><span class="glyphicon glyphicon-stats"></span> Contests</a></li>
+			<li class="nav-item"><a class="nav-link" href="//qoj.ac/category"><span class="glyphicon glyphicon-folder-close"></span> Category</a></li>
+			<li class="nav-item"><a class="nav-link" href="//qoj.ac/problems"><span class="glyphicon glyphicon-list-alt"></span> Problems</a></li>
+			<li class="nav-item"><a class="nav-link" href="//qoj.ac/submissions"><span class="glyphicon glyphicon-tasks"></span> Submissions</a></li>
+			<li class="nav-item"><a class="nav-link" href="//qoj.ac/hacks"><span class="glyphicon glyphicon-flag"></span> Hack!</a></li>
+			<li class="nav-item"><a class="nav-link" href="//qoj.ac/blogs"><span class="glyphicon glyphicon-book"></span> Blogs</a></li>
+
+			<li class="nav-item"><a class="nav-link" href="/results/ICPCCamp2026Day1"><span class="glyphicon glyphicon-play-circle"></span> Day 1</a></li>
+		</ul>
+		<form id="form-search-problem" class="form-inline my-2 my-lg-0" method="get">
+			 <div class="input-group">
+				<input type="text" class="form-control" name="search" id="input-search" placeholder="Search the problem set" />  
+				<div class="input-group-append">
+					<button type="submit" class="btn btn-search btn-outline-primary" id="submit-search"><span class="glyphicon glyphicon-search"></span></button>
+				</div>
+			</div>
+		</form>
+			</div><!--/.nav-collapse -->
+</div>
+
+<script type="text/javascript">
+	var zan_link = '';
+	$('#form-search-problem').submit(function(e) {
+		e.preventDefault();
+		
+		url = "//qoj.ac/problems";
+		qs = [];
+		$(['search']).each(function () {
+			if ($('#input-' + this).val()) {
+				qs.push(this + '=' + encodeURIComponent($('#input-' + this).val()));
+			}
+		});
+		if (qs.length > 0) {
+			url += '?' + qs.join('&');
+		}
+		location.href = url;
+	});
+</script>
+						
+			<div class="uoj-content">
+<div class="row d-flex justify-content-center">
+			<span class="badge badge-secondary mr-1">Time Limit:			5 s		</span>
+				<span class="badge badge-secondary mr-1">Memory Limit:			512 MB		</span>
+				<span class="badge badge-secondary mr-1">Total points:			100		</span>
+										
+		<span class="badge badge-success mr-1">Hackable ✓</span>
+	</div>
+
+
+
+<div class="float-right">
+	<span class="uoj-favourite-block" data-type="P" data-id="1000" data-fav="0" data-logged-in="0"></span>	<div class="uoj-click-zan-block" data-id="1000" data-type="P" data-val="0" data-cnt="58"></div></div>
+
+
+	<h1 class="page-header text-center">#1000. 边三连通分量	</h1>
+	<a role="button" class="btn btn-info float-right" href="/problem/1000/statistics"><span
+			class="glyphicon glyphicon-stats"></span>
+		Statistics	</a>
+
+
+
+
+
+<ul class="nav nav-tabs" role="tablist">
+	<li class="nav-item">
+		<a class="nav-link active" href="#tab-statement" role="tab" data-toggle="tab"><span
+				class="glyphicon glyphicon-book"></span>
+			Statement		</a></li>
+				<li class="nav-item dropdown">
+    <a class="nav-link dropdown-toggle" data-toggle="dropdown" href="#" role="button" aria-expanded="false"><span
+	class="glyphicon glyphicon-globe"></span> Languages</a>
+    <div class="dropdown-menu">
+		<a class="dropdown-item" href="/problem/1000/statement/default" role="tab">Default</a>
+		<div class="dropdown-divider"></div>
+							<a class="dropdown-item" href="/problem/1000/statement/en" role="tab">English</a>
+												<a class="dropdown-item" href="/problem/1000/statement/zh_cn" role="tab">简体中文</a>
+						    </div>
+  </li>
+   			<li class="nav-item"><a class="nav-link" href="#tab-submit-answer" role="tab" data-toggle="tab"><span
+					class="glyphicon glyphicon-upload"></span>
+				Submit			</a></li>
+					<li class="nav-item"><a class="nav-link" href="#tab-custom-test" role="tab" data-toggle="tab"><span
+						class="glyphicon glyphicon-console"></span>
+					Custom Test				</a></li>
+				
+				<li class="nav-item"><a class="nav-link" href="#tab-discussions-issues" role="tab" data-toggle="tab"><span
+					class="glyphicon glyphicon-comment"></span>
+				Discussions & Issues							</a></li>
+		</ul>
+
+				<div class="alert alert-primary" role="alert">
+			<b>The problem was used in the following contests:</b>
+			<ul class="uoj-list"><li><a href='/contest/1536'>XVIII 赛前模板训练赛</a></li><li><a href='/contest/1716'>XIX 赛前模板训练赛</a></li><li><a href='/contest/1923'>XX  赛前模板训练赛</a></li><li><a href='/contest/2646'>XXII 赛前模板训练赛</a></li><li><a href='/contest/3431'>XXIII 赛前模板训练赛</a></li><li><a href='/contest/3936'>XXIV 赛前模板训练赛</a></li></ul>		</div>
+	
+
+
+<div class="tab-content">
+	<div class="tab-pane active" id="tab-statement">
+
+						<article class="uoj-article top-buffer-md" >
+			<p>Source: Library Checker</p>
+<h2>Statement</h2>
+<p>Given a undirected graph with $N$ vertices and $M$ edges. $i$-th edge is $(a_i, b_i)$. This graph may not be simple.
+Please decompose this graph into three-edge-connected components.</p>
+<p>$N$ 頂点 $M$ 辺の無向グラフが与えられる。$i$ 番目の辺は $(a_i, b_i)$ である。このグラフは単純とは限らない。
+このグラフを三辺連結成分分解してください。</p>
+<h2>Constraint</h2>
+<ul>
+<li>$1 \leq N \leq 2\times 10^5$</li>
+<li>$1 \leq M \leq 2 \times 10^5$</li>
+<li>$0 \leq a_i, b_i &lt; N$</li>
+</ul>
+<h2>Input</h2>
+<ul>
+<li>$N$ $M$</li>
+<li>$a_0$ $b_0$</li>
+<li>$a_1$ $b_1$</li>
+<li>:</li>
+<li>$a_{M - 1}$ $b_{M - 1}$</li>
+</ul>
+<h2>Output</h2>
+<p>Print the number of three-edge-connected components $K$ in the first line.
+Following $K$ lines, print as follows. $l$ is the number of vertices of three-edge-connected components and $v_i$ is a vertex index.</p>
+<p>$K$ を三辺連結成分の個数として、$1 + K$ 行出力する。
+最初の行には $K$ を出力し、その後 $K$ 行では以下のように出力する。$l$ は三辺連結成分の頂点数であり、$v_i$ はその頂点番号である。</p>
+<ul>
+<li>$l$ $v_0$ $v_1$ ... $v_{l-1}$</li>
+</ul>
+<p>If there is multiple solutions, print any of them.</p>
+<p>正しい出力が複数存在する場合は、どれを出力しても構わない。</p>
+<h2>Example</h2>
+<h3>Input 1</h3>
+<pre><code class="sh_plain">4 5
+0 2
+0 1
+3 0
+2 1
+2 3</code></pre>
+<h3>Output 1</h3>
+<pre><code class="sh_plain">3
+2 0 2
+1 1
+1 3</code></pre>
+<h3>Input 2</h3>
+<pre><code class="sh_plain">13 21
+4 5
+8 7
+12 3
+3 10
+1 5
+10 2
+0 0
+11 4
+2 12
+9 1
+9 0
+7 8
+7 6
+9 1
+8 2
+12 10
+11 0
+8 6
+3 2
+5 9
+4 11</code></pre>
+<h3>Output 2</h3>
+<pre><code class="sh_plain">6
+1 0
+3 1 9 5
+4 2 12 3 10
+2 4 11
+1 6
+2 7 8</code></pre>
+		</article>
+					</div>
+		<div class="tab-pane" id="tab-submit-answer">
+		<div class="top-buffer-sm"></div>
+				<form action="/problem/1000" method="post" class="form-horizontal" id="form-answer" enctype="multipart/form-data"><input type="hidden" name="_token" value="x" /><div class="form-group" id="form-group-answer_answer"></div>
+<script type="text/javascript">
+$('#form-group-answer_answer').source_code_form_group('answer_answer', 'Source code:answer', "<option value=\"C99\">C 99<\/option><option value=\"C11\">C 11<\/option><option value=\"C++98\">C++ 98<\/option><option value=\"C++11\">C++ 11<\/option><option value=\"C++14\" selected=\"selected\">C++ 14<\/option><option value=\"C++17\">C++ 17<\/option><option value=\"C++20\">C++ 20<\/option><option value=\"C++23\">C++ 23<\/option><option value=\"C++26\">C++ 26<\/option><option value=\"D\">D<\/option><option value=\"Fortran95\">Fortran 95<\/option><option value=\"Fortran2018\">Fortran 2018<\/option><option value=\"Go\">Go<\/option><option value=\"Haskell\">Haskell<\/option><option value=\"Java8\">Java 8<\/option><option value=\"Java11\">Java 11<\/option><option value=\"Java17\">Java 17<\/option><option value=\"Java21\">Java 21<\/option><option value=\"Kotlin\">Kotlin<\/option><option value=\"Lean4.23.0\">Lean 4.23.0<\/option><option value=\"Pascal\">Pascal<\/option><option value=\"Python3\">Python 3 (CPython 3.13)<\/option><option value=\"PyPy3\">Python 3 (PyPy 3.11)<\/option><option value=\"Ruby\">Ruby<\/option><option value=\"Rust\">Rust<\/option>", false);
+</script><div class="text-center"><button type="submit" id="button-submit-answer" name="submit-answer" value="answer" class="btn btn-secondary">Submit</button></div></form><script type="text/javascript">
+$(document).ready(function() {
+	$('#form-answer').submit(function(e) {
+		var ok = true;
+		var post_data = {};
+		post_data['check-answer'] = "";
+		$.ajax({
+			url : '/problem/1000',
+			type : 'POST',
+			dataType : 'json',
+			async : false,
+
+			data : post_data,
+			success : function(data) {
+				if (data.extra != undefined) {
+					alert(data.extra);
+					ok = false;
+				}
+			}
+		});
+		$(this).find("input[type='file']").each(function() {
+			for (var i = 0; i < this.files.length; i++) {
+				if (this.files[i].size > 50 * 1024 * 1024) {
+					$('#div-' + $(this).attr('name')).addClass('has-error');
+					$('#help-' + $(this).attr('name')).text('File size must not exceed 50M');
+					ok = false;
+				} else {
+					$('#div-' + $(this).attr('name')).removeClass('has-error');
+					$('#help-' + $(this).attr('name')).text('');
+				}
+			}
+		});
+		if (ok) {
+			$("#button-submit-answer").addClass('disabled');
+			$(this).submit(function () {
+				return false;
+			});
+		}
+		return ok;
+	});
+});
+</script>	</div>
+				<div class="tab-pane" id="tab-custom-test">
+			<div class="top-buffer-sm"></div>
+			<form action="/problem/1000" method="post" class="form-horizontal" id="form-custom_test" enctype="multipart/form-data"><input type="hidden" name="_token" value="x" /><div class="form-group" id="form-group-custom_test_answer"></div>
+<script type="text/javascript">
+$('#form-group-custom_test_answer').source_code_form_group('custom_test_answer', 'Source code:answer', "<option value=\"C99\">C 99<\/option><option value=\"C11\">C 11<\/option><option value=\"C++98\">C++ 98<\/option><option value=\"C++11\">C++ 11<\/option><option value=\"C++14\" selected=\"selected\">C++ 14<\/option><option value=\"C++17\">C++ 17<\/option><option value=\"C++20\">C++ 20<\/option><option value=\"C++23\">C++ 23<\/option><option value=\"C++26\">C++ 26<\/option><option value=\"D\">D<\/option><option value=\"Fortran95\">Fortran 95<\/option><option value=\"Fortran2018\">Fortran 2018<\/option><option value=\"Go\">Go<\/option><option value=\"Haskell\">Haskell<\/option><option value=\"Java8\">Java 8<\/option><option value=\"Java11\">Java 11<\/option><option value=\"Java17\">Java 17<\/option><option value=\"Java21\">Java 21<\/option><option value=\"Kotlin\">Kotlin<\/option><option value=\"Lean4.23.0\">Lean 4.23.0<\/option><option value=\"Pascal\">Pascal<\/option><option value=\"Python3\">Python 3 (CPython 3.13)<\/option><option value=\"PyPy3\">Python 3 (PyPy 3.11)<\/option><option value=\"Ruby\">Ruby<\/option><option value=\"Rust\">Rust<\/option>", false);
+</script><div class="form-group" id="form-group-custom_test_input"></div>
+<script type="text/javascript">
+$('#form-group-custom_test_input').text_file_form_group('custom_test_input', 'Text file:input.txt');
+</script><div id="div-custom_test_result"></div><div class="text-center"><button type="submit" id="button-submit-custom_test" name="submit-custom_test" value="custom_test" class="btn btn-secondary">Run</button></div></form><script type="text/javascript">
+$(document).ready(function() {
+	$('#form-custom_test').keydown(function(e) {
+		if (e.keyCode == 13 && e.ctrlKey) {
+			$('#button-submit-custom_test').click();
+		}
+	});
+	$('#form-custom_test').submit(function(e) {
+		var ok = true;
+		var post_data = {};
+		post_data['check-custom_test'] = "";
+		$.ajax({
+			url : '/problem/1000',
+			type : 'POST',
+			dataType : 'json',
+			async : false,
+
+			data : post_data,
+			success : function(data) {
+				if (data.extra != undefined) {
+					alert(data.extra);
+					ok = false;
+				}
+			}
+		});
+		$(this).find("input[type='file']").each(function() {
+			for (var i = 0; i < this.files.length; i++) {
+				if (this.files[i].size > 50 * 1024 * 1024) {
+					$('#div-' + $(this).attr('name')).addClass('has-error');
+					$('#help-' + $(this).attr('name')).text('File size must not exceed 50M');
+					ok = false;
+				} else {
+					$('#div-' + $(this).attr('name')).removeClass('has-error');
+					$('#help-' + $(this).attr('name')).text('');
+				}
+			}
+		});
+		e.preventDefault();
+		if (ok) {
+			$(this).ajaxSubmit({
+				beforeSubmit: function(formData) {
+					formData.push({name: 'submit-custom_test', value: 'custom_test', type: 'submit'});
+				},
+				success : function(response_text) {custom_test_onsubmit(response_text, $('#div-custom_test_result')[0], '/problem/1000?get=custom-test-status-details')}
+			});
+		}
+	});
+});
+</script>		</div>
+				<div class="tab-pane" id="tab-discussions-issues">
+			<div class="top-buffer-sm"></div>
+			
+			<!-- Editorials Section -->
+						
+			<!-- Discussions Section -->
+			<div class="card mb-4">
+				<div class="card-header bg-info text-white">
+					<h4 class="mb-0"><span class="glyphicon glyphicon-comment"></span> Discussions</h4>
+				</div>
+				<div class="card-body">
+					<div class="alert alert-warning">
+						<h5 class="alert-heading">About Discussions</h5>
+						<p class="mb-0"><strong>The discussion section is only for posting:</strong> General Discussions (problem-solving strategies, alternative approaches), and Off-topic conversations.</p>
+						<p class="text-danger mb-0 mt-2"><strong>This is NOT for reporting issues!</strong> If you want to report bugs or errors, please use the <strong>Issues</strong> section below.</p>
+					</div>
+					
+					<div class="mb-3">
+											</div>
+					
+					<h5>Open Discussions <span class="badge badge-info">0</span></h5>
+					<div class="alert alert-info">No discussions in this category.</div>					
+									</div>
+			</div>
+			
+			<!-- Issues Section -->
+			<div class="card mb-4">
+				<div class="card-header bg-danger text-white">
+					<h4 class="mb-0"><span class="glyphicon glyphicon-exclamation-sign"></span> Issues</h4>
+				</div>
+				<div class="card-body">
+					<div class="alert alert-secondary">
+						<h5 class="alert-heading">About Issues</h5>
+						<p>If you find any issues with the problem (statement, scoring, time/memory limits, test cases, etc.), you may submit an issue here. A problem moderator will review your issue.</p>
+						<p><b>Guidelines:</b></p>
+						<ol class="mb-0">
+							<li>This is not a place to publish discussions, editorials, or requests to debug your code. Issues are only visible to you and problem moderators.</li>
+							<li>Do not submit duplicated issues.</li>
+							<li>Issues must be filed in English or Chinese only.</li>
+						</ol>
+					</div>
+					
+					<div class="mb-3">
+											</div>
+					
+				<h5>Active Issues <span class="badge badge-info">0</span></h5>
+				<div class="alert alert-info">No issues in this category.</div>
+				<h5 class="mt-4">Closed/Resolved Issues <span class="badge badge-secondary">0</span></h5>
+				<div class="alert alert-info">No issues in this category.</div>				</div>
+			</div>
+		</div>
+	</div>
+			</div>
+						<div class="uoj-footer">
+				<div class="btn-group dropright mb-3">
+					<button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-toggle="dropdown">
+						<span class="glyphicon glyphicon-globe"></span> English					</button>
+					<div class="dropdown-menu">
+					<a class="dropdown-item" href="//qoj.ac/problem/1000?locale=ar">العربية</a>
+						<a class="dropdown-item" href="//qoj.ac/problem/1000?locale=en">English</a>
+						<a class="dropdown-item" href="//qoj.ac/problem/1000?locale=es">Español</a>
+						<a class="dropdown-item" href="//qoj.ac/problem/1000?locale=fr">Français</a>
+						<a class="dropdown-item" href="//qoj.ac/problem/1000?locale=ja">日本語</a>
+						<a class="dropdown-item" href="//qoj.ac/problem/1000?locale=ko">한국어</a>
+							<a class="dropdown-item" href="//qoj.ac/problem/1000?locale=tr">Türkçe</a>
+							<a class="dropdown-item" href="//qoj.ac/problem/1000?locale=zh-cn">简体中文</a>
+						<a class="dropdown-item" href="//qoj.ac/problem/1000?locale=zh-tw">繁體中文</a>
+					</div>
+				</div>
+				
+				<ul class="list-inline"><li class="list-inline-item">QOJ.ac</li> | <li class="list-inline-item"> <a href="https://qoj.ac">QOJ 4.5.52 (2019-2026)</a></li></ul>
+				<p>Made with ❤️ by <a class="uoj-username" href="/user/profile/Qingyu" style="color:rgb(255, 51, 204)">Qingyu✨</a> | <a href="/cdn-cgi/l/email-protection">Contact us: <span class="__cf_email__" data-cfemail="">[email&#160;protected]</span></a></p>
+				<p>Server Time: 2026-12-02 21:22:38 (UTC+8)</p>
+				<p class="uoj-time-zone-selector small"></p>
+			</div>
+					</div>
+		<!-- /container -->
+	<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a63aa43b7ce0ce5b',t:'MTc5NjIxNzc1Nw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a63aa43b7ce0ce5b',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>

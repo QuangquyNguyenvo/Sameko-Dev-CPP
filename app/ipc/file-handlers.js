@@ -354,8 +354,34 @@ function registerHandlers() {
         }
     });
 
+    // The folders the explorer shows; an empty list stops watching.
+    ipcMain.handle(IPC.FILE.WATCH_FOLDERS, (event, { root, folders }) => {
+        const sender = event.sender;
+        require('../services/folder-watch').watch(root || null, Array.isArray(folders) ? folders : [], () => {
+            if (!sender.isDestroyed()) sender.send(IPC.EVENTS.FOLDERS_CHANGED);
+        });
+    });
+
+    const searchWindows = new Set();
     ipcMain.handle(IPC.FILE.SEARCH, (event, options) => {
-        return require('../services/file-search').searchInFiles(options);
+        const { searchInFiles, cancelSearch } = require('../services/file-search');
+        const { id } = event.sender;
+        if (!searchWindows.has(id)) {
+            searchWindows.add(id);
+            event.sender.once('destroyed', () => {
+                searchWindows.delete(id);
+                cancelSearch(id);
+            });
+        }
+        return searchInFiles(options, id);
+    });
+
+    ipcMain.handle(IPC.FILE.CANCEL_SEARCH, (event) => {
+        require('../services/file-search').cancelSearch(event.sender.id);
+    });
+
+    ipcMain.handle(IPC.FILE.LIST_FILTER_FILES, (event, folder) => {
+        return require('../services/file-search').listFilterFiles(folder);
     });
 
     ipcMain.handle(IPC.FILE.LIST_FILES, (event, folder) => {

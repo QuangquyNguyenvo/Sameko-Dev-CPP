@@ -21,6 +21,7 @@ const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { IS_WIN, appTempDir, ensurePrivateDir, killProcessTree } = require('../../shared/platform');
 const { getCompilerEnv } = require('../compiler/toolchain/detector');
+const { openRun, STOP_GRACE_MS } = require('./test-runs');
 
 const TESTLIB_SOURCE = path.join(__dirname, '..', '..', 'assets', 'testlib', 'testlib.h');
 const CHECKER_TIME_LIMIT = 10000;   // a checker reads three files; longer than this is stuck
@@ -60,27 +61,34 @@ function verdictOf(code) {
 
 /**
  * Runs a compiled checker on one test.
- * @param {{checkerPath: string, input: string, output: string, answer: string}} options
- * @returns {Promise<{verdict: 'AC'|'WA'|'PC'|'FAIL', message: string, exitCode: number|null}>}
+ * @param {{checkerPath: string, input: string, inputPath?: string, output: string, answer: string,
+ *   answerPath?: string, run?: object}} options - inputPath / answerPath: that side is a file;
+ *   run: the test run it belongs to (test-runs.js)
+ * @returns {Promise<{verdict: 'AC'|'WA'|'PC'|'FAIL'|'STOPPED', message: string, exitCode: number|null}>}
  */
-function runChecker({ checkerPath, input, output, answer }) {
-    return new Promise((resolve) => {
-        let dir;
-        try {
-            dir = path.join(appTempDir('cpp-ide-checker'), crypto.randomBytes(6).toString('hex'));
-            ensurePrivateDir(dir);
-            fs.writeFileSync(path.join(dir, 'input.txt'), input ?? '');
-            fs.writeFileSync(path.join(dir, 'output.txt'), output ?? '');
-            fs.writeFileSync(path.join(dir, 'answer.txt'), answer ?? '');
-        } catch (err) {
-            resolve({ verdict: 'FAIL', message: `Could not write the checker's files: ${err.message}`, exitCode: null });
-            return;
-        }
-        const cleanup = () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { } };
+async function runChecker({ checkerPath, input, inputPath = '', output, answer, answerPath = '', run = openRun('') }) {
+    const dir = path.join(appTempDir('cpp-ide-checker'), crypto.randomBytes(6).toString('hex'));
+    const cleanup = () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { } };
+    const put = (name, text, file) => file
+        ? fs.promises.copyFile(file, path.join(dir, name))
+        : fs.promises.writeFile(path.join(dir, name), text ?? '');
+    try {
+        ensurePrivateDir(dir);
+        await put('input.txt', input, inputPath);
+        if (!run.stopped) await put('output.txt', output);
+        if (!run.stopped) await put('answer.txt', answer, answerPath);
+    } catch (err) {
+        cleanup();
+        return { verdict: 'FAIL', message: `Could not write the checker's files: ${err.message}`, exitCode: null };
+    }
+    const stopped = { verdict: 'STOPPED', message: '', exitCode: null };
+    if (run.stopped) { cleanup(); return stopped; }
 
+    return new Promise((resolve) => {
         let message = '';
         let done = false;
         let timedOut = false;
+        let stopTimer = null;
         let proc;
         try {
             proc = spawn(checkerPath, ['input.txt', 'output.txt', 'answer.txt'], {
@@ -102,9 +110,15 @@ function runChecker({ checkerPath, input, output, answer }) {
             if (done) return;
             done = true;
             clearTimeout(timer);
+            clearTimeout(stopTimer);
+            unwatch();
             cleanup();
-            resolve(result);
+            resolve(run.stopped ? stopped : result);
         };
+        const unwatch = run.watch(proc, () => {
+            clearTimeout(stopTimer);
+            stopTimer = setTimeout(() => finish(stopped), STOP_GRACE_MS);
+        });
         proc.on('error', (err) => finish({ verdict: 'FAIL', message: `Could not start the checker: ${err.message}`, exitCode: null }));
         proc.on('close', (code) => {
             const text = message.replace(/\r\n?/g, '\n').trim().slice(0, MESSAGE_CHARS);

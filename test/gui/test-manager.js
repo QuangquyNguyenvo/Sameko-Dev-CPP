@@ -43,6 +43,9 @@ int main() { long long a, b; cin >> a >> b; cout << a + b << '\\n'; }
 using namespace std;
 int main() { ios::sync_with_stdio(false); cin.tie(nullptr); long long x, s = 0; while (cin >> x) s += x; cout << s << '\\n'; }
 `,
+    'flood.cpp': `#include <iostream>
+int main() { int n; std::cin >> n; for (int i = 1; i <= n; i++) std::cout << "line " << i << '\\n'; }
+`,
     'slow.cpp': `#include <chrono>
 #include <thread>
 #include <iostream>
@@ -64,22 +67,28 @@ int main() {
     'wrongguess.cpp': `#include <iostream>
 int main() { std::cout << "! 1" << std::endl; }
 `,
-    'interactor.cpp': `#include "testlib.h"
+    // testlib's interactor protocol without the header, which takes about 10 s of CPU to compile.
+    'interactor.cpp': `#include <cstdio>
+#include <fstream>
 #include <iostream>
+#include <string>
 using namespace std;
 int main(int argc, char* argv[]) {
-    registerInteraction(argc, argv);
-    int secret = inf.readInt();
+    int secret = 0;
+    ifstream(argv[1]) >> secret;
     for (int q = 0; q < 20; q++) {
-        string kind = ouf.readToken();
-        int x = ouf.readInt();
+        string kind;
+        int x;
+        if (!(cin >> kind >> x)) return 1;
         if (kind == "!") {
-            if (x == secret) quitf(_ok, "found %d in %d queries", secret, q);
-            quitf(_wa, "said %d, the number is %d", x, secret);
+            if (x == secret) { fprintf(stderr, "ok found %d in %d queries\\n", secret, q); return 0; }
+            fprintf(stderr, "wrong answer said %d, the number is %d\\n", x, secret);
+            return 1;
         }
         cout << (secret > x ? ">" : "<=") << endl;
     }
-    quitf(_wa, "too many queries");
+    fprintf(stderr, "wrong answer too many queries\\n");
+    return 1;
 }
 `,
 };
@@ -208,6 +217,57 @@ async function main() {
             await page.locator('.confirm-dialog button, .modal button, dialog button').filter({ hasText: 'Replace' }).first().click();
             await page.waitForFunction(() => ccProblem.tests[1].output.trim() === '2');
             assert.deepEqual((await runAll()).map(x => x.s), ['AC', 'AC', 'AC']);
+        });
+
+        await t.check('a large output stays out of the renderer, and is there when it is needed', async () => {
+            await open('flood.cpp', { name: 'B', tests: [
+                { input: '3\n', output: 'line 1\nline 2\nline 4\n' }, { input: '5000\n', output: 'line 1\nline 2\nlast\n' }] });
+            assert.deepEqual((await runAll()).map(x => x.s), ['WA', 'WA']);
+            const r = await page.evaluate(() => batchTestResults.map(x => ({ ref: x.outputRef || '', length: x.outputLength, size: JSON.stringify(x).length })));
+            assert.equal(r[0].ref, '', 'a small one is inline');
+            assert.match(r[1].ref, /^[0-9a-f]{32}$/);
+            assert.ok(r[1].size < 4000, `${r[1].size} characters in the renderer`);
+            await page.evaluate(() => switchTestCase(0));
+            assert.match(await page.locator('#expected-diff').textContent(), /line 3/, 'inline: at once');
+            await page.evaluate(() => switchTestCase(1));
+            await page.waitForFunction(() => {
+                const el = document.getElementById('expected-diff');
+                return el.style.display === 'block' && /lines not shown/.test(el.textContent);
+            }, null, { timeout: 5000 });
+
+            // Away before it has loaded: nothing of it lands on the other test.
+            await page.evaluate(() => { switchTestCase(1); switchTestCase(0); });
+            await page.waitForTimeout(400);
+            assert.doesNotMatch(await page.locator('#expected-diff').textContent(), /lines not shown/);
+
+            // Not kept any more: the expected text and why.
+            await page.evaluate(() => {
+                window.__ref = batchTestResults[1].outputRef;
+                batchTestResults[1].outputRef = '0'.repeat(32);
+                switchTestCase(1);
+            });
+            await page.waitForFunction(() => /no longer kept/.test(document.getElementById('status').textContent), null, { timeout: 5000 });
+            assert.equal(await page.locator('#expected-diff').isVisible(), false);
+            assert.match(await page.locator('#expected-area').inputValue(), /last/);
+
+            // Another run while the confirmation is open: the old output is not written.
+            const replace = page.locator('.confirm-dialog button, .modal button, dialog button').filter({ hasText: 'Replace' }).first();
+            await page.evaluate(() => { batchTestResults[1].outputRef = window.__ref; switchTestCase(1); });
+            await row(1).hover();
+            await row(1).locator('.test-use-output').click();
+            await replace.waitFor();
+            await page.evaluate(() => { window.__results = batchTestResults; batchTestResults = window.__results.map(x => ({ ...x })); });
+            await replace.click();
+            await page.waitForTimeout(300);
+            assert.equal(await page.evaluate(() => ccProblem.tests[1].output), 'line 1\nline 2\nlast\n');
+            await page.evaluate(() => renderTestResults());
+            await row(1).hover();
+            await row(1).locator('.test-use-output').click();
+            await replace.click();
+            await page.waitForFunction(() => ccProblem.tests[1].output.length > 50000);
+            const kept = await page.evaluate(() => ccProblem.tests[1].output.replace(/\r\n/g, '\n'));
+            assert.equal(kept, Array.from({ length: 5000 }, (_, i) => `line ${i + 1}\n`).join(''));
+            assert.equal((await runAll())[1].s, 'AC');
         });
 
         await t.check('a folder of tests comes in; a large file stays on disk', async () => {
@@ -350,6 +410,15 @@ async function main() {
         });
 
         await t.check('no page errors', async () => assert.deepEqual(pageErrors, []));
+
+        await t.check('the kept outputs are removed when the app quits', async () => {
+            const pid = await app.evaluate(() => process.pid);
+            const root = fs.readdirSync(os.tmpdir()).filter(n => n.startsWith('cpp-ide-results')).map(n => path.join(os.tmpdir(), n));
+            const mine = () => root.flatMap(d => fs.readdirSync(d)).filter(n => n.startsWith(pid + '-'));
+            assert.equal(mine().length, 1);
+            await close();
+            assert.deepEqual(mine(), []);
+        });
     } finally {
         await close();
         fs.rmSync(dir, { recursive: true, force: true });

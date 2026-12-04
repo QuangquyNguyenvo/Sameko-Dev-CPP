@@ -5,6 +5,12 @@
  * small window needs no script. How wide the bottom zone is (data-dock-align) only changes which
  * grid cells it spans. */
 
+/* Not inherited: a custom property that is makes the browser recompute the style of everything
+ * below it, the editor and every list, on each frame a divider is dragged. */
+@property --dock-left { syntax: '*'; inherits: false; }
+@property --dock-right { syntax: '*'; inherits: false; }
+@property --dock-height { syntax: '*'; inherits: false; }
+
 .content-wrapper {
     --dock-editor-width: 340px;
     --dock-editor-height: 160px;
@@ -123,6 +129,17 @@ body.split-active .content-wrapper { --dock-editor-width: 600px; }
     margin: 0;
 }
 
+/* Rows out of sight are not laid out or painted. Never switched by :hover or :focus: a row that becomes
+ * "auto" again is empty for one frame, and a click that is under way misses its button. */
+:is(.explorer-item, .test-result-item, .problem-item, .keybinding-item) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 34px;
+}
+
+.test-result-item { contain-intrinsic-size: auto none auto 54px; }
+.keybinding-item { contain-intrinsic-size: auto none auto 53px; }
+.explorer-item { contain-intrinsic-size: auto none auto 27px; }
+
 /* ---- Dividers: the gap itself is the handle; a grip shows on hover ---- */
 .dock-gutter,
 .dock-splitter {
@@ -190,7 +207,7 @@ body.split-active .content-wrapper { --dock-editor-width: 600px; }
  * (nor its close button: the card has one, and Stop ends the session). */
 :root .problems-panel > #sameko-debug-panel > .sdbg-head-bar { display: none; }
 .problems-panel > #sameko-debug-panel > .sdbg-toolbar { padding-top: 8px; }
-.problems-panel > #sameko-debug-panel > .sdbg-pop { top: 8px; max-height: calc(100% - 16px); }
+.problems-panel > #sameko-debug-panel > .sdbg-pop { border-top: none; }
 .problems-panel > .panel-head > #sdbg-status { margin: 0 4px 0 0; }
 
 .problems-panel > .panel-head > .clear-btn { margin-left: 0; }
@@ -271,6 +288,8 @@ body.split-active .content-wrapper { --dock-editor-width: 600px; }
 
 @container bottom-panel (max-width: 400px) {
     :root .problems-panel > .panel-head { padding-left: 6px; padding-right: 4px; }
+    /* In line with the folder's name below. */
+    :root .problems-panel:has(> .explorer-sidebar) > .panel-head { padding-left: 10px; }
     :root .problems-panel > .panel-head > .panel-actions-spacer { display: none; }
     :root .problems-panel .oj-submit-group { margin: 0; padding-left: 4px; border: none; }
 }
@@ -351,7 +370,9 @@ body.dock-dragging * {
     background: color-mix(in srgb, var(--accent) 24%, transparent);
     opacity: 0;
     pointer-events: none;
-    transition: transform 0.16s var(--ease-standard), width 0.16s var(--ease-standard), height 0.16s var(--ease-standard), opacity 0.1s;
+    /* All four on the main thread: a transform would run ahead of the size and stick out meanwhile. */
+    transition: left 0.16s var(--ease-standard), top 0.16s var(--ease-standard), width 0.16s var(--ease-standard),
+        height 0.16s var(--ease-standard), opacity 0.1s;
 }
 
 .dock-preview.on { opacity: 1; }
@@ -366,9 +387,48 @@ body.dock-dragging * {
 }
 
 /* ---- File tabs on the editor ---- */
+/* The file tabs and the head of every card are one height, so neighbours line up. */
+[data-dock-tabs="editor"] { --dock-head: 42px; }
+
+[data-dock-tabs="editor"] :is(.explorer-sidebar > .explorer-header, .io-section > .io-panel > .panel-head,
+    .dock-group.bare > .terminal-section > .panel-head, #sameko-debug-panel > .sdbg-head-bar) {
+    box-sizing: border-box;
+    height: var(--dock-head);
+    min-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/* The line under the tabs is not part of the height the titles are centred in. */
+[data-dock-tabs="editor"] .problems-panel > .panel-head {
+    box-sizing: content-box;
+    height: var(--dock-head);
+    min-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+[data-dock-tabs="editor"] .problems-panel > .panel-head > .panel-title {
+    align-self: stretch;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/* The icon bar switches the panels: the head names the one shown instead of listing tabs. */
+:root .problems-panel > .panel-head.titled > .panel-title.active { color: var(--text-primary); }
+:root .problems-panel > .panel-head.titled > .panel-title::after { display: none; }
+
+/* The explorer's own name is set like the titles of the other panels. */
+.explorer-sidebar .explorer-title.generic {
+    font-size: 12px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+
 [data-dock-tabs="editor"] #editor-section > .tabs-wrap {
     flex: none;
-    height: 42px;
+    box-sizing: border-box;
+    height: calc(var(--dock-head) + 1.5px);
     padding: 0 8px;
     gap: 4px;
     border: var(--island-line);
@@ -383,57 +443,421 @@ body.dock-dragging * {
     border-top-color: color-mix(in srgb, var(--border) 60%, transparent);
 }
 
+/* ---- Title bar: with the file tabs on the editor the header is one bar ---- */
+.header-right { display: contents; }
+
+/* As wide as it can be and stay centred, with room for Stop: without the icon bar the right side
+ * also holds the panel buttons. */
+[data-dock-tabs="editor"] { --header-search: clamp(160px, 46vw - 170px, 420px); }
+[data-dock-tabs="editor"][data-dock-rail="off"] { --header-search: clamp(160px, 100vw - 1040px, 420px); }
+[data-dock-tabs="editor"]:not([data-dock-search="bar"]) { --header-search: 0px; }
+
+/* The sides share what the search leaves, so it sits in the middle of the window. No positioning or
+ * containment here: the bar clips, and the menu of a narrow window (.menu-group) hangs out of it. */
+[data-dock-tabs="editor"] .app-container > .header-bar {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, var(--header-search)) minmax(max-content, 1fr);
+    height: 46px;
+    margin: 7px 12px;
+    padding: 0 6px;
+    border-radius: 20px;
+    background: var(--island-bg);
+    box-shadow: var(--island-shadow);
+}
+
+:root[data-platform="mac"] [data-dock-tabs="editor"] .app-container > .header-bar { padding-left: 76px; }
+
+[data-dock-tabs="editor"] .header-bar .header-island {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+}
+
+[data-dock-tabs="editor"] .header-right {
+    grid-column: 3;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
 .header-search { display: none; }
 
 [data-dock-tabs="editor"] .header-search {
+    grid-column: 2;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    flex: 0 1 420px;
     min-width: 0;
-    height: 34px;
-    margin: 0 auto;
-    padding: 0 16px;
+    height: 30px;
+    padding: 0 12px;
     border: none;
     border-radius: 999px;
-    background: var(--island-bg);
+    background: color-mix(in srgb, var(--text-primary) 7%, transparent);
     color: var(--text-muted);
     font-family: inherit;
     font-size: 12.5px;
     font-weight: 700;
     white-space: nowrap;
+    overflow: hidden;
     cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
     -webkit-app-region: no-drag;
+}
+
+[data-dock-tabs="editor"]:not([data-dock-search="bar"]) .header-search,
+body:not([data-dock-tabs="editor"][data-dock-search="icon"]) #btn-header-find { display: none; }
+
+.header-search > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+[data-dock-tabs="editor"] .header-search:hover { background: color-mix(in srgb, var(--text-primary) 12%, transparent); }
+
+@media (max-width: 840px) {
+    [data-dock-tabs="editor"] .app-container > .header-bar { margin: 7px 6px; }
+}
+
+@media (max-width: 600px) {
+    [data-dock-tabs="editor"] .header-search { display: none; }
 }
 
 .header-search:is(:hover, :focus-visible) { color: var(--text-primary); }
 
+/* ---- Menus behind a button: they unfold in the header, over the folder's name ---- */
+@media (min-width: 1101px) {
+    [data-dock-menu="button"] .header-bar .hamburger-btn {
+        display: flex;
+        width: 36px;
+        height: 34px;
+        border: none;
+        border-radius: 12px;
+        background: transparent;
+        color: var(--text-secondary);
+        transform: none;
+    }
+
+    [data-dock-menu="button"] .header-bar .hamburger-btn:is(:hover, .active) {
+        background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+        color: var(--text-primary);
+    }
+
+    [data-dock-menu="button"] .menu-group:not(.show),
+    [data-dock-menu="button"] .menu-group.show ~ .header-project { display: none; }
+
+    [data-dock-menu="button"] #island-nav .menu-group.show {
+        padding: 0;
+        gap: 0;
+        border: none;
+        background: transparent;
+        box-shadow: none;
+    }
+}
+
+/* ---- Run at the end of the file tabs ---- */
+.editor-run { display: none; }
+
+[data-dock-run="editor"] .editor-run {
+    display: flex;
+    flex: none;
+    align-items: center;
+    margin-left: auto;
+    -webkit-app-region: no-drag;
+}
+
+.icon-tool.editor-run-more { width: 20px; }
+.icon-tool.editor-run-more > .ico { width: 11px; height: 11px; }
+#btn-editor-stop { margin-left: 4px; }
+#btn-editor-stop:disabled { display: none; }
+
+[data-dock-run]:not([data-dock-run="header"]) .header-bar :is(#run-split, #btn-stop) { display: none; }
+
+/* The Layouts button of the status bar, while it is in the header. */
+.header-actions > .status-layout {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 34px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+}
+
+.header-actions > .status-layout > .ico {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+}
+
+.header-actions > .status-layout:is(:hover, .active) {
+    background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+    color: var(--text-primary);
+}
+
+/* ---- The open folder in the header ---- */
+.header-project { display: none; }
+
+[data-dock-project="on"] .header-project {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    max-width: 176px;
+    height: 32px;
+    margin-left: 6px;
+    padding: 0 9px 0 6px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+}
+
+.header-project:hover { background: color-mix(in srgb, var(--text-primary) 10%, transparent); }
+
+.header-project-badge {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 21px;
+    height: 21px;
+    border-radius: 6px;
+    background: var(--btn-primary-bg, var(--accent));
+    color: var(--btn-primary-text, #fff);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+}
+
+.header-project.empty > .header-project-badge { display: none; }
+.header-project.empty { padding-left: 11px; }
+
+.header-project-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.header-project > .ico {
+    flex: none;
+    width: 11px;
+    height: 11px;
+    fill: currentColor;
+    opacity: 0.7;
+}
+
+/* The search stays in the middle: first the name goes, then the whole button. */
+@media (max-width: 1240px) {
+    .header-project:not(.empty) > :is(.header-project-name, .ico) { display: none; }
+    [data-dock-project="on"] .header-project:not(.empty) { padding: 0 6px; }
+}
+
+@media (max-width: 1000px) {
+    [data-dock-project="on"] .header-project { display: none; }
+}
+
+/* ---- Toolbar: icon buttons in the header, or in a row under it (icon-toolbar.js) ---- */
+.icon-toolbar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    box-sizing: border-box;
+    height: 38px;
+    margin: 0 12px 7px;
+    padding: 0 8px;
+    border-radius: 16px;
+    background: var(--island-bg);
+    box-shadow: var(--island-shadow);
+    overflow: auto hidden;
+    scrollbar-width: none;
+}
+
+.icon-toolbar[hidden] { display: none; }
+
+.icon-tools {
+    display: flex;
+    flex: none;
+    align-items: center;
+}
+
+.icon-tools > .icon-tool { width: 29px; }
+
+.icon-tools + .icon-tools {
+    margin-left: 6px;
+    padding-left: 6px;
+    border-left: 1.5px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+@media (max-width: 1400px) {
+    .icon-tools > .icon-tool { width: 26px; }
+}
+
+@media (max-width: 1320px) {
+    .icon-tools > .icon-tool { width: 24px; }
+    .icon-tools + .icon-tools { margin-left: 5px; padding-left: 5px; }
+}
+
+/* Its ends are as wide as what is in them, so that the space between them can be measured. */
+body:is([data-dock-toolbar="codeblocks"], [data-dock-toolbar="devcpp"])[data-dock-tabs="editor"] .header-bar {
+    & > #island-nav { justify-self: start; }
+    & > .header-right { justify-self: end; }
+}
+
+.toolbar-in-header[data-dock-tabs="editor"] .app-container > .header-bar { grid-template-columns: auto minmax(0, 1fr) auto; }
+
+.toolbar-in-header .header-bar > .icon-toolbar {
+    grid-column: 2;
+    justify-self: start;
+    max-width: 100%;
+    height: 28px;
+    margin: 0;
+    padding: 0 0 0 9px;
+    border-left: 1.5px solid color-mix(in srgb, var(--border) 70%, transparent);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    -webkit-app-region: no-drag;
+}
+
+.icon-tool {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 30px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+.icon-tool > .ico {
+    width: 17px;
+    height: 17px;
+    fill: currentColor;
+}
+
+/* Colours by what a tool does, for a whole icon and for the parts of a drawn one: the theme's own, but never
+ * as pale as a light header or as dark as a dark one (a dark yellow is amber, not olive). Info is the accent in blue. */
+.icon-tools > .icon-tool {
+    --tool-run: oklch(from var(--success) min(l, 0.6) max(c, 0.14) h);
+    --tool-build: oklch(from var(--warning) min(l, 0.64) max(c, 0.13) min(h, 72));
+    --tool-stop: oklch(from var(--error) min(l, 0.62) max(c, 0.19) h);
+    --tool-debug: oklch(from var(--accent) min(l, 0.62) c h);
+    --tool-info: oklch(from var(--accent) min(l, 0.58) max(c, 0.09) 255);
+    --tool-folder: oklch(from var(--folder-icon-closed, var(--warning)) min(l, 0.62) c h);
+}
+
+[data-theme-variant="dark"] .icon-tools > .icon-tool {
+    --tool-run: oklch(from var(--success) max(l, 0.72) c h);
+    --tool-build: oklch(from var(--warning) max(l, 0.74) c h);
+    --tool-stop: oklch(from var(--error) max(l, 0.68) c h);
+    --tool-debug: oklch(from var(--accent) max(l, 0.7) c h);
+    --tool-info: oklch(from var(--accent) max(l, 0.74) max(c, 0.09) 255);
+    --tool-folder: oklch(from var(--folder-icon-closed, var(--warning)) max(l, 0.74) c h);
+}
+
+.icon-tools > .icon-tool > .ico { width: 18px; height: 18px; }
+.icon-tools > .icon-tool > .ico.drawn { overflow: hidden; }
+
+.icon-tool[data-tone="run"], .icon-tool .tone-run { color: var(--tool-run, var(--success)); fill: var(--tool-run, var(--success)); }
+.icon-tool[data-tone="build"], .icon-tool .tone-build { color: var(--tool-build); fill: var(--tool-build); }
+.icon-tool[data-tone="stop"], .icon-tool .tone-stop { color: var(--tool-stop, var(--error)); fill: var(--tool-stop, var(--error)); }
+.icon-tool[data-tone="debug"] { color: var(--tool-debug); }
+.icon-tool[data-tone="info"], .icon-tool .tone-info { color: var(--tool-info); fill: var(--tool-info); }
+.icon-tool[data-tone="folder"] { color: var(--tool-folder); }
+.icon-tool:disabled > .ico.drawn :is(use, rect, circle):not(mask *) { color: inherit; fill: currentColor; }
+
+.icon-tool:disabled {
+    color: var(--text-secondary);
+    opacity: 0.4;
+    cursor: default;
+}
+
+.icon-tool:not(:disabled):hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+.icon-tool:not([data-tone]):not(:disabled):hover { color: var(--text-primary); }
+.icon-tool:not(:disabled):active > .ico { transform: scale(0.88); }
+
+.icon-tool:focus-visible,
+.header-project:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+@media (max-width: 840px) {
+    .icon-toolbar { margin: 0 6px 7px; }
+}
+
 /* ---- Rail: a strip of panel icons ---- */
+/* The first icon is centred on the heads of the cards beside it: (42 - 34) / 2. */
 .dock-rail {
     grid-area: 1 / 1 / -1 / 2;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 4px;
-    width: 48px;
+    width: 46px;
     margin-right: var(--island-gap);
-    padding: 8px 0;
+    padding: 4px 0;
     border: var(--island-line);
-    border-radius: 20px;
+    border-radius: var(--island-radius);
     background: var(--island-bg);
+    box-shadow: var(--island-shadow);
     overflow: hidden auto;
     scrollbar-width: none;
 }
 
 .dock-rail[hidden] { display: none; }
 
-[data-dock-rail="right"] .dock-rail {
+.dock-rail.on-right {
     grid-column: 5 / 6;
     margin: 0 0 0 var(--island-gap);
 }
 
+/* One card with the column beside it (DockModel.railLane): the rail's inner border is the line between them. */
+[data-rail-joined~="left"] > .dock-rail:not(.on-right) { margin: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+[data-rail-joined~="right"] > .dock-rail.on-right { margin: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+
+/* The clip keeps a theme's card shadow off the rail. */
+#dock-left .at-rail :is(.dock-group.problems-panel, .dock-group.bare > .dock-panel) {
+    border-left: none !important;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    clip-path: inset(-60px -60px -60px 0);
+}
+
+#dock-right .at-rail :is(.dock-group.problems-panel, .dock-group.bare > .dock-panel) {
+    border-right: none !important;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+    clip-path: inset(-60px 0 -60px -60px);
+}
+
+.content-wrapper .at-rail .dock-group.problems-panel { background: var(--island-bg); }
+
 .dock-rail-gap { flex: 1; }
+
+/* The line after the panel buttons goes with the last of them. */
+.header-bar .tool-group:not(:has(> .toggle-btn)) { display: none; }
+
+/* The icon bar has the search: not twice. */
+.dock-rail-search #btn-find-in-files { display: none; }
 
 .dock-rail .toggle-btn {
     position: relative;
@@ -441,19 +865,24 @@ body.dock-dragging * {
     align-items: center;
     justify-content: center;
     flex: none;
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     margin: 0;
     padding: 0;
     border: none;
-    border-radius: 12px;
+    border-radius: 13px;
     background: transparent;
     box-shadow: none;
     color: var(--text-secondary);
     cursor: pointer;
 }
 
-.dock-rail .toggle-btn:hover {
+.dock-rail .toggle-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.dock-rail .toggle-btn:not(:disabled):hover {
     background: color-mix(in srgb, var(--text-primary) 10%, transparent);
     color: var(--text-primary);
 }
@@ -472,27 +901,9 @@ body.dock-dragging * {
     transition: transform 0.38s var(--ease-spring);
 }
 
-.dock-rail .toggle-btn::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 50%;
-    width: 3px;
-    height: 16px;
-    margin-top: -8px;
-    border-radius: 3px;
-    background: currentColor;
-    opacity: 0;
-    transform: scaleY(0.2);
-    transition: opacity var(--duration-fast) var(--ease-standard), transform 0.4s var(--ease-spring);
-}
-
-[data-dock-rail="right"] .dock-rail .toggle-btn::after { left: auto; right: 0; }
-
-.dock-rail .toggle-btn.active::after {
-    opacity: 1;
-    transform: none;
-}
+/* The bottom panel's switch is not one of the views: it lights up, without their tile and bar. */
+.header-actions > #btn-toggle-bottom.active:not(:hover) { background: transparent; }
+.header-actions > #btn-toggle-bottom::after { display: none; }
 
 .dock-handle:focus-visible,
 .dock-rail .toggle-btn:focus-visible,
@@ -505,6 +916,22 @@ body.dock-dragging * {
     .content-wrapper { padding: 2px 6px 6px; }
 }
 
+/* ---- Motion: only opacity and transform, which the compositor runs without the page ---- */
+@keyframes dock-in-left { from { opacity: 0; transform: translateX(-14px); } }
+@keyframes dock-in-right { from { opacity: 0; transform: translateX(14px); } }
+@keyframes dock-in-bottom { from { opacity: 0; transform: translateY(14px); } }
+@keyframes dock-in-tab { from { opacity: 0; } }
+
+/* A card that just came on screen slides in from its edge; a panel shown by its tab fades in. */
+.dock-cell.entering[data-zone="left"] { animation: dock-in-left 0.2s var(--ease-out-quart); }
+.dock-cell.entering[data-zone="right"] { animation: dock-in-right 0.2s var(--ease-out-quart); }
+.dock-cell.entering[data-zone="bottom"] { animation: dock-in-bottom 0.2s var(--ease-out-quart); }
+/* Beside the rail it only fades: sliding would pass over the rail's icons. */
+.dock-lane.at-rail .dock-cell.entering { animation-name: dock-in-tab; }
+.dock-cell:not(.entering) .dock-panel.entering { animation: dock-in-tab 0.14s ease-out; }
+
 @media (prefers-reduced-motion: reduce) {
     .dock-preview { transition: none; }
+    .dock-cell.entering,
+    .dock-panel.entering { animation: none !important; }
 }

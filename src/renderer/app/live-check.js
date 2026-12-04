@@ -383,13 +383,14 @@ function applySettings() {
         detectIndentation: true,
         emptySelectionClipboard: false,
         smoothScrolling: false,
+        padding: { top: editorTopPadding() },
         minimap: {
             enabled: App.settings.editor.minimap && !performanceMode && !App.isSplit,
             renderCharacters: !performanceMode
         },
         bracketPairColorization: { enabled: !performanceMode },
         // Vim Mode sets its own cursor per mode (vim-mode.js restores this one when it goes off).
-        ...(isVimModeOn() ? {} : { cursorBlinking: performanceMode ? 'solid' : 'smooth' }),
+        ...cursorOptions(),
         wordWrap: App.settings.editor.wordWrap ? 'on' : 'off',
         multiCursorModifier: resolveMultiCursorModifier(),
         ...suggestionOptions()

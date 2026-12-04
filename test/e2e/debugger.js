@@ -2,7 +2,7 @@
 /**
  * Sameko Dev C++ IDE - Debugger regression tests
  *
- *   Part A     mi-parser.js unit tests — pure, always runs.
+ *   Part A     mi-parser.js and gdb-session.js without a gdb — pure, always runs.
  *   Parts B-D  gdb-session.js E2E      — need a real gdb/g++; SKIP if absent.
  *              They run concurrently; each part's lines are printed in order.
  *
@@ -137,6 +137,62 @@ function partA(t) {
         assert.ok(Array.isArray(r.results.frameList));
         assert.strictEqual(r.results.frameList.length, 2);
         assert.strictEqual(r.results.frame.level, '1'); // last wins
+    });
+
+    // gdb-session.js without a gdb
+    const { GdbSession } = require(path.join(ROOT, 'app/services/debugger/gdb-session'));
+    check('replies split over chunks arrive whole, in order', () => {
+        const session = new GdbSession({ exePath: 'x' });
+        const got = [];
+        for (const token of [1, 2, 3]) session.pending.set(token, { resolve: r => got.push([token, r.v]), reject: assert.fail });
+        for (const chunk of ['1^done,v="a', 'b"\r', '\n2^done,v="c"\n(gdb) \n3^do', 'ne,v="d"', '\n']) session._onStdout(chunk);
+        assert.deepStrictEqual(got, [[1, 'ab'], [2, 'c'], [3, 'd']]);
+        assert.strictEqual(session.stdoutBuf, '');
+    });
+
+    check('output far behind is shown from its end, with a note', () => {
+        const session = new GdbSession({ exePath: 'x' });
+        const file = path.join(os.tmpdir(), `sameko-dbgout-${process.pid}.txt`);
+        let out = '';
+        session.on('programOut', text => { out += text; });
+        session._pumpTimer = 1;
+        try {
+            fs.writeFileSync(file, 'start\n');
+            session._readDelta(file, 'out');
+            assert.strictEqual(out, 'start\n');
+            fs.appendFileSync(file, 'x'.repeat(6 * 1024 * 1024) + 'end\n');
+            out = '';
+            session._readDelta(file, 'out');
+            assert.ok(out.length < 300 * 1024, String(out.length));
+            assert.match(out, /^\n\[\.\.\. 5\.\d MB of output not shown \.\.\.\]\nx+end\n$/);
+            fs.appendFileSync(file, 'y'.repeat(600 * 1024));
+            out = '';
+            for (let i = 0; i < 4; i++) session._readDelta(file, 'out');
+            assert.strictEqual(out, 'y'.repeat(600 * 1024), 'a little behind: nothing is left out');
+        } finally {
+            fs.rmSync(file, { force: true });
+        }
+    });
+}
+
+async function partLocals(t) {
+    const { GdbSession } = require(path.join(ROOT, 'app/services/debugger/gdb-session'));
+    const session = new GdbSession({ exePath: 'x' });
+    const limits = [];
+    let delay = 0;
+    session.send = (cmd) => {
+        const m = /print elements (\d+)/.exec(cmd);
+        if (m) { limits.push(Number(m[1])); return Promise.resolve({}); }
+        return new Promise(resolve => setTimeout(resolve, delay, { variables: [] }));
+    };
+    const ask = async ms => { limits.length = 0; delay = ms; await session.listLocals(); return [...limits]; };
+    const quick = [await ask(0), await ask(0)];
+    const slow = [await ask(400), await ask(0), await ask(0)];
+    t.check('locals are printed in full when that is quick, and shorter when it is slow', () => {
+        assert.deepStrictEqual(quick, [[50, 200], [200, 200]]);
+        assert.deepStrictEqual(slow[0], [200, 200]);
+        assert.ok(slow[1][0] >= 20 && slow[1][0] <= 40, String(slow[1]));
+        assert.deepStrictEqual(slow[2], slow[1], 'and stay so');
     });
 }
 
@@ -439,7 +495,10 @@ async function partD(t) {
         return t.lines;
     };
     const parts = [];
-    if (unit) parts.push(run('Part A — mi-parser.js (unit)', partA));
+    if (unit) {
+        parts.push(run('Part A — mi-parser.js (unit)', partA));
+        parts.push(run('Part A2 — locals (unit)', partLocals));
+    }
     if (e2e) {
         // Independent programs and gdb sessions: run them side by side.
         parts.push(run('Part B — gdb-session.js (integration)', partB));

@@ -25,11 +25,14 @@ const IPC = {
         READ: 'read-file',
         READ_DIR: 'read-directory',
         SEARCH: 'search-in-files',
+        CANCEL_SEARCH: 'cancel-search-in-files',
         LIST_FILES: 'list-workspace-files',
+        LIST_FILTER_FILES: 'list-filter-files',
         DELETE: 'delete-file',
         RENAME: 'rename-file',
         WATCH: 'watch-file',
         UNWATCH: 'unwatch-file',
+        WATCH_FOLDERS: 'watch-folders',
         RELOAD: 'reload-file',
         SHOW_IN_FOLDER: 'show-item-in-folder',
         OPEN_LINK: 'open-external-link',
@@ -78,6 +81,8 @@ const IPC = {
     // Tests as files
     TESTS: {
         RUN: 'run-test',
+        STOP: 'stop-test-run',
+        OUTPUT: 'test-output-read',
         IMPORT: 'tests-import',
         EXPORT: 'tests-export',
         DEBUG_DIR: 'tests-debug-dir',
@@ -135,6 +140,7 @@ const IPC = {
     EVENTS: {
         FILE_OPENED: 'file-opened',
         FILE_CHANGED_EXTERNAL: 'file-changed-external',
+        FOLDERS_CHANGED: 'folders-changed',
         OJ_BRIDGE_STATUS: 'oj-bridge-status-changed',
         OJ_SUBMIT_STATUS: 'oj-submit-status',
         OJ_FETCH_FAILED: 'oj-fetch-failed',

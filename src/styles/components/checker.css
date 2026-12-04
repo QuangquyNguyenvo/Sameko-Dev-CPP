@@ -15,15 +15,6 @@
     display: flex;
 }
 
-.checker-pick-label {
-    font-family: 'Nunito', sans-serif;
-    font-size: 12px;
-    font-weight: 800;
-    color: var(--text-secondary);
-    white-space: nowrap;
-    cursor: default;
-}
-
 .checker-select {
     height: 26px;
     min-width: 0;

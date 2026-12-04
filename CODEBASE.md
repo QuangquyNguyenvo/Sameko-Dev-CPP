@@ -3,10 +3,11 @@
 A map of where things live; it answers "which file do I open?". Contribution guidelines are in
 `CONTRIBUTING.md`.
 
-**Sameko Dev C++** is a C++ IDE built on Electron 44 + Monaco Editor. It ships a bundled MinGW GCC
-toolchain (`Sameko-GCC/`) and adds a GDB debugger, clangd IntelliSense, competitive-programming
-judging, AStyle formatting, local history, Discord Rich Presence and auto-update. Windows is the
-primary target; Linux is supported.
+**Sameko Dev C++** is a C++ IDE built on Electron 44 + Monaco Editor. It includes clangd
+IntelliSense, competitive-programming judging, AStyle formatting, local history, Discord Rich
+Presence and update checks. Windows is the primary target and ships MinGW GCC (`Sameko-GCC/`).
+Linux and Apple Silicon macOS (beta) use system toolchains. Debugging uses GDB on Windows and
+Linux and LLDB DAP on macOS.
 
 ## 1. Architecture
 
@@ -17,16 +18,16 @@ primary target; Linux is supported.
 │                             │  contextBridge │                              │
 │  • Lifecycle, windows       │                │  • All UI                    │
 │  • File system, compiler    │  window        │  • Monaco editor             │
-│  • GDB, clangd, services    │  .electronAPI  │  • Tabs, themes, features    │
+│  • Debugger, clangd, etc.   │  .electronAPI  │  • Tabs, themes, features    │
 └─────────────────────────────┘                └──────────────────────────────┘
 ```
 
 Startup (`app/main.js`): Node compile cache (`module.enableCompileCache`) → single-instance lock → `setupAppEvents()` →
 `app.whenReady()` → splash window → `initializeApp()` (dirs, compiler detection) →
 `createMainWindow()` → register all IPC handlers (`app/ipc/index.js`) → the main window is
-revealed on `did-finish-load` (10 s fallback) and the splash closes. Only after the page's
-`did-finish-load` does `startDeferredWork()` start the compiler warm-up, run-launcher and PCH
-builds, and 1.5 s later auto-update and Discord RPC. `electron-updater`, `electron-log` and
+revealed on `did-finish-load` (10 s fallback) and the splash closes. The same trigger calls
+`startDeferredWork()` once to schedule compiler warm-up, run-launcher and PCH builds. The updater
+and Discord RPC start 1.5 s later. `electron-updater`, `electron-log` and
 `discord-rpc` are required on first use, not at startup (they were ~170 ms of module loading).
 
 The main window loads `app://app/src/index.html`, in development and when packaged
@@ -44,7 +45,7 @@ and `window.open` are denied in `app/windows/main-window.js`.
 |---|---|
 | `main.js` | Entry point: lifecycle, splash, IPC registration, service init. |
 | `core/app-lifecycle.js` | `initializeApp()` (creates user-data and temp dirs), `setupAppEvents()`. |
-| `windows/main-window.js` | The frameless `BrowserWindow`, navigation guards, saved window bounds. |
+| `windows/main-window.js` | Main `BrowserWindow`, native macOS window buttons, navigation guards and saved window bounds. |
 | `windows/splash-window.js` | Splash shown while the main window loads (`src/splash.html`). |
 
 ### `app/ipc/` — one handler file per domain
@@ -52,9 +53,9 @@ and `window.open` are denied in `app/windows/main-window.js`.
 
 | File | Handles |
 |---|---|
-| `file-handlers.js` | Open/save/read/delete/rename, directory listing, external-change watcher. Saves are atomic (`fs-atomic.js`); `watchWanted` (what the renderer asked to watch) is kept apart from the native watcher, which a save closes until its last overlapping write ends. |
+| `file-handlers.js` | Open, read, save, delete, rename and move files, list folders and watch for external changes. Saves use `fs-atomic.js`. `watchWanted` tracks requested file watches while a save temporarily closes the native watcher. |
 | `compiler-handlers.js` | Compile, run, stop, stdin, compiler info. |
-| `debug-handlers.js` | GDB session control: breakpoints, stepping, frames, variable objects. |
+| `debug-handlers.js` | Debugger session control, including breakpoints, stepping, frames and variables. |
 | `format-handlers.js` | AStyle formatting, syntax check, suggestions, clangd completions/hover. |
 | `competitive-handlers.js` | Competitive Companion server, batch testing, judging. |
 | `settings-handlers.js` | Load/save `settings.json`. |
@@ -72,13 +73,15 @@ and `window.open` are denied in `app/windows/main-window.js`.
 | `compiler/build-support/pch-manager.js`, `compiler/build-support/warmup.js`, `compiler/build-support/unbuffer-shim.js` | Precompiled-header cache, startup warm-up, and the output-unbuffer shim. |
 | `compiler/toolchain/languages.js` | Python, Java, Kotlin, Rust, Go, Pascal, JavaScript: finds the machine's compiler/interpreter (PATH, the registry's PATH, usual folders, `settings.languages.<id>.path`), builds into `<temp>/cpp-ide-builds/lang/`, and `runCommand()` turns a build into the command that starts it. |
 | `compiler/run/run-launcher.js`, `compiler/run/test-instrumentation.js` | Native run helper build/metrics and run-test instrumentation. |
-| `debugger/gdb-session.js` | Drives GDB over the MI protocol. |
+| `debugger/index.js`, `debugger/gdb-session.js`, `debugger/lldb-session.js` | Session lifecycle and the two backends, GDB/MI on Windows and Linux and `lldb-dap` on macOS. |
 | `debugger/mi-parser.js` | Pure GDB/MI output parser (unit-tested by `test/e2e/debugger.js --unit`). |
 | `syntax/clangd-service.js` | clangd child process, JSON-RPC over stdio. |
 | `syntax/gcc-checker.js` | `g++ -fsyntax-only` check, the fallback when clangd is unavailable. |
-| `competitive/companion-server.js` | HTTP listener for Competitive Companion on `127.0.0.1:27121` (the `10043` in `constants.js` is unused). |
-| `competitive/batch-tester.js` | Multi-test runner (judge rules tested by `test/unit/judge.js`). |
+| `competitive/companion-server.js` | HTTP listener for Competitive Companion on `127.0.0.1:27121`, configured by `COMPETITIVE_COMPANION`. |
+| `competitive/batch-tester.js`, `competitive/interactor.js`, `competitive/test-files.js` | Test execution, interactive judging and file-backed test cases. |
+| `competitive/test-runs.js`, `competitive/test-output-store.js` | Stopping a run by its id; large test outputs kept on disk (temp folder, 512 MB, removed on exit). |
 | `competitive/checker.js` | testlib checkers: copies the bundled `app/assets/testlib/testlib.h` (0.9.41, MIT) to a temp folder that `executor.js` and clangd add with `-idirafter`, and `runChecker()` (`checker in out ans`, exit code = verdict). |
+| `file-search.js`, `folder-watch.js` | Workspace search (one worker per window, a new search ends the one before), the file list of the Explorer's filter, and Explorer folder-change notifications. |
 | `formatter/astyle.js`, `formatter/styles.js` | AStyle wrapper; style presets. |
 | `auto-update-service.js`, `discord-rpc-service.js` | electron-updater; Discord RPC. |
 
@@ -86,13 +89,14 @@ and `window.open` are denied in `app/windows/main-window.js`.
 
 | File | Contents |
 |---|---|
-| `constants.js` | IPC channel names (`IPC.<GROUP>`), path names, window defaults. `LIMITS`, `COMPILER` and `COMPETITIVE_COMPANION` are declared but not read by the code that does the work. |
-| `platform.js` | OS helpers: `IS_WIN`/`IS_LINUX`, `binName`, `NULL_DEVICE`, `which`, `appTempDir`, `killPosixTree`, `killProcessTree` (a child and everything it started, by PID), system compiler paths. |
+| `constants.js` | IPC channel names (`IPC.<GROUP>`), compiler default flags, the Companion listen address and port, and window defaults. |
+| `platform.js` | OS helpers `IS_WIN`/`IS_MAC`/`IS_LINUX`, `binName`, `NULL_DEVICE`, `which`, `appTempDir`, process-tree cleanup by PID and system compiler paths. |
 | `fs-atomic.js` | `writeFileAtomic` / `writeFileAtomicSync`: write a temp file next to the target, then rename over it (in-place fallback where rename cannot replace). Used for saves and `.sameko`. |
 | `settings-store.js` | The only reader/writer of `settings.json`: atomic write, `.bak` fallback, keeps main-owned keys (`windowBounds`) when the renderer saves. |
 | `settings-reader.js` | Compiler settings for main-process services, read through the store. |
 | `judge.js` | `normalizeOutput()`, `compareOutputs()`; also loaded by `preload.js` so both sides judge alike. |
 | `exit-codes.js` | `describeExit(code, signal)`: name and usual cause of a crash code (0xC00000FD stack overflow, 0xC0000409 abort/assert/uncaught exception…), `describeStartError(winError)`: why Windows would not start a program (antivirus, policy). English; the renderer translates. |
+| `theme-assets.js` | Theme backgrounds in `userData/theme-assets/`: names, `app://app/@asset/` URLs, lookup, copying missing ones along. |
 | `types.js`, `validators.js` | JSDoc types; input validation. |
 
 ## 3. `preload.js`
@@ -104,32 +108,35 @@ syntax/clangd, local history, Discord RPC.
 
 | Path | Responsibility |
 |---|---|
-| `index.html` | Root page. Loads every script in order with plain `<script>` tags; `core.js` then loads the Monaco bundle. |
+| `index.html` | Root page. Loads startup scripts in order with plain `<script>` tags. `core.js` then loads the Monaco bundle. |
 | `splash.html` | Splash screen. |
 | `renderer/app/*.js` | The application itself, loaded in a fixed order (formerly one 7,900-line `app.js`). File index in §9. |
 | `renderer/boot.js` | Loaded first: error hooks, `loadScript()` (one-time script/module loader), shared `escHtml`. |
-| `vendor/monaco/` | Generated, gitignored: the Monaco ESM bundle built by `scripts/build-monaco.js` (`npm start`, `npm test`, `npm run test:gui` and every `build:*` run it). `vim.js` (monaco-vim) is a second entry sharing its chunks, imported only when Vim Mode is on. |
+| `vendor/monaco/` | Generated, gitignored Monaco ESM bundle. `scripts/build-monaco.js` runs for app startup, GUI test selections and platform builds. `vim.js` (monaco-vim) is a second entry sharing its chunks and loads when Vim Mode is enabled. |
 | `renderer/ui/` | `theme-manager.js` (logic) + `theme-manager-builtins.js` (builtin theme data, `_getHardcodedThemes()`), `theme-tokens.js`, `theme-customizer.js` (draft/history/save), `theme-customizer-view.js` (controls/scoped IDE preview), `theme-marketplace.js`, `confirm-dialog.js`, `motion.js`, `dock-model.js` (panel layouts as plain data: presets, moves, repair), `layout-picker.js` (Layouts popover, loaded on first use). |
 | `styles/` | `base.css` (imports `animations.css` and fonts), `components/*.css`, `themes/theme.css` + `themes/theme-{layout,editor,dock,tests,explorer,contest,categories}.css` (the app stylesheet, one cascade in eight files, linked in that order), `themes/themes.css` + `themes/themes-{dark-panels,sakura,marketplace}.css` (theme-variant styling, same arrangement). `components/toolbar.css` and `components/islands.css` load after `themes.css`: the header buttons, and the floating-card layout (header islands, editor / panel / status bar cards, Run split button) for every theme. `components/panel-layout.css` is the dock grid, dividers, drag preview, file tabs on the editor and the icon bar; `layout-picker.css` loads with its script. |
 | `assets/` | Fonts, icons, backgrounds (five looping `.webm` + one `.jpg`), screenshots (README only). |
 
 ### Loaded scripts, in order (`index.html`)
-`renderer/boot.js` (error hooks, `loadScript`, shared `escHtml`) → `renderer/i18n.js` → `renderer/locales/{vi,zh-CN}.js` → `features/suggestions/cpp-suggestions.js` →
-`features/snippets/snippet-editor.js` → `renderer/ui/theme-tokens.js` →
-`theme-manager.js` → `theme-manager-builtins.js` → `theme-marketplace.js` → `theme-customizer-view.js` → `theme-customizer.js` → `confirm-dialog.js` → `dock-model.js` → `motion.js` →
-`features/local-history/history-manager.js` → `features/file-explorer/file-explorer.js` and its parts `file-explorer-{tree,menus,approaches,contest,categories,category-ui}.js` →
-`features/terminal/terminal-manager.js` → `features/debugger/debugger-ui.js` → `renderer/app/*.js` in
-the order of §9.
+
+1. `renderer/boot.js`, `renderer/i18n.js`, `renderer/locales/vi.js`, `renderer/locales/zh-CN.js`.
+2. `features/suggestions/` loads `cpp-suggestions.js`, `cpp-language-tools.js` and `function-prototypes.js`, then `features/snippets/snippet-editor.js` loads.
+3. `renderer/ui/` loads `theme-tokens.js`, `theme-manager.js`, `theme-manager-builtins.js`, `theme-marketplace.js`, `theme-customizer-view.js`, `theme-customizer.js`, `confirm-dialog.js`, `dock-model.js` and `motion.js`.
+4. `features/local-history/history-manager.js`, then `features/file-explorer/` loads `file-explorer.js`, `find-in-files.js`, `quick-open.js` and the parts `file-explorer-{tree,nav,menus,edit,approaches,contest,categories,category-ui}.js`.
+5. `features/terminal/terminal-manager.js`, `features/markdown/markdown-preview.js`, `features/debugger/debugger-ui.js`, then `renderer/keymaps.js` and the app scripts in §9.
 
 | Feature | File | Global |
 |---|---|---|
 | Completion + hover (clangd, snippets) | `features/suggestions/cpp-suggestions.js` | `registerCppIntellisense` |
+| C/C++ editor actions and function prototypes | `features/suggestions/cpp-language-tools.js`, `features/suggestions/function-prototypes.js` | `CppLanguageTools`, `FunctionPrototypes` |
 | Snippets: settings list, per-language `lang` (none = C/C++), suggestions outside C/C++ | `features/snippets/snippet-editor.js` | `renderSnippetsList`, `editSnippet`, `snippetAppliesTo`, `registerSnippetCompletions` |
 | Local history / checkpoints | `features/local-history/history-manager.js` | `LocalHistory` |
-| Explorer, categories, contest mode | `features/file-explorer/file-explorer.js` (state, persistence, directory loading, contest/approach metadata) + `file-explorer-tree.js` (render), `-menus.js` (context menus, dialogs, rename/delete/open), `-approaches.js`, `-contest.js`, `-categories.js`, `-category-ui.js`; each part is `Object.assign(FileExplorer, {…})` | `FileExplorer` |
+| Explorer, categories, contest mode | `features/file-explorer/file-explorer.js` (state, persistence, directory loading, contest/approach metadata) + `file-explorer-tree.js` (render), `-menus.js` (notes, dialogs, delete/open, file icons), `-edit.js` (naming in place, opening folders and the folder menu, following the open file, file and folder menus), `-approaches.js`, `-contest.js`, `-categories.js`, `-category-ui.js`, `-nav.js` (the tree's listeners, keyboard, moving files, following the disk through `app/services/folder-watch.js`); each part is `Object.assign(FileExplorer, {…})` | `FileExplorer` |
+| Workspace search and opening files by name | `features/file-explorer/find-in-files.js`, `features/file-explorer/quick-open.js` | `FindInFiles`, `QuickOpen` |
 | Terminal output (xterm, display only; xterm.js is loaded with `loadScript` when the page is idle or on the first write, earlier writes are queued) | `features/terminal/terminal-manager.js` | `TerminalManager` |
+| Markdown preview per editor | `features/markdown/markdown-preview.js` | `MarkdownPreview` |
 | Debugger panel, breakpoints, variables | `features/debugger/debugger-ui.js` | `Debugger` |
-| GSAP effects (menu cascade, Settings pop-in, Run result); GSAP is loaded with `loadScript` once the editor is ready, and every call is a no-op in Performance Mode or with reduced motion | `renderer/ui/motion.js` | `Motion` |
+| Run button's reaction to a build (menus and popups move with CSS alone, `--menu-in/out` in `components/popups.css`); nothing with reduced motion | `renderer/ui/motion.js` | `Motion` |
 
 **Icons** are Phosphor (MIT) symbols in a sprite inside `index.html`, between the `icons:start` /
 `icons:end` comments. Write `<svg class="ico" data-icon="gear-six" data-weight="duo" data-alt="fill"></svg>`
@@ -139,9 +146,8 @@ shown while the button is `.active`. Icons in markup built by JS reference `#i-<
 directly and must be listed in `JS_ICONS` in that script. `@phosphor-icons/core` is a dev
 dependency only.
 
-Every `.js` under `src/` is in that list, except what `loadScript` brings in on first use; a new renderer file does nothing until it gets a
-`<script>` tag there. (Eight never-loaded modules and the golden-layout dependency were deleted
-in October 2026.)
+Register new startup scripts in `index.html` after their dependencies. Modules used on demand,
+such as Monaco and the Layouts popover, load through `loadScript()`.
 
 ### Interface language
 - `renderer/i18n.js` (`I18n`) translates the page in place. App code keeps writing **English**;
@@ -186,7 +192,8 @@ in October 2026.)
 | `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md` | User and contributor docs (`CONTRIBUTING.md` also covers placing the bundled compiler). |
 
 `docs/changelog.html` (the site's release-notes page) is generated from `CHANGELOG.md` by
-`node scripts/build-changelog.js`; rerun it and commit the result after editing the changelog.
+`node scripts/build-changelog.js`. Rerun it after editing a versioned release entry. The generator
+starts at the first versioned heading.
 
 ## 6. Packaging (`package.json` › `build`)
 - electron-builder, `asar: true`, output `samekodevcpp/`, appId `com.quangquy.cppide`.
@@ -200,11 +207,10 @@ in October 2026.)
   nasm, ninja, the `wl-*` package manager, the DLLs only they import, Python's test suite,
   GCC plugin headers, `.idl` files): 894 → 540 MB. The DLL list was derived from PE imports;
   after editing the filter or updating the toolchain, build `--win dir` and run
-  `node scripts/check-toolchain-deps.js` — it fails if any kept binary imports a dropped DLL,
-  or if `as`/`ld`/`collect2`/`lto-wrapper` lack the UTF-8 code-page manifest that
-  `scripts/patch-toolchain-utf8.js` embeds (without it nothing builds under a folder name such
-  as `C:\Users\Nguyễn\…`, which is both `%TEMP%` and the default install folder; gdb is left
-  alone: with UTF-8 its string printing breaks).
+  `node scripts/check-toolchain-deps.js`. It checks DLL imports and the UTF-8 manifests used by
+  GCC build tools. `scripts/patch-toolchain-utf8.js` checks `as`, `ld`, `ld.bfd`, `collect2`,
+  `lto-wrapper` and `lto1` where present, then patches the ones that need the manifest for Unicode
+  paths such as `C:\Users\Nguyễn\…`.
   Runtime DLLs a user's program may need (`libgomp`, `libquadmath`, `libatomic`, `libssp` and
   their dependency `libdl`) are kept on purpose.
 - `npm run build:win` is `scripts/build-win.js`: the NSIS installer with the toolchain split out,
@@ -224,6 +230,8 @@ in October 2026.)
   would move it into a subfolder, so that one is updated silently.
 - Linux: AppImage, deb, tar.gz; `npm run build:appimage` builds the AppImage via
   `scripts/build-appimage.js`. Linux uses the system `g++`/`gdb`/`clangd`/`astyle`.
+- macOS: arm64 DMG and zip (`npm run build:mac` on macOS). The app discovers system tools such
+  as Homebrew GCC and Apple's `lldb-dap`. The updater announces releases and links to the download.
 
 **Interface Scale** (`appearance.uiScale`, `'auto'` or a percentage) is applied by the main process
 as the page zoom: `applyUiScale()` in `app/windows/main-window.js` runs on `dom-ready`, on every
@@ -232,41 +240,43 @@ settings save, when the window moves and when displays change, and sets the mini
 no knowledge of the scale.
 
 ## 7. Runtime data
-- **User data** (`%APPDATA%/sameko-dev-cpp/` on Windows, `~/.config/sameko-dev-cpp/` on Linux):
-  `settings.json` (includes window bounds), `local-history/` (up to 20 versions per file),
-  `snippets.json`.
+- **User data**: `%APPDATA%/sameko-dev-cpp/` on Windows, `$XDG_CONFIG_HOME/sameko-dev-cpp/`
+  (defaults to `~/.config/sameko-dev-cpp/`) on Linux, and
+  `~/Library/Application Support/sameko-dev-cpp/` on macOS. It holds `settings.json`, `snippets.json`,
+  `local-history/` (20 versions per file by default), `state/` and `theme-assets/`. See §8 for
+  the Windows portable profile.
 - **Temp** (via `appTempDir()`): `cpp-ide/` (scratch sources), `cpp-ide-pch/` (PCH cache),
-  `cpp-ide-builds/` (build output), `cpp-ide-check/` (syntax-check scratch).
+  `cpp-ide-builds/` (build output), `cpp-ide-check/` (syntax-check scratch). On POSIX,
+  `appTempDir()` adds a `-<uid>` suffix to each directory name.
 
 ## 8. How the main flows behave
 
-Verified by reading and by running the app on 2026-10-03, after the first fix pass. Items marked ⚠
-are open defects recorded in `plans/code-audit/FINDINGS.md`; do not copy the pattern.
-
-The page has a Content-Security-Policy: no inline `<script>` and no inline event-handler attributes
-(`onclick="…"`) — attach listeners in JS.
+The page's Content Security Policy blocks inline scripts and event-handler attributes such as
+`onclick`. Attach listeners in JavaScript.
 
 **Compile** (`buildActiveTab` in `renderer/app/build.js` → `compile` IPC → `executor.compile`)
-- Flags are assembled in the renderer by `buildCompileFlags()`; the default is `-O0 -g0` (tests: -O2), and
-  `executor` prepends `-std=c++17` when no `-std=` is present.
+- `buildCompileFlags()` assembles the flags in the renderer. Normal builds default to `-O0 -g0`
+  and judge builds default to `-O2`. `executor` prepends `-std=c++17` when no `-std=` is present.
 - Build & Run sends one source snapshot. Main saves a named file before compiling it and
-  reports whether the save succeeded. An untitled tab is compiled from
-  `<temp>/cpp-ide/temp_code.cpp`.
-- Output is `<temp>/cpp-ide-builds/<basename>-<hash of full path>.exe`; the path is stored on the
-  tab (`tab.exePath`) and "Run only" runs the active tab's build.
+  reports whether the save succeeded. An untitled C++ tab compiles from `temp_code-<tab-id>.cpp`
+  in the `cpp-ide` temp directory.
+- In the `cpp-ide-builds` temp directory, named C/C++ sources produce `<basename>-<path-hash>`
+  and untitled ones produce `temp_code-<tab-id>`. Build variants add tags such as `-judge` and
+  Windows adds `.exe`. The tab holds the output path (`tab.exePath`) for Run Only.
 - If the source contains `bits/stdc++.h`, `ensurePCH(flags)` supplies
-  `<temp>/cpp-ide-pch/<key>/stdc++.h.gch`, added as `-include stdc++.h`. `getPCHFlags()` picks every
-  flag that affects PCH validity (`-O`, `-std`, `-g`, `-D`/`-U`, `-f…`, `-m…`); the key is
-  `O0_stdc17` for the plain case and gains a hash otherwise. Concurrent requests for one key share
-  one build; at most four variants are kept (each `.gch` is 110–120 MB). A default PCH is prebuilt
-  1.5 s after launch.
-- `sameko_unbuffer.o` from the toolchain is linked unless "Realtime Output" is off.
+  `<key>/stdc++.h.gch` in the PCH temp directory, added as `-include stdc++.h`. `getPCHFlags()`
+  selects relevant flags such as `-O`, `-std`, `-g`, `-D`/`-U` and `-pthread`. The basic key is
+  `O0_stdc17`. Other relevant flags add a hash. Concurrent requests for one key share a build.
+  Pruning targets the three most recently used variants and protects the current and in-flight
+  builds. Deferred startup schedules a default PCH build.
+- With Realtime Output enabled, the compiler links `sameko_unbuffer.o` when available. On POSIX
+  the app can build the shim on demand.
 - Build cache (`buildCacheKey` / `reusableBuild` in `executor.js`, in memory): when the full g++
   argument list, the source text and the compiler's size+mtime match the last successful build of
-  that output path and the `.exe` still has the size and mtime it was built with, `compile()`
-  returns `{ cached: true }` without running g++. Sources with `#include "…"`, an `<…>` include
-  found next to the file, or user `-I`/`-L`/`-l`/`-Wl,`/`@file` flags are never cached;
-  `execution.noBuildCache` turns it (and the PCH) off.
+  that output path and the executable still has the expected size and mtime, `compile()` returns
+  `{ cached: true }` without running g++. Local includes and flags that can add build inputs disable
+  reuse. The bundled `testlib.h` is tracked by size and mtime. `execution.noBuildCache` disables
+  both reuse and PCH for that build.
 - With single-file mode off, `#include "x.h"` also compiles a sibling `x.cpp`.
 - `compile()` stops a still-running program first; `process-stopped` is only emitted when one was
   actually running.
@@ -275,11 +285,11 @@ The page has a Content-Security-Policy: no inline `<script>` and no inline event
 - `spawn` with piped stdio; stdout/stderr are sent as `process-output` / `process-error` at most
   32 K chars per 30 ms tick, and the pipes are paused above a 128 K backlog (back-pressure: the
   program blocks instead of flooding the renderer).
-- On Windows the program is started through the run launcher (`<temp>/cpp-ide-tools/sameko_run-*.exe
-  <stats.json> <program.exe>`): the child inherits the pipes, runs in a kill-on-close job, and the
-  launcher writes `{wallMs, cpuMs, peakKB}` that `process-exit` reports. If the launcher is not
-  built yet (first seconds after the first launch) or on Linux, the program is spawned directly and
-  time comes from Node, memory from `tasklist` / `/proc`.
+- The native launcher (`compiler/run/run-launcher.js`) supports Windows, Linux and macOS.
+  It writes wall time, CPU time and peak memory. Windows uses a kill-on-close job and measures
+  peak commit. The POSIX launcher measures peak resident memory with `wait4`. Linux waits for
+  the launcher build. When no launcher is available, `executor.run()` spawns the program directly
+  and uses Node timing, with memory sampling on Windows (`tasklist`) and Linux (`/proc`).
 - Initial INPUT text travels with the Run request and is written to stdin on start. The
   terminal input box still sends its whole text in one IPC (Enter on an empty box sends an
   empty line). A run ID and final chunk count tie the exit verdict to its complete output.
@@ -289,12 +299,13 @@ The page has a Content-Security-Policy: no inline `<script>` and no inline event
   its lines (`TerminalManager.getLines()` reads xterm's buffer on demand, for probes). The
   Expected diff draws at most `DIFF_MAX_ROWS` lines plus `DIFF_MAX_MISMATCHES` mismatches.
 - A crash is named: `process-exit` carries `crash` (`exit-codes.js`), printed under "--- Exit ---".
-  When the launcher cannot start the program it writes `{startError}` (CreateProcess's error)
+  When the launcher cannot start the program it writes `{startError}` (the Windows error code or POSIX `errno`)
   and exits 126; a spawn Windows refuses throws "spawn UNKNOWN" (caught); an `.exe` built this
   session that is missing at Run time is reported as quarantined (`wasBuiltThisSession`).
-- Windows builds link with `-Wl,--stack=268435456` (Settings › Compiler › Large Stack, default on,
-  added by `buildCompileFlags()`); the build cache treats that flag as cacheable.
-- External terminal: `start /wait cmd` on Windows, a runner script plus a terminal emulator on Linux.
+- Large Stack (default on) uses a linker flag on Windows (`-Wl,--stack=268435456`) and macOS
+  (`-Wl,-stack_size,0x10000000`). On Linux the launcher sets the stack limit.
+- External runs use `start /wait cmd` on Windows, a runner script and terminal emulator on Linux,
+  and a `.command` script opened in Terminal on macOS.
 - Stop is `executor.stopProcess()`: it kills only the child it spawned (`taskkill /pid /t` on
   Windows) while holding its handle. Never kill by image name.
 
@@ -307,8 +318,15 @@ The page has a Content-Security-Policy: no inline `<script>` and no inline event
 
 **IntelliSense** (`cpp-suggestions.js` → `get-clangd-completions` / `get-clangd-hover`)
 - The first C/C++ tab displayed warms up clangd in the background when IntelliSense or Live Check
-  is enabled. The first completion, hover or live-check request can also start it. GCC include
+  is enabled. With IntelliSense, a tab that stays on screen for 200 ms is also opened in clangd
+  (`scheduleClangdWarmup` → `warmClangdDocument`), once per model version, so its preamble is ready.
+  Only the 5 documents used last stay open there, and older ones with unsaved text (`trimDocuments`: ~15 MB each);
+  one that was closed is opened again when its tab is shown or a request misses its revision.
+  The first completion, hover or live-check request can also start it. GCC include
   paths are cached in `userData` by the compiler file and the discovery environment.
+- `suggestionOptions()` (`app/core.js`) turns the suggestion switches into editor options for the two
+  editors, the template editor and the snippet editor. With IntelliSense off nothing opens while typing;
+  snippets stay on Ctrl+Space and Tab (`tabCompletion`).
 - Completions and hover share a revision for each Monaco model. After the main process acknowledges
   the source, later requests on that revision only send positions. A newer completion cancels the
   previous one for that document. Changed text is sent to clangd via `didOpen` or `didChange`, and
@@ -320,11 +338,14 @@ The page has a Content-Security-Policy: no inline `<script>` and no inline event
   is removed if it still carries the app's marker).
 
 **Debug** (`Debugger.start` → `compile` with `-g -O0` and its own PCH → `debug:start`)
-- `GdbSession` drives `gdb --interpreter=mi3`; program I/O is redirected to temp files and polled
-  every 120 ms; stdin comes from the INPUT panel only.
+- On Windows and Linux, `GdbSession` drives `gdb --interpreter=mi3`. It redirects program I/O
+  through temp files and polls output every 120 ms. On macOS, `LldbSession` drives `lldb-dap`
+  over the Debug Adapter Protocol.
 - `debugger-ui.js` keeps decoration state per editor (`paneState`): breakpoints, the current line
   and gutter clicks work in both split panes, and F5 debugs the focused pane's tab.
-- Every stop sends frames and locals in one `debug:stopped` event; the UI then creates the GDB
+- Every stop sends frames and locals in one `debug:stopped` event. gdb on Windows looks for commands once per timer
+  tick, so what does not depend on a reply is sent together (`pipelines`), and `listLocals()` prints as many elements
+  as it can in ~0.1 s. With GDB, the UI creates the
   variable objects of the frame in one batched call (`debug:varCreateMany`) and patches values with
   `-var-update` on later stops in the same frame.
 
@@ -343,6 +364,8 @@ The page has a Content-Security-Policy: no inline `<script>` and no inline event
   everything else `plaintext`. `isCppTab()` gates Build,
   live check, Format and clangd; `.md`/`.txt` wrap lines and text files do not flag non-ASCII
   letters. `renderTabs()` re-syncs the language after a rename or Save As.
+- Monaco's suggestions, hovers and menus are in `#editor-popups` at the end of `body` (`editorPopupLayer`), over the
+  panels, not in the editor's element. Its menus and Quick Fix need the `PATCHES` of `scripts/build-monaco.js`.
 - Markdown preview (`src/features/markdown/markdown-preview.js`): `createEditor` attaches one
   `.md-preview` element per editor pane; it follows the pane's model (`onDidChangeModel`), so a
   `markdown` tab shows it unless `tab.mdPreview === false`. marked + DOMPurify load with
@@ -366,30 +389,39 @@ The page has a Content-Security-Policy: no inline `<script>` and no inline event
 - Keyboard shortcuts: one capture-phase `document` keydown handler (`initShortcuts`) maps combos
   through `currentShortcutMap` to `ACTION_HANDLERS` and stops propagation when it handles a key,
   so the table in Settings wins over Monaco's built-ins. Do not add `editor.addCommand` bindings.
-  Vim Mode (`settings.editor.vimMode`) switches the table to its own profile,
-  `settings.keybindingsVim` (`keybindingProfile()`), which moves Ctrl+D/O/W/E/T/J off so Vim gets
-  them; Settings › Keybindings edits the profile the Vim Mode switch selects.
+  Profiles (Sameko, VS Code, CLion...) are data in `renderer/keymaps.js`; settings keep only what the user
+  changed, per profile (`activeKeymap()`, `getEffectiveKeybindings()` in `keybindings.js`). `DEBUG_ONLY` keys
+  are looked up first while a debug session is live, so F10 can run a program and step over a line.
+  Vim Mode (`settings.editor.vimMode`) is the Vim profile (`Keymaps.VIM`), which moves Ctrl+D/O/W/E/T/J off so
+  Vim gets them; picking it in Settings › Keybindings and the switch in Settings › Editor are one choice.
+  Run All Tests uses a separate Ctrl+Shift+F11 handler in `terminal-input.js`.
 
 **Batch tests** (`runAllTests` → `run-test` IPC → `batch-tester.runTest`)
 - A warm-up run discards stdout before IPC. A repeated Run All can skip it for the same recently
-  warmed C/C++ build. The counted tests run on a pool of up to 4 workers
+  warmed C/C++ build. Interactive tests skip warm-up. The counted tests run on a pool of up to 4 workers
   (`settings.execution.parallelTests`, default on); a test that timed out or used more than 60% of
-  the limit is re-run alone. Each test goes through the run launcher, output is capped at 16 MB.
-- A test with a blank expected output is `RAN` (ran cleanly, not judged): not AC, not failed, and
-  it never marks a contest problem solved.
-- Judged like Codeforces: the tests are built with at least -O2 (`buildCompileFlags({ judge: true })`)
-  into their own `…-judge.exe` (`compile({ variant: 'judge' })`), so Build & Run keeps its -O0 build.
-  The launcher stops the program at the time limit itself, counted from the program's start; memory
-  is the peak commit (memory asked for, used or not), and the memory limit (the problem's from
-  Competitive Companion, else `execution.memoryLimitMB`, default 256, 0 = none) is a job limit:
-  over it is `MLE`. Output is compared word by word with real numbers within 1e-6
-  (`execution.compareMode` 'tokens'; 'nocase' ignores letter case; 'lines' is the strict rule), in `app/shared/judge.js`.
+  the limit is re-run alone. Non-interactive tests use the launcher when available.
+- Run All and single tests pass `store: true`: a result in the renderer holds outputs up to 16 K
+  characters (4 M per run); a larger one is an `outputRef` that `testResultOutput()` reads back through
+  `readTestOutput`. Expected files are read only to be compared, within a common budget (64 MB each).
+- A clean run with blank expected output and no checker or interactor is `RAN`. It does not mark
+  a contest problem solved.
+- Batch tests compile a separate `-judge` variant with `buildCompileFlags({ judge: true })`, which
+  defaults to `-O2`. Limits fall back to Settings when the problem does not specify them. Windows
+  enforces a job memory limit and reports peak commit. The POSIX launcher checks the peak
+  resident size against the limit. The default comparison in `app/shared/judge.js` matches tokens
+  and compares real numbers within `1e-6`. `nocase` ignores case and `lines` compares exact lines.
 - **Checker** (`checker.js`): each problem may override that in `problem.checker` ('' = Settings,
-  'tokens' / 'nocase' / 'lines', or `file:<path>` of a testlib checker), picked in the TESTS header
-  and the STRESS setup. A checker file is compiled like the tests (`prepareChecker`), passed to
+  'tokens' / 'nocase' / 'lines', or `file:<path>` of a testlib checker). Problem options and the
+  STRESS setup expose this setting. A checker file is compiled like the tests (`prepareChecker`), passed to
   `runTest({ checker })`, and judges every cleanly finished test, also one without an expected
   output: exit 0 AC, 1/2 WA, 7 partial (WA), anything else `FAIL` (the checker's fault). Its stderr
   line is the test's detail. A problem with only a checker and no tests is still saved in the session.
+- **File I/O and interactors** (`test-manager.js`): `testRunArgs()` accepts inline test data or
+  paths on disk. `problemRunOptions()` supplies a compiled interactor when configured. Otherwise it
+  uses the problem's file I/O settings, with `FileIODetect` filling missing names from the solution.
+  `batch-tester.js` prepares named input and output files in a temporary working directory or
+  calls `interactor.js` to connect the solution and interactor and return a verdict.
 
 **Other languages** (`app/services/compiler/toolchain/languages.js`)
 - `executor.compile` hands a file whose extension is not C/C++ (`languageOfFile`) to
@@ -428,6 +460,8 @@ The page has a Content-Security-Policy: no inline `<script>` and no inline event
   answer file). Up to 4 workers like Run All;
   a TLE from a crowded run is re-run alone. Stops at the first failure (lowest test number), the
   test count or the time budget (`execution.stressTests`, `stressSeconds`). Seeds differ every run.
+- Each run has a `runId`; Stop calls `stopTestRun(runId)`, which kills its programs (status `STOPPED`) and
+  refuses further ones.
 - Holds `isBatchTesting` while it runs. Gen and brute are picked from the files next to the focused
   tab (guessed from their names, `gen*` / `*brute*`); the failing test shows in the tab itself, and
   "Add to tests" appends it to the tested tab's tests (never into the Input/Expected boxes directly).
@@ -449,55 +483,78 @@ The page has a Content-Security-Policy: no inline `<script>` and no inline event
   bare card; otherwise the card has class `problems-panel`, which carries the themes' tab-strip look.
 - The grid in `panel-layout.css` does the sizing: JS sets `--dock-left`, `--dock-right` and
   `--dock-height`, and the tracks shrink before the editor. `body[data-dock-align|tabs|rail]` picks how
-  wide the bottom is, where the file tabs are, and the icon bar; none of them moves a panel.
+  wide the bottom is, where the file tabs are, and the icon bar; none of them moves a panel. The bar is one card with the
+  column beside it only where that is a single card as tall as it (`DockModel.railLane`). `railItems: 'side'`
+  (VS Code) lists only the panels of its own side, Find in Files and Settings, and puts a switch for the bottom and
+  the Layouts button in the header; `rail: 'both'` (CLion) gives the right panels a bar of their own, with `btn-cc`; a preset's
+  `defaults` are its sizes until the user drags one. `toolbar` picks the icon buttons
+  (`icon-toolbar.js`: Code::Blocks', Dev-C++'s or none; in the header while they fit, else in a row under it) and `project` shows the open folder in the header (CLion).
+  `menu`, `search` and `run` say where the menus, Go to File and Run are; only presets set them, and `data-dock-run`
+  falls back to the header when its place is missing. `pinned` views have a tab although opened on demand
+  (Dev-C++'s Debug): `Dock.leave(view)`, not `close`, when such a panel is done.
+- Panels the icon bar switches (`isOnRail`) have no tabs: their card's head only names the one shown, and a side
+  column keeps one width whichever it is. Tabs not shown wait in `#dock-parking` with their counters: a card may be
+  dropped with whatever is still in it.
+- Motion is opacity and transform only. `--dock-left`, `--dock-right` and `--dock-height` are registered as not
+  inherited: an inherited custom property on the workspace made every frame of a divider drag recompute the
+  style of the whole page. List rows use `content-visibility: auto`; do not read `scrollTop` or rects of all of
+  them, it lays every one out. A wallpaper video is kept at 0.998 opacity (`base.css`): fully opaque, Windows puts
+  it in a hardware overlay and each layer change waits up to 200 ms.
 - A panel built later registers with `Dock.register(view, element, { onShow, onHide })` (the debugger).
 
 **Persistence**
 
 | Data | Where |
 |---|---|
-| (zip build) | `userData` is `data\` next to the exe (`app/core/portable.js`, before anything reads it); first start copies settings, snippets and state from %APPDATA%. No uninstaller next to the exe = zip build: updates are only announced, with a download link |
+| (zip build) | `userData` is `data\` next to the exe (`app/core/portable.js`, before anything reads it); first start copies settings, snippets and state from %APPDATA%, theme backgrounds follow once the window has loaded. `samekodev://` stays with an installed copy. No uninstaller next to the exe = zip build: updates are only announced, with a download link |
 | Settings, window bounds | `userData/settings.json` via `app/shared/settings-store.js` (+ `settings.json.bak`); `windowBounds` belongs to main |
 | Checkpoints of saved files | `userData/local-history/<sha256(path)>/<timestamp>.snapshot`, pruned by age ("Delete After") |
-| Session (open tabs, unsaved text, each tab's test cases) | `userData/state/session.json`, every 30 s and 5 s after an edit |
+| Session (open tabs, unsaved text, each tab's test cases) | `userData/state/session.json`, every 30 s and 5 s after an edit; unchanged data is recognised without serializing it (`sessionSnapshot`) |
 | Checkpoints of untitled tabs | `userData/state/untitled-<key>.json`, removed when the tab closes (stale ones swept after 14 days) |
 | Explorer state, categories, saved approaches | `userData/state/explorer.json` (batched writes, flushed on close); legacy `localStorage` keys are migrated once. `localStorage['cp-mode:<folder>']` is still read. |
-| Custom themes, background overrides | `userData/state/themes.json` (`{version:1,themes,backgrounds}`); legacy localStorage keys migrate once; images/videos are files in `userData/theme-assets/`, embedded into portable exports |
+| Custom themes, background overrides | `userData/state/themes.json` (`{version:1,themes,backgrounds}`); legacy localStorage keys migrate once; images/videos are files in `userData/theme-assets/<sha1>.<ext>`, stored as `app://app/@asset/<name>` (older ones as `file://` URLs, which are found by that name after a move), embedded into portable exports. With Animated Background off a video is shown as its first frame and not loaded: `assets/backgrounds/posters/` (`scripts/make-theme-thumbs.js`), or `userData/state/video-posters.json` for the user's own |
 | Contest metadata | `<folder>/.sameko` |
 | Panel layout, saved layouts | `settings.json` › `panels.layout`, `panels.saved` |
 | Debugger panel prefs | `localStorage['sameko-debug-*']` |
 
 ## 9. `src/renderer/app/` file index
 
-Plain `<script>` files sharing one global scope, loaded in this order. A function may be called
-from any file once everything has loaded; only code that runs **at load time** must not need a
-function from a later file. Search for the function name to find the exact spot.
+These plain `<script>` files share one global scope. The table follows `src/index.html`.
+`renderer/file-io-detect.js` loads between `test-row-tools.js` and `batch-tests.js`. Scripts can
+call functions from any file after startup. At load time, dependencies must already be loaded.
 
-| File | Lines | Contents |
-|---|---|---|
-| `core.js` | 939 | Defaults (`DEFAULT_SETTINGS`), the global `App` state, startup (`DOMContentLoaded`), tab models, Monaco setup, `createEditor` |
-| `split.js` | 418 | Split editor, tab drag-and-drop, split resizer |
-| `settings.js` | 1128 | Settings load/save, the Settings dialog, keybinding editor, auto-save |
-| `session.js` | 375 | Session checkpoint: save, restore prompt, reopening tabs |
-| `live-check.js` | 329 | Live check, problem summary in the status bar, `applySettings` |
-| `appearance.js` | 110 | `applyTheme`, `applyBackgroundSettings` |
-| `shortcuts.js` | 253 | `ACTION_HANDLERS`, the capture-phase key handler, keybinding profiles, `formatCode` |
-| `vim-mode.js` | 112 | Vim Mode: loads `vendor/monaco/vim.js`, attaches monaco-vim per editor, status bar, `:w` / `:q` |
-| `layout.js` | 322 | `updateUI`, header buttons, the I/O panel's controls, `refreshEditorLayout` / `fitTerminal`, `trackPanelDrag`, Discord presence |
-| `panel-drag.js` | 235 | `PanelDrag`: dragging panels (pointer events, drop preview) and their right-click menu |
-| `panel-layout.js` | 600 | `DOCK_VIEWS`, `Dock`: draws the layout and shows, hides, moves and resizes panels; `resetLayout`, `showLayoutPicker` |
-| `tabs.js` | 420 | `newFile`, `setActive`, `closeTab`, `openFileFromPath`, `renderTabs`, menus (`data-when` items: `MENU_CONDITIONS`), `save` / `saveAs` |
-| `build.js` | 805 | `buildActiveTab` (compile / build & run), `run`, `stop`, Problems panel, `log`, `setStatus`, output diff |
-| `ipc-events.js` | 144 | Handlers for events from main: file opened, process output / exit / stopped, system messages |
-| `companion.js` | 643 | Competitive Companion, per-tab test state (`ccProblem`, `saveTestStateToTab`), test navigation |
-| `file-watch.js` | 118 | External file changes and the reload prompt |
-| `batch-tests.js` | 605 | `runAllTests`, single test, results list, `buildCompileFlags` |
-| `checker.js` | 248 | How a problem's tests are judged: `problem.checker`, the TESTS-header and STRESS selects, New checker, `prepareChecker` |
-| `stress-test.js` | 744 | STRESS tab of the bottom panel: generator / brute force / solution loop, `startStressTest`, Add to tests |
-| `oj-submit.js` | 536 | Submit to an online judge through the Sameko browser extension (`submitToOJ`, verdict chip per tab in `tab.ojSubmission`), the extension section of the Get Tests popup, pairing prompt, theme snapshot for the extension |
-| `terminal-input.js` | 217 | Terminal input box, xterm setup |
-| `updates.js` | 341 | About tab, update status, portable detection, compiler check at startup, `showToast` |
-| `tab-menu.js` | 218 | Tab context menu, local-history settings fields |
+| File | Contents |
+|---|---|
+| `core.js` | Defaults (`DEFAULT_SETTINGS`), the global `App` state, startup (`DOMContentLoaded`), tab models, Monaco setup, `createEditor` |
+| `split.js` | Split editor with side-by-side or stacked panes (`App.splitDirection`), `assignPanes`, `placeTab`, `closeSplit({ keep })` and the divider. Closing a pane's tab or dragging the divider over a pane ends the split. |
+| `editor-drop.js` | Dragging tabs, Explorer rows and system files through `EditorDrop` (editor drop zones) and `TabStripDrop` |
+| `settings.js` | Settings load/save, the Settings dialog and auto-save |
+| `keybindings.js` | Keyboard profiles and their editor, `activeKeymap`, `setKeymap` |
+| `session.js` | Session checkpoints, save and restore, including split direction and size |
+| `live-check.js` | Live check, problem summary in the status bar, `applySettings` |
+| `appearance.js` | `applyTheme`, `applyBackgroundSettings` |
+| `shortcuts.js` | `ACTION_HANDLERS`, dispatch of active keybindings, `formatCode` |
+| `vim-mode.js` | Loads `vendor/monaco/vim.js`, attaches monaco-vim per editor, and manages its status bar and app commands (`defineVimExCommands`, `defineVimKeys`). `fixVimBundle` applies compatibility fixes. Settings lists `Keymaps.VIM_COMMANDS`. |
+| `layout.js` | `updateUI`, header buttons, I/O controls, `refreshEditorLayout`, `fitTerminal`, `trackPanelDrag`, Discord presence |
+| `icon-toolbar.js` | `IconToolbar` for layouts with icon buttons (`SETS`, `ITEMS`). It builds on demand, `place()` puts it in the header or the row below, and `refresh()` dims unavailable actions. |
+| `panel-drag.js` | `PanelDrag` handles pointer events, drop previews and panel context menus. |
+| `panel-layout.js` | `DOCK_VIEWS`, `Dock` layout rendering and panel operations, `resetLayout`, `showLayoutPicker` |
+| `tabs.js` | `newFile`, `setActive`, `closeTab`, `openFileFromPath`, `renderTabs`, menu conditions (`data-when`, `data-needs`), `save` and `saveAs` |
+| `compile-hints.js` | `CompileHints` maps compiler diagnostics to suggestions. |
+| `build.js` | `buildActiveTab`, `run`, `stop`, Problems panel, `log`, `setStatus`, output diff |
+| `ipc-events.js` | Handles main-process events for opened files, process output, exits and system messages. |
+| `companion.js` | Competitive Companion, per-tab test state (`ccProblem`, `saveTestStateToTab`), test navigation |
+| `file-watch.js` | External file changes and the reload prompt |
+| `graph-adjacency-list.js` | `GraphAdjacencyList` parses adjacency-list input for Graph Preview. |
+| `test-row-tools.js` | `TestRowTools` implements test row editing and Graph Preview. |
+| `batch-tests.js` | `runAllTests`, single test, results list, `buildCompileFlags` |
+| `checker.js` | `problem.checker`, checker selects, checker template creation and `prepareChecker` |
+| `test-manager.js` | Problem options, file-backed test cases and import/export, file I/O and interactor setup, stopwatch and head comments |
+| `stress-test.js` | `startStressTest`, the generator/brute-force/solution loop, and Add to tests |
+| `oj-submit.js` | `submitToOJ`, per-tab verdict (`tab.ojSubmission`), browser extension pairing and theme snapshot |
+| `terminal-input.js` | Terminal input box, xterm setup and the Run All Tests shortcut |
+| `updates.js` | About tab, update status, portable detection, compiler check at startup, `showToast` |
+| `tab-menu.js` | Tab context menu and local history settings |
 
 Test cases (`ccProblem`, `ccTestIndex`, `batchTestResults`) and the Input/Expected boxes describe
 the **focused tab** (`getPreferredTabId()`: the right pane's tab when it has focus). `setActive()`
@@ -539,7 +596,7 @@ renderer oj-submit.js ─IPC─► main extension-bridge.js ◄─HTTP 127.0.0.1
 
 | File | Contents |
 |---|---|
-| `manifest.json` | Hosts of every supported judge appear twice: `host_permissions` and `content_scripts.matches`. The worker loads adapters from the content-script list. |
+| `manifest.json` | One `content_scripts` entry per adapter, so a page loads only its own. Hosts of every supported judge appear twice: `host_permissions` and the entry's `matches`. The worker loads adapters from the content-script lists. |
 | `shared/adapters.js` | `SamekoAdapters` registry (`register`, `get`, `byUrl`, `classifyUrl`, `list`) and pure helpers: `pickLanguage`, `normalizeVerdict`, `isPendingVerdict`, `parseTimeMs`, `parseMemoryKb`. Loaded by the worker and by pages. |
 | `adapters/<id>.js` | One judge each (`codeforces`, `atcoder`, `cses`, `dmoj` = VNOJ + LQDOJ + dmoj.ca + HNOJ + LTOJ + 28tech). Pure `classify` / `submitUrl`; DOM `parseProblem`, `isLoggedIn`, `fillAndSubmit`, `readVerdict`, optional `readSubmitError`. No DOM access at load time. |
 | `background/bridge.js` | `hello` / long poll (`POST …/poll`) / `events` client, pairing loop, reconnect and the 30 s alarm, cached theme snapshot, connection state (`disconnected`, `unpaired`, `denied`, `connected`). |

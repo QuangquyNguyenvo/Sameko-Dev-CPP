@@ -6,7 +6,8 @@ source file or to read a problem. The extension does the work inside the browser
 already logged in to, so the app never sees cookies or passwords. `PROTOCOL.md` is the contract.
 
 Supported judges: Codeforces (with the m1/m2/m3 mirrors), AtCoder, CSES, and the DMOJ family
-(VNOJ, LQDOJ, dmoj.ca, HNOJ, LTOJ = laptrinhonline.club, 28tech = oj.28tech.com.vn). Each has an adapter in `adapters/`, written from the judge's saved
+(VNOJ, LQDOJ, dmoj.ca, HNOJ, LTOJ = laptrinhonline.club, 28tech = oj.28tech.com.vn), and QOJ.ac
+(problems and samples only; submitting is not supported yet). Each has an adapter in `adapters/`, written from the judge's saved
 pages in `test/fixtures/`.
 
 ## Store package
@@ -51,9 +52,10 @@ tabs. Content scripts in tabs that were already open keep the old code.
 1. Copy `test/mock-oj/adapter.js`. It is a complete, commented adapter and the worked example.
    Write `adapters/<id>.js` from the judge's real HTML, not from memory, and save that HTML under
    `test/fixtures/<id>/`.
-2. Add the file to `content_scripts[0].js` in `manifest.json`, before `content/main.js`, and add
-   each host to both `content_scripts[0].matches` and `host_permissions`. The worker imports
-   adapters from that manifest list, so nothing else needs to change.
+2. Add an entry to `content_scripts` in `manifest.json` with the file between `shared/adapters.js`
+   and `content/main.js`, and add each host to both the entry's `matches` and `host_permissions`. A
+   page loads only its own judge's adapter. The worker imports adapters from that manifest list, so
+   nothing else needs to change.
 3. Do not touch the DOM at load time, because the worker loads the file too. Use the shared
    helpers: `pickLanguage`, `normalizeVerdict`, `isPendingVerdict`, `parseTimeMs` and
    `parseMemoryKb` in `shared/adapters.js`, plus `h.*` in `fillAndSubmit`.

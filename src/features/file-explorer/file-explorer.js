@@ -16,12 +16,16 @@
  * This file holds state, persistence, open/close, directory loading and contest/approach
  * metadata. The rest of the object is added by the files loaded right after it in index.html:
  *   file-explorer-tree.js — file collection, filtering and rendering of the tree; tree event listeners
- *   file-explorer-menus.js — status and notes, context menus, input dialogs, rename/delete/open, file icons
+ *   file-explorer-menus.js — status and notes, input dialogs, delete/open, file icons
+ *   file-explorer-edit.js — naming files in place, opening folders, following the open file, file and folder menus
  *   file-explorer-approaches.js — approach versioning, pinned and recent items
  *   file-explorer-contest.js — contest mode: listeners, context menus, add/delete problem, New Contest wizard
  *   file-explorer-categories.js — categories (collections): data operations and rendering
  *   file-explorer-category-ui.js — categories (collections): listeners, drag and drop, menus, create/save dialogs
  */
+
+// By name as people read it: 2.cpp before 10.cpp.
+const EXPLORER_ORDER = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 const FileExplorer = {
     isOpen: false,
@@ -40,6 +44,8 @@ const FileExplorer = {
     // Pin & Recent
     pinnedItems: [], // Array of paths
     recentFiles: [], // Last N opened files (FIFO, max 5)
+    recentFolders: [], // Folders opened before, the last one first
+    _editing: null, // the name box in the tree (file-explorer-edit.js)
 
     // File selection & keyboard clipboard
     selectedFilePath: null,
@@ -56,13 +62,14 @@ const FileExplorer = {
     contestCollapsed: false,   // Whether contest problem list is collapsed
     contestSectionCollapsed: false,
     collectionsSectionCollapsed: false,
-    recentSectionCollapsed: false,
+    recentSectionCollapsed: true,
     filesSectionCollapsed: false,
     showBuildFiles: false,     // compiler output (.exe, .o, .dSYM, ...) is hidden unless asked for
     hiddenBuildCount: 0,       // how many were hidden in the loaded part of the tree
     filterText: '',
     _allFiles: null,           // every file under the folder, for the filter; null = not walked yet
-    _allFilesScan: null,       // { gen, promise } of the walk in progress
+    _allFilesAt: null,         // { gen, root } they were walked at; an older list stays on screen meanwhile
+    _allFilesScan: null,       // { gen, root, promise } of the walk in progress
     _allFilesGen: 0,           // bumped on refresh, so an older walk cannot fill the cache
 
     // ==================== CONTEST MODE STATE ====================
@@ -220,7 +227,6 @@ const FileExplorer = {
         sidebar: null,
         tree: null,
         toggleBtn: null,
-        openFolderBtn: null,
     },
 
     /**
@@ -230,7 +236,6 @@ const FileExplorer = {
         this.elements.sidebar = document.getElementById('explorer-sidebar');
         this.elements.tree = document.getElementById('explorer-tree');
         this.elements.toggleBtn = document.getElementById('btn-toggle-explorer');
-        this.elements.openFolderBtn = document.getElementById('btn-open-folder');
 
         if (!this.elements.sidebar) {
             console.error('[FileExplorer] Sidebar element not found!');
@@ -351,9 +356,12 @@ const FileExplorer = {
                 this.expandedFiles = new Set(state.expandedFiles || []);
                 this.pinnedItems = state.pinnedItems || [];
                 this.recentFiles = state.recentFiles || [];
+                this.recentFolders = state.recentFolders || [];
+                if (this.currentFolder) this.noteRecentFolder(this.currentFolder);
                 this.contestSectionCollapsed = !!state.contestSectionCollapsed;
                 this.collectionsSectionCollapsed = !!state.collectionsSectionCollapsed;
-                this.recentSectionCollapsed = !!state.recentSectionCollapsed;
+                // Below the files since it no longer is the first thing in the tree; closed until asked for.
+                this.recentSectionCollapsed = state.recentFolders ? !!state.recentSectionCollapsed : true;
                 this.filesSectionCollapsed = !!state.filesSectionCollapsed;
                 this.showBuildFiles = !!state.showBuildFiles;
                 this.activeContestId = state.activeContestId || null;
@@ -378,6 +386,7 @@ const FileExplorer = {
             expandedFiles: Array.from(this.expandedFiles),
             pinnedItems: this.pinnedItems,
             recentFiles: this.recentFiles,
+            recentFolders: this.recentFolders,
             contestSectionCollapsed: this.contestSectionCollapsed,
             collectionsSectionCollapsed: this.collectionsSectionCollapsed,
             recentSectionCollapsed: this.recentSectionCollapsed,
@@ -421,24 +430,24 @@ const FileExplorer = {
             this.elements.toggleBtn.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                this.toggle();
+                if (!Dock.leaveSearch()) this.toggle();
             });
         } else {
             console.warn('[FileExplorer] Toggle button not found!');
         }
 
-        // Open folder button
-        if (this.elements.openFolderBtn) {
-            this.elements.openFolderBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                this.openFolderDialog();
-            });
-        }
-
-        document.getElementById('btn-explorer-new-file')?.addEventListener('click', () => this.promptNewFile());
-        document.getElementById('btn-explorer-refresh')?.addEventListener('click', () => this.refreshTree());
+        const title = document.getElementById('explorer-title');
+        title.addEventListener('click', () => this.showFolderMenu(title));
+        title.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            this.showFolderMenu(title);
+        });
+        document.getElementById('btn-explorer-new-file').addEventListener('click', () => this.promptNewFile());
+        document.getElementById('btn-explorer-new-folder').addEventListener('click', () => this.promptNewFolder());
+        document.getElementById('btn-explorer-collapse').addEventListener('click', () => this.collapseAll());
         FindInFiles.init(this);
+        this.bindTree();
 
         const filter = document.getElementById('explorer-filter');
         const clear = document.getElementById('explorer-filter-clear');
@@ -446,10 +455,14 @@ const FileExplorer = {
             filter.addEventListener('input', () => this.setFilter(filter.value));
             filter.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') { filter.value = ''; this.setFilter(''); filter.blur(); }
-                // Enter opens the first match.
-                if (e.key === 'Enter') {
-                    const first = this.elements.tree.querySelector('.explorer-item.file.filter-hit');
-                    if (first) this.openFile(first.dataset.path);
+                const first = this.elements.tree.querySelector('.explorer-item.file.filter-hit');
+                if (!first) return;
+                // Enter opens the first match, the down arrow goes to it.
+                if (e.key === 'Enter') this.openFile(first.dataset.path);
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    this.selectRow(first, { reveal: true });
+                    this.elements.tree.focus({ preventScroll: true });
                 }
             });
             clear?.addEventListener('click', (e) => {
@@ -483,7 +496,8 @@ const FileExplorer = {
     onDockShow() {
         if (!this.elements.sidebar) return;   // before init()
         this.isOpen = true;
-        if (this.currentFolder) this.refreshTree();
+        if (this.currentFolder) this.refreshTree().then(() => this.revealFile(App.currentFilePath));
+        FindInFiles.resume();
         this.saveState();
     },
 
@@ -491,6 +505,8 @@ const FileExplorer = {
     onDockHide() {
         if (!this.elements.sidebar) return;
         this.isOpen = false;
+        this.watchShownFolders();
+        FindInFiles.pause();
         // Flush timer data to .sameko before saving state
         if (this.displayMode === 'contest' && this.contestMeta && this.contestFolder) {
             this.SessionTimer.flush();
@@ -501,55 +517,11 @@ const FileExplorer = {
     },
 
     /**
-     * Open folder dialog via Electron IPC
-     */
-    async openFolderDialog() {
-        try {
-            if (window.electronAPI && window.electronAPI.showOpenDialog) {
-                const result = await window.electronAPI.showOpenDialog({
-                    properties: ['openDirectory']
-                });
-
-                if (!result.canceled && result.filePaths.length > 0) {
-                    // Migrate global categories to the new folder if needed
-                    const globalCats = this.categories.filter(c => !c.folderPath);
-                    this.currentFolder = result.filePaths[0];
-                    FindInFiles.folderChanged();
-                    this.filterText = '';
-                    const filterInput = document.getElementById('explorer-filter');
-                    if (filterInput) filterInput.value = '';
-                    document.getElementById('explorer-filter-clear')?.classList.add('hidden');
-                    this.expandedFolders.clear();
-                    this.expandedFolders.add(this.currentFolder);
-                    this.loadCategoriesForFolder(this.currentFolder);
-
-                    // Merge in any orphaned global categories
-                    if (globalCats.length > 0 && this.categories.length === 0) {
-                        for (const cat of globalCats) {
-                            const sanitizedName = cat.name.replace(/[<>:"/\\|?*]/g, '_');
-                            cat.folderPath = `${this.currentFolder}/${sanitizedName}`.replace(/\\/g, '/');
-                            this.categories.push(cat);
-                        }
-                        this.saveCategoriesForFolder(this.currentFolder);
-                        // Clear global storage
-                        if (this._stateDoc) delete this._stateDoc.categories.__global__;
-                    }
-
-                    await this.refreshTree();
-                    this.saveState();
-                }
-            } else {
-                console.warn('Electron API not available for folder dialog');
-            }
-        } catch (e) {
-            console.error('Failed to open folder dialog:', e);
-        }
-    },
-
-    /**
      * Refresh the tree view
+     * @param {{filesChanged?: boolean}} [options] filesChanged: false when nothing was made,
+     *   deleted, renamed or moved on disk, so the filter's list of files still holds
      */
-    async refreshTree() {
+    async refreshTree({ filesChanged = true } = {}) {
         if (!this.currentFolder) {
             this.renderEmptyState();
             return;
@@ -558,8 +530,7 @@ const FileExplorer = {
         try {
             if (window.electronAPI && window.electronAPI.readDirectory) {
                 this.tree = await this.loadDirectory(this.currentFolder);
-                this._allFiles = null;
-                this._allFilesGen++;
+                if (filesChanged) this._allFilesGen++;
                 if (this.filterText) await this.collectAllFiles();
 
                 // Determine display mode (contest or normal)
@@ -586,7 +557,8 @@ const FileExplorer = {
                 // Sync collection folders with disk contents
                 await this.syncAllCategories();
 
-                this.renderTree();
+                this.renderTree({ ifChanged: true });
+                this.watchShownFolders();
             } else {
                 console.warn('Electron API not available for reading directory');
                 this.renderEmptyState();
@@ -637,6 +609,7 @@ const FileExplorer = {
         try {
             const items = await window.electronAPI.readDirectory(dirPath);
             const result = [];
+            const loading = [];
             let hasSameko = false;
 
             for (const item of items) {
@@ -670,13 +643,14 @@ const FileExplorer = {
                     children: null,
                 };
 
-                // Load children if folder is expanded
+                // Load children if folder is expanded; the folders are read side by side
                 if (item.isDirectory && this.expandedFolders.has(fullPath)) {
-                    entry.children = await this.loadDirectory(fullPath, depth + 1, stats);
+                    loading.push(this.loadDirectory(fullPath, depth + 1, stats).then(children => { entry.children = children; }));
                 }
 
                 result.push(entry);
             }
+            await Promise.all(loading);
 
             // Sort: folders first, then alphabetically
             // Then group companion files (.inp, .out) with their .cpp parent
@@ -684,7 +658,7 @@ const FileExplorer = {
                 if (a.isDirectory !== b.isDirectory) {
                     return a.isDirectory ? -1 : 1;
                 }
-                return a.name.localeCompare(b.name);
+                return EXPLORER_ORDER.compare(a.name, b.name);
             });
 
             // Group companion files with their parent .cpp

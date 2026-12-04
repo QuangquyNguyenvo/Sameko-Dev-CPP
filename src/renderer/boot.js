@@ -62,8 +62,9 @@ function escHtml(value) {
  * through app://app/@local?u=<file URL> or ?p=<path> instead; the main process
  * (app/core/app-protocol.js) turns that back into a file. Accepts a file:// URL
  * or an absolute path (C:\x, \\server\share\x, /home/x); anything else is
- * returned unchanged. Stored settings and themes keep file:// URLs, so convert
- * where a URL goes into the DOM or fetch().
+ * returned unchanged, including app://app/@asset/<sha1>.<ext> (a theme
+ * background). Stored settings and themes may hold file:// URLs, so convert where
+ * a URL goes into the DOM or fetch().
  * @param {string} url
  * @returns {string}
  */
@@ -92,7 +93,7 @@ function isNetworkPath(url) {
 
 /**
  * Loads a script once and resolves when it has run. `module` loads an ES module
- * (Monaco's bundle); plain UMD libraries (xterm, marked, DOMPurify, gsap) set
+ * (Monaco's bundle); plain UMD libraries (xterm, marked, DOMPurify) set
  * their window global since no AMD loader is present.
  * @param {string} src
  * @param {{ module?: boolean }} [opts]

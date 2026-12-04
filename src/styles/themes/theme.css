@@ -129,7 +129,6 @@ body.performance-mode {
     --glow: none;
     /* Disabled blur filters for better GPU performance */
     --blur-filter-light: none;
-    --blur-filter-medium: none;
     /* Faster transitions */
     --transition-timing: ease-out;
     --transition-duration: 0.1s;
@@ -147,12 +146,6 @@ body.performance-mode .settings-overlay {
 }
 
 /* Fix resizer in performance mode by ensuring background is present */
-body.performance-mode #resizer-split {
-    background: var(--bg-ocean-light) !important;
-    border-left: 1px solid var(--border);
-    border-right: 1px solid var(--border);
-}
-
 /* Keep the editor and dock surfaces simple in performance mode. */
 body.performance-mode .editor-section {
     background: var(--bg-glass-heavy) !important;
@@ -720,7 +713,7 @@ body.customizer-open::before {
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: 0.15s;
+    transition: background-color 0.15s, color 0.15s, border-color 0.15s, opacity 0.15s;
 }
 
 .win-btn:hover {

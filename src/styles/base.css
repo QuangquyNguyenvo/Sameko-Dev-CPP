@@ -111,29 +111,13 @@ body::before {
     object-fit: cover;
     object-position: var(--app-bg-position, center center);
     z-index: -2;
-    opacity: var(--app-bg-opacity, 1);
+    /* Never fully opaque: Windows would show the video in a hardware layer of its own, and every change of
+       the page's layers (a menu opening, a drag) then waits up to 200 ms for the compositor. */
+    opacity: min(var(--app-bg-opacity, 1), 0.998);
     filter: var(--app-bg-filter, none);
     image-rendering: auto;
     pointer-events: none;
 }
-
-/* Mascot Decoration - DISABLED: File not found, re-enable when mascot asset is added */
-/*
-body::after {
-    content: '';
-    position: fixed;
-    bottom: -20px;
-    right: -20px;
-    width: 400px;
-    height: 600px;
-    background: url('../assets/sameko_mascot.png') no-repeat bottom right;
-    background-size: contain;
-    opacity: 0.9;
-    pointer-events: none;
-    z-index: 0;
-    transition: transform 0.3s ease;
-}
-*/
 
 .app-container {
     display: flex;
@@ -145,40 +129,30 @@ body::after {
     z-index: 1;
 }
 
-/* Split Resizer */
+/* Divider of the split editor: a line with a grip on hover, like the dock's dividers. It lies over the
+   edges of both panes, so no strip of wallpaper shows between them. */
 #resizer-split {
-    width: 10px;
+    width: 9px;
+    margin: 0 -4px;
     cursor: col-resize;
-    /* Better visibility for separator */
-    background: rgba(136, 201, 234, 0.1);
+    background: linear-gradient(var(--border), var(--border)) center / 1px 100% no-repeat;
     display: none;
     flex-shrink: 0;
-    transition: background var(--duration-fast);
     position: relative;
     z-index: 100;
-    /* Ensure it doesn't get overridden by user agent or other styles */
-    border-left: 1px solid rgba(255, 255, 255, 0.1);
-    border-right: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-#resizer-split:hover,
-#resizer-split.dragging {
-    background: rgba(136, 201, 234, 0.4);
-}
-
-/* Handle for resizer */
 #resizer-split::after {
     content: '';
     position: absolute;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: 4px;
-    height: 32px;
-    background: var(--bg-ocean-deep);
-    border-radius: 2px;
-    opacity: 0.8;
-    /* Increased visibility */
+    width: 5px;
+    height: 40px;
+    background: var(--accent);
+    border-radius: 999px;
+    opacity: 0;
     transition: opacity var(--duration-fast);
 }
 
@@ -455,7 +429,7 @@ body::after {
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: 0.15s;
+    transition: background-color 0.15s, color 0.15s, border-color 0.15s, opacity 0.15s;
 }
 
 .win-btn:hover {
@@ -543,7 +517,7 @@ body::after {
     cursor: pointer;
     padding: 4px 8px;
     border-radius: 8px;
-    transition: var(--duration-fast);
+    transition: background-color var(--duration-fast), color var(--duration-fast), border-color var(--duration-fast), opacity var(--duration-fast);
 }
 
 .panel-title:hover {
@@ -589,7 +563,6 @@ body::after {
 
 .dropdown.show {
     display: block;
-    animation: scaleIn var(--duration-fast) var(--ease-out-expo);
 }
 
 .dropdown-item {
@@ -600,14 +573,13 @@ body::after {
     display: flex;
     justify-content: space-between;
     cursor: pointer;
-    transition: var(--duration-instant);
+    transition: background-color var(--duration-instant), color var(--duration-instant), border-color var(--duration-instant), opacity var(--duration-instant);
 }
 
 .dropdown-item:hover {
     background: var(--btn-bg-hover, var(--bg-ocean-light));
     color: var(--btn-text-hover, var(--bg-ocean-dark));
 }
-
 
 /* Welcome Screen */
 .welcome {

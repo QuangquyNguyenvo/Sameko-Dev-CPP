@@ -79,7 +79,10 @@ function setActive(id) {
     const previousTab = App.tabs.find(t => t.id === getPreferredTabId()) || null;
     const switchingTabs = !previousTab || previousTab.id !== id;
     if (previousTab && App.editor && App.ready) persistCurrentTabIO();
-    if (previousTab && switchingTabs) saveTestStateToTab(previousTab);
+    if (previousTab && switchingTabs) {
+        saveTestStateToTab(previousTab);
+        App.previousTabId = previousTab.id;
+    }
 
     if (App.activeTabId && App.editor && App.ready) {
         const cur = App.tabs.find(t => t.id === App.activeTabId);
@@ -107,15 +110,6 @@ function setActive(id) {
         // Re-paint breakpoint glyphs + the current-line marker for the file now
         // shown (they are keyed by file path, not stored on the model).
         if (window.Debugger) { try { window.Debugger.onFileShown(); } catch (_) { } }
-
-        // Warm up clangd for this document as soon as it's shown, instead of
-        // waiting for the user's first completion request. Building the
-        // preamble for a #include<bits/stdc++.h> file takes ~1-2s; without
-        // this, that first request races the build and clangd falls back to
-        // its dumb "identifiers from buffer" completion (see cpp-suggestions.js).
-        if (window.electronAPI?.getClangdCompletions && isCppTab(tab)) {
-            window.electronAPI.getClangdCompletions(tab.path || tab.id, tab.content, 0, 0).catch(() => {});
-        }
     }
 
     if (tab.path && window.FileExplorer?.handleFileOpened) {
@@ -213,7 +207,9 @@ async function closeTab(id, { quiet = false } = {}) {
     releaseRunCapture(id);
 
 
-    if (App.splitTabId === id) closeSplit();
+    // The pane of a closed file goes with it; the other file takes the whole editor.
+    if (App.splitTabId === id) closeSplit({ keep: 1 });
+    else if (App.isSplit && App.activeTabId === id) closeSplit({ keep: 2 });
 
     if (App.activeTabId === id) {
         // The tab is already gone from App.tabs, so setActive() must not try
@@ -345,27 +341,28 @@ function initFileDrop() {
 
     // Capture before Monaco or Chromium can insert the file/path or navigate away.
     document.addEventListener('dragover', event => {
-        if (!shouldOpenFiles(event)) return;
+        if (!shouldOpenFiles(event) || EditorDrop.owns(event)) return;
         event.preventDefault();
         event.stopPropagation();
         event.dataTransfer.dropEffect = 'copy';
     }, true);
 
     document.addEventListener('drop', async event => {
-        if (!shouldOpenFiles(event)) return;
+        if (!shouldOpenFiles(event) || EditorDrop.owns(event)) return;
         event.preventDefault();
         event.stopPropagation();
-
-        // Snapshot the protected drag data before the first asynchronous read.
-        const paths = new Set(Array.from(event.dataTransfer.files,
-            file => window.electronAPI?.getPathForFile?.(file) || '').filter(Boolean));
-        for (const filePath of paths) await openFileFromPath(filePath);
+        for (const filePath of EditorDrop.droppedPaths(event.dataTransfer)) await openFileFromPath(filePath);
     }, true);
 }
 
+const TAB_HALF_NAMES = { left: 'Left editor', right: 'Right editor', top: 'Top editor', bottom: 'Bottom editor', both: 'Both editors' };
+
 function renderTabs() {
+    window.FileExplorer?.markModified?.();
     const c = document.getElementById('tabs-container');
     c.innerHTML = '';
+    document.getElementById('editor-pane-1').classList.toggle('focused', App.isSplit && App.activeEditor !== 2);
+    document.getElementById('editor-pane-2').classList.toggle('focused', App.isSplit && App.activeEditor === 2);
     App.tabs.forEach(t => {
         // Every rename and Save As ends here; a new extension may mean a new language.
         syncTabLanguage(t);
@@ -378,8 +375,10 @@ function renderTabs() {
 
         const el = document.createElement('div');
         let className = 'tab';
-        if (isActiveTab) className += ' active';
-        if (isSplitTab) className += ' split';
+        // While split, the focused pane's file is the active one; the other pane's is `split`.
+        const half = tabHalf(t.id);
+        if (isFocused) className += ' active';
+        else if (half) className += ' split';
         if (isFocused) className += ' focused';
         if (t.modified) className += ' modified';
         if (tabHasErrors) className += ' has-errors';
@@ -391,7 +390,8 @@ function renderTabs() {
         const diagnosticsBadge = diagnostics && (diagnostics.errors || diagnostics.warnings)
             ? `<span class="tab-diagnostics ${tabHasErrors ? 'error' : 'warning'}" title="${diagnostics.errors || 0} errors, ${diagnostics.warnings || 0} warnings">${tabHasErrors ? diagnostics.errors : diagnostics.warnings}${tabHasErrors ? 'E' : 'W'}</span>`
             : '';
-        el.innerHTML = `<span class="tab-name">${escHtml(t.name)}</span>${diagnosticsBadge}<span class="tab-dot"></span><span class="tab-x">×</span>`;
+        const paneMark = half ? `<span class="tab-half" data-half="${half}" title="${escHtml(I18n.t(TAB_HALF_NAMES[half]))}"></span>` : '';
+        el.innerHTML = `${paneMark}<span class="tab-name">${escHtml(t.name)}</span>${diagnosticsBadge}<span class="tab-dot"></span><span class="tab-x">×</span>`;
         el.onclick = e => {
             if (!e.target.classList.contains('tab-x')) {
                 if (App.isSplit && isSplitTab) {
@@ -432,20 +432,31 @@ let activeMenu = null;
 
 function initMenus() {
     document.querySelectorAll('.menu-btn').forEach(btn => {
-        btn.onclick = e => { toggleMenu('menu-' + btn.dataset.menu, btn); e.stopPropagation(); };
+        const id = 'menu-' + btn.dataset.menu;
+        btn.onclick = e => { toggleMenu(id, btn); e.stopPropagation(); };
+        // While one menu of the bar is open, the pointer alone moves to the next.
+        btn.onpointerenter = e => {
+            if (e.pointerType === 'mouse' && activeMenu !== id && document.querySelector('.menu-btn.active')) toggleMenu(id, btn);
+        };
     });
     // Items without data-action (Run without building, Debug panel) carry their own handlers.
     document.querySelectorAll('.dropdown-item[data-action]').forEach(item => {
         item.onclick = () => { doAction(item.dataset.action); closeMenus(); };
     });
+    // A dimmed item does nothing, and the menu stays open.
+    document.querySelectorAll('.dropdown').forEach(menu => menu.addEventListener('click', e => {
+        if (e.target.closest('[aria-disabled="true"]')) e.stopPropagation();
+    }, true));
     const runMenuBtn = document.getElementById('btn-run-menu');
     if (runMenuBtn) runMenuBtn.onclick = e => { toggleMenu('menu-runbtn', runMenuBtn); e.stopPropagation(); };
     document.onclick = closeMenus;
 }
 
-/** When a menu item with data-when is shown. */
+/** When a menu item with data-when is shown, and one with data-needs can be used. */
 const MENU_CONDITIONS = {
     file: () => App.tabs.length > 0,
+    editor: () => App.tabs.length > 0 && !!getActiveEditor(),
+    debuggable: () => App.tabs.length > 0 || !!window.Debugger?.isActive(),
     split: () => App.isSplit,
     markdown: () => getActiveEditor()?.getModel()?.getLanguageId() === 'markdown',
     debugging: () => !!window.Debugger?.isActive(),
@@ -459,8 +470,15 @@ const MENU_LABELS = {
     debugstart: () => (window.Debugger?.isActive() ? 'Continue' : 'Start Debugging')
 };
 
-/** Leaves only what can be used now, without a separator at either end or two in a row. */
+/**
+ * Hides the items of another state (data-when), without leaving a separator at either end or two
+ * in a row, and dims those that only lack a file (data-needs), so that a menu keeps its shape and
+ * is never empty.
+ */
 function refreshMenu(menu) {
+    for (const item of menu.querySelectorAll('.dropdown-item[data-needs]')) {
+        item.setAttribute('aria-disabled', String(!MENU_CONDITIONS[item.dataset.needs]()));
+    }
     for (const item of menu.querySelectorAll('.dropdown-item[data-when]')) {
         item.classList.toggle('menu-off', !MENU_CONDITIONS[item.dataset.when]());
     }
@@ -509,15 +527,20 @@ function paintMenuPanels(box) {
 function toggleMenu(id, el) {
     const menu = document.getElementById(id);
     if (activeMenu === id) { closeMenus(); return; }
+    // From one menu of the bar to the next: swapped at once, without the opening motion (popups.css).
+    const swap = el.matches('.menu-btn') && !!document.querySelector('.menu-btn.active');
+    document.body.classList.toggle('menu-swap', swap);
     closeMenus();
     refreshMenu(menu);
     menu.classList.add('show');
     el.classList.add('active');
     const rect = el.getBoundingClientRect();
     // Keep menus opened from the right side of the header inside the window.
-    menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - menu.offsetWidth - 8));
+    menu.style.left = left + 'px';
     menu.style.top = rect.bottom + 4 + 'px';
-    if (window.Motion) Motion.menuIn(menu);
+    menu.style.setProperty('--menu-origin', Math.round(rect.left + rect.width / 2 - left) + 'px');
+    document.body.classList.remove('menu-swap');
     activeMenu = id;
 }
 
@@ -614,6 +637,14 @@ async function save() {
             log(`Could not save ${tab.name}: ${reason}`, 'error');
         }
     } else await saveAs(tabId);
+}
+
+/** Every changed file that is on disk; an untitled one needs a name first. */
+async function saveAllTabs() {
+    for (const tab of [...App.tabs]) await autoSaveTab(tab);
+    const left = App.tabs.filter(tab => tab.modified).length;
+    if (left) setStatus(I18n.t('Not saved: {0}', App.tabs.filter(tab => tab.modified).map(tab => tab.name).join(', ')), 'error');
+    else setStatus('All files saved', 'success');
 }
 
 /**

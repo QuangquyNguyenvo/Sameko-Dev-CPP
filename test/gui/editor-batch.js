@@ -163,6 +163,70 @@ async function main() {
             await page.evaluate(() => { App.settings.editor.liveCheck = false; });
         });
 
+        await t.check('clangd opens a shown C++ file once, only the one the switching stops at, and none with IntelliSense off', async () => {
+            const names = ['w1.cpp', 'w2.cpp', 'w3.cpp', 'w4.cpp', 'w5.cpp'];
+            const files = names.map(name => path.join(dir, name));
+            for (const file of files) await fs.writeFile(file, 'int main() {}\n');
+            // Every document or text clangd is sent takes the next revision number.
+            let probes = 0;
+            const revision = () => page.evaluate(async id => {
+                const { revision: next } = await window.electronAPI.warmupClangd(id, { filePath: id, content: '' });
+                await window.electronAPI.clangdCloseDocument(id);
+                return next;
+            }, 'probe-' + probes++);
+            const sent = async (run) => {
+                const before = await revision();
+                await run();
+                await page.waitForTimeout(900);
+                return await revision() - before - 1;
+            };
+            const openFile = file => page.evaluate(f => openFileFromPath(f), file);
+            const show = (...list) => page.evaluate(wanted => {
+                for (const name of wanted) setActive(App.tabs.find(tab => tab.name === name).id);
+            }, list);
+            assert.equal(await sent(() => openFile(files[0])), 1, 'opened');
+            assert.equal(await sent(async () => { for (const file of files.slice(1, 4)) await openFile(file); }), 1, 'the last of three');
+            assert.equal(await sent(() => show('w1.cpp', 'w4.cpp', 'w1.cpp')), 0, 'clangd has both');
+            assert.equal(await sent(() => show('w2.cpp', 'w3.cpp', 'w1.cpp', 'w2.cpp')), 1, 'the one still shown');
+            const known = await page.evaluate(async file => {
+                const { revision: at } = await window.electronAPI.warmupClangd(file, { filePath: file, content: 'int main() {}\n' });
+                const hover = await window.electronAPI.getClangdHover(file, undefined, 0, 4, at);
+                return !hover.miss && hover.revision === at;
+            }, files[1]);
+            assert.equal(known, true);
+            await page.evaluate(() => { App.settings.editor.intellisense = false; });
+            assert.equal(await sent(() => openFile(files[4])), 0, 'IntelliSense off');
+            await page.evaluate(() => { App.settings.editor.intellisense = true; });
+            assert.equal(await sent(() => show('w1.cpp', 'w5.cpp')), 1, 'on again');
+        });
+
+        await t.check('closing Find in Files stops the search, opening it again runs it, a newer one replaces it', async () => {
+            await fs.writeFile(path.join(dir, 'slow.txt'), 'a'.repeat(60) + '!\n');
+            await page.keyboard.press('ControlOrMeta+Shift+f');
+            const input = page.locator('#find-files-query');
+            const status = () => page.locator('.fif-status').textContent();
+            await page.getByLabel('Use regex').check();
+            await input.fill('(a+)+$');
+            await input.press('Enter');
+            assert.equal(await status(), 'Searching files…');
+            await page.waitForTimeout(300);
+            await input.press('Escape');
+            await page.waitForTimeout(300);
+            await page.keyboard.press('ControlOrMeta+Shift+f');
+            assert.equal(await status(), 'Searching files…');
+            await input.fill('');
+            await page.waitForFunction(() => document.querySelector('.fif-status').textContent === '');
+            await input.fill('(a+)+$');
+            await input.press('Enter');
+            await page.waitForTimeout(300);
+            await input.fill('a{60}!');
+            await input.press('Enter');
+            await page.waitForFunction(() => document.querySelectorAll('.find-files-match').length === 1);
+            assert.equal(await status(), 'Matching lines: 1');
+            await input.press('Escape');
+            assert.deepEqual(pageErrors, []);
+        });
+
         await t.check('the first GCC error is explained in Problems in all three languages', async () => {
             await open('hint.cpp');
             await page.evaluate(() => compileOnly());

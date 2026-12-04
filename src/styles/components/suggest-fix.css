@@ -65,7 +65,6 @@
     color: var(--bg-input, #9cdcfe) !important;
 }
 
-
 /* Details Widget (Documentation) */
 .suggest-details,
 .monaco-editor .suggest-details {

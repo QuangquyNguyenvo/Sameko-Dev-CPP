@@ -101,9 +101,17 @@ async function start({ exePath, cwd }) {
         if (s.reason === 'watchpoint-scope') payload.expiredWatchpointId = Number(s.results.wpnum);
         const signal = s.reason === 'signal-received' ? s.results['signal-name'] : '';
         const crashed = !!signal && !PAUSE_SIGNALS.has(signal);
+        // Nothing below moves gdb to another frame then, so the locals can be asked for right away.
+        const early = owner.pipelines && !signal ? owner.listLocals() : null;
+        early?.catch(() => { });
         try {
-            let stack = await readStack(owner, !!signal);
-            payload.threads = await threadList(owner);
+            let stack;
+            if (owner.pipelines) {
+                [stack, payload.threads] = await Promise.all([readStack(owner, !!signal), threadList(owner)]);
+            } else {
+                stack = await readStack(owner, !!signal);
+                payload.threads = await threadList(owner);
+            }
             // Pause on Windows lands in a helper thread with no code of the user's.
             if (signal && !crashed && !stack.frames.some(isUserFrame) && payload.threads.length) {
                 const target = payload.threads[0];
@@ -120,7 +128,7 @@ async function start({ exePath, cwd }) {
             if (crashed) payload.crash = crashInfo(signal, s.results['signal-meaning'], 0);
         }
         try {
-            const l = await owner.listLocals();
+            const l = await (early || owner.listLocals());
             payload.locals = l.variables || [];
         } catch (_) { }
         // Stopped (or replaced) while the stack was being read: the renderer
@@ -167,9 +175,10 @@ async function crashAtStop(active, signal, meaning, depth) {
 
 /** The selected thread's stack; with preferUser, gdb's focus moves to the first frame of the user's code. */
 async function readStack(active, preferUser) {
-    const listed = await active.listFrames();
-    const frames = (listed.stack || []).map(normFrame);
-    const depth = active.stackDepth ? await active.stackDepth().catch(() => frames.length) : frames.length;
+    const listing = active.listFrames();
+    const counting = active.stackDepth ? active.stackDepth().catch(() => null) : null;
+    const frames = ((await listing).stack || []).map(normFrame);
+    const depth = (await counting) ?? frames.length;
     let level = 0;
     if (preferUser) {
         const user = frames.findIndex(isUserFrame);
@@ -189,15 +198,12 @@ async function threadList(active) {
     if (all.length < 2) return [];
     const current = String(info['current-thread-id'] || '');
     const threads = [];
-    for (const thread of all.slice(0, 32)) {
-        const id = String(thread.id);
-        let frames;
-        try {
-            frames = ((await active.framesOfThread(id)).stack || []).map(normFrame);
-        } catch (_) {
-            continue;
-        }
-        const top = frames.find(isUserFrame);
+    const read = (id) => active.framesOfThread(id).catch(() => null);
+    const ids = all.slice(0, 32).map((thread) => String(thread.id));
+    const stacks = active.pipelines ? ids.map(read) : null;
+    for (const [i, id] of ids.entries()) {
+        const listed = await (stacks ? stacks[i] : read(id));
+        const top = (listed?.stack || []).map(normFrame).find(isUserFrame);
         if (top) threads.push({ id, func: top.func, file: top.file, line: top.line, current: id === current });
     }
     return threads;

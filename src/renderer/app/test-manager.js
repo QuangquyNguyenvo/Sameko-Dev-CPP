@@ -91,10 +91,6 @@ async function testDebugOptions(problem, test, source) {
 
 const linkedInputFiles = new Set();
 
-function isLinkedTest(test) {
-    return !!(test && (test.inputPath || test.outputPath));
-}
-
 /** What the user typed goes into the test, except the sides that live in a file. */
 function storeBoxesInTest(test) {
     if (!test) return;
@@ -103,6 +99,7 @@ function storeBoxesInTest(test) {
 }
 
 let expectedPreviewJob = 0;
+let expectedPreviewRequest = null;
 
 /** Shows a test in the boxes; null only releases a file-backed test's read-only state. */
 function showTestInBoxes(test) {
@@ -110,6 +107,7 @@ function showTestInBoxes(test) {
     const expectedArea = document.getElementById('expected-area');
     if (!inputArea || !expectedArea) return;
     const job = ++expectedPreviewJob;
+    expectedPreviewRequest = null;
     const tabId = getPreferredTabId();
     const attached = getTabInputFile(tabId);
 
@@ -125,25 +123,103 @@ function showTestInBoxes(test) {
     expectedArea.readOnly = !!(test && test.outputPath);
     if (test && test.outputPath) {
         expectedArea.value = '';
-        window.electronAPI.inputFileInfo(test.outputPath).then((info) => {
+        expectedPreviewRequest = window.electronAPI.readTestOutput({ expectedPath: test.outputPath }).catch(() => null);
+        expectedPreviewRequest.then(info => {
             if (job !== expectedPreviewJob) return;
-            expectedArea.value = info && info.success
-                ? info.head + (info.truncated ? `\n… (${formatBytes(info.size)})` : '')
+            expectedArea.value = info?.success
+                ? info.expectedPreview + (info.expectedTruncated ? `\n… (${formatBytes(info.expectedSize)})` : '')
                 : I18n.t('Cannot read this file');
-        }).catch(() => { });
+        });
     } else if (test) {
         expectedArea.value = test.output || '';
     }
 }
 
-/** The diff of a test's last run; for an answer on disk, its first part. */
-function showTestDiff(test, result, actual) {
-    if (!test.outputPath) {
-        showTestResultDiff(test.output || '', actual);
+/** Whether the output of a test's run is there, here or in main (test-output-store.js). */
+function hasTestOutput(result) {
+    return !!result && (typeof (result.actualOutput ?? result.output) === 'string' || !!result.outputRef);
+}
+
+/**
+ * What a test's program printed. A large output is kept in main: then a promise, null when it is
+ * not kept any more. undefined when the result has no output at all.
+ * @returns {string|null|undefined|Promise<string|null>}
+ */
+function testResultOutput(result, preview = false) {
+    const inline = result?.actualOutput ?? result?.output;
+    if (typeof inline === 'string') return inline;
+    if (result?.outputUnavailable) return null;
+    if (!result?.outputRef) return undefined;
+    return window.electronAPI.readTestOutput({ ref: result.outputRef, preview })
+        .then(res => (res && res.success && typeof res.output === 'string' ? res.output : null), () => null);
+}
+
+function reportLostTestOutput() {
+    setStatus('This output is no longer kept. Run the test again.', 'warning');
+}
+
+/** The Expected box as text, without taking the focus. */
+function showExpectedText() {
+    document.getElementById('expected-area').style.display = 'block';
+    document.getElementById('expected-diff').style.display = 'none';
+}
+
+const TEST_OUTPUT_PATIENCE_MS = 150;
+
+/**
+ * Shows the diff of a test's last run (after showTestInBoxes), for an answer on disk its first
+ * part. At once when both sides are here; else the box stays as it is for the moment loading takes.
+ * @returns {boolean} false when the result has no output to show
+ */
+function showTestRunResult(test, result) {
+    const output = testResultOutput(result, !!test.outputPath);
+    if (output === undefined) return false;
+    if (typeof output === 'string' && !test.outputPath) {
+        showTestResultDiff(test.output || '', output);
+        return true;
+    }
+    loadTestDiff(test, result, output);
+    return true;
+}
+
+async function loadTestDiff(test, result, pending) {
+    const job = expectedPreviewJob;
+    const expectedArea = document.getElementById('expected-area');
+    const stillCurrent = testResultGuard(test, result, ccTestIndex);
+    // The box shows another test by now, or the user is typing in it.
+    const taken = () => job !== expectedPreviewJob || document.activeElement === expectedArea;
+    if (document.activeElement === expectedArea) expectedArea.blur();   // its text is another test's by now
+    const late = setTimeout(() => { if (!taken()) showExpectedText(); }, TEST_OUTPUT_PATIENCE_MS);
+    const preview = expectedPreviewRequest;
+    const output = await pending;
+    const file = await preview;
+    clearTimeout(late);
+    if (taken()) return;
+    if (!stillCurrent()) {
+        showExpectedText();
         return;
     }
-    const preview = result.expectedPreview || '';
-    showTestResultDiff(preview, String(actual).slice(0, preview.length));
+    if (output === null || (preview && !file?.success)) {
+        showExpectedText();
+        if (output === null) reportLostTestOutput();
+        return;
+    }
+    if (!preview) {
+        showTestResultDiff(test.output || '', output);
+        return;
+    }
+    showTestResultDiff(file.expectedPreview, output.slice(0, file.expectedPreview.length));
+}
+
+/** A pending result action belongs to this test and the data it showed. */
+function testResultGuard(test, result, index) {
+    const tabId = getPreferredTabId();
+    const problem = ccProblem;
+    const { input, inputPath, output, outputPath } = test;
+    return () => getPreferredTabId() === tabId && ccProblem === problem && problem.tests[index] === test
+        && test.input === input && test.inputPath === inputPath
+        && test.output === output && test.outputPath === outputPath
+        && batchTestResults.includes(result);
 }
 
 // ---------------------------------------------------------------------------
@@ -184,8 +260,21 @@ const MAX_INLINE_ANSWER = 1024 * 1024;
 async function useOutputAsExpected(index) {
     const test = ccProblem?.tests?.[index];
     const result = batchTestResults.find(r => r.testIndex === index);
-    const output = result?.actualOutput ?? result?.output;
-    if (!test || typeof output !== 'string') return;
+    if (!test || !hasTestOutput(result)) return;
+    if ((result.outputLength ?? (result.actualOutput ?? result.output)?.length) > MAX_INLINE_ANSWER) {
+        showToast('This output is too large to keep as the expected output.', 'warning');
+        return;
+    }
+    const same = testResultGuard(test, result, index);
+    let output = testResultOutput(result);
+    if (typeof output !== 'string') {
+        output = await output;
+        if (!same()) return;
+        if (output === null) {
+            reportLostTestOutput();
+            return;
+        }
+    }
     if (output.length > MAX_INLINE_ANSWER) {
         showToast('This output is too large to keep as the expected output.', 'warning');
         return;
@@ -196,7 +285,7 @@ async function useOutputAsExpected(index) {
             message: I18n.t('Replace the expected output of Test {0}?', index + 1),
             confirmText: 'Replace',
         });
-        if (!confirmed) return;
+        if (!confirmed || !same()) return;
     }
     delete test.outputPath;
     test.output = output;

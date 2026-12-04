@@ -2,6 +2,7 @@
 
 const companionServer = require('./companion-server');
 const batchTester = require('./batch-tester');
+const testRuns = require('./test-runs');
 
 module.exports = {
     // Companion Server
@@ -19,5 +20,7 @@ module.exports = {
     // Batch Tester
     runTest: batchTester.runTest,
     runBatchTests: batchTester.runBatchTests,
+    stopTestRun: testRuns.stopTestRun,
+    readTestOutput: (request) => require('./test-output-store').getStore().readForView(request || {}),
     normalizeOutput: batchTester.normalizeOutput,
 };

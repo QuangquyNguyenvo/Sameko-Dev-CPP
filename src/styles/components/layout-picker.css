@@ -19,21 +19,79 @@
 .layout-picker[hidden],
 .layout-picker [hidden] { display: none !important; }
 
-.lp-head h2 {
-    margin: 0;
-    font-family: 'Fredoka', sans-serif;
-    font-size: 19px;
-    font-weight: 700;
+.lp-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    margin-bottom: 14px;
 }
 
 .lp-head p {
-    margin: 2px 0 12px;
+    flex: 1 1 260px;
+    margin: 0;
     color: color-mix(in srgb, var(--text-primary) 72%, transparent);
     font-weight: 600;
 }
 
+/* ---- Pages: on top of each other, so the popover is as tall with either ---- */
+.lp-pages {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--pop-soft);
+}
+
+.lp-page-tab {
+    height: 30px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: 'Fredoka', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.lp-page-tab:hover { color: var(--text-primary); }
+
+.lp-page-tab[aria-selected="true"] {
+    background: var(--btn-primary-bg, var(--accent));
+    color: var(--btn-primary-text, #fff);
+}
+
+.lp-content { display: grid; }
+
+.lp-page {
+    grid-area: 1 / 1;
+    min-width: 0;
+}
+
+.lp-page.off { visibility: hidden; }
+
+#lp-page-customize {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+    align-content: start;
+    gap: 14px 28px;
+}
+
+.lp-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 30px;
+}
+
+#lp-page-layouts > .lp-section { margin-top: 12px; }
+.lp-saved { margin-top: 6px; }
+
 .lp-section h3 {
-    margin: 14px 0 8px;
+    margin: 0;
     font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.08em;
@@ -51,16 +109,16 @@
 /* ---- Cards ---- */
 .lp-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(max(150px, 30%), 1fr));
     gap: 10px;
 }
 
 .lp-card {
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 6px;
     width: 100%;
-    padding: 7px 7px 8px;
+    padding: 6px 6px 7px;
     border: 2px solid transparent;
     border-radius: 18px;
     background: var(--pop-soft);
@@ -106,11 +164,34 @@
     grid-template-columns: auto auto minmax(0, 1fr) auto auto;
     grid-template-rows: minmax(0, 1fr) auto;
     width: 100%;
-    height: 78px;
+    height: 92px;
     padding: 4px;
     border-radius: 12px;
     background: color-mix(in srgb, var(--accent) 12%, transparent);
     box-sizing: border-box;
+}
+
+/* The toolbar takes its height from the miniature, above the grid. */
+.lp-map { position: relative; }
+.lp-map:has(> .lp-toolbar) { padding-top: 14px; }
+
+.lp-toolbar {
+    position: absolute;
+    inset: 5px 5.5px auto;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 7px;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--accent) 34%, transparent);
+}
+
+.lp-toolbar > b {
+    width: 14px;
+    height: 2.5px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--text-primary) 70%, transparent);
 }
 
 .lp-editor { grid-area: 1 / 3; }
@@ -124,7 +205,7 @@
 [data-align="right"] > .lp-bottom { grid-column: 3 / 5; }
 [data-align="full"] > :is(.lp-left, .lp-right) { grid-row: 1 / 2; }
 [data-align="full"] > .lp-bottom { grid-column: 2 / 5; }
-[data-rail="right"] > .lp-rail { grid-column: 5 / 6; }
+.lp-rail-right { grid-column: 5 / 6; }
 
 .lp-zone {
     display: flex;
@@ -140,7 +221,7 @@
 
 .lp-bottom > .lp-lane {
     flex: 1;
-    height: 20px;
+    height: 24px;
 }
 
 .lp-block,
@@ -148,23 +229,27 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 7px;
     flex: 1;
     min-height: 0;
     margin: 1.5px;
-    border-radius: 5px;
-    background: color-mix(in srgb, var(--accent) 38%, transparent);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--accent) 34%, transparent);
     overflow: hidden;
 }
 
 .lp-block > .ico {
-    width: 10px;
-    height: 10px;
+    width: 12px;
+    height: 12px;
     color: var(--text-primary);
 }
 
-.lp-left .lp-block,
-.lp-right .lp-block { flex-direction: column; }
+/* Side by side in a column too, where they fit. */
+:is(.lp-left, .lp-right) .lp-block {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 5px;
+}
 
 .lp-closed {
     background: transparent;
@@ -200,11 +285,29 @@
 }
 
 .lp-rail {
-    width: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    box-sizing: border-box;
+    width: 11px;
     margin: 1.5px;
-    border-radius: 4px;
-    background: color-mix(in srgb, var(--accent) 65%, transparent);
+    padding-top: 6px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--accent) 55%, transparent);
 }
+
+.lp-rail > b {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--text-primary) 85%, transparent);
+}
+
+.lp-rail-left.lp-joined { margin-right: 0; border-radius: 6px 0 0 6px; }
+.lp-left > .lp-beside > .lp-block { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.lp-rail-right.lp-joined { margin-left: 0; border-radius: 0 6px 6px 0; }
+.lp-right > .lp-beside > .lp-block { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
 
 /* ---- Saved layouts ---- */
 .lp-saved-item { position: relative; }
@@ -232,27 +335,19 @@
 
 .lp-save { margin: 0; }
 
-.lp-add {
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    min-height: 48px;
-    border: 2px dashed color-mix(in srgb, var(--text-primary) 24%, transparent);
-    background: transparent;
-    color: color-mix(in srgb, var(--text-primary) 72%, transparent);
+.layout-picker .lp-add {
+    height: 30px;
+    padding: 0 12px;
 }
 
-.lp-add:hover {
-    border-color: var(--accent);
-    color: var(--text-primary);
-}
+.lp-add > .ico { color: var(--accent); }
 
 .layout-picker input[type="text"] {
-    width: 100%;
-    height: 48px;
-    padding: 0 14px;
+    width: 220px;
+    height: 30px;
+    padding: 0 12px;
     border: 2px solid var(--accent);
-    border-radius: 18px;
+    border-radius: 999px;
     background: var(--editor-bg);
     color: var(--text-primary);
     font: inherit;
@@ -265,8 +360,7 @@
 .lp-options,
 .lp-panels {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-    gap: 6px 24px;
+    gap: 6px;
 }
 
 .lp-row {
@@ -353,9 +447,22 @@
 .lp-glyph[data-align="right"]::before { inset: auto 0 0 4px; height: 4px; }
 .lp-glyph[data-tabs="header"]::before { inset: 0 0 auto 0; height: 4px; }
 .lp-glyph[data-tabs="editor"]::before { inset: 4px 4px auto 4px; height: 3px; }
-.lp-glyph[data-rail="off"]::before { inset: 50% 0 auto -2px; width: 22px; height: 1.5px; transform: rotate(-36deg); }
-.lp-glyph[data-rail="left"]::before,
-.lp-glyph[data-rail="right"]::before { width: 3px; }
+.lp-glyph:is([data-rail="off"], [data-toolbar="off"], [data-project="off"])::before { inset: 50% 0 auto -2px; width: 22px; height: 1.5px; transform: rotate(-36deg); }
+.lp-glyph[data-toolbar="codeblocks"]::before { inset: 2px 0 auto 0; height: 3px; }
+.lp-glyph[data-toolbar="devcpp"]::before { inset: 2px 5px auto 0; height: 3px; }
+.lp-glyph[data-project="on"]::before { inset: 0 auto auto 0; width: 8px; height: 4px; }
+.lp-glyph[data-header="normal"]::before { inset: 0 0 auto 0; height: 6px; }
+.lp-glyph[data-header="compact"]::before { inset: 0 0 auto 0; height: 2px; }
+.lp-glyph:is([data-rail="left"], [data-rail="right"], [data-rail="both"])::before { width: 3px; }
+.lp-glyph[data-rail="both"]::before { inset: 0 auto 0 0; }
+
+.lp-glyph[data-rail="both"]::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 3px;
+    background: currentColor;
+}
 
 /* ---- Footer ---- */
 .lp-foot {

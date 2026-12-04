@@ -40,6 +40,20 @@ const COMMAND_TIMEOUT_MS = 20000; // guard against a wedged gdb; generous for bi
 const MAX_VAR_CHILDREN = 200;     // what -var-update may walk in one container
 const INFERIOR_PID_TIMEOUT_MS = 400; // dispose() must stay snappy; see _inferiorPid()
 
+// How much of a container one value shows. Printing every local at each stop takes gdb a second
+// with a few nested containers (its pretty printers are Python), so listLocals() prints as much
+// as it can quickly.
+const PRINT_ELEMENTS = 200;
+const LOCALS_ELEMENTS = 50;       // until the first stop has shown how long it takes
+const MIN_LOCALS_ELEMENTS = 20;
+const LOCALS_SLOW_MS = 120;
+const LOCALS_FAST_MS = 45;
+
+// Program output under the debugger comes from a file nothing holds back.
+const PUMP_BYTES = 256 * 1024;            // read per tick (120 ms)
+const PUMP_BACKLOG = 4 * 1024 * 1024;     // further behind than this, the middle is not shown
+const MAX_OUTPUT_BYTES = 256 * 1024 * 1024;   // an endless print loop would fill the disk: paused
+
 class GdbSession extends EventEmitter {
     /**
      * @param {Object} cfg
@@ -68,7 +82,13 @@ class GdbSession extends EventEmitter {
         this._outOffset = 0;
         this._errOffset = 0;
         this._pumpTimer = null;
+        this._outputPaused = false;
         this._disposing = false;
+        this._localsElements = LOCALS_ELEMENTS;
+        this._localsMost = PRINT_ELEMENTS;
+        // gdb on Windows looks for commands once per timer tick (~15 ms): those sent together
+        // are answered together.
+        this.pipelines = true;
     }
 
     // ---- lifecycle ---------------------------------------------------------
@@ -109,13 +129,16 @@ class GdbSession extends EventEmitter {
         // Without this, gdb (synchronous mode) ignores stdin until the program
         // stops, so `-exec-interrupt` (Pause) is never processed on Windows and
         // the program can't be paused. Best-effort — ignore if a target refuses.
-        try { await this.send('-gdb-set mi-async on'); } catch (_) { }
-        // Enable pretty-printing for variable objects (REQUIRED for STL trees).
-        // Registration of the printers themselves happens in the init file.
-        await this.send('-enable-pretty-printing');
-        // Sensible, CP-safe defaults.
-        await this.send('-gdb-set print elements 200');
-        await this.send('-gdb-set print repeats 100');
+        const async = this.send('-gdb-set mi-async on').catch(() => { });
+        await Promise.all([
+            async,
+            // Enable pretty-printing for variable objects (REQUIRED for STL trees).
+            // Registration of the printers themselves happens in the init file.
+            this.send('-enable-pretty-printing'),
+            // Sensible, CP-safe defaults.
+            this.send(`-gdb-set print elements ${PRINT_ELEMENTS}`),
+            this.send('-gdb-set print repeats 100'),
+        ]);
         this.emit('ready');
     }
 
@@ -193,13 +216,18 @@ class GdbSession extends EventEmitter {
     }
 
     _onStdout(chunk) {
-        this.stdoutBuf += chunk.toString();
+        // Only the new text can end a line: a reply of megabytes comes in many chunks.
+        let from = this.stdoutBuf.length;
+        const text = this.stdoutBuf + chunk.toString();
+        let start = 0;
         let idx;
-        while ((idx = this.stdoutBuf.indexOf('\n')) !== -1) {
-            const line = this.stdoutBuf.slice(0, idx).replace(/\r$/, '');
-            this.stdoutBuf = this.stdoutBuf.slice(idx + 1);
+        while ((idx = text.indexOf('\n', from)) !== -1) {
+            const line = text.slice(start, idx).replace(/\r$/, '');
+            start = from = idx + 1;
+            this.stdoutBuf = '';
             if (line.length) this._dispatch(line);
         }
+        this.stdoutBuf = text.slice(start);
     }
 
     _dispatch(line) {
@@ -374,16 +402,30 @@ class GdbSession extends EventEmitter {
         if (!file) return;
         try {
             const size = fs.statSync(file).size;
-            const off = which === 'out' ? this._outOffset : this._errOffset;
+            let off = which === 'out' ? this._outOffset : this._errOffset;
             if (size <= off) return;
-            const len = size - off;
+            let note = '';
+            const behind = size - off;
+            // The last look at the files shows how the output ended.
+            if (behind > (this._pumpTimer ? PUMP_BACKLOG : PUMP_BYTES)) {
+                off = size - PUMP_BYTES;
+                note = `\n[... ${((behind - PUMP_BYTES) / 1048576).toFixed(1)} MB of output not shown ...]\n`;
+            }
+            const len = Math.min(size - off, PUMP_BYTES);
             const buf = Buffer.alloc(len);
             const fd = fs.openSync(file, 'r');
-            try { fs.readSync(fd, buf, 0, len, off); } finally { fs.closeSync(fd); }
-            if (which === 'out') this._outOffset = size; else this._errOffset = size;
+            let read;
+            try { read = fs.readSync(fd, buf, 0, len, off); } finally { fs.closeSync(fd); }
+            if (which === 'out') this._outOffset = off + read; else this._errOffset = off + read;
             const decoder = which === 'out' ? this._outDecoder : this._errDecoder;
-            const text = decoder ? decoder.write(buf) : buf.toString();
-            if (text) this.emit('programOut', text);
+            const bytes = buf.subarray(0, read);
+            const text = decoder ? decoder.write(bytes) : bytes.toString();
+            if (note || text) this.emit('programOut', note + text);
+            if (size > MAX_OUTPUT_BYTES && !this._outputPaused && this.state === 'running') {
+                this._outputPaused = true;
+                this.emit('programOut', `\n[The program printed more than ${MAX_OUTPUT_BYTES / 1048576} MB and was paused.]\n`);
+                this.interrupt().catch(() => { });
+            }
         } catch (_) { /* file not ready / race — next tick */ }
     }
 
@@ -424,7 +466,23 @@ class GdbSession extends EventEmitter {
         if (!Number.isInteger(n) || n < 0) throw new Error('Invalid frame level');
         return this.send(`-stack-select-frame ${n}`);
     }
-    listLocals() { return this.send('-stack-list-variables --all-values'); }
+
+    /** The selected frame's variables with their values, containers cut short when they are slow to print. */
+    async listLocals() {
+        const limit = this._localsElements;
+        const started = Date.now();
+        this.send(`-gdb-set print elements ${limit}`).catch(() => { });
+        const listed = this.send('-stack-list-variables --all-values');
+        this.send(`-gdb-set print elements ${PRINT_ELEMENTS}`).catch(() => { });
+        const r = await listed;
+        const took = Date.now() - started;
+        if (took > LOCALS_SLOW_MS) {
+            this._localsElements = this._localsMost = Math.max(MIN_LOCALS_ELEMENTS, Math.floor(limit * LOCALS_SLOW_MS / 2 / took));
+        } else if (took < LOCALS_FAST_MS) {
+            this._localsElements = this._localsMost;
+        }
+        return r;
+    }
     listLocalNames() { return this.send('-stack-list-variables --no-values'); }
 
     /** One-shot evaluate (hover / quick watch). Never creates a varobj. */

@@ -106,6 +106,28 @@ globalThis.MonacoEnvironment = {
 };
 `;
 
+// The menus of an editor (right click, Quick Fix) and its button hints go where its other popups go
+// (overflowWidgetsDomNode, see editorPopupLayer() in core.js). Standalone Monaco puts them into the
+// editor's own element, where the panels beside it cover them. Of two registrations of a service the later
+// counts, and standaloneServices.js reads them while it loads, so it is added to the file of the first.
+const LAYOUT_SERVICE = 'registerSingleton(ILayoutService, StandaloneLayoutService, 1 /* InstantiationType.Delayed */);';
+const POPUP_LAYOUT_SERVICE = `
+class PopupLayoutService extends EditorScopedLayoutService {
+    constructor(editors) { super(null, editors); this.editors = editors; }
+    get mainContainer() { return this.editors.listCodeEditors().at(0)?.getContainerDomNode() ?? document.body; }
+    get activeContainer() {
+        const editor = this.editors.getFocusedCodeEditor() ?? this.editors.getActiveCodeEditor();
+        return editor?.getOverflowWidgetsDomNode?.()?.parentElement ?? super.activeContainer;
+    }
+}
+ICodeEditorService(PopupLayoutService, undefined, 0);
+registerSingleton(ILayoutService, PopupLayoutService, 1);
+`;
+const PATCHES = [
+    { file: 'standaloneLayoutService', find: LAYOUT_SERVICE, put: LAYOUT_SERVICE + POPUP_LAYOUT_SERVICE },
+    { file: 'codeActionController', find: 'const editorDom = this._editor.getDomNode();', put: 'const editorDom = this._editor.getOverflowWidgetsDomNode() ?? this._editor.getDomNode();' },
+];
+
 // Vim keybindings, a second entry of the same build so it reuses the editor's chunks.
 // Loaded on demand with import('vendor/monaco/vim.js'); sets window.MonacoVim.
 const VIM_ENTRY = `
@@ -137,6 +159,13 @@ async function main() {
                 loader: 'js',
                 resolveDir: ESM,
             }));
+            for (const { file, find, put } of PATCHES) {
+                build.onLoad({ filter: new RegExp(`[\\\\/]${file}\\.js$`) }, (a) => {
+                    const source = fs.readFileSync(a.path, 'utf8');
+                    if (!source.includes(find)) throw new Error(`${file}.js changed; check PATCHES`);
+                    return { contents: source.replace(find, () => put), loader: 'js' };
+                });
+            }
             // monaco-vim imports 'monaco-editor/esm/vs/...' paths, which monaco-editor's
             // exports map no longer resolves; point them at the files themselves so vim.js
             // shares the editor's modules instead of carrying a second copy.

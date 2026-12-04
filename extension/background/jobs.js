@@ -50,7 +50,7 @@
         const log = opts.log || (() => {});
         const limits = Object.assign({}, LIMITS, opts.limits || {});
         const isConnected = opts.isConnected || (() => true);
-        const contentFiles = opts.contentFiles || [];
+        const contentFilesFor = opts.contentFilesFor || (() => []);
         const pageWorld = opts.pageWorld || null;
         const S = chrome.storage.session;
         const L = chrome.storage.local;
@@ -143,9 +143,10 @@
             try {
                 r = await ask();
             } catch (e) {
-                if (!contentFiles.length) return { problem: null, error: String(e && e.message || e) };
                 try {
-                    await chrome.scripting.executeScript({ target: { tabId }, files: contentFiles });
+                    const files = contentFilesFor((await chrome.tabs.get(tabId)).url);
+                    if (!files.length) throw e;
+                    await chrome.scripting.executeScript({ target: { tabId }, files });
                     r = await ask();
                 } catch (e2) {
                     return { problem: null, error: String(e2 && e2.message || e2) };

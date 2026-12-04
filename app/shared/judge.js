@@ -94,11 +94,7 @@ function compareOutputs(actual, expected, mode = 'tokens') {
     };
 }
 
-/** The comparison modes compareOutputs knows, as stored in settings and problems. */
-const COMPARE_MODES = ['tokens', 'nocase', 'lines'];
-
 module.exports = {
-    COMPARE_MODES,
     normalizeOutput,
     compareOutputs,
 };

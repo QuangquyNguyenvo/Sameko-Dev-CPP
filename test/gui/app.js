@@ -17,6 +17,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { _electron } = require('playwright-core');
+const { launchOptions } = require('../helpers/app');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const profile = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sameko-gui-')));
@@ -59,12 +60,7 @@ async function main() {
     const failedRequests = [];
     const pageErrors = [];
     const consoleErrors = [];
-    app = await _electron.launch({
-        executablePath: require('electron'),
-        args: [ROOT, '--user-data-dir=' + profile, '--lang=en-US'],   // a new profile follows the system language
-        cwd: ROOT,
-        timeout: 60000
-    });
+    app = await _electron.launch(launchOptions(profile));
     // Every window, the splash included, from the moment it opens.
     const wire = (w) => {
         w.on('requestfailed', req => failedRequests.push(req.url() + '  <- ' + (req.failure()?.errorText || '?')));
@@ -87,6 +83,8 @@ async function main() {
     page.on('filechooser', () => { });
     await page.waitForFunction(() => typeof App !== 'undefined' && App.ready, null, { timeout: 60000 });
     await page.evaluate(async () => {
+        // A wide terminal below: in a new install's column the lines these checks read would wrap.
+        Dock.apply(DockModel.fromLegacy({ terminalDocked: true }));
         await ensureMonaco();
         if (!App.tabs.length) newFile();
     });
@@ -220,6 +218,63 @@ async function main() {
             return result;
         });
         assert.deepEqual(labels, [true, true]);
+    });
+
+    await check('with IntelliSense off nothing pops up while typing; Tab and Ctrl+Space still give snippets', async () => {
+        const saved = await page.evaluate(() => ({ ...App.settings.editor }));
+        const start = (name) => page.evaluate((name) => {
+            const editor = name === 'template' ? templateEditor : App.editor;
+            editor.setValue('int main() {\n    ');
+            editor.setPosition({ lineNumber: 2, column: 5 });
+            editor.focus();
+        }, name);
+        const popup = () => page.evaluate(() => !!document.querySelector('.suggest-widget.visible .monaco-list-row'));
+        const typed = async (name) => {
+            await start(name);
+            await page.keyboard.type('fo', { delay: 50 });
+            await page.waitForTimeout(1000);
+            const shown = await popup();
+            await page.keyboard.press('Escape');
+            return shown;
+        };
+        const save = (changes) => page.evaluate(async (changes) => {
+            openSettings();
+            for (const [id, on] of Object.entries(changes)) document.getElementById(id).checked = on;
+            await saveSettingsAndClose();
+        }, changes);
+        try {
+            await page.evaluate(() => newFile());
+            await save({ 'set-intellisense': true, 'set-snippets-enabled': true });
+            assert.equal(await typed('main'), true, 'on: the list opens');
+            await save({ 'set-intellisense': false });
+            assert.equal(await typed('main'), false, 'off: nothing opens');
+            await start('main');
+            await page.keyboard.type('for');
+            await page.keyboard.press('Tab');
+            await page.waitForFunction(() => App.editor.getValue().includes('for('), null, { timeout: 5000 });
+            await start('main');
+            await page.keyboard.type('fo');
+            await page.evaluate(() => App.editor.trigger('test', 'editor.action.triggerSuggest', {}));
+            await page.waitForFunction(() => document.querySelector('.suggest-widget.visible .monaco-list-row'), null, { timeout: 5000 });
+            await page.keyboard.press('Escape');
+            await page.evaluate(() => { openSettings(); document.querySelector('.settings-tab[data-tab="template"]').click(); });
+            await page.waitForFunction(() => templateEditor !== null);
+            assert.equal(await typed('template'), false, 'off: the template editor');
+            await page.evaluate(() => closeSettings());
+            await save({ 'set-snippets-enabled': false });
+            await start('main');
+            await page.keyboard.type('for');
+            await page.keyboard.press('Tab');
+            await page.waitForTimeout(500);
+            assert.equal(await page.evaluate(() => App.editor.getValue().includes('for(')), false, 'snippets off: Tab is a tab');
+        } finally {
+            await page.evaluate(async (saved) => {
+                closeSettings();
+                App.settings.editor = saved;
+                await saveSettings();
+                applySettings();
+            }, saved);
+        }
     });
 
     await check('indentation follows each file: tabs, spaces, and the setting for a new file', async () => {

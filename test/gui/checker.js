@@ -24,11 +24,12 @@ int main() { long long n; cin >> n; if (n == 5) cout << "1 1\\n"; else cout << 1
 using namespace std;
 int main() { long long n; cin >> n; cout << 0 << ' ' << n << '\\n'; }
 `,
-    // The bundled testlib.h works for generators too.
-    'gen.cpp': `#include "testlib.h"
+    'gen.cpp': `#include <cstdlib>
 #include <iostream>
-int main(int argc, char* argv[]) { registerGen(argc, argv, 1); std::cout << rnd.next(6, 100) << "\\n"; }
+int main(int argc, char* argv[]) { std::cout << 6 + std::atoi(argv[1]) % 95 << "\\n"; }
 `,
+    // The one testlib program here: compiling the header takes about 10 s of CPU. The others
+    // only follow its protocol (exit codes, a line on stderr).
     'checker.cpp': `#include "testlib.h"
 int main(int argc, char* argv[]) {
     registerTestlibCmd(argc, argv);
@@ -38,8 +39,8 @@ int main(int argc, char* argv[]) {
     quitf(_ok, "%lld + %lld = %lld", a, b, n);
 }
 `,
-    'failchk.cpp': `#include "testlib.h"
-int main(int argc, char* argv[]) { registerTestlibCmd(argc, argv); quitf(_fail, "checker bug"); }
+    'failchk.cpp': `#include <cstdio>
+int main() { std::fprintf(stderr, "FAIL checker bug\\n"); return 3; }
 `,
     'badchk.cpp': `int main() { return 3 }
 `,

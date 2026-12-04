@@ -774,41 +774,126 @@ button.test-tool-control.primary:hover {
     font-weight: 600;
 }
 
-/* Lines the chosen format could not read: one quiet warning line, the list on demand. */
-.test-graph-unparsed {
-    padding: 6px 12px;
+/* Why the input is not drawn (whole): a warning card, with the lines it could not read on demand. */
+.test-graph-notice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px 14px;
+    border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
     border-radius: 12px;
-    background: color-mix(in srgb, var(--warning) 12%, transparent);
-    font-size: 12px;
+    background: color-mix(in srgb, var(--warning) 8%, transparent);
+    font-size: 12.5px;
+    line-height: 20px;
+}
+
+.test-graph-notice-icon {
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    color: var(--warning);
+}
+
+.test-graph-notice-body {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.test-graph-notice-title {
+    margin: 0;
+    color: var(--text-primary);
+    font-weight: 700;
 }
 
 .test-graph-unparsed summary {
-    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    margin-left: -6px;
+    padding: 0 10px 0 6px;
+    border-radius: 999px;
+    color: var(--text-secondary);
     font-weight: 700;
+    list-style: none;
     cursor: pointer;
 }
 
+.test-graph-unparsed summary::-webkit-details-marker {
+    display: none;
+}
+
+/* Without a message above it, the summary is the card's title. */
+.test-graph-notice-body > .test-graph-unparsed:first-child summary {
+    color: var(--text-primary);
+}
+
+.test-graph-unparsed summary:hover,
+.test-graph-unparsed summary:focus-visible {
+    color: var(--text-primary);
+    background: color-mix(in srgb, var(--warning) 16%, transparent);
+    outline: none;
+}
+
+.test-graph-unparsed-caret {
+    width: 12px;
+    height: 12px;
+    color: var(--warning);
+    transition: transform 0.15s ease;
+}
+
+.test-graph-unparsed[open] .test-graph-unparsed-caret {
+    transform: rotate(90deg);
+}
+
 .test-graph-unparsed ul {
-    max-height: 120px;
+    display: grid;
+    gap: 2px;
+    max-height: 132px;
     overflow: auto;
     margin: 6px 0 2px;
-    padding: 0;
+    padding: 6px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--bg-input, #000) 70%, transparent);
     list-style: none;
 }
 
 .test-graph-unparsed li {
     display: flex;
+    align-items: baseline;
     gap: 10px;
-    padding: 1px 0;
+    min-width: 0;
+    padding: 1px 4px;
 }
 
 .test-graph-line-no {
-    min-width: 56px;
+    flex: none;
+    min-width: 52px;
     color: var(--text-secondary);
+    font-size: 11.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
 }
 
 .test-graph-unparsed code {
+    overflow: hidden;
+    color: var(--text-primary);
     font-family: 'JetBrains Mono', monospace;
+    text-overflow: ellipsis;
+    white-space: pre;
+}
+
+.test-graph-unparsed-more {
+    margin: 2px 0 0;
+    color: var(--text-secondary);
+    font-size: 11.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .test-graph-unparsed-caret {
+        transition: none;
+    }
 }
 
 .test-graph-wrap {
@@ -899,14 +984,6 @@ button.test-tool-control.primary:hover {
 .test-graph-wrap .test-graph-context .test-graph-issue {
     padding: 4px 6px;
     font-size: 11px;
-}
-
-.test-graph-wrap .test-graph-edge-hit {
-    fill: none;
-    stroke: transparent;
-    stroke-width: 12px;
-    pointer-events: stroke;
-    vector-effect: non-scaling-stroke;
 }
 
 .test-graph-wrap .test-graph-connection {
@@ -1064,7 +1141,6 @@ button.test-tool-control.primary:hover {
     fill: none;
     stroke: color-mix(in srgb, var(--text-primary) 70%, transparent);
     stroke-width: 2px;
-    transition: opacity 0.12s ease;
 }
 
 .test-graph-edge.multi {
@@ -1077,8 +1153,15 @@ button.test-tool-control.primary:hover {
 
 .test-graph-node {
     cursor: grab;
-    transition: opacity 0.12s ease;
 }
+
+/* Zooming then keeps the size of the letters instead of laying them out again. */
+.test-graph text { text-rendering: geometricPrecision; }
+
+.test-graph-layer { transition: opacity 0.12s ease; }
+.test-graph.large .test-graph-layer { transition: none; }
+.test-graph-focus * { pointer-events: none; }
+.test-graph .test-graph-focus .test-graph-weight { pointer-events: none; }
 
 .test-graph.dragging-node,
 .test-graph.dragging-node .test-graph-node {
@@ -1114,9 +1197,7 @@ button.test-tool-control.primary:hover {
 }
 
 /* Hovering a node: it, its edges and its neighbours stay; everything else fades. */
-.test-graph.focus .test-graph-edge:not(.hl),
-.test-graph.focus .test-graph-weight:not(.hl),
-.test-graph.focus .test-graph-node:not(.hl) {
+.test-graph.focus .test-graph-layer {
     opacity: 0.32;
 }
 
@@ -1576,90 +1657,234 @@ button.test-tool-control.primary:hover {
     background: var(--editor-bg);
 }
 
-.btn-keybindings-reset {
-    padding: 8px 16px;
-    background: var(--bg-button, #e8f4fc);
-    border: 2px solid var(--border);
-    border-radius: 10px;
-    color: var(--text-secondary);
-    font-weight: 600;
-    font-size: 12px;
-    cursor: pointer;
-    transition: background 0.2s, border-color 0.2s, color 0.2s;
-}
-
-.btn-keybindings-reset:hover {
-    background: var(--bg-button-hover, #d8ecf8);
-    border-color: var(--bg-ocean-medium);
-    color: var(--text-primary);
-}
-
 /* ===== KEYBINDINGS SETTINGS ===== */
+/* One line of controls, one line of text, then the rows in one card. Nothing here changes size
+ * between its states: keys end on one edge, rows are 53px (panel-layout.css counts on it). */
+/* A filtered list may need no scrollbar: its width stays, or every key would move. */
+.settings-content:has(> #panel-keybindings.active) { scrollbar-gutter: stable; }
+
+.keymap-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.settings-panel .keymap-bar select {
+    flex: none;
+    width: 156px;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.keymap-bar .keymap-filter {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    margin: 0;
+}
+
+/* The box around the field shows the focus. */
+.keymap-filter input:focus { box-shadow: none; }
+
+.keymap-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    margin: 8px 0 4px;
+}
+
+.keymap-info > p {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: color-mix(in srgb, var(--text-primary) 62%, transparent);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.keymap-link {
+    flex: none;
+    height: 24px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--accent);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.keymap-link:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.keymap-link[hidden] { display: none; }
+
+/* The last one's text ends where the lines above and below end. */
+.keymap-info { margin-right: -8px; }
+.keymap-clashes { color: color-mix(in srgb, var(--error) 65%, var(--text-primary)); }
+.keymap-clashes[aria-pressed="true"] { background: color-mix(in srgb, var(--error) 18%, transparent); }
+
+.keymap-link:focus-visible,
+.keybinding-key:focus-visible,
+.keybinding-reset:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
 .keybindings-list {
-    max-height: 350px;
-    overflow-y: auto;
+    overflow: clip;
     border: 2px solid var(--border);
     border-radius: 12px;
     background: var(--bg-glass, rgba(255, 255, 255, 0.5));
 }
 
+.keybindings-list[hidden] { display: none; }
+
+.settings-panel .keybinding-group {
+    margin: 0;
+    padding: 9px 14px 8px;
+    border: none;
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    color: color-mix(in srgb, var(--text-primary) 72%, transparent);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+/* Lines above, not below: the filter may hide the last row or the first group. */
+.keybinding-section:not([hidden]) ~ .keybinding-section > .keybinding-group,
+.keybinding-item {
+    border-top: 1px solid var(--border);
+}
+
 .keybinding-item {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--border);
+    box-sizing: border-box;
+    gap: 10px;
+    height: 53px;
+    padding: 0 14px;
     transition: background 0.15s;
 }
 
-.keybinding-item:last-child {
-    border-bottom: none;
-}
-
-.keybinding-item:hover {
-    background: var(--bg-ocean-light, rgba(136, 201, 234, 0.1));
-}
+.keybinding-item[hidden] { display: none; }
+.keybinding-item:hover { background: var(--bg-ocean-light, rgba(136, 201, 234, 0.1)); }
 
 .keybinding-name {
-    font-weight: 600;
-    font-size: 13px;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
     color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Gives way before the name does. */
+.keybinding-clash {
+    flex: 0 100 auto;
+    min-width: 40px;
+    margin-left: auto;
+    overflow: hidden;
+    color: color-mix(in srgb, var(--error) 65%, var(--text-primary));
+    font-size: 11.5px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .keybinding-key {
     display: inline-flex;
+    flex: none;
     align-items: center;
-    gap: 4px;
-    padding: 6px 12px;
-    background: var(--bg-button, #e8f4fc);
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 100px;
+    height: 32px;
+    margin-left: auto;
+    padding: 0 12px;
     border: 2px solid var(--border);
     border-radius: 8px;
+    background: var(--bg-button, #e8f4fc);
+    color: var(--text-secondary);
     font-family: 'JetBrains Mono', monospace;
     font-size: 12px;
     font-weight: 600;
-    color: var(--text-secondary);
+    font-variant-ligatures: none;
+    line-height: 1;
+    white-space: nowrap;
     cursor: pointer;
     transition: background-color 0.2s, border-color 0.2s, color 0.2s;
-    min-width: 100px;
-    justify-content: center;
 }
 
-.keybinding-key:hover {
+.keybinding-item:not(.fixed) > .keybinding-key:hover {
     background: var(--bg-ocean-light);
     border-color: var(--bg-ocean-deep);
     color: var(--text-primary);
 }
 
-.keybinding-key.editing {
-    background: var(--bg-ocean-deep);
+/* Vim's own commands cannot be changed here. */
+.keybinding-item.fixed > .keybinding-key {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+    cursor: default;
+}
+
+.keybinding-item.clash .keybinding-key { border-color: var(--error); }
+
+/* No key: a dash, and a plus while the pointer or the focus is on it. */
+.keybinding-key.empty { border-style: dashed; }
+.keybinding-key .keybinding-add { display: none; }
+.keybinding-add > .ico { display: block; width: 12px; height: 12px; fill: currentColor; }
+:is(.keybinding-item:hover, .keybinding-key:focus-visible) .keybinding-unset { display: none; }
+:is(.keybinding-item:hover, .keybinding-key:focus-visible) .keybinding-add { display: block; }
+
+.keybinding-key.editing,
+.keybinding-item.clash .keybinding-key.editing {
+    border-style: solid;
     border-color: var(--bg-ocean-deep);
+    background: var(--bg-ocean-deep);
     color: var(--btn-primary-text, white);
     animation: pulse 1s infinite;
 }
 
-.keybindings-actions {
-    margin-top: 12px;
-    display: flex;
-    justify-content: flex-end;
+.keybinding-key.editing:focus-visible { outline: none; }
+
+.keybinding-clash + .keybinding-key { margin-left: 0; }
+
+/* Changed by the user; puts it back. */
+.keybinding-reset {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin-left: -4px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--accent);
+    cursor: pointer;
+}
+
+.keybinding-reset:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.keybinding-reset > .ico { width: 13px; height: 13px; fill: currentColor; }
+
+.keybindings-none {
+    margin: 0;
+    padding: 36px 0;
+    color: color-mix(in srgb, var(--text-primary) 62%, transparent);
+    font-size: 13px;
+    text-align: center;
 }
 

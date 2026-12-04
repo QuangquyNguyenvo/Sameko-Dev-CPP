@@ -10,6 +10,12 @@
 // ============================================================================
 // SETTINGS
 // ============================================================================
+/** Versions before profiles stored every shortcut; what equals the profile's own key is no change. */
+function changedKeys(saved, profile) {
+    const own = Keymaps.keysOf(profile);
+    return Object.fromEntries(Object.entries(saved || {}).filter(([action, combo]) => action in own && own[action] !== combo));
+}
+
 function loadSettings() {
     try {
         let saved = null;
@@ -35,8 +41,10 @@ function loadSettings() {
                 panels: { ...DEFAULT_SETTINGS.panels, ...saved.panels },
                 oj: { ...DEFAULT_SETTINGS.oj, ...saved.oj },
                 template: { ...DEFAULT_SETTINGS.template, ...saved.template },
-                keybindings: { ...DEFAULT_SETTINGS.keybindings, ...saved.keybindings },
-                keybindingsVim: { ...DEFAULT_SETTINGS.keybindingsVim, ...saved.keybindingsVim },
+                keymap: Keymaps.PROFILES[saved.keymap] ? saved.keymap : 'default',
+                keymaps: { ...saved.keymaps },
+                keybindings: changedKeys(saved.keybindings, 'default'),
+                keybindingsVim: changedKeys(saved.keybindingsVim, 'vim'),
                 snippets: saved.snippets || DEFAULT_SETTINGS.snippets,
                 hiddenSnippets: Array.isArray(saved.hiddenSnippets) ? saved.hiddenSnippets : [],
                 localHistory: { ...DEFAULT_SETTINGS.localHistory, ...saved.localHistory },
@@ -432,6 +440,7 @@ function applySettingsSearch(raw) {
     document.querySelectorAll('#settings-popup .settings-tab.search-empty').forEach(t => t.classList.remove('search-empty'));
     content.classList.toggle('searching', words.length > 0);
     if (!words.length) return;
+    clearKeybindingFilter();
 
     const matches = (text) => words.every(w => text.includes(w));
     // Hides what has no match inside; returns whether `el` holds a match.
@@ -882,9 +891,12 @@ function openSettings() {
     document.getElementById('set-scrollBeyondLastLine').checked = !!App.settings.editor.scrollBeyondLastLine;
     const vimSwitch = document.getElementById('set-vimMode');
     vimSwitch.checked = !!App.settings.editor.vimMode;
-    vimSwitch.onchange = renderKeybindings;   // Keybindings shows the profile the switch selects
+    vimSwitch.onchange = () => setKeymap(vimSwitch.checked ? 'vim' : App.settings.keymap);   // the same choice as Keybindings › Vim
     document.getElementById('set-minimap').checked = App.settings.editor.minimap;
     document.getElementById('set-wordWrap').checked = App.settings.editor.wordWrap;
+    document.getElementById('set-cursorStyle').value = CURSOR_STYLES.includes(App.settings.editor.cursorStyle) ? App.settings.editor.cursorStyle : 'line';
+    document.getElementById('set-cursorBlinking').value = CURSOR_BLINKING.includes(App.settings.editor.cursorBlinking) ? App.settings.editor.cursorBlinking : 'smooth';
+    document.getElementById('set-cursorSmoothCaret').checked = !!App.settings.editor.cursorSmoothCaret;
     document.getElementById('set-startupBehavior').value = App.settings.startup?.behavior || DEFAULT_SETTINGS.startup.behavior;
     const autoSaveEnabled = App.settings.editor.autoSave || false;
     document.getElementById('set-autoSave').checked = autoSaveEnabled;
@@ -980,6 +992,7 @@ function openSettings() {
     if (newFileType) newFileType.value = App.settings.template?.newFileType || 'cpp';
 
 
+    clearKeybindingFilter();
     renderKeybindings();
 
     // Discord settings
@@ -1017,8 +1030,8 @@ function closeSettings() {
  * Escape while Settings is open, from the capture-phase key handler. What sits on top of
  * Settings takes the key first: a find, suggest or parameter-hint widget in the template or
  * snippet editor (Monaco closes it on this same key), the snippet editor dialog, a confirm
- * dialog (it handles Escape itself). Then a search in Settings is cleared; the next Escape
- * closes Settings. Before, the first Escape in such an editor closed all of Settings and left
+ * dialog (it handles Escape itself). Then a search in Settings or in Keybindings is cleared; the
+ * next Escape closes Settings. Before, the first Escape in such an editor closed all of Settings and left
  * the find widget or the snippet dialog behind.
  * @param {KeyboardEvent} e
  */
@@ -1041,7 +1054,9 @@ function handleSettingsEscape(e) {
         closeSnippetEditor();
         return;
     }
-    if (!clearSettingsSearch()) closeSettings();
+    if (clearSettingsSearch()) return;
+    if (document.getElementById('panel-keybindings').classList.contains('active') && clearKeybindingFilter()) return;
+    closeSettings();
 }
 
 async function saveSettingsAndClose() {
@@ -1055,6 +1070,9 @@ async function saveSettingsAndClose() {
         App.settings.editor.vimMode = document.getElementById('set-vimMode').checked;
         App.settings.editor.minimap = document.getElementById('set-minimap').checked;
         App.settings.editor.wordWrap = document.getElementById('set-wordWrap').checked;
+        App.settings.editor.cursorStyle = document.getElementById('set-cursorStyle').value;
+        App.settings.editor.cursorBlinking = document.getElementById('set-cursorBlinking').value;
+        App.settings.editor.cursorSmoothCaret = document.getElementById('set-cursorSmoothCaret').checked;
         if (!App.settings.startup) App.settings.startup = {};
         App.settings.startup.behavior = document.getElementById('set-startupBehavior').value;
         App.settings.editor.colorScheme = document.getElementById('set-editorColorScheme').value;
@@ -1207,198 +1225,6 @@ async function resetSettings() {
         saveSettings();
         openSettings();
         log('Settings reset to defaults', 'info');
-    }
-}
-
-// ============================================================================
-// KEYBINDINGS MANAGEMENT
-// ============================================================================
-const KEYBINDING_LABELS = {
-    compile: 'Compile Only',
-    buildRun: 'Compile & Run',
-    run: 'Run Only',
-    stop: 'Stop Process',
-    debugStart: 'Start Debugging',
-    debugStepOut: 'Debug: Step Out',
-    save: 'Save File',
-    saveAs: 'Save File As',
-    newFile: 'New File',
-    openFile: 'Open File',
-    newTab: 'New Tab',
-    closeTab: 'Close Tab',
-    nextTab: 'Next Tab',
-    prevTab: 'Previous Tab',
-    toggleProblems: 'Toggle Problems',
-    settings: 'Open Settings',
-    toggleSplit: 'Toggle Split',
-    formatCode: 'Format Code',
-    markdownPreview: 'Toggle Markdown Preview',
-    toggleExplorer: 'Toggle Explorer',
-    findInFiles: 'Find in Files',
-    goToDefinition: 'Go to Definition',
-    findAllReferences: 'Find All References',
-    quickFix: 'Quick Fix',
-    commentLine: 'Toggle Line Comment',
-    selectNextOccurrence: 'Select Next Occurrence',
-    selectAllOccurrences: 'Select All Occurrences',
-    moveLineUp: 'Move Line Up',
-    moveLineDown: 'Move Line Down',
-    copyLineUp: 'Copy Line Up',
-    copyLineDown: 'Copy Line Down',
-    uiZoomIn: 'Interface Scale: Larger',
-    uiZoomOut: 'Interface Scale: Smaller',
-    uiZoomReset: 'Interface Scale: Auto',
-    submitToOJ: 'Submit to Online Judge',
-    openFolder: 'Open Folder',
-    quickOpen: 'Go to File',
-    commandPalette: 'Command Palette',
-    goToSymbol: 'Go to Symbol in File',
-    renameSymbol: 'Rename Symbol',
-    reopenClosedTab: 'Reopen Closed Tab',
-    closeAllTabs: 'Close All Tabs',
-    toggleSidebar: 'Toggle Sidebar',
-    toggleTerminal: 'Toggle Terminal',
-    toggleAllPanels: 'Hide All Panels'
-};
-
-let editingKeybinding = null;
-
-// The profile Settings › Keybindings shows and edits: Vim's while the Vim Mode switch is on,
-// so its shortcuts can be set up before the setting is saved.
-function settingsKeybindingProfile() {
-    const vimSwitch = document.getElementById('set-vimMode');
-    return keybindingProfile(vimSwitch ? vimSwitch.checked : undefined);
-}
-
-function renderKeybindings() {
-    const container = document.getElementById('keybindings-list');
-    if (!container) return;
-
-    const profile = settingsKeybindingProfile();
-    const keybindings = getEffectiveKeybindings(profile);
-    const note = document.getElementById('keybindings-profile');
-    if (note) {
-        note.textContent = profile === 'keybindingsVim'
-            ? 'Vim profile, used while Vim Mode is on (Settings › Editor). Ctrl+D, Ctrl+O, Ctrl+W, Ctrl+E, Ctrl+T and Ctrl+J are left to Vim.'
-            : 'Default profile. Vim Mode (Settings › Editor) has its own.';
-    }
-
-    container.innerHTML = Object.entries(keybindings).map(([key, value]) => `
-        <div class="keybinding-item" data-action="${escHtml(key)}">
-            <span class="keybinding-name">${escHtml(KEYBINDING_LABELS[key] || key)}</span>
-            <button class="keybinding-key" data-action="${escHtml(key)}">${escHtml(value)}</button>
-        </div>
-    `).join('');
-
-    // Add click handlers
-    container.querySelectorAll('.keybinding-key').forEach(btn => {
-        btn.addEventListener('click', startEditingKeybinding);
-    });
-}
-
-function startEditingKeybinding(e) {
-    const btn = e.target;
-    const action = btn.dataset.action;
-
-    // Remove editing from all
-    document.querySelectorAll('.keybinding-key').forEach(b => b.classList.remove('editing'));
-
-    btn.classList.add('editing');
-    btn.textContent = 'Press a key...';
-    editingKeybinding = action;
-
-    // Listen for key press
-    document.addEventListener('keydown', captureKeybinding);
-}
-
-function captureKeybinding(e) {
-    e.preventDefault();
-    e.stopPropagation();
-
-    if (!editingKeybinding) return;
-
-    // Escape to cancel
-    if (e.key === 'Escape') {
-        cancelEditingKeybinding();
-        return;
-    }
-
-    // Build key string
-    const parts = [];
-    if (primaryModifier(e) || (IS_MAC_UI && e.ctrlKey && e.key === 'Tab')) parts.push('Ctrl');
-    if (e.shiftKey) parts.push('Shift');
-    if (e.altKey) parts.push('Alt');
-
-    // Get the key name
-    let keyName = e.key;
-    if (keyName === ' ') keyName = 'Space';
-    else if (keyName.length === 1) keyName = keyName.toUpperCase();
-    else if (keyName.startsWith('Arrow')) keyName = keyName.replace('Arrow', '');
-
-    // Don't add modifier keys alone
-    if (!['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) {
-        parts.push(keyName);
-    } else {
-        return; // Wait for non-modifier key
-    }
-
-    const keyCombo = parts.join('+');
-
-    // Save the new keybinding in the profile being shown
-    const profile = settingsKeybindingProfile();
-    App.settings[profile] = { ...getEffectiveKeybindings(profile), [editingKeybinding]: keyCombo };
-
-    // Update ShortcutsManager binding
-    if (window.ShortcutsManager?.setKeybinding) {
-        window.ShortcutsManager.setKeybinding(editingKeybinding, keyCombo);
-    }
-
-    // Update UI
-    const btn = document.querySelector(`.keybinding-key[data-action="${editingKeybinding}"]`);
-    if (btn) {
-        btn.textContent = keyCombo;
-        btn.classList.remove('editing');
-    }
-
-    // Persist changes and make the new combo live right away
-    saveSettings();
-    updateShortcutMap();
-
-    // Cleanup
-    editingKeybinding = null;
-    document.removeEventListener('keydown', captureKeybinding);
-}
-
-function cancelEditingKeybinding() {
-    if (!editingKeybinding) return;
-
-    const keybindings = getEffectiveKeybindings(settingsKeybindingProfile());
-    const btn = document.querySelector(`.keybinding-key[data-action="${editingKeybinding}"]`);
-    if (btn) {
-        btn.textContent = keybindings[editingKeybinding];
-        btn.classList.remove('editing');
-    }
-
-    editingKeybinding = null;
-    document.removeEventListener('keydown', captureKeybinding);
-}
-
-async function resetKeybindings() {
-    const profile = settingsKeybindingProfile();
-    const confirmed = await showConfirmDialog({
-        title: 'Reset Keybindings',
-        message: profile === 'keybindingsVim'
-            ? 'Reset the Vim profile keybindings to defaults?'
-            : 'Reset all keybindings to defaults?',
-        confirmText: 'Reset',
-        danger: true
-    });
-    if (confirmed) {
-        App.settings[profile] = { ...DEFAULT_SETTINGS[profile] };
-        renderKeybindings();
-        saveSettings();
-        updateShortcutMap();
-        log('Keybindings reset to defaults', 'info');
     }
 }
 

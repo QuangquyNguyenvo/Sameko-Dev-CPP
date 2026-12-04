@@ -95,14 +95,18 @@ function registerHandlers() {
     // checker: a compiled testlib checker that judges instead (competitive/checker.js).
     // inputPath / expectedPath: a test kept on disk. fileIO: a problem judged through files.
     // interactor: a compiled testlib interactor (competitive/interactor.js).
+    // runId: the run STOP ends (competitive/test-runs.js). store: large output stays in main
+    // until OUTPUT asks for it (competitive/test-output-store.js).
     ipcMain.handle(IPC.TESTS.RUN, async (event, options = {}) => {
         const { exePath, input, expectedOutput, timeLimit, memoryLimit, compare, checker, cwd, args,
-            inputPath, expectedPath, fileIO, interactor, debug, testMeta, profiling, outputMode } = options;
+            inputPath, expectedPath, fileIO, interactor, debug, testMeta, profiling, outputMode, runId, store } = options;
         return await competitive.runTest({
             exePath, input, expectedOutput, timeLimit, memoryLimit, compare, checker, cwd, args,
-            inputPath, expectedPath, fileIO, interactor, debug, testMeta, profiling, outputMode
+            inputPath, expectedPath, fileIO, interactor, debug, testMeta, profiling, outputMode, runId, store
         });
     });
+    ipcMain.handle(IPC.TESTS.STOP, (event, runId) => competitive.stopTestRun(runId));
+    ipcMain.handle(IPC.TESTS.OUTPUT, (event, request) => competitive.readTestOutput(request));
 
     ipcMain.handle(IPC.TESTS.IMPORT, (event, folder) => require('../services/competitive/test-files').importTests(folder));
     ipcMain.handle(IPC.TESTS.EXPORT, (event, options) => require('../services/competitive/test-files').exportTests(options));

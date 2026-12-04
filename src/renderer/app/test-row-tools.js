@@ -9,7 +9,7 @@ const TestRowTools = (() => {
         profile: 'Profile with test input',
     };
     const icons = {
-        debug: '<use href="#i-bug-duo"/>',
+        debug: '<use href="#i-bug-beetle-duo"/>',
         checks: '<use href="#i-warning-circle-duo"/>',
         // Filled shapes only: the app's .ico rule turns every stroke off.
         graph: '<circle cx="60" cy="72" r="26" opacity=".2"/><circle cx="196" cy="52" r="26" opacity=".2"/><circle cx="84" cy="196" r="26" opacity=".2"/><circle cx="200" cy="180" r="26" opacity=".2"/><path fill-rule="evenodd" d="M34 72a26 26 0 1 0 52 0a26 26 0 1 0 -52 0Z M48 72a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z M170 52a26 26 0 1 0 52 0a26 26 0 1 0 -52 0Z M184 52a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z M58 196a26 26 0 1 0 52 0a26 26 0 1 0 -52 0Z M72 196a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z M174 180a26 26 0 1 0 52 0a26 26 0 1 0 -52 0Z M188 180a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z"/><path d="M86.7 75.1L171.3 62.7L169.3 48.9L84.7 61.3ZM58.1 98.9L72.2 171.8L85.9 169.1L71.8 96.2ZM189.8 78.2L192.2 154.2L206.2 153.8L203.8 77.8ZM110.7 199.4L175.2 190.5L173.3 176.6L108.8 185.5ZM76.3 93.4L175.1 169.7L183.7 158.6L84.9 82.3Z"/>',
@@ -91,6 +91,29 @@ const TestRowTools = (() => {
         el.textContent = text;
         parent.appendChild(el);
         return el;
+    }
+
+    /** Why the input is not drawn (whole): one warning card, the lines it could not read on demand. */
+    function graphNotice(graph) {
+        const notice = document.createElement('div');
+        notice.className = 'test-graph-notice';
+        notice.setAttribute('role', 'status');
+        notice.innerHTML = '<svg class="ico test-graph-notice-icon" aria-hidden="true"><use href="#i-warning-circle-fill"/></svg>';
+        const body = appendText(notice, 'div', '', 'test-graph-notice-body');
+        for (const [message, ...args] of graph.issues) appendText(body, 'p', I18n.t(message, ...args), 'test-graph-notice-title');
+        if (!graph.unparsedCount) return notice;
+        const details = appendText(body, 'details', '', 'test-graph-unparsed');
+        const summary = appendText(details, 'summary', '');
+        summary.innerHTML = '<svg class="ico test-graph-unparsed-caret" aria-hidden="true"><use href="#i-caret-right"/></svg>';
+        appendText(summary, 'span', I18n.t('Could not parse {0} input line(s)', graph.unparsedCount));
+        const list = appendText(details, 'ul', '');
+        for (const { line, text } of graph.unparsed) {
+            const item = appendText(list, 'li', '');
+            appendText(item, 'span', I18n.t('Line {0}', line), 'test-graph-line-no');
+            appendText(item, 'code', text).translate = false;
+        }
+        if (graph.unparsed.length < graph.unparsedCount) appendText(details, 'p', I18n.t('Showing the first {0} unparsed lines', graph.unparsed.length), 'test-graph-unparsed-more');
+        return notice;
     }
 
     function appendOutput(parent, title, value) {
@@ -917,7 +940,7 @@ const TestRowTools = (() => {
     function drawGraph({ count, edges, roots }, { base, directed, format }, summary, notes, onEdit, previousView) {
         const wrap = document.createElement('div');
         wrap.className = 'test-graph-wrap';
-        const board = svg('svg', { class: 'test-graph', role: 'img', 'aria-label': summary, tabindex: -1 });
+        const board = svg('svg', { class: 'test-graph' + (edges.length > 200 ? ' large' : ''), role: 'img', 'aria-label': summary, tabindex: -1 });
         board.setAttribute('translate', 'no');
         const gestures = I18n.t(onEdit ? 'Right-click a node or edge to edit it.'
             : format === 'adjacency' ? 'Edit the adjacency list in the text box.'
@@ -944,18 +967,20 @@ const TestRowTools = (() => {
             defs.append(marker);
             board.append(defs);
         }
-        const edgeLayer = svg('g', {});
-        const labelLayer = svg('g', {});
+        const edgeLayer = svg('g', { class: 'test-graph-layer' });
+        const labelLayer = svg('g', { class: 'test-graph-layer' });
         const connection = svg('line', { class: 'test-graph-connection', visibility: 'hidden' });
-        const nodeLayer = svg('g', {});
-        board.append(edgeLayer, labelLayer, connection, nodeLayer);
+        const nodeLayer = svg('g', { class: 'test-graph-layer' });
+        // Copies of what the pointer lights up, over the other layers, which fade as a whole: to fade
+        // thousands of elements one by one takes a tenth of a second for every node passed.
+        const focusLayer = svg('g', { class: 'test-graph-focus', 'aria-hidden': 'true' });
+        board.append(edgeLayer, labelLayer, connection, nodeLayer, focusLayer);
 
         const edgeEls = merged.map((e, index) => {
             const shape = e.from === e.to ? 'path' : 'line';
             const el = svg(shape, { class: 'test-graph-edge' + (e.count > 1 ? ' multi' : ''), 'data-edge': index });
-            const hit = svg(shape, { class: 'test-graph-edge-hit', 'data-edge': index });
             if (directed) el.setAttribute('marker-end', 'url(#test-graph-arrow)');
-            edgeLayer.append(el, hit);
+            edgeLayer.append(el);
             const text = edgeLabel(e);
             let label = null;
             if (text) {
@@ -963,7 +988,7 @@ const TestRowTools = (() => {
                 if (e.weights.some(w => w.length > 12)) label.append(svg('title', {}, e.weights.join(', ').slice(0, 200)));
                 labelLayer.append(label);
             }
-            return { el, hit, label };
+            return { el, label, line: null };
         });
         const degree = Array(count).fill(0);
         for (const e of edges) { degree[e.from]++; if (e.to !== e.from) degree[e.to]++; }
@@ -975,12 +1000,15 @@ const TestRowTools = (() => {
             return g;
         });
 
+        let focused = null;   // { edges, nodes }: the copies in focusLayer, by index
+
         function placeEdge(i) {
             const e = merged[i];
             const a = nodes[e.from];
             const b = nodes[e.to];
-            const { el, hit, label } = edgeEls[i];
-            const position = (name, value) => { el.setAttribute(name, value); hit.setAttribute(name, value); };
+            const { el, label } = edgeEls[i];
+            const copy = focused?.edges.get(i);
+            const position = (name, value) => { el.setAttribute(name, value); copy?.el.setAttribute(name, value); };
             let lx;
             let ly;
             if (e.from === e.to) {
@@ -988,6 +1016,7 @@ const TestRowTools = (() => {
                 position('d', `M${a.x - r * 0.5},${a.y - r * 0.85} C${a.x - r * 2.2},${a.y - r * 3.4} ${a.x + r * 2.2},${a.y - r * 3.4} ${a.x + r * 0.5},${a.y - r * 0.85}`);
                 lx = a.x;
                 ly = a.y - r * 3.1;
+                edgeEls[i].line = { x: a.x, y: a.y - r * 1.8, r: r * 1.1 };
             } else {
                 const dx = b.x - a.x;
                 const dy = b.y - a.y;
@@ -997,19 +1026,45 @@ const TestRowTools = (() => {
                 const gap = directions?.has(`${e.to}>${e.from}`) ? Math.min(8, length / 6) : 0;
                 const offsetX = -dy / length * gap;
                 const offsetY = dx / length * gap;
-                position('x1', a.x + dx / length * start + offsetX);
-                position('y1', a.y + dy / length * start + offsetY);
-                position('x2', b.x - dx / length * end + offsetX);
-                position('y2', b.y - dy / length * end + offsetY);
+                const line = {
+                    x1: a.x + dx / length * start + offsetX, y1: a.y + dy / length * start + offsetY,
+                    x2: b.x - dx / length * end + offsetX, y2: b.y - dy / length * end + offsetY,
+                };
+                for (const name of ['x1', 'y1', 'x2', 'y2']) position(name, line[name]);
+                edgeEls[i].line = line;
                 lx = (a.x + b.x) / 2 + offsetX;
                 ly = (a.y + b.y) / 2 + offsetY;
             }
-            if (label) { label.setAttribute('x', lx); label.setAttribute('y', ly); }
+            for (const text of [label, copy?.label]) {
+                if (text) { text.setAttribute('x', lx); text.setAttribute('y', ly); }
+            }
         }
 
         function placeNode(i) {
             const { x, y } = nodes[i];
             nodeEls[i].setAttribute('transform', `translate(${x},${y})`);
+            focused?.nodes.get(i)?.setAttribute('transform', `translate(${x},${y})`);
+        }
+
+        /** The edge within 6 pixels of the pointer, nearest first; -1 when there is none. */
+        function edgeAt(event) {
+            const target = event.target.closest('[data-edge]');
+            if (target) return Number(target.dataset.edge);
+            const point = toSvg(event);
+            let best = -1;
+            let nearest = 6 / (board.getScreenCTM().a || 1);
+            edgeEls.forEach(({ line }, i) => {
+                let distance;
+                if (line.r) distance = Math.abs(Math.hypot(point.x - line.x, point.y - line.y) - line.r);
+                else {
+                    const dx = line.x2 - line.x1;
+                    const dy = line.y2 - line.y1;
+                    const along = Math.max(0, Math.min(1, ((point.x - line.x1) * dx + (point.y - line.y1) * dy) / (dx * dx + dy * dy || 1)));
+                    distance = Math.hypot(point.x - line.x1 - along * dx, point.y - line.y1 - along * dy);
+                }
+                if (distance <= nearest) { nearest = distance; best = i; }
+            });
+            return best;
         }
 
         function place() {
@@ -1103,8 +1158,8 @@ const TestRowTools = (() => {
             if (!onEdit) return;
             cancelConnection();
             const node = nodeEls.indexOf(event.target.closest('.test-graph-node'));
-            const edgeTarget = event.target.closest('[data-edge]');
-            if (node < 0 && !edgeTarget) { hideMenu(); return; }
+            const edge = node < 0 ? edgeAt(event) : -1;
+            if (node < 0 && edge < 0) { hideMenu(); return; }
             menu.replaceChildren();
             if (node >= 0) {
                 menu.append(menuButton('Connect edge', '', () => {
@@ -1122,7 +1177,7 @@ const TestRowTools = (() => {
                     showMenuIssue(event, sendEdit({ type: 'deleteNode', node }));
                 }));
             } else {
-                const mergedEdge = merged[Number(edgeTarget.dataset.edge)];
+                const mergedEdge = merged[edge];
                 const indices = edgeIndices.get(edgeKey(mergedEdge, directed));
                 const edgeForm = document.createElement('form');
                 edgeForm.className = 'test-graph-edge-form';
@@ -1257,33 +1312,54 @@ const TestRowTools = (() => {
         board.addEventListener('pointerup', endDrag);
         board.addEventListener('pointercancel', endDrag);
         board.addEventListener('lostpointercapture', endDrag);
+        let zoom = null;   // the notches since the last frame, and where
         board.addEventListener('wheel', (event) => {
             event.preventDefault();
-            flushDrag();
-            const p = toSvg(event);
-            const w = Math.min(GRAPH_WIDTH * 20, Math.max(radius * 6, view.w * (event.deltaY > 0 ? 1.15 : 1 / 1.15)));
-            const s = w / view.w;
-            view = { x: p.x - (p.x - view.x) * s, y: p.y - (p.y - view.y) * s, w, h: view.h * s };
-            setView();
+            const factor = event.deltaY > 0 ? 1.15 : 1 / 1.15;
+            if (zoom) {
+                zoom = { factor: zoom.factor * factor, clientX: event.clientX, clientY: event.clientY };
+                return;
+            }
+            zoom = { factor, clientX: event.clientX, clientY: event.clientY };
+            requestAnimationFrame(() => {
+                const by = zoom;
+                zoom = null;
+                if (!board.isConnected) return;
+                flushDrag();
+                const p = toSvg(by);
+                const w = Math.min(GRAPH_WIDTH * 20, Math.max(radius * 6, view.w * by.factor));
+                const s = w / view.w;
+                view = { x: p.x - (p.x - view.x) * s, y: p.y - (p.y - view.y) * s, w, h: view.h * s };
+                setView();
+            });
         }, { passive: false });
 
         // Hovering a node: its edges and neighbours stay bright, the rest fades.
+        const lit = (el, parts) => {
+            const copy = el.cloneNode(true);
+            copy.classList.add(...parts);
+            return copy;
+        };
         nodeEls.forEach((g, i) => {
             g.addEventListener('pointerenter', () => {
                 if (drag) return;
-                board.classList.add('focus');
-                g.classList.add('hl', 'hover');
+                focused = { edges: new Map(), nodes: new Map([[i, lit(g, ['hl', 'hover'])]]) };
                 for (const k of adjacent[i]) {
-                    edgeEls[k].el.classList.add('hl');
-                    edgeEls[k].label?.classList.add('hl');
-                    nodeEls[merged[k].from].classList.add('hl');
-                    nodeEls[merged[k].to].classList.add('hl');
+                    const { el, label } = edgeEls[k];
+                    focused.edges.set(k, { el: lit(el, ['hl']), label: label && lit(label, ['hl']) });
+                    for (const end of [merged[k].from, merged[k].to]) {
+                        if (!focused.nodes.has(end)) focused.nodes.set(end, lit(nodeEls[end], ['hl']));
+                    }
                 }
+                const edgeCopies = [...focused.edges.values()];
+                focusLayer.replaceChildren(...edgeCopies.map(copy => copy.el), ...edgeCopies.flatMap(copy => copy.label || []), ...focused.nodes.values());
+                board.classList.add('focus');
             });
             g.addEventListener('pointerleave', () => {
                 if (drag) return;
+                focused = null;
+                focusLayer.replaceChildren();
                 board.classList.remove('focus');
-                board.querySelectorAll('.hl').forEach(el => el.classList.remove('hl', 'hover'));
             });
         });
 
@@ -1454,20 +1530,7 @@ const TestRowTools = (() => {
             form.elements.addNode.title = I18n.t(opts.format === 'adjacency' ? 'Edit the adjacency list in the text box.'
                 : graphOnly ? 'Edit this input in the text box to preserve its extra data.' : 'Add node');
             if (!graph) return;
-            for (const [message, ...args] of graph.issues) appendText(result, 'p', I18n.t(message, ...args), 'test-graph-issue');
-            if (graph.unparsedCount) {
-                const details = document.createElement('details');
-                details.className = 'test-graph-unparsed';
-                appendText(details, 'summary', I18n.t('Could not parse {0} input line(s)', graph.unparsedCount));
-                const list = appendText(details, 'ul', '');
-                for (const { line, text } of graph.unparsed) {
-                    const item = appendText(list, 'li', '');
-                    appendText(item, 'span', I18n.t('Line {0}', line), 'test-graph-line-no');
-                    appendText(item, 'code', text).translate = false;
-                }
-                if (graph.unparsed.length < graph.unparsedCount) appendText(details, 'p', I18n.t('Showing the first {0} unparsed lines', graph.unparsed.length));
-                result.appendChild(details);
-            }
+            if (graph.issues.length || graph.unparsedCount) result.appendChild(graphNotice(graph));
             if (graph.count) {
                 const summary = I18n.t('{0} nodes · {1} edges', graph.count, graph.edges.length);
                 summaryEl.textContent = summary;

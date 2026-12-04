@@ -219,6 +219,9 @@ SamekoAdapters.register({
 
   // DOM — content script only
   parseProblem(doc, url)   // → problem object (§3) or null when this is not a problem page
+  async completeProblem(problem, doc, url)
+      // optional → the problem with what the page does not show (QOJ: samples from its zip);
+      // called only when a problem is sent, never to test whether a page holds one
   isLoggedIn(doc)          // → boolean
   async fillAndSubmit(doc, job, h)
       // job: the submit command (§2). Fill the form; when job.autoSubmit, call

@@ -41,7 +41,8 @@ const I18n = {
     HINT_HOSTS: 'input, textarea, pre',
 
     lang: 'en',
-    _dicts: {},          // lang -> { exact: Map, templates: [{ re, out }] }
+    _strings: {},        // lang -> [strings], as the locale files gave them
+    _dicts: {},          // lang -> { exact: Map, templates: [{ re, prefix, suffix, order, out }] }, built on first use
     _textSrc: new WeakMap(),   // text node -> { src, out } (English source, value we wrote)
     _attrSrc: new WeakMap(),   // element -> { [attr]: { src, out } }
     _observer: null,
@@ -54,12 +55,26 @@ const I18n = {
      * @param {Object<string,string>} strings English -> translation
      */
     register(lang, strings) {
-        const dict = this._dicts[lang] || (this._dicts[lang] = { exact: new Map(), templates: [] });
+        (this._strings[lang] ||= []).push(strings || {});
+        delete this._dicts[lang];
+    },
+
+    /** Building one takes ~10 ms, so a language nobody picked has none. */
+    _dict(lang) {
+        if (this._dicts[lang] || !this._strings[lang]) return this._dicts[lang];
+        const dict = this._dicts[lang] = { exact: new Map(), templates: [] };
+        for (const strings of this._strings[lang]) this._addTo(dict, strings);
+        // Longer templates first, so "Saved {0} in {1}" wins over "Saved {0}".
+        dict.templates.sort((a, b) => b.re.source.length - a.re.source.length);
+        return dict;
+    },
+
+    _addTo(dict, strings) {
         // Keys copied from HTML may hold entities the page shows decoded (&#10; in a
         // multi-line tooltip, &copy;): store them the way the DOM reports the text.
         const decode = (s) => s.replace(/&#10;/g, '\n').replace(/&copy;/g, '©').replace(/&lt;/g, '<')
             .replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
-        for (const [rawSrc, rawOut] of Object.entries(strings || {})) {
+        for (const [rawSrc, rawOut] of Object.entries(strings)) {
             if (typeof rawOut !== 'string' || !rawOut) continue;
             const out = decode(rawOut);
             const key = this._norm(decode(rawSrc));
@@ -73,18 +88,17 @@ const I18n = {
                     order.push(Number(m[2]));
                     return m[1] ? '(\\d[\\d.,]*)' : '([\\s\\S]+?)';
                 }).join('');
-                dict.templates.push({ re: new RegExp('^' + body + '$'), order, out });
+                const literal = key.split(/\{#?\d+\}/);
+                dict.templates.push({ re: new RegExp('^' + body + '$'), prefix: literal[0], suffix: literal.at(-1), order, out });
             } else {
                 dict.exact.set(key, out);
             }
         }
-        // Longer templates first, so "Saved {0} in {1}" wins over "Saved {0}".
-        dict.templates.sort((a, b) => b.re.source.length - a.re.source.length);
     },
 
     /** A code with no dictionary (including the old 'auto') falls back to English. */
     resolve(code) {
-        return code && this._dicts[code] ? code : 'en';
+        return code && this._strings[code] ? code : 'en';
     },
 
     /**
@@ -194,12 +208,13 @@ const I18n = {
 
     _lookup(key) {
         if (!key || this.lang === 'en') return null;
-        const dict = this._dicts[this.lang];
+        const dict = this._dict(this.lang);
         if (!dict) return null;
         const hit = dict.exact.get(key);
         if (hit !== undefined) return hit;
         if (!/[A-Za-z]/.test(key)) return null;
         for (const tpl of dict.templates) {
+            if (!key.startsWith(tpl.prefix) || !key.endsWith(tpl.suffix)) continue;
             const m = tpl.re.exec(key);
             if (!m) continue;
             const vals = [];

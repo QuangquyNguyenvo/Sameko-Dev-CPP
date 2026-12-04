@@ -5,12 +5,18 @@
  * The test runner. Every suite is its own script in a child process; one line per suite, and a
  * suite's whole output only when it fails (or with --verbose).
  *
+ * Without selectors it runs the unit suites and, of the others, those that cover a file changed
+ * since the last commit; --all runs everything. Everything runs below normal priority and the app's
+ * windows open off screen (helpers/quiet.js), so the computer stays usable meanwhile.
+ *
  * Run with --help for suite selection. A suite prints
  * "  PASS  <name>" / "  FAIL  <name>" lines for its checks and exits non-zero on a failure.
- * To add one: write the script in test/<group>/, then add a line to SUITES.
+ * To add one: write the script in test/<group>/, then add a line to SUITES. `covers`: the paths it is
+ * about; a changed script no suite covers is left to the general gui suite.
  */
 
 const { execFileSync, spawn } = require('child_process');
+const os = require('os');
 const path = require('path');
 const { parseArgs } = require('util');
 const ROOT = path.resolve(__dirname, '..');
@@ -26,27 +32,49 @@ const SUITES = [
     { name: 'source bundler', group: 'unit', file: 'unit/source-bundler.js' },
     { name: 'editor batch unit', group: 'unit', file: 'unit/editor-batch.js' },
     { name: 'test manager unit', group: 'unit', file: 'unit/test-manager.js' },
+    { name: 'test run stop', group: 'unit', file: 'unit/test-run-stop.js' },
+    { name: 'test outputs', group: 'unit', file: 'unit/test-outputs.js' },
+    { name: 'interactor pipe', group: 'unit', file: 'unit/interactor-pipe.js' },
     { name: 'function prototypes', group: 'unit', file: 'unit/function-prototypes.js' },
     { name: 'dock model', group: 'unit', file: 'unit/dock-model.js' },
+    { name: 'keymaps', group: 'unit', file: 'unit/keymaps.js' },
+    { name: 'session snapshot', group: 'unit', file: 'unit/session-snapshot.js' },
+    { name: 'file search', group: 'unit', file: 'unit/file-search.js' },
+    { name: 'vscode snippets', group: 'unit', file: 'unit/vscode-snippets.js' },
     { name: 'mi-parser', group: 'unit', file: 'e2e/debugger.js', args: ['--unit'] },
     { name: 'oj bridge', group: 'unit', file: 'unit/oj-bridge.js' },
     { name: 'oj round trip', group: 'unit', file: 'unit/oj-roundtrip.js' },
     { name: 'update asset', group: 'unit', file: 'unit/update-asset.js' },
+    { name: 'url scheme', group: 'unit', file: 'unit/url-scheme.js' },
+    { name: 'theme assets', group: 'unit', file: 'unit/theme-assets.js' },
     { name: 'readme badges', group: 'unit', file: 'unit/badges.js' },
     { name: 'extension', group: 'unit', file: '../extension/test/run.js' },
     { name: 'extension adapters', group: 'unit', file: '../extension/test/adapter-fixtures.js' },
     // gui
-    { name: 'gui', group: 'gui', file: 'gui/app.js' },
-    { name: 'theme customizer gui', group: 'gui', file: 'gui/theme-customizer.js' },
-    { name: 'checker gui', group: 'gui', file: 'gui/checker.js' },
-    { name: 'function prototypes gui', group: 'gui', file: 'gui/function-prototypes.js' },
-    { name: 'editor batch gui', group: 'gui', file: 'gui/editor-batch.js' },
-    { name: 'run fixes gui', group: 'gui', file: 'gui/run-fixes.js' },
-    { name: 'test row tools gui', group: 'gui', file: 'gui/test-row-tools.js' },
-    { name: 'test manager gui', group: 'gui', file: 'gui/test-manager.js' },
-    { name: 'docking gui', group: 'gui', file: 'gui/docking.js' },
+    { name: 'gui', group: 'gui', file: 'gui/app.js', fallback: true,
+        covers: ['preload.js', 'app/core/', 'app/windows/', 'src/index.html', 'src/renderer/app/core.js', 'src/renderer/app/tabs.js',
+            'src/renderer/app/session.js', 'src/renderer/app/settings.js', 'src/renderer/app/shortcuts.js', 'src/renderer/app/build.js'] },
+    { name: 'theme customizer gui', group: 'gui', file: 'gui/theme-customizer.js',
+        covers: ['src/renderer/ui/theme-', 'src/styles/themes/theme-customizer.css', 'src/renderer/app/appearance.js'] },
+    { name: 'checker gui', group: 'gui', file: 'gui/checker.js',
+        covers: ['src/renderer/app/checker.js', 'src/renderer/app/stress-test.js', 'src/renderer/app/batch-tests.js', 'app/services/competitive/checker.js', 'app/shared/judge.js'] },
+    { name: 'function prototypes gui', group: 'gui', file: 'gui/function-prototypes.js', covers: ['src/features/suggestions/function-prototypes.js'] },
+    { name: 'editor batch gui', group: 'gui', file: 'gui/editor-batch.js',
+        covers: ['src/features/suggestions/cpp-', 'src/features/file-explorer/find-in-files.js', 'src/renderer/app/compile-hints.js', 'src/renderer/app/live-check.js', 'app/services/syntax/'] },
+    { name: 'run fixes gui', group: 'gui', file: 'gui/run-fixes.js',
+        covers: ['src/renderer/app/build.js', 'src/renderer/app/ipc-events.js', 'src/renderer/app/terminal-input.js', 'src/renderer/app/file-watch.js', 'app/services/compiler/'] },
+    { name: 'test row tools gui', group: 'gui', file: 'gui/test-row-tools.js', covers: ['src/renderer/app/test-row-tools.js', 'src/features/debugger/'] },
+    { name: 'test manager gui', group: 'gui', file: 'gui/test-manager.js',
+        covers: ['src/renderer/app/test-manager.js', 'src/renderer/app/batch-tests.js', 'app/services/competitive/batch-tester.js', 'app/shared/'] },
+    { name: 'docking gui', group: 'gui', file: 'gui/docking.js',
+        covers: ['src/renderer/app/panel-', 'src/renderer/app/layout.js', 'src/renderer/ui/dock-model.js', 'src/renderer/ui/layout-picker.js',
+            'src/styles/components/panel-layout.css', 'src/styles/components/layout-picker.css', 'src/styles/components/islands.css', 'src/styles/themes/theme-dock.css'] },
+    { name: 'explorer gui', group: 'gui', file: 'gui/explorer.js', covers: ['src/features/file-explorer/', 'src/styles/themes/theme-explorer.css', 'app/ipc/explorer-handlers.js'] },
+    { name: 'keybindings gui', group: 'gui', file: 'gui/keybindings.js', covers: ['src/renderer/app/shortcuts.js', 'src/renderer/app/vim-mode.js', 'src/renderer/keymaps.js'] },
+    { name: 'split gui', group: 'gui', file: 'gui/split.js', covers: ['src/renderer/app/split.js', 'src/renderer/app/editor-drop.js', 'src/styles/themes/theme-editor.css'] },
+    { name: 'vim gui', group: 'gui', file: 'gui/vim.js', covers: ['src/renderer/app/vim-mode.js', 'src/renderer/keymaps.js'] },
     // e2e
-    { name: 'gdb e2e', group: 'e2e', file: 'e2e/debugger.js', args: ['--e2e'] },
+    { name: 'gdb e2e', group: 'e2e', file: 'e2e/debugger.js', args: ['--e2e'], covers: ['app/services/debugger/', 'app/ipc/debug-handlers.js'] },
 ].map((suite, index) => ({ ...suite, id: index + 1, file: path.posix.normalize(`test/${suite.file}`) }));
 const GROUPS = ['unit', 'gui', 'e2e'];
 
@@ -68,6 +96,41 @@ function selectSuites(selectors) {
     });
     return SUITES.filter(suite => (!groups.length || groups.includes(suite.group)) &&
         (!matches.length || matches.some(match => match(suite))));
+}
+
+/** Files changed since the last commit, new ones included; null when git cannot say. */
+function changedFiles() {
+    try {
+        return execFileSync('git', ['status', '--porcelain', '-uall', '-z'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+            .split('\0').filter(Boolean).map(entry => entry.slice(3).replaceAll('\\', '/'));
+    } catch (_) {
+        return null;
+    }
+}
+
+function affectedSuites(files) {
+    if (!files) return SUITES;
+    const picked = new Set(SUITES.filter(suite => suite.group === 'unit'));
+    for (const file of files) {
+        const hits = SUITES.filter(suite => file === suite.file || suite.covers?.some(prefix => file.startsWith(prefix)));
+        // Shared test code can break any of them.
+        if (file.startsWith('test/helpers/')) for (const suite of SUITES) if (suite.group === 'gui') hits.push(suite);
+        if (!hits.length && /^(app|src)\/.*\.(js|html)$/.test(file) && !file.startsWith('src/renderer/locales/')) {
+            hits.push(...SUITES.filter(suite => suite.fallback));
+        }
+        for (const suite of hits) picked.add(suite);
+    }
+    return SUITES.filter(suite => picked.has(suite));
+}
+
+/** Runs the suites, at most `limit` at a time. */
+async function runPool(suites, limit, verbose) {
+    const results = [];
+    const queue = [...suites];
+    await Promise.all(Array.from({ length: Math.min(limit, queue.length) }, async () => {
+        while (queue.length) results.push(await runSuite(queue.shift(), verbose));
+    }));
+    return results;
 }
 
 function runSuite(suite, verbose) {
@@ -98,6 +161,7 @@ async function main() {
         options: {
             help: { type: 'boolean', short: 'h' },
             list: { type: 'boolean' },
+            all: { type: 'boolean' },
             verbose: { type: 'boolean', short: 'v' },
             parallel: { type: 'boolean' },
         },
@@ -105,7 +169,9 @@ async function main() {
 
     if (values.help) {
         console.log(`Usage: npm test -- [unit|gui|e2e] [name|number|first-last ...] [options]
-With no selectors, run every suite. Multiple selectors match any name or number within the selected groups.
+With no selectors, run the unit suites and those that cover a file changed since the last commit.
+Multiple selectors match any name or number within the selected groups.
+  --all       Run every suite (npm run test:all)
   --list      Show suite numbers and files for this selection without running tests
   -v          Show each suite's output (--verbose)
   --parallel  Run selected GUI suites together (uses more memory)
@@ -113,7 +179,9 @@ With no selectors, run every suite. Multiple selectors match any name or number 
         return;
     }
 
-    const picked = selectSuites(positionals.map(selector => selector.trim().toLowerCase().replaceAll('\\', '/')));
+    const picked = positionals.length || values.all || values.list
+        ? selectSuites(positionals.map(selector => selector.trim().toLowerCase().replaceAll('\\', '/')))
+        : affectedSuites(changedFiles());
     if (!picked.length) {
         throw new Error(`No suites match ${positionals.join(' ')}. Run npm test -- --list to see the catalog.`);
     }
@@ -126,14 +194,16 @@ With no selectors, run every suite. Multiple selectors match any name or number 
         return;
     }
 
-    // Unit suites first (fast, and a broken build is caught before Electron starts). Then the
-    // gui suites one at a time, so only one app window (~500 MB) is open at once, while the
-    // e2e suites (gdb, no window) run beside them. --parallel runs every gui suite at once.
+    // Unit suites first (fast, and a broken build is caught before Electron starts), a few at a
+    // time. Then the others one by one, so only one app (~500 MB) runs at once. --parallel runs
+    // every gui suite at once. What a suite starts inherits the priority.
     const { parallel, verbose } = values;
+    try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (_) { /* not allowed here */ }
     const stages = [picked.filter(s => s.group === 'unit'), picked.filter(s => s.group !== 'unit')].filter(st => st.length);
     const t0 = Date.now();
     const failures = [];
-    console.log(`Running ${picked.length} of ${SUITES.length} suites`);
+    console.log(`Running ${picked.length} of ${SUITES.length} suites`
+        + (positionals.length || picked.length === SUITES.length ? '' : ' (npm run test:all for every one)'));
     for (const stage of stages) {
         if (failures.length) { console.log(`skipped ${stage.length} suite(s): an earlier stage failed`); break; }
         const gui = stage.filter(s => s.group === 'gui');
@@ -141,10 +211,8 @@ With no selectors, run every suite. Multiple selectors match any name or number 
             execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build-monaco.js'), '--if-stale'],
                 { cwd: ROOT, stdio: 'inherit' });
         }
-        const oneAtATime = async () => { const out = []; for (const s of gui) out.push(await runSuite(s, verbose)); return out; };
-        const results = parallel || gui.length < 2
-            ? await Promise.all(stage.map(s => runSuite(s, verbose)))
-            : (await Promise.all([oneAtATime(), ...stage.filter(s => s.group !== 'gui').map(s => runSuite(s, verbose).then(r => [r]))])).flat();
+        const limit = stage[0].group === 'unit' ? 4 : parallel ? stage.length : 1;
+        const results = await runPool(stage, limit, verbose);
         failures.push(...results.filter(r => !r.ok));
     }
     if (!verbose) for (const f of failures) console.log(`\n===== ${f.name} =====\n${f.out.trimEnd()}`);

@@ -20,22 +20,15 @@ const { ipcMain, app } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
-const { pipeline } = require('stream/promises');
 const crypto = require('crypto');
-const url = require('url');
 const { IPC } = require('../shared/constants');
 const { normalizeLocalMediaPath, resolveLocalMedia } = require('../shared/local-media');
+const { ASSET_EXT, MAX_IMPORT_BYTES, RUN_TAG, assetDir, assetUrl, copyToTemp, commitTemp } = require('../shared/theme-assets');
 
 const stateDir = () => path.join(app.getPath('userData'), 'state');
-const assetDir = () => path.join(app.getPath('userData'), 'theme-assets');
 
 const NAME_RE = /^[A-Za-z0-9_.-]{1,120}$/;
 const MAX_ASSET_BYTES = 64 * 1024 * 1024;
-const ASSET_EXT = {
-    'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp',
-    'image/svg+xml': 'svg', 'image/avif': 'avif', 'image/bmp': 'bmp',
-    'video/webm': 'webm', 'video/mp4': 'mp4',
-};
 
 function fileFor(name) {
     if (typeof name !== 'string' || !NAME_RE.test(name)) throw new Error('Invalid state name');
@@ -59,9 +52,8 @@ async function readState(name) {
 // one made while the window closes.
 let writeSeq = 0;
 const committedSeq = new Map();
-// Temp files carry a tag unique to this run: the startup sweep removes only
-// other runs' (a crash's leftovers), never a save of this run still in flight.
-const RUN_TAG = `${process.pid}-${crypto.randomBytes(3).toString('hex')}`;
+// Temp files carry RUN_TAG: the startup sweep removes only other runs' (a
+// crash's leftovers), never a save of this run still in flight.
 
 function commitState(file, tmp, seq) {
     if ((committedSeq.get(file) || 0) > seq) {
@@ -101,8 +93,8 @@ function deleteState(name) {
 }
 
 /**
- * Store a `data:` URL as a file and return a file:// URL for it. The file name
- * is the content hash, so saving the same image twice costs nothing.
+ * Store a `data:` URL as a file and return its app://app/@asset URL. The file
+ * name is the content hash, so saving the same image twice costs nothing.
  */
 async function saveThemeAsset(dataUrl) {
     const m = /^data:([a-z0-9.+/-]+);base64,(.*)$/is.exec(String(dataUrl || ''));
@@ -113,20 +105,20 @@ async function saveThemeAsset(dataUrl) {
     if (bytes.length > MAX_ASSET_BYTES) throw new Error('Asset too large');
     const dir = assetDir();
     await fsp.mkdir(dir, { recursive: true });
-    const file = path.join(dir, crypto.createHash('sha1').update(bytes).digest('hex') + '.' + ext);
+    const name = crypto.createHash('sha1').update(bytes).digest('hex') + '.' + ext;
+    const file = path.join(dir, name);
     if (!fs.existsSync(file)) await fsp.writeFile(file, bytes);
-    return url.pathToFileURL(file).href;
+    return assetUrl(name);
 }
 
 // Picked by path, so large wallpaper videos never pass through IPC as base64.
-const MAX_IMPORT_BYTES = 512 * 1024 * 1024;
 const EXT_ASSET = {};
 for (const ext of Object.values(ASSET_EXT)) EXT_ASSET['.' + ext] = ext;
 EXT_ASSET['.jpeg'] = 'jpg';
 
 /**
  * Copy a local image/video into theme-assets under its content hash and
- * return a file:// URL for it, like saveThemeAsset. The hash is streamed.
+ * return its URL, like saveThemeAsset. The hash is streamed.
  */
 async function importThemeAsset(filePath) {
     const requested = normalizeLocalMediaPath(filePath);
@@ -138,24 +130,10 @@ async function importThemeAsset(filePath) {
     if (!ext) throw new Error('Unsupported asset type: ' + path.extname(media.file));
     if (media.size > MAX_IMPORT_BYTES) throw new Error('Asset too large');
 
-    const dir = assetDir();
-    await fsp.mkdir(dir, { recursive: true });
-    const tmp = path.join(dir, `import-${RUN_TAG}-${++writeSeq}.tmp`);
-    const hash = crypto.createHash('sha1');
-    try {
-        // Hash while copying: one read of the source, and the copy is exactly the hashed bytes.
-        // pipeline() closes both files on an error, so the temp file can be removed.
-        const src = fs.createReadStream(media.file);
-        src.on('data', (chunk) => hash.update(chunk));
-        await pipeline(src, fs.createWriteStream(tmp));
-        const target = path.join(dir, hash.digest('hex') + '.' + ext);
-        if (fs.existsSync(target)) await fsp.rm(tmp, { force: true });
-        else await fsp.rename(tmp, target);
-        return url.pathToFileURL(target).href;
-    } catch (error) {
-        await fsp.rm(tmp, { force: true }).catch(() => { });
-        throw error;
-    }
+    const { tmp, sha1 } = await copyToTemp(media.file);
+    const name = sha1 + '.' + ext;
+    await commitTemp(tmp, name);
+    return assetUrl(name);
 }
 
 /**
@@ -235,4 +213,4 @@ function registerHandlers() {
     });
 }
 
-module.exports = { registerHandlers };
+module.exports = { registerHandlers, saveThemeAsset, importThemeAsset, sweepStaleState };

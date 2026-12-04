@@ -25,8 +25,8 @@ function registerHandlers() {
         return await syntax.checkSyntax(content, filePath, docId);
     });
 
-    // Start in the background when the first C++ tab is displayed.
-    ipcMain.handle(IPC.FORMAT.CLANGD_WARMUP, (event, filePath) => syntax.warmupClangd(filePath));
+    // Start in the background when the first C++ tab is displayed; with a document, open it too.
+    ipcMain.handle(IPC.FORMAT.CLANGD_WARMUP, (event, { filePath, document } = {}) => syntax.warmupClangd(filePath, document));
     ipcMain.handle(IPC.FORMAT.CLANGD_COMPLETIONS, (event, { filePath, content, line, character, knownRevision }) =>
         syntax.getClangdCompletions(filePath, content, line, character, knownRevision));
 

@@ -15,6 +15,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { _electron } = require('playwright-core');
+const { launchOptions } = require('../helpers/app');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const profile = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sameko-fix-')));
@@ -36,12 +37,7 @@ async function check(name, test) {
 async function main() {
     console.log('Sameko run-fix GUI tests');
     const pageErrors = [];
-    app = await _electron.launch({
-        executablePath: require('electron'),
-        args: [ROOT, '--user-data-dir=' + profile, '--lang=en-US'],
-        cwd: ROOT,
-        timeout: 60000
-    });
+    app = await _electron.launch(launchOptions(profile));
     let page;
     const deadline = Date.now() + 60000;
     while (Date.now() < deadline && !page) {
@@ -51,6 +47,8 @@ async function main() {
     assert.ok(page, 'main window opened');
     page.on('pageerror', e => pageErrors.push(e.message));
     await page.waitForFunction(() => typeof App !== 'undefined' && App.ready, null, { timeout: 60000 });
+    // A wide terminal below: in a new install's column the lines these checks read would wrap.
+    await page.evaluate(() => Dock.apply(DockModel.fromLegacy({ terminalDocked: true })));
     await page.evaluate(async () => { await ensureMonaco(); if (!App.tabs.length) newFile(); });
 
     const terminal = () => page.evaluate(() => TerminalManager.getLines().map(l => l.text).join('\n'));

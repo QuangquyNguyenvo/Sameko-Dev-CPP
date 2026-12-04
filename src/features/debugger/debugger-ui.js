@@ -19,7 +19,6 @@
     'use strict';
 
     const api = () => window.electronAPI;
-    const mainEditor = () => (window.App && window.App.editor) || null;
     // Monaco's AMD loader exposes `monaco` as a lexical global that is NOT
     // necessarily a window property. Reference the bare identifier (resolves up
     // the shared global scope) and fall back to window.monaco. Using
@@ -90,6 +89,12 @@
         // opposite of "hop forward one line" at a glance.
         back: `<svg viewBox="0 0 24 24" ${SW}><path d="M18 13.5a6 6 0 1 0-12 0"/><path d="M8.7 10.8 6 13.5l-2.7-2.7"/>${DOT}</svg>`,
         restart: `<svg viewBox="0 0 24 24" ${SW}><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.3 3.6v4.6h-4.6"/></svg>`,
+        eye: `<svg viewBox="0 0 24 24" ${SW}><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>`,
+        pencil: `<svg viewBox="0 0 24 24" ${SW}><path d="M4 20l1-4.5L16.2 4.3a2.1 2.1 0 0 1 3 3L8 18.5z"/></svg>`,
+        hash: `<svg viewBox="0 0 24 24" ${SW}><path d="M9.5 4 7.5 20M16.5 4l-2 16M4.5 9h16M3.5 15h16"/></svg>`,
+        watchpoint: `<svg viewBox="0 0 24 24" ${SW}><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>`,
+        cursor: `<svg viewBox="0 0 24 24" ${SW}><path d="M4 5.5h9M4 12h5M4 18.5h9"/><path d="M20 12h-7.5M15.6 8.6 12.2 12l3.4 3.4"/></svg>`,
+        threads: `<svg viewBox="0 0 24 24" ${SW}><path d="M7 4v6a4 4 0 0 0 4 4h2a4 4 0 0 1 4 4v2M17 4v4M7 14v6"/></svg>`,
         bug: `<svg viewBox="0 0 24 24" ${SW}><rect x="8" y="7" width="8" height="12" rx="4"/><path d="M8 11H4m16 0h-4M8 16H4.6m15.4 0h-3.4M9.2 7.4 7.6 4.6m7.2 2.8 1.6-2.8"/></svg>`,
     };
 
@@ -373,39 +378,55 @@
         .sdbg-array-cell>span:first-child{font-size:9.5px;color:var(--text-muted)}
         .sdbg-array-cell.changed{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent);font-weight:700}
         .sdbg-array-cell.changed>span:first-child{color:var(--accent)}
-        /* Shortcuts moved out of the footer into a popover on the ? button, so
-           the panel spends its height on data instead of a static cheat sheet. */
-        .sdbg-pop{position:absolute;top:42px;right:9px;left:9px;z-index:6;display:none;box-sizing:border-box;
-          max-height:calc(100% - 52px);overflow-y:auto;
+        /* The guide on the ? button: a sheet over the panel, so the panel spends its height on data.
+           Cards side by side where the panel is wide (under the editor). */
+        .sdbg-pop{position:absolute;inset:0;z-index:6;display:none;box-sizing:border-box;overflow-y:auto;
           /* Always opaque, whatever the theme: the panel's text must not show through. */
           background:rgb(from var(--bg-glass-heavy,#1a2530) r g b / 1);
-          border:1.5px solid var(--border,#3a6075);
-          border-radius:var(--radius-sm,12px);box-shadow:var(--shadow-soft,0 14px 36px rgba(0,0,0,.45));
-          padding:2px 14px;color:var(--text-secondary,#a9c2d4);font-size:12px;line-height:1.4}
-        .sdbg-pop.open{display:block}
-        .sdbg-pop b{color:var(--text-primary,#e0f0ff);font-weight:700}
-        .sdbg-pop-sec{padding:9px 0}
-        .sdbg-pop-sec+.sdbg-pop-sec{border-top:1px solid color-mix(in srgb,var(--border,#3a6075) 65%,transparent)}
-        .sdbg-pop-h{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;
-          color:var(--accent,#88c9ea);margin:0 0 7px}
-        .sdbg-keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:5px 14px}
-        .sdbg-rows{display:grid;gap:4px}
-        .sdbg-hk{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;min-height:21px}
-        .sdbg-hk>span:first-child{min-width:0;white-space:nowrap;color:var(--text-primary,#e0f0ff)}
-        .sdbg-chips{display:inline-flex;flex:none;gap:3px}
-        .sdbg-feats{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:baseline}
-        /* Legend marks reuse the very images Monaco draws in the gutter. */
-        .sdbg-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px 8px}
-        .sdbg-legend>div{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap}
-        .sdbg-lg{width:14px;height:14px;flex:0 0 14px;background:center/13px no-repeat}
+          border-top:1px solid var(--border,#3a6075);padding:10px;
+          color:var(--text-secondary,#a9c2d4);font-size:12px;line-height:1.35;container-type:inline-size}
+        .sdbg-pop.open{display:block;animation:sdbg-pop-in .16s cubic-bezier(.25,1,.5,1)}
+        @keyframes sdbg-pop-in{from{opacity:0;transform:translateY(-6px)}}
+        @media (prefers-reduced-motion:reduce){.sdbg-pop.open{animation:none}}
+        .sdbg-pop-in{columns:260px auto;column-gap:10px}
+        .sdbg-help-btn.active{background:color-mix(in srgb,var(--accent,#88c9ea) 22%,transparent);color:var(--accent,#88c9ea)}
+        .sdbg-card{break-inside:avoid;margin:0 0 10px;padding:11px 12px;border-radius:14px;
+          background:color-mix(in srgb,var(--text-primary,#e0f0ff) 5%,transparent)}
+        .sdbg-card-h{margin:0 0 9px;font-size:11px;font-weight:800;letter-spacing:.04em;
+          color:color-mix(in srgb,var(--accent,#88c9ea) 60%,var(--text-primary,#e0f0ff))}
+        .sdbg-card-rows{display:grid;gap:8px}
+        .sdbg-help-row{display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:26px}
+        .sdbg-help-row b{display:block;color:var(--text-primary,#e0f0ff);font-size:12.5px;font-weight:700}
+        .sdbg-help-row small{display:block;font-size:11px;color:var(--text-secondary,#a9c2d4)}
+        /* The very icons of the toolbar and of the gutter. */
+        .sdbg-tile{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;
+          background:color-mix(in srgb,var(--accent,#88c9ea) 18%,transparent);
+          color:color-mix(in srgb,var(--accent,#88c9ea) 55%,var(--text-primary,#e0f0ff))}
+        .sdbg-tile svg{width:16px;height:16px;display:block}
+        .sdbg-tile.primary{background:var(--btn-primary-bg,var(--accent,#88c9ea));color:var(--btn-primary-text,#11212e)}
+        .sdbg-tile.stop{background:color-mix(in srgb,var(--error,#ff6b81) 16%,transparent);
+          color:color-mix(in srgb,var(--error,#ff6b81) 75%,var(--text-primary,#e0f0ff))}
+        .sdbg-tile.mark{background:color-mix(in srgb,var(--text-primary,#e0f0ff) 7%,transparent)}
+        .sdbg-steps{display:grid;gap:8px;margin:0;padding:0;list-style:none;counter-reset:step}
+        .sdbg-steps>li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:26px;
+          color:var(--text-primary,#e0f0ff);font-size:12.5px;font-weight:600;counter-increment:step}
+        .sdbg-steps>li::before{content:counter(step);display:grid;place-items:center;width:26px;height:26px;border-radius:50%;
+          background:var(--btn-primary-bg,var(--accent,#88c9ea));color:var(--btn-primary-text,#11212e);font-size:12px;font-weight:900}
+        .sdbg-chips{display:inline-flex;flex:none;align-items:center;gap:3px;white-space:nowrap}
+        .sdbg-marks{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+        .sdbg-marks>span{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 6px;border-radius:999px;
+          background:color-mix(in srgb,var(--text-primary,#e0f0ff) 7%,transparent);font-size:11px;font-weight:600;
+          color:var(--text-primary,#e0f0ff);white-space:nowrap}
+        /* Marks reuse the very images Monaco draws in the gutter. */
+        .sdbg-lg{width:16px;height:16px;flex:0 0 16px;background:center/14px no-repeat}
         .sdbg-lg.bp{background-image:url("${GLYPH.bp}")}
         .sdbg-lg.hit{background-image:url("${GLYPH.hit}")}
         .sdbg-lg.cur{background-image:url("${GLYPH.cur}")}
         .sdbg-lg.cond{background-image:url("${GLYPH.cond}")}
         .sdbg-lg.off{background-image:url("${GLYPH.off}")}
         .sdbg-lg.hist{background-image:url("${GLYPH.hist}")}
-        .sdbg-pop kbd,.sdbg-idle kbd{background:var(--btn-bg,var(--bg-button,#2a4050));
-          border:1px solid var(--border,#3a6075);border-bottom-width:2px;
+        .sdbg-pop kbd,.sdbg-idle kbd,.sdbg-guide-card kbd{background:color-mix(in srgb,var(--text-primary,#e0f0ff) 8%,transparent);
+          border:1px solid color-mix(in srgb,var(--text-primary,#e0f0ff) 22%,transparent);border-bottom-width:2px;
           border-radius:6px;padding:1px 6px;font-family:${MONO};font-size:10px;font-weight:700;
           color:var(--text-primary,#e0f0ff);min-width:16px;text-align:center;line-height:1.5}
         /* ---- gutter marks (see GLYPH above for what each one means) --------- */
@@ -443,19 +464,16 @@
         #sameko-debug-guide{position:fixed;inset:0;z-index:1600;display:flex;align-items:flex-start;
           justify-content:center;padding-top:96px;background:rgba(6,12,18,.45);
           font-family:'Nunito','Segoe UI',sans-serif}
-        .sdbg-guide-card{background:var(--bg-glass-heavy,rgba(26,37,48,.98));color:var(--text-primary,#e0f0ff);
-          border:2.5px solid var(--accent,#88c9ea);border-radius:18px;padding:18px 20px;max-width:440px;
-          box-shadow:0 18px 60px rgba(0,0,0,.5)}
-        .sdbg-guide-h{color:var(--accent,#88c9ea);font-weight:900;text-transform:uppercase;letter-spacing:.06em;
-          font-size:12px;margin-bottom:12px}
-        .sdbg-guide-step{display:flex;gap:10px;align-items:flex-start;margin-bottom:9px;font-size:12.5px;line-height:1.5}
-        .sdbg-guide-step>b:first-child{flex:0 0 20px;height:20px;border-radius:50%;background:var(--accent,#88c9ea);
-          color:#11212e;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:11px}
-        .sdbg-guide-dot{color:#ff5964;font-size:11px}
-        .sdbg-guide-step kbd{background:var(--bg-button,#2a4050);border:1px solid var(--border,#3a6075);
-          border-radius:5px;padding:0 5px;font-family:${MONO};font-size:10px}
-        .sdbg-guide-ok{margin-top:8px;background:var(--accent,#88c9ea);color:#11212e;border:none;
-          border-radius:10px;padding:8px 18px;font-weight:800;cursor:pointer;font-size:12px}
+        .sdbg-guide-card{background:rgb(from var(--bg-glass-heavy,#1a2530) r g b / 1);color:var(--text-primary,#e0f0ff);
+          border:1.5px solid var(--border-strong,var(--accent,#88c9ea));border-radius:20px;padding:20px 22px;width:380px;
+          max-width:calc(100vw - 40px);box-sizing:border-box;animation:sdbg-pop-in .18s cubic-bezier(.25,1,.5,1)}
+        .sdbg-guide-h{display:flex;align-items:center;gap:10px;margin-bottom:16px;font-size:16px;font-weight:800}
+        .sdbg-guide-card .sdbg-steps{gap:12px}
+        .sdbg-guide-card .sdbg-steps>li{font-size:13.5px}
+        .sdbg-guide-card kbd{font-size:11px}
+        .sdbg-guide-ok{display:block;margin:18px 0 0 auto;background:var(--btn-primary-bg,var(--accent,#88c9ea));
+          color:var(--btn-primary-text,#11212e);border:none;border-radius:999px;padding:9px 22px;font-family:inherit;
+          font-weight:800;cursor:pointer;font-size:13px}
         .sdbg-guide-ok:hover{filter:brightness(1.08)}
         /* Text prompt (Electron has no window.prompt) — used for conditional
            breakpoints. Same card language as the coach-mark guide. */
@@ -600,7 +618,9 @@
     // appends a snapshot of where the program was and what the locals held.
     // Browsing it is a read-only view — the program itself never moves.
     const HIST_MAX = 800;
+    const HIST_CHARS = 4 * 1024 * 1024;  // of values, all steps together
     const history = [];
+    let histChars = 0;
     let histIndex = -1;                 // -1 = live, otherwise an index into history
 
     function recordStep(d) {
@@ -610,8 +630,11 @@
             func: (stopFrames[0] && stopFrames[0].func) || (d.frame && d.frame.func) || '',
             locals: (d.locals || []).map(l => ({ name: l.name, value: l.value })),
         });
-        if (history.length > HIST_MAX) history.shift();
+        histChars += charsOf(history[history.length - 1]);
+        while (history.length > HIST_MAX || (histChars > HIST_CHARS && history.length > 1)) histChars -= charsOf(history.shift());
     }
+
+    const charsOf = step => step.locals.reduce((sum, l) => sum + (l.value?.length || 0), 0);
 
     function isReplaying() { return histIndex >= 0; }
 
@@ -713,6 +736,65 @@
         await start();
     }
 
+    // ---- the guide ---------------------------------------------------------
+    /** An action's keys, filled in from the keyboard profile each time the guide opens (paintKeys). */
+    const keysOf = (...actions) => `<span class="sdbg-chips" data-keys="${actions.join(' ')}" translate="no"></span>`;
+    const chips = (...names) => `<span class="sdbg-chips">${names.map(name => `<kbd>${name}</kbd>`).join('')}</span>`;
+
+    function paintKeys(root) {
+        const keys = getEffectiveKeybindings();
+        for (const box of root.querySelectorAll('[data-keys]')) {
+            const combos = [...new Set(box.dataset.keys.split(' ').map(action => keys[action]).filter(Boolean))];
+            box.replaceChildren(...combos.flatMap((combo, i) => [
+                ...(i ? ['/'] : []),
+                ...combo.split(/[+ ](?=.)/).map(cap => Object.assign(document.createElement('kbd'), { textContent: cap }))
+            ]));
+        }
+    }
+
+    function stepsHtml() {
+        return `<ol class="sdbg-steps">
+            <li><span>Click beside a line number</span><span class="sdbg-tile mark"><i class="sdbg-lg bp"></i></span></li>
+            <li><span>Start: it stops at the red dot</span>${keysOf('debugStart')}</li>
+            <li><span>Go on line by line</span>${keysOf('debugStepOver')}</li>
+          </ol>`;
+    }
+
+    function guideHtml() {
+        const card = (title, body) => `<section class="sdbg-card"><h4 class="sdbg-card-h">${title}</h4>${body}</section>`;
+        const rows = list => `<div class="sdbg-card-rows">${list.map(([tile, name, text, end = '', fixed]) =>
+            `<div class="sdbg-help-row">${tile}<span><b${fixed ? ' translate="no"' : ''}>${name}</b>${text ? `<small>${text}</small>` : ''}</span>${end}</div>`).join('')}</div>`;
+        const tile = (icon, kind = '') => `<span class="sdbg-tile ${kind}">${icon}</span>`;
+        const mark = name => tile(`<i class="sdbg-lg ${name}"></i>`, 'mark');
+        const legend = (name, text) => `<span><i class="sdbg-lg ${name}"></i><span>${text}</span></span>`;
+        return card('Debugging in 3 steps', stepsHtml())
+            + card('Buttons', rows([
+                [tile(ICONS.play, 'primary'), 'Start / Continue', 'To the next breakpoint', keysOf('debugStart', 'debugContinue')],
+                [tile(ICONS.stepOver), 'Step over', 'The next line, not into calls', keysOf('debugStepOver'), true],
+                [tile(ICONS.stepInto), 'Step into', 'Into the function on this line', keysOf('debugStepInto'), true],
+                [tile(ICONS.stepOut), 'Step out', 'To the end of this function', keysOf('debugStepOut'), true],
+                [tile(ICONS.back), 'Back', 'Replays the steps you already took'],
+                [tile(ICONS.auto), 'Auto', 'Steps through the program by itself'],
+                [tile(ICONS.restart), 'Restart', 'Runs again from the start'],
+                [tile(ICONS.stop, 'stop'), 'Stop', 'Ends the session', keysOf('stop')]
+            ]))
+            + card('Breakpoints', rows([
+                [mark('bp'), 'Add or remove', '', chips('Click')],
+                [mark('cond'), 'Conditional', '', chips('Alt', 'Click')],
+                [mark('off'), 'Turn off / on', '', chips('Ctrl', 'Click')]
+            ]) + `<div class="sdbg-marks">${legend('cur', 'Next line')}${legend('hit', 'Stopped here')}${legend('hist', 'History')}</div>`)
+            + card('Values', rows([
+                [tile(ICONS.eye), 'Show the value', '', chips('Hover')],
+                [tile(ICONS.pencil), 'Change the value', '', chips('Alt', 'Click')],
+                [tile(ICONS.hash), 'Hex / decimal', '', chips('Double-click')],
+                [tile(ICONS.watchpoint), 'Stop when a value changes', 'The button beside a watch']
+            ]))
+            + card('More', rows([
+                [tile(ICONS.cursor), 'Run to Cursor', 'Right-click a line while paused'],
+                [tile(ICONS.threads), 'Threads', 'Click one to inspect it']
+            ]));
+    }
+
     function buildPanel() {
         if (document.getElementById('sameko-debug-panel')) return;
         const p = document.createElement('div');
@@ -739,55 +821,7 @@
             <span class="sdbg-hist-pos"></span>
             <button class="sdbg-hist-live">Back to live</button>
           </div>
-          <div class="sdbg-pop">
-            <section class="sdbg-pop-sec">
-              <div class="sdbg-pop-h">Keys</div>
-              <div class="sdbg-keys">
-                <div class="sdbg-hk"><span>Start / Continue</span><span class="sdbg-chips"><kbd>F5</kbd></span></div>
-                <div class="sdbg-hk"><span translate="no">Step over</span><span class="sdbg-chips"><kbd>F10</kbd></span></div>
-                <div class="sdbg-hk"><span translate="no">Step into</span><span class="sdbg-chips"><kbd>F11</kbd></span></div>
-                <div class="sdbg-hk"><span translate="no">Step out</span><span class="sdbg-chips"><kbd>Shift</kbd><kbd>F11</kbd></span></div>
-                <div class="sdbg-hk"><span>Stop</span><span class="sdbg-chips"><kbd>Shift</kbd><kbd>F5</kbd></span></div>
-              </div>
-            </section>
-            <section class="sdbg-pop-sec">
-              <div class="sdbg-pop-h">Left gutter</div>
-              <div class="sdbg-rows">
-                <div class="sdbg-hk"><span>Add or remove a breakpoint</span><span class="sdbg-chips"><kbd>Click</kbd></span></div>
-                <div class="sdbg-hk"><span>Conditional breakpoint</span><span class="sdbg-chips"><kbd>Alt+click</kbd></span></div>
-                <div class="sdbg-hk"><span>Turn off / on</span><span class="sdbg-chips"><kbd>Ctrl+click</kbd></span></div>
-              </div>
-            </section>
-            <section class="sdbg-pop-sec">
-              <div class="sdbg-pop-h">On a value</div>
-              <div class="sdbg-rows">
-                <div class="sdbg-hk"><span>Change the value</span><span class="sdbg-chips"><kbd>Alt+click</kbd></span></div>
-                <div class="sdbg-hk"><span>Hex / decimal</span><span class="sdbg-chips"><kbd>Double-click</kbd></span></div>
-              </div>
-            </section>
-            <section class="sdbg-pop-sec">
-              <div class="sdbg-pop-h">Tools</div>
-              <div class="sdbg-feats">
-                <b>Run to Cursor</b><span>Right-click a line while paused</span>
-                <b>Auto</b><span>Steps through the program by itself</span>
-                <b>Back</b><span>Replays the steps you already took</span>
-                <b>Restart</b><span>Runs again from the start</span>
-                <b>Watch</b><span>Stop when a value changes</span>
-                <b>Threads</b><span>Click one to inspect it</span>
-              </div>
-            </section>
-            <section class="sdbg-pop-sec">
-              <div class="sdbg-pop-h">Marks in the gutter</div>
-              <div class="sdbg-legend">
-                <div><span class="sdbg-lg bp"></span><span>Breakpoint</span></div>
-                <div><span class="sdbg-lg cur"></span><span>Next line</span></div>
-                <div><span class="sdbg-lg hit"></span><span>Stopped here</span></div>
-                <div><span class="sdbg-lg cond"></span><span>Conditional</span></div>
-                <div><span class="sdbg-lg off"></span><span>Disabled</span></div>
-                <div><span class="sdbg-lg hist"></span><span>History</span></div>
-              </div>
-            </section>
-          </div>
+          <div class="sdbg-pop" role="dialog" aria-label="Debugging guide"><div class="sdbg-pop-in">${guideHtml()}</div></div>
           <div class="sdbg-auto">
             <span class="lbl">Auto</span>
             <input type="range" class="sdbg-speed" min="150" max="3000" step="50" />
@@ -909,7 +943,7 @@
     function showPanel(show) {
         if (!els.panel) return;
         if (show) Dock.show('debug');
-        else Dock.close('debug');
+        else Dock.leave('debug');
     }
 
     /** The dock put the panel on screen or took it off (also by its own tabs and buttons). */
@@ -919,9 +953,20 @@
         if (!show) showPop(false);
     }
     /** Show/hide the shortcuts popover. */
-    function showPop(show) { els.pop && els.pop.classList.toggle('open', !!show); }
+    function showPop(show) {
+        if (!els.pop) return;
+        if (show) {
+            paintKeys(els.pop);
+            // Under the title row; inside a tabbed card that row is not there.
+            els.pop.style.top = els.panel.querySelector('.sdbg-head-bar').offsetHeight + 'px';
+            els.pop.scrollTop = 0;
+        }
+        els.pop.classList.toggle('open', !!show);
+        document.getElementById('sdbg-help')?.classList.toggle('active', !!show);
+    }
     function setStatus(s) {
         state = s;
+        window.IconToolbar?.refresh();
         syncWatchpointButtons();
         if (els.statusText) els.statusText.textContent = s;
         if (els.status) els.status.dataset.s = s;
@@ -1399,6 +1444,7 @@
         maybeShowGuide();
         // A fresh run means a fresh recording.
         history.length = 0;
+        histChars = 0;
         histIndex = -1;
         setStatus('starting');
         setTreesPlaceholder('Compiling…');
@@ -1931,8 +1977,9 @@
     async function rebuildTrees(localsMaybe, token) {
         // Full rebuild: drop every existing varobj, then recreate from scratch.
         // Used on the first stop, on a frame change, and on watch add/remove —
-        // cases where the whole variable set changed.
-        await deleteAllVarobjs();
+        // cases where the whole variable set changed. gdb answers in order and the new ones
+        // have other names, so there is no need to wait for the old ones to go.
+        deleteAllVarobjs();
 
         let locals = localsMaybe;
         if (!locals) {
@@ -1990,12 +2037,11 @@
         g.id = 'sameko-debug-guide';
         g.innerHTML = `
           <div class="sdbg-guide-card">
-            <div class="sdbg-guide-h">Debugging in 3 steps</div>
-            <div class="sdbg-guide-step"><b>1</b><span>Click the <b>left gutter</b> (next to a line number) to drop a red breakpoint <span class="sdbg-guide-dot">●</span></span></div>
-            <div class="sdbg-guide-step"><b>2</b><span>Press <kbd>F5</kbd> — your program runs and <b>pauses</b> at the breakpoint</span></div>
-            <div class="sdbg-guide-step"><b>3</b><span><kbd>F10</kbd> step over · <kbd>F11</kbd> step into · <kbd>F5</kbd> continue · hover a variable to see its value</span></div>
+            <div class="sdbg-guide-h"><span class="sdbg-tile">${ICONS.bug}</span><span>Debugging in 3 steps</span></div>
+            ${stepsHtml()}
             <button class="sdbg-guide-ok" data-close>Got it</button>
           </div>`;
+        paintKeys(g);
         document.body.appendChild(g);
         const close = () => { try { g.remove(); } catch (_) { } try { localStorage.setItem('sameko-debug-guide-seen', '1'); } catch (_) { } };
         const btn = g.querySelector('[data-close]');
@@ -2531,6 +2577,10 @@
         stepOut: () => { stopAuto(null); return stepOut(); },
         stop: () => { stopAuto(null); return stop(); },
         toggleAutoDryRun: toggleAuto,
+        toggleBreakpointAtCursor: () => {
+            const line = getActiveEditor()?.getPosition()?.lineNumber;
+            if (line) toggleBreakpoint(line);
+        },
         onFileShown,
         onFileHidden,
         onFileRenamed,
