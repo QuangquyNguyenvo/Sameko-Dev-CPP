@@ -101,6 +101,7 @@ function initCompetitiveCompanion() {
 
     document.getElementById('cc-close')?.addEventListener('click', hideCCPopup);
     document.getElementById('cc-cancel')?.addEventListener('click', hideCCPopup);
+    document.getElementById('cc-retry-server')?.addEventListener('click', () => startCCServer(false));
     document.getElementById('cc-install')?.addEventListener('click', () => {
         window.electronAPI?.ccOpenExtensionPage?.();
         hideCCPopup();
@@ -285,29 +286,75 @@ function hideCCPopup() {
     document.getElementById('btn-cc')?.classList.remove('active');
 }
 
+function setCCPortWarning(port, message) {
+    const btn = document.getElementById('btn-cc');
+    const warnBadge = document.getElementById('btn-cc-warn');
+    const banner = document.getElementById('cc-port-warning');
+    const bannerText = document.getElementById('cc-port-warning-text');
+
+    if (port) {
+        if (warnBadge) warnBadge.classList.remove('hidden');
+        if (btn) {
+            btn.classList.add('cc-warning');
+            btn.title = message || `Competitive Companion port ${port} is already in use — click to retry`;
+        }
+        if (bannerText) {
+            bannerText.textContent = message
+                || `Port ${port} is already in use by another app (such as VS Code CPH). Close the other app, then click Retry.`;
+        }
+        if (banner) banner.hidden = false;
+    } else {
+        if (warnBadge) warnBadge.classList.add('hidden');
+        if (btn) {
+            btn.classList.remove('cc-warning');
+            btn.title = 'Get test cases from Online Judge';
+        }
+        if (banner) banner.hidden = true;
+    }
+}
+
 async function startCCServer(silent = false) {
     const btn = document.getElementById('btn-cc');
     if (!btn || !window.electronAPI?.ccStartServer) return;
+
+    const hadWarning = btn.classList.contains('cc-warning');
 
     try {
         const result = await window.electronAPI.ccStartServer();
 
         if (result?.success) {
             ccConnected = true;
-            btn.title = 'Get test cases from Online Judge';
+            setCCPortWarning(null);
 
             if (!silent) {
                 log('OJ: Ready to receive test cases', 'success');
-
+                if (hadWarning && typeof showToast === 'function') {
+                    showToast('Competitive Companion is now connected.', 'success');
+                }
 
                 if (!ccHasReceivedProblem) {
                     log('    Install extension: Chrome Web Store > "Competitive Companion"', 'info');
                     log('    Then go to VNOI/Codeforces and click the extension icon', 'info');
                 }
             }
-        } else if (!silent) {
+        } else {
             ccConnected = false;
-            log('OJ: Unable to start (port 27121 is already in use)', 'warning');
+            const port = result?.port || 27121;
+            const isPortInUse = result?.code === 'EADDRINUSE' || /EADDRINUSE/i.test(result?.error || '');
+            const msg = isPortInUse
+                ? `Port ${port} is already in use by another app (e.g. VS Code CPH). Close it and click Retry in "Get Tests from OJ".`
+                : `Unable to start Competitive Companion server on port ${port}${result?.error ? `: ${result.error}` : ''}.`;
+
+            setCCPortWarning(port, msg);
+
+            // Always surface port conflicts, even on silent startup, so users know why
+            // Competitive Companion isn't sending problems into Sameko.
+            if (isPortInUse || !silent) {
+                log(`OJ: ${msg}`, 'warning');
+                if (typeof showToast === 'function') {
+                    showToast(msg, 'warning');
+                }
+            }
         }
     } catch (e) {
         console.error('CC Server error:', e);

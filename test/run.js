@@ -44,6 +44,7 @@ const SUITES = [
     { name: 'mi-parser', group: 'unit', file: 'e2e/debugger.js', args: ['--unit'] },
     { name: 'oj bridge', group: 'unit', file: 'unit/oj-bridge.js' },
     { name: 'oj round trip', group: 'unit', file: 'unit/oj-roundtrip.js' },
+    { name: 'companion port warning', group: 'unit', file: 'unit/companion-port-warning.js' },
     { name: 'update asset', group: 'unit', file: 'unit/update-asset.js' },
     { name: 'url scheme', group: 'unit', file: 'unit/url-scheme.js' },
     { name: 'theme assets', group: 'unit', file: 'unit/theme-assets.js' },

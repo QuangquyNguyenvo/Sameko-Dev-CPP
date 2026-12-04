@@ -488,6 +488,180 @@
 .io-section > .io-panel-stderr { --io-dot: var(--error, #f05a6e); }
 .io-section > .io-panel-stderr.hidden { display: none; }
 
+/* ===== RIGHT-SIDE "VIEW ALL TESTS" MODE IN #io-section ===== */
+.io-section > .io-all-tests {
+    --io-dot: var(--accent);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.io-section > .io-all-tests.hidden {
+    display: none;
+}
+
+.io-section.view-all-mode > .io-panel-input,
+.io-section.view-all-mode > .io-panel-output,
+.io-section.view-all-mode > .io-panel-expected,
+.io-section.view-all-mode > .io-panel-stderr {
+    display: none;
+}
+
+.io-all-count {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--accent);
+}
+
+.io-all-tests-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 8px 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.io-all-empty {
+    padding: 18px 12px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.io-all-card {
+    border-radius: 10px;
+    border: 1px solid var(--border, rgba(136, 201, 234, 0.35));
+    border-left: 3px solid var(--text-muted);
+    background: color-mix(in srgb, var(--bg-glass, rgba(255, 255, 255, 0.5)) 70%, transparent);
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.io-all-card.item-off { opacity: 0.55; }
+.io-all-details {
+    font-size: 11px;
+    color: var(--warning, #e5a00d);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.io-all-stderr { color: var(--error, #f05a6e); margin: 0; white-space: pre-wrap; }
+.io-all-pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: inherit; }
+
+.io-all-card.status-AC { border-left-color: var(--success); }
+.io-all-card.status-WA { border-left-color: var(--danger, var(--error)); }
+.io-all-card.status-TLE,
+.io-all-card.status-MLE,
+.io-all-card.status-RE { border-left-color: var(--warning); }
+
+.io-all-card-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.io-all-card-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+}
+
+.io-all-card-time {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+/* A card head stays one line: "Test 1" and "36 ms" never break. A narrow card gives up the graph
+ * button (also on the TESTS row), then the time (also there). */
+.io-all-card { container: io-card / inline-size; }
+.io-all-card-head > .test-result-status { flex: none; min-width: 0; padding-inline: 7px; }
+
+@container io-card (max-width: 250px) {
+    .io-all-card-head { gap: 5px; }
+    .io-all-card-actions [data-io-graph] { display: none; }
+}
+
+@container io-card (max-width: 190px) {
+    .io-all-card-time { display: none; }
+}
+
+.io-all-card-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.io-all-card-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.io-all-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.io-all-field-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.io-all-textarea,
+.io-all-output,
+.io-all-file {
+    width: 100%;
+    min-height: 54px;
+    max-height: 150px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    border: 1px solid var(--border, rgba(136, 201, 234, 0.35));
+    background: var(--editor-bg);
+    color: var(--text-primary);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 1.4;
+    overflow: auto;
+    box-sizing: border-box;
+}
+
+.io-all-textarea {
+    resize: vertical;
+}
+
+.io-all-textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.io-all-file {
+    display: flex;
+    align-items: center;
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.test-nav-btn.active {
+    background: var(--bg-ocean-deep);
+    color: var(--bg-ocean-dark, white);
+}
+
 /* One height for all of them: the Input head also holds buttons, and everything under a taller
  * head started lower than in the cards beside it. */
 .io-section > .io-panel > .panel-head {
@@ -531,14 +705,15 @@
     margin-left: auto;
 }
 
-/* The Input head holds the title, two buttons and the test switcher (about 265px). In a narrower
- * card it gives up, in this order, what is also elsewhere: Graph Preview and Delete (TESTS rows),
- * the file button, the Add button (TESTS), the title's text, and last the switcher. It never wraps. */
+/* The Input head holds the title, two buttons and the test switcher with View All (about 290px).
+ * In a narrower card it gives up, in this order, what is also elsewhere: Graph Preview and Delete
+ * (TESTS rows), the file button, the Add button (TESTS), the title's text, and last the switcher.
+ * It never wraps. */
 .io-section > .io-panel {
     container: io-panel / inline-size;
 }
 
-@container io-panel (max-width: 265px) {
+@container io-panel (max-width: 290px) {
     .io-section > .io-panel > .panel-head {
         gap: 4px;
         padding-left: 10px;
@@ -550,21 +725,21 @@
     }
 }
 
-@container io-panel (max-width: 235px) {
+@container io-panel (max-width: 260px) {
     .io-section #btn-input-graph,
     .io-section #btn-delete-test { display: none !important; }
 }
 
-@container io-panel (max-width: 185px) {
+@container io-panel (max-width: 210px) {
     .io-section #btn-input-file,
     .io-section #btn-add-test { display: none !important; }
 }
 
-@container io-panel (max-width: 150px) {
+@container io-panel (max-width: 175px) {
     .io-section > .io-panel-input .panel-title { display: none; }
 }
 
-@container io-panel (max-width: 105px) {
+@container io-panel (max-width: 130px) {
     .io-section .test-nav { display: none !important; }
     .io-section > .io-panel-input .panel-title { display: block; }
 }

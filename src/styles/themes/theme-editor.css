@@ -637,6 +637,46 @@ body.split-column #resizer-split::after {
     position: relative;
 }
 
+#btn-cc.cc-warning {
+    color: var(--warning, #e5a00d);
+}
+
+#btn-cc-warn.toggle-badge.warning {
+    background: var(--warning, #e5a00d);
+    color: #1e1e1e;
+    font-weight: 800;
+}
+
+.cc-port-warning {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--warning, #e5a00d) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--warning, #e5a00d) 45%, transparent);
+    color: var(--text-primary);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.cc-port-warning[hidden] {
+    display: none;
+}
+
+.cc-port-warning-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.cc-retry-btn {
+    flex-shrink: 0;
+    padding: 5px 12px;
+    font-size: 12px;
+}
+
 /* Flash animation when problem is received */
 #btn-cc.cc-flash {
     animation: ccFlash 0.5s ease-out;

@@ -207,7 +207,15 @@ async function buildActiveTab({ runAfter }) {
 }
 
 function compileOnly() { return buildActiveTab({ runAfter: false }); }
-function buildRun() { return buildActiveTab({ runAfter: true }); }
+function buildRun() {
+    const canRunAll = typeof isExpandAllTestsEnabled === 'function' && isExpandAllTestsEnabled()
+        && typeof runAllTests === 'function'
+        && ccProblem?.tests?.some(t => !t.disabled)
+        && !getTabInputFile(getPreferredTabId())
+        && !App.settings.execution?.useExternalTerminal;
+    if (canRunAll) return runAllTests();
+    return buildActiveTab({ runAfter: true });
+}
 
 // A run being started (stopping the previous program, launching the new one).
 // A second Run pressed meanwhile is ignored: two launches racing each other let
@@ -915,7 +923,11 @@ const MAX_RUN_STDERR_CHARS = 1024 * 1024;
 let currentRun = null;   // { tabId, text, truncated, stderr, stderrTruncated }
 
 function beginRunCapture(tabId, id, initialInput) {
-    currentRun = { tabId, id, initialInput, outputChunks: 0, text: '', truncated: false, stderr: '', stderrTruncated: false,
+    const hasFile = typeof getTabInputFile === 'function' && !!getTabInputFile(tabId);
+    const testIndex = !hasFile && tabId === getPreferredTabId() && typeof ccTestIndex === 'number' && ccTestIndex >= 0
+        ? ccTestIndex : null;
+    currentRun = { tabId, id, initialInput, startedAt: performance.now(), testIndex,
+        outputChunks: 0, text: '', truncated: false, stderr: '', stderrTruncated: false,
         replies: 0, queries: 0, atLineStart: true };
 }
 
@@ -1011,6 +1023,22 @@ function runStderrText(run) {
     return run.stderrTruncated ? text + '\n… (only the first 1 MB is shown)' : text;
 }
 
+function syncSingleRunToBatch(run, status, actualText, stderrText) {
+    if (run.testIndex === null || run.testIndex === undefined || !ccProblem?.tests?.[run.testIndex]) return;
+    const entry = {
+        testIndex: run.testIndex,
+        status,
+        actualOutput: actualText,
+        output: actualText,
+        stderr: stderrText,
+        executionTime: run.startedAt ? Math.max(0, Math.round(performance.now() - run.startedAt)) : 0
+    };
+    const idx = batchTestResults.findIndex(r => r.testIndex === run.testIndex);
+    if (idx >= 0) batchTestResults.splice(idx, 1, entry);
+    else batchTestResults.push(entry);
+    if (typeof renderTestResults === 'function') renderTestResults();
+}
+
 /** Judge a finished run against its own tab's Expected text. */
 function compareOutput(run = currentRun) {
     if (!run || !App.tabs.some(t => t.id === run.tabId)) return;
@@ -1019,6 +1047,8 @@ function compareOutput(run = currentRun) {
     const diffDisplay = document.getElementById('expected-diff');
     const expectedRaw = focused ? (textarea ? textarea.value : '') : (App.ioByTab[run.tabId]?.expected || '');
     const actualText = runOutputText(run);
+    const stderrText = runStderrText(run);
+    const crashed = run.exitCode !== undefined && run.exitCode !== null && run.exitCode !== 0;
 
     const expectedNorm = normalizeJudgeOutput(expectedRaw);
     const hasExpected = expectedNorm.length > 0;
@@ -1027,8 +1057,9 @@ function compareOutput(run = currentRun) {
     // Keep EXPECTED strictly as editable expected output (no auto output rendering).
     if (!hasExpected || run.truncated) {
         if (run.truncated) log('Output is over 8 MB: shown in part and not compared with Expected.', 'warning');
-        setTabOutput(run.tabId, { text: actualText, stderr: runStderrText(run), state: 'done' });
+        setTabOutput(run.tabId, { text: actualText, stderr: stderrText, state: 'done' });
         if (focused && !hasExpected) switchToExpectedEdit();
+        if (focused) syncSingleRunToBatch(run, crashed ? 'RE' : 'RAN', actualText, stderrText);
         return;
     }
 
@@ -1036,14 +1067,14 @@ function compareOutput(run = currentRun) {
     // The verdict follows the tab's compare mode, as TESTS judges (words, ignore case, lines);
     // the line diff is only what is drawn. A crash is RE whatever it printed, as on a judge.
     const matched = outputMatchesExpected(run.tabId, actualText, expectedRaw, diff.allMatch);
-    const crashed = run.exitCode !== undefined && run.exitCode !== null && run.exitCode !== 0;
     setTabOutput(run.tabId, {
         text: actualText,
-        stderr: runStderrText(run),
+        stderr: stderrText,
         state: 'done',
         verdict: crashed ? 're' : matched ? 'ac' : 'wa',
         mismatches: matched ? 0 : diff.mismatchCount
     });
+    if (focused) syncSingleRunToBatch(run, crashed ? 'RE' : matched ? 'AC' : 'WA', actualText, stderrText);
 
     if (focused && diffDisplay && textarea) {
         diffDisplay.innerHTML = diff.html;

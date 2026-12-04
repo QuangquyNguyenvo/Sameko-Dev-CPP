@@ -55,6 +55,7 @@ const DEFAULT_SETTINGS = {
     },
     execution: {
         parallelTests: true,   // batch tests run on a small worker pool
+        expandAllTests: false, // show all test cases expanded at once in the TESTS panel
         timeLimitEnabled: false,
         timeLimitSeconds: 3,
         memoryLimitMB: 256,    // Run All Tests; a Competitive Companion problem brings its own
