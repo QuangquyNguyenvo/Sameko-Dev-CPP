@@ -7,7 +7,7 @@ already logged in to, so the app never sees cookies or passwords. `PROTOCOL.md` 
 
 Supported judges: Codeforces (with the m1/m2/m3 mirrors), AtCoder, CSES, and the DMOJ family
 (VNOJ, LQDOJ, dmoj.ca, HNOJ, LTOJ = laptrinhonline.club, 28tech = oj.28tech.com.vn), and QOJ.ac
-(problems and samples only; submitting is not supported yet). Each has an adapter in `adapters/`, written from the judge's saved
+(problems with more than one source file are submitted by hand). Each has an adapter in `adapters/`, written from the judge's saved
 pages in `test/fixtures/`.
 
 ## Store package

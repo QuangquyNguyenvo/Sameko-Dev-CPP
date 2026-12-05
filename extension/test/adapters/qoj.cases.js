@@ -1,4 +1,5 @@
-// QOJ.ac adapter cases. Fixtures are real pages fetched without logging in (tokens scrubbed).
+// QOJ.ac adapter cases. Fixtures are real pages (tokens scrubbed; the logged-in pages show the
+// account as "sameko-test"). Submission 3601716 is a WA on problem 1000 submitted for these fixtures.
 // The attachment zip test (testsFromZip) is in test/run.js: it needs no DOM.
 const P = 'https://qoj.ac/problem/';
 
@@ -13,7 +14,12 @@ module.exports = {
         { fn: 'classify', args: ['https://qoj.ac/problems'], expect: { kind: 'other' } },
         { fn: 'classify', args: ['https://qoj.ac/contest/259'], expect: { kind: 'other' } },
         { fn: 'classify', args: ['not a url'], expect: { kind: 'other' } },
-        { fn: 'submitUrl', args: [P + '9000'], expect: null }
+        { fn: 'classify', args: ['https://qoj.ac/submissions'], expect: { kind: 'status' } },
+        { fn: 'classify', args: ['https://qoj.ac/submission/3601716'], expect: { kind: 'status' } },
+        { fn: 'submitUrl', args: [P + '9000'], expect: P + '9000#tab-submit-answer' },
+        { fn: 'submitUrl', args: [P + '1000/statement/en'], expect: P + '1000#tab-submit-answer' },
+        { fn: 'submitUrl', args: ['https://qoj.ac/contest/259/problem/2'], expect: 'https://qoj.ac/contest/259/problem/2#tab-submit-answer' },
+        { fn: 'submitUrl', args: ['https://qoj.ac/problems'], expect: null }
     ],
     dom: [
         { name: 'parseProblem HTML statement, "Input 1" / "Output 1" headings (real 1000)',
@@ -43,6 +49,27 @@ module.exports = {
         { name: 'parseProblem on a non-problem URL is null',
           fixture: 'qoj/problem-1-no-samples.html', url: 'https://qoj.ac/problems', fn: 'parseProblem', expect: null },
         { name: 'isLoggedIn false (real, logged out)',
-          fixture: 'qoj/problem-9000-pdf-attachments.html', url: P + '9000', fn: 'isLoggedIn', expect: false }
+          fixture: 'qoj/problem-9000-pdf-attachments.html', url: P + '9000', fn: 'isLoggedIn', expect: false },
+        { name: 'isLoggedIn true (real, logged in)',
+          fixture: 'qoj/problem-1000-logged-in.html', url: P + '1000', fn: 'isLoggedIn', expect: true },
+        { name: 'readVerdict on /submissions after the redirect: own row, WA (real)',
+          fixture: 'qoj/submissions-after-submit.html', url: 'https://qoj.ac/submissions', fn: 'readVerdict',
+          job: { url: P + '1000', submittedAt: Date.parse('2026-12-06T00:05:20+08:00') },
+          expect: { final: true, code: 'WA', text: 'WA', points: 0, timeMs: 0, memoryKb: 1656, submissionUrl: 'https://qoj.ac/submission/3601716' } },
+        { name: 'readVerdict ignores a submission made before this job (real)',
+          fixture: 'qoj/submissions-after-submit.html', url: 'https://qoj.ac/submissions', fn: 'readVerdict',
+          job: { url: P + '1000', submittedAt: Date.parse('2026-12-06T00:30:00+08:00') }, expect: null },
+        { name: "readVerdict ignores someone else's judging row of the same problem (real)",
+          fixture: 'qoj/submissions-after-submit.html', url: 'https://qoj.ac/submissions', fn: 'readVerdict',
+          job: { url: P + '18603' }, expect: null },
+        { name: 'readVerdict on the submission page: WA on test 1 (real)',
+          fixture: 'qoj/submission-wa.html', url: 'https://qoj.ac/submission/3601716', fn: 'readVerdict',
+          job: { url: P + '1000' },
+          expect: { final: true, code: 'WA', test: 1, submissionUrl: 'https://qoj.ac/submission/3601716' } },
+        { name: 'readSubmitError: "Too many requests" message page (real)',
+          fixture: 'qoj/message-too-many-requests.html', url: P + '1000', fn: 'readSubmitError',
+          expect: 'Too many requests. Please try again later.' },
+        { name: 'readSubmitError on the problem page itself is null (real)',
+          fixture: 'qoj/problem-1000-logged-in.html', url: P + '1000', fn: 'readSubmitError', expect: null }
     ]
 };

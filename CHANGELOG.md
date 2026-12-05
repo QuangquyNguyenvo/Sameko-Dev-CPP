@@ -25,7 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Compact title bar** in Layouts → Customize → Title bar: a shorter title bar, so the code starts higher and more lines fit. Switching to another preset keeps it (#89).
 - **After import** in the Companion options: keep your own input with no test selected (as before), or select test 1 right away (#93). With no test selected the counter reads `-/N` instead of `0/N`.
 - **Import VS Code snippets**: Settings → Snippets → Import from File(s) also takes a VS Code snippets file (`cpp.json`, `*.code-snippets`) and adds every snippet in it (#95).
-- **Sameko Companion: QOJ.ac** problems can be fetched and submitted (#84).
+- **Sameko Companion: QOJ.ac** problems can be fetched (#84) and submitted, with the verdict sent back to the app. Problems that need several files are submitted by hand.
 
 ### Changed
 

@@ -598,7 +598,7 @@ renderer oj-submit.js ─IPC─► main extension-bridge.js ◄─HTTP 127.0.0.1
 |---|---|
 | `manifest.json` | One `content_scripts` entry per adapter, so a page loads only its own. Hosts of every supported judge appear twice: `host_permissions` and the entry's `matches`. The worker loads adapters from the content-script lists. |
 | `shared/adapters.js` | `SamekoAdapters` registry (`register`, `get`, `byUrl`, `classifyUrl`, `list`) and pure helpers: `pickLanguage`, `normalizeVerdict`, `isPendingVerdict`, `parseTimeMs`, `parseMemoryKb`. Loaded by the worker and by pages. |
-| `adapters/<id>.js` | One judge each (`codeforces`, `atcoder`, `cses`, `dmoj` = VNOJ + LQDOJ + dmoj.ca + HNOJ + LTOJ + 28tech). Pure `classify` / `submitUrl`; DOM `parseProblem`, `isLoggedIn`, `fillAndSubmit`, `readVerdict`, optional `readSubmitError`. No DOM access at load time. |
+| `adapters/<id>.js` | One judge each (`codeforces`, `atcoder`, `cses`, `dmoj` = VNOJ + LQDOJ + dmoj.ca + HNOJ + LTOJ + 28tech, `qoj`). Pure `classify` / `submitUrl`; DOM `parseProblem`, `isLoggedIn`, `fillAndSubmit`, `readVerdict`, optional `readSubmitError`. No DOM access at load time. |
 | `background/bridge.js` | `hello` / long poll (`POST …/poll`) / `events` client, pairing loop, reconnect and the 30 s alarm, cached theme snapshot, connection state (`disconnected`, `unpaired`, `denied`, `connected`). |
 | `background/jobs.js` | Submit job per tab (`fill` → `watch`, stored in `chrome.storage.session`), tab reuse, timeouts, `fetchProblem`, auto-send, MAIN-world `setEditorText`. |
 | `background/service-worker.js` | Wires bridge + jobs to `chrome.*` events. |

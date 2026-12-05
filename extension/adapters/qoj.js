@@ -10,14 +10,26 @@
  *   - a PDF statement without attachments: the samples exist only in the PDF, so the problem is
  *     sent without tests.
  *
- * Submitting is not supported yet: the submission pages need a login and were not saved, so
- * submitUrl() returns null and the worker reports "submitting is not supported".
+ * Submitting (written from logged-in pages saved in test/fixtures/qoj/, tokens scrubbed):
+ *   - the form is the problem page's own "Submit" tab: form#form-answer, posted to the problem
+ *     URL, with one source group "answer" (select #input-answer_answer_language, radios
+ *     answer_answer_upload_type = editor|file, textarea #input-answer_answer_editor that turns
+ *     into CodeMirror 5 when "use advanced editor" is ticked). Problems with several files or
+ *     extra fields (I/O tests, output-only answers) are not supported;
+ *   - after the post QOJ redirects to /submissions (everyone's), or shows a "Message" page
+ *     ("Too many requests. Please try again later.") at the problem URL;
+ *   - a judging row asks /submission-status-details every 10 s and reloads the page when judged,
+ *     so readVerdict only reads the row (on /submissions and on /submission/<id>).
  */
 (function (root) {
     'use strict';
 
     const A = root.SamekoAdapters;
     const PROBLEM_PATH = /^\/(?:contest\/(\d+)\/)?problem\/(\d+)(?:\/statement\/[A-Za-z_]+)?\/?$/;
+    const SUBMISSIONS_PATH = /^\/submissions\/?$/;
+    const SUBMISSION_PATH = /^\/submission\/(\d+)\/?$/;
+    // Earlier than the job's submittedAt by up to this much still counts (clock skew).
+    const CLOCK_SLACK_MS = 2 * 60 * 1000;
 
     // Attachments larger than this are not downloaded (some hold sample files of 10 MB).
     const MAX_ZIP_BYTES = 8 * 1024 * 1024;
@@ -138,6 +150,64 @@
         return tests;
     }
 
+
+    /** The problem id a problem URL or "/problem/<id>" link names, or null. */
+    function problemId(url) {
+        const u = parse(url);
+        const m = u && PROBLEM_PATH.exec(u.pathname);
+        return m ? m[2] : null;
+    }
+
+    /** The logged-in user's name from the navbar, or ''. */
+    function currentUser(doc) {
+        const el = doc.querySelector('ul.nav-pills.float-right .uoj-username, .dropdown-toggle .uoj-username');
+        return text(el);
+    }
+
+    /** Rows of a submissions table: [{ id, problem, user, resultCell, timeText, memoryText, at }]. */
+    function submissionRows(doc, base) {
+        const out = [];
+        for (const table of doc.querySelectorAll('.uoj-content table, table')) {
+            const head = Array.from(table.querySelectorAll('thead th')).map(th => text(th).toLowerCase());
+            const col = (name) => head.indexOf(name);
+            const iId = col('id'), iProblem = col('problem'), iUser = col('submitter'), iResult = col('result');
+            if (iId < 0 || iProblem < 0 || iResult < 0) continue;
+            for (const tr of table.querySelectorAll('tbody tr')) {
+                const c = tr.children;
+                const idLink = c[iId] && c[iId].querySelector('a[href*="/submission/"]');
+                const m = idLink && /\/submission\/(\d+)/.exec(idLink.getAttribute('href'));
+                if (!m) continue;
+                const pLink = c[iProblem] && c[iProblem].querySelector('a[href]');
+                const timeEl = tr.querySelector('time[datetime]');
+                const at = timeEl ? Date.parse(timeEl.getAttribute('datetime')) : NaN;
+                out.push({
+                    id: m[1],
+                    problem: pLink ? problemId(new URL(pLink.getAttribute('href'), base).href) : null,
+                    user: iUser >= 0 ? text(c[iUser] && (c[iUser].querySelector('.uoj-username') || c[iUser])) : '',
+                    resultCell: c[iResult],
+                    timeText: col('time') >= 0 ? text(c[col('time')]) : '',
+                    memoryText: col('memory') >= 0 ? text(c[col('memory')]) : '',
+                    at: Number.isFinite(at) ? at : null
+                });
+            }
+            if (out.length) return out;
+        }
+        return out;
+    }
+
+    /** First failed test on a submission page ("Test #3: … Wrong Answer"), or null. */
+    function firstFailedTest(doc) {
+        for (const h of doc.querySelectorAll('h4')) {
+            const m = /^Test #(\d+):?$/.exec(text(h));
+            const row = m && h.closest('.row');
+            if (!row) continue;
+            const cells = Array.from(row.children).map(text);
+            const verdict = cells.find(t => t && !/^(test #|score:|time:|memory:)/i.test(t));
+            if (verdict && A.normalizeVerdict(verdict) !== 'AC') return +m[1];
+        }
+        return null;
+    }
+
     const adapter = {
         id: 'qoj',
         name: 'QOJ.ac',
@@ -148,11 +218,16 @@
             const u = parse(url);
             if (!u) return { kind: 'other' };
             if (PROBLEM_PATH.test(u.pathname)) return { kind: 'problem' };
+            if (SUBMISSIONS_PATH.test(u.pathname) || SUBMISSION_PATH.test(u.pathname)) return { kind: 'status' };
             return { kind: 'other' };
         },
 
-        submitUrl() {
-            return null;
+        /** The form is on the problem page itself (its "Submit" tab). */
+        submitUrl(problemUrl) {
+            const u = parse(problemUrl);
+            const m = u && PROBLEM_PATH.exec(u.pathname);
+            if (!m) return null;
+            return `${u.origin}${m[1] ? `/contest/${m[1]}` : ''}/problem/${m[2]}#tab-submit-answer`;
         },
 
         // ── DOM: content script only ───────────────────────────────────────────────────────
@@ -209,15 +284,98 @@
         },
 
         isLoggedIn(doc) {
-            return !!doc.querySelector('[data-logged-in="1"]');
+            return !!doc.querySelector('[data-logged-in="1"], a[href*="/logout"]');
         },
 
         async fillAndSubmit(doc, job, h) {
-            throw h.error('unsupported-site', 'Submitting to QOJ.ac is not supported yet.');
+            const form = await h.waitFor(() => doc.querySelector('form#form-answer'), 6000);
+            if (!form) throw h.error('form-not-found', 'The QOJ.ac submit form was not found. Open the problem on QOJ.ac, check that it has a Submit tab, then try again.');
+            const langSelect = form.querySelector('#input-answer_answer_language');
+            const editor = form.querySelector('#input-answer_answer_editor');
+            const editorRadio = form.querySelector('input[name="answer_answer_upload_type"][value="editor"]');
+            const others = Array.from(form.querySelectorAll('textarea, input[type="file"]'))
+                .filter(el => !/^input-answer_answer_(editor|file)$/.test(el.id));
+            if (!langSelect || !editor || !editorRadio || others.length) {
+                throw h.error('unsupported-site', 'This QOJ.ac problem needs more than one source file. Submit it by hand.');
+            }
+
+            const options = Array.from(langSelect.options).map(o => ({ value: o.value, text: text(o) }));
+            const choice = h.pickLanguage(options, job, {
+                python: [/cpython/i, /pypy/i, /python/i]
+            });
+            if (!choice) throw h.error('language-not-found', `QOJ.ac has no ${job.language || 'cpp'} option for this problem. Choose another language, or submit by hand.`);
+            h.setValue(langSelect, choice.value);
+
+            // "Upload by editor": the page's own click handler shows the editor and hides the file box.
+            if (!editorRadio.checked) editorRadio.click();
+            // CodeMirror (advanced editor) or the plain textarea.
+            const ok = await h.setEditorText('#div-answer_answer_editor', job.source);
+            if (!ok) h.setValue(editor, job.source);
+            if (editor.value !== job.source) h.setValue(editor, job.source);
+
+            if (!job.autoSubmit) return;
+            await h.aboutToSubmit();
+            const button = form.querySelector('#button-submit-answer');
+            if (button) button.click();
+            else if (form.requestSubmit) form.requestSubmit();
+            else form.submit();
         },
 
-        readVerdict() {
-            return null;
+        /** The "Message" page QOJ shows instead of the redirect ("Too many requests…"). */
+        readSubmitError(doc, url) {
+            if (this.classify(url).kind !== 'problem') return null;
+            if (doc.querySelector('#form-answer, #tab-statement')) return null;
+            if (!/^\s*Message\b/i.test(doc.title || '')) return null;
+            const msg = text(doc.querySelector('.uoj-content'));
+            return msg || 'QOJ.ac refused the submission.';
+        },
+
+        readVerdict(doc, url, job) {
+            const u = parse(url);
+            if (!u) return null;
+            const one = SUBMISSION_PATH.exec(u.pathname);
+            if (!one && !SUBMISSIONS_PATH.test(u.pathname)) return null;
+
+            const want = problemId(job && job.url);
+            const me = currentUser(doc);
+            const since = job && job.submittedAt ? job.submittedAt - CLOCK_SLACK_MS : null;
+            const rows = submissionRows(doc, url).filter(r =>
+                (!want || r.problem === want) &&
+                (!me || !r.user || r.user === me) &&
+                (since == null || r.at == null || r.at >= since) &&
+                (!one || r.id === one[1]));
+            if (!rows.length) return null;
+            const row = rows.reduce((a, b) => (+b.id > +a.id ? b : a));
+            if (one && !A.isJobSubmission(doc, job, 'sameko-qoj-submission', row.id)) return null;
+            const submissionUrl = `${u.origin}/submission/${row.id}`;
+
+            const cell = row.resultCell;
+            const score = cell && cell.querySelector('.uoj-score');
+            const label = text(cell).replace(/[✓✔]/g, '').trim();
+            if (!score && (A.isPendingVerdict(label) || !label)) {
+                return { final: false, code: null, text: label || 'Waiting', test: null, timeMs: null, memoryKb: null, points: null, submissionUrl };
+            }
+
+            let code = A.normalizeVerdict(label);
+            let points = null;
+            if (score) {
+                const got = parseFloat(score.getAttribute('data-score'));
+                const full = parseFloat(score.getAttribute('data-full'));
+                if (Number.isFinite(got)) points = got;
+                if (/^\d+(\.\d+)?$/.test(label)) {
+                    code = Number.isFinite(full) && got >= full ? 'AC' : got > 0 ? 'PARTIAL' : 'WA';
+                }
+            }
+            return {
+                final: true,
+                code,
+                text: label,
+                test: one && code !== 'AC' && code !== 'CE' ? firstFailedTest(doc) : null,
+                timeMs: /\d/.test(row.timeText) ? A.parseTimeMs(row.timeText) : null,
+                memoryKb: /\d/.test(row.memoryText) ? A.parseMemoryKb(row.memoryText) : null,
+                points,
+                submissionUrl
+            };
         },
 
         testsFromZip
