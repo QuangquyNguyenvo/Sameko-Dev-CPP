@@ -901,13 +901,13 @@ function buildSuggestOptions() {
 }
 
 /**
- * Quick suggestions are what makes the widget appear while typing, so they stay on as long as
- * *either* source is enabled: snippets are a switch of their own, apart from IntelliSense.
+ * Quick suggestions are what makes the widget appear while typing. Only IntelliSense opens it:
+ * with it off nothing pops up, and snippets still come with their trigger + Tab or with
+ * Ctrl+Space (Settings › Editor tooltip).
  * @returns {object}
  */
 function buildQuickSuggestions() {
-    const on = App.settings.editor.intellisense !== false
-        || App.settings.editor.snippets !== false;
+    const on = App.settings.editor.intellisense !== false;
     return { other: on, comments: false, strings: on };
 }
 
@@ -921,15 +921,14 @@ const CURSOR_STYLES = ['line', 'line-thin', 'block', 'block-outline', 'underline
 
 /**
  * Settings › Editor › Cursor for the code editors. Vim Mode sets its own cursor per mode, so it
- * gets only the caret animation. Performance mode stops the animated blinks (a plain blink stays).
+ * gets only the caret animation. The blink is the user's in every mode: Monaco animates one thin
+ * layer for ten seconds after the cursor moves, then stops, which Performance Mode has no need to cut.
  */
 function cursorOptions() {
     const ed = App.settings.editor;
     const opts = { cursorSmoothCaretAnimation: ed.cursorSmoothCaret && !App.settings.appearance.performanceMode ? 'on' : 'off' };
     if (typeof isVimModeOn === 'function' && isVimModeOn()) return opts;
-    let blinking = CURSOR_BLINKING.includes(ed.cursorBlinking) ? ed.cursorBlinking : 'smooth';
-    if (App.settings.appearance.performanceMode && blinking !== 'blink') blinking = 'solid';
-    opts.cursorBlinking = blinking;
+    opts.cursorBlinking = CURSOR_BLINKING.includes(ed.cursorBlinking) ? ed.cursorBlinking : 'smooth';
     opts.cursorStyle = CURSOR_STYLES.includes(ed.cursorStyle) ? ed.cursorStyle : 'line';
     return opts;
 }
@@ -1402,16 +1401,15 @@ function createCursorTrail() {
     let previousCenterY = null;
     let hiddenCursor = null;   // the Monaco cursor hidden while the trail draws over it
     let running = false;
+    // The pending frame of the loop: stop() cancels it, so a stop from outside the loop (a
+    // scroll, viewMoved) ends it at once and a later wake() never runs two loops side by side.
+    let frameId = 0;
     let idleFrames = 0;
-    let snapFrames = 0;
     let lastCursorMove = -Infinity;
 
     // Monaco moves its cursor element in its own animation frame, which can run after ours, so
     // the loop stays alive for a few frames after the last movement before it stops.
     const IDLE_FRAMES_BEFORE_STOP = 4;
-    // Frames that follow the cursor without a trail after a scroll or resize, until Monaco
-    // has drawn it at its new place on screen.
-    const SNAP_FRAMES = 3;
     // A scroll this soon after a cursor move is the editor revealing the cursor (Ctrl+End,
     // typing past the bottom): part of that move, so it keeps its trail.
     const REVEAL_WINDOW_MS = 100;
@@ -1440,6 +1438,7 @@ function createCursorTrail() {
     function stop(resetPosition) {
         clearTrail(resetPosition);
         running = false;
+        cancelAnimationFrame(frameId);
     }
 
     function trailDisabled() {
@@ -1450,7 +1449,7 @@ function createCursorTrail() {
         lastCursorMove = performance.now();
         // Monaco draws the moved cursor in its next frame, so the element still shows where the
         // cursor was: if the trail lost track of it (blur, Vim's : prompt), start from there.
-        if (previousCenterX === null && snapFrames === 0 && !trailDisabled()) {
+        if (previousCenterX === null && !trailDisabled()) {
             const cursor = findPrimaryCursor();
             if (cursor) seedAt(cursor.getBoundingClientRect());
         }
@@ -1481,12 +1480,16 @@ function createCursorTrail() {
         previousCenterY = centerY;
     }
 
-    // Scrolling or resizing moves the cursor on screen but not in the text: the trail jumps
-    // there instead of smearing across the editor.
+    // Scrolling or resizing moves the cursor on screen but not in the text: there is no trail to
+    // draw, so the loop stops (it read the layout every frame of a scroll, #87) and the next cursor
+    // move starts again from where the cursor is then (cursorMoved).
     function viewMoved() {
         if (performance.now() - lastCursorMove < REVEAL_WINDOW_MS) return;
-        snapFrames = SNAP_FRAMES;
-        wake();
+        if (running) stop(true);
+        else {
+            previousCenterX = null;
+            previousCenterY = null;
+        }
     }
 
     // Starts the loop on editor activity; it stops itself once the cursor settles, so an idle
@@ -1496,7 +1499,7 @@ function createCursorTrail() {
         if (running || trailDisabled()) return;
         running = true;
         lastTime = performance.now();
-        requestAnimationFrame(animate);
+        frameId = requestAnimationFrame(animate);
     }
 
     function animate() {
@@ -1513,12 +1516,6 @@ function createCursorTrail() {
         const cursorRect = primaryCursor && primaryCursor.getBoundingClientRect();
         const guard = primaryCursor && primaryCursor.closest('.overflow-guard');
         if (!cursorRect || !guard || cursorRect.width === 0 || cursorRect.height === 0) {
-            // Right after focus Monaco has not drawn the cursor yet: wait for it while snapping.
-            if (snapFrames > 0) {
-                snapFrames--;
-                requestAnimationFrame(animate);
-                return;
-            }
             stop(true);
             return;
         }
@@ -1528,11 +1525,6 @@ function createCursorTrail() {
 
         const centerX = cursorRect.left + cursorRect.width / 2;
         const centerY = cursorRect.top + cursorRect.height / 2;
-
-        if (snapFrames > 0) {
-            snapFrames--;
-            previousCenterX = null;   // re-seed at the cursor's new place, no trail
-        }
 
         // Seed corner state after a reset; otherwise, rank corners by movement direction.
         if (previousCenterX === null) {
@@ -1625,7 +1617,7 @@ function createCursorTrail() {
                 return;
             }
         }
-        requestAnimationFrame(animate);
+        frameId = requestAnimationFrame(animate);
     }
 
     return { cursorMoved, viewMoved };

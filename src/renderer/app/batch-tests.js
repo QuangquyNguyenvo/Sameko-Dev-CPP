@@ -142,42 +142,48 @@ function renderIOAllTests() {
         const diffHtml = buildTestDiffHtml(test, result);
         const stderrText = result?.stderr || '';
 
+        // Rows: the text's lines (a final newline adds none), 1 to 8; the grip makes it taller.
+        const rows = text => Math.min(8, Math.max(1, String(text || '').replace(/\r?\n$/, '').split('\n').length));
         const inputBlock = test.inputPath
             ? `<div class="io-all-file" title="${escHtml(test.inputPath)}">File: ${escHtml(test.source || test.inputPath)}</div>`
-            : `<textarea class="io-all-textarea" data-io-input="${idx}" spellcheck="false" placeholder="Input...">${escHtml(test.input || '')}</textarea>`;
+            : `<textarea class="io-all-textarea${rows(test.input) < 8 ? ' fits' : ''}" data-io-input="${idx}" rows="${rows(test.input)}" style="--rows: ${rows(test.input)}" spellcheck="false" placeholder="Input...">${escHtml(test.input || '')}</textarea>`;
         const expectedBlock = test.outputPath
             ? `<div class="io-all-file" title="${escHtml(test.outputPath)}">File: ${escHtml(test.outputPath)}</div>`
-            : `<textarea class="io-all-textarea" data-io-expected="${idx}" spellcheck="false" placeholder="Expected...">${escHtml(test.output || '')}</textarea>`;
+            : `<textarea class="io-all-textarea${rows(test.output) < 8 ? ' fits' : ''}" data-io-expected="${idx}" rows="${rows(test.output)}" style="--rows: ${rows(test.output)}" spellcheck="false" placeholder="Expected...">${escHtml(test.output || '')}</textarea>`;
 
         return `
             <div class="io-all-card status-${escHtml(statusClass)}${test.disabled ? ' item-off' : ''}" data-io-card="${idx}">
                 <div class="io-all-card-head">
                     <input type="checkbox" class="test-enable" data-io-enable="${idx}" ${test.disabled ? '' : 'checked'} title="Include in Run All" aria-label="Include in Run All">
-                    <span class="test-result-status ${escHtml(statusClass)}">${escHtml(status)}</span>
+                    ${status === 'PENDING' ? '' : `<span class="test-result-status ${escHtml(statusClass)}">${escHtml(status)}</span>`}
                     <span class="io-all-card-title">Test ${idx + 1}</span>
                     ${timeStr ? `<span class="io-all-card-time">${timeStr}</span>` : ''}
                     <div class="io-all-card-actions">
-                        <button type="button" class="test-nav-btn" data-io-graph="${idx}" title="View Test ${idx + 1} input as a graph" aria-label="View input as a graph">
-                            <svg class="ico" width="12" height="12" viewBox="0 0 256 256" aria-hidden="true">${graphSvg}</svg>
+                        <button type="button" class="io-all-act" data-io-graph="${idx}" title="View Test ${idx + 1} input as a graph" aria-label="View input as a graph">
+                            <svg class="ico" width="13" height="13" viewBox="0 0 256 256" aria-hidden="true">${graphSvg}</svg>
                         </button>
-                        <button type="button" class="test-nav-btn" data-io-run="${idx}" title="Run Test ${idx + 1}">
-                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><polygon points="8 5 19 12 8 19 8 5"></polygon></svg>
+                        <button type="button" class="io-all-act" data-io-run="${idx}" title="Run Test ${idx + 1}">
+                            <svg class="ico" data-icon="play" width="13" height="13"><use href="#i-play"/></svg>
                         </button>
-                        <button type="button" class="test-nav-btn danger" data-io-delete="${idx}" title="Delete Test ${idx + 1}">
+                        <button type="button" class="io-all-act danger" data-io-delete="${idx}" title="Delete Test ${idx + 1}">
                             <svg class="ico" data-icon="trash" width="12" height="12"><use href="#i-trash"/></svg>
                         </button>
                     </div>
                 </div>
                 ${details && status !== 'AC' ? `<div class="io-all-details" title="${escHtml(details)}">${escHtml(details)}</div>` : ''}
                 <div class="io-all-card-fields">
-                    <div class="io-all-field"><div class="io-all-field-label">Input</div>${inputBlock}</div>
-                    <div class="io-all-field"><div class="io-all-field-label">Expected</div>${expectedBlock}</div>
-                    ${diffHtml ? `<div class="io-all-field"><div class="io-all-field-label">Output</div><div class="io-all-output diff-display">${diffHtml}</div></div>` : ''}
-                    ${stderrText ? `<div class="io-all-field"><div class="io-all-field-label">Stderr</div><pre class="io-all-output io-all-stderr">${escHtml(stderrText)}</pre></div>` : ''}
+                    <div class="io-all-field input"><div class="io-all-field-label">Input</div>${inputBlock}</div>
+                    <div class="io-all-field expected"><div class="io-all-field-label">Expected</div>${expectedBlock}</div>
+                    ${diffHtml ? `<div class="io-all-field output"><div class="io-all-field-label">Output</div><div class="io-all-output diff-display">${diffHtml}</div></div>` : ''}
+                    ${stderrText ? `<div class="io-all-field stderr"><div class="io-all-field-label">Stderr</div><pre class="io-all-output io-all-stderr">${escHtml(stderrText)}</pre></div>` : ''}
                 </div>
             </div>`;
     }).join('');
 
+    // Typing more lines than fit brings the scrollbar back (the .fits class hides it).
+    body.querySelectorAll('.io-all-textarea').forEach(area => {
+        area.addEventListener('input', () => area.classList.toggle('fits', area.scrollHeight <= area.clientHeight + parseFloat(getComputedStyle(area).lineHeight) + 1));
+    });
     body.querySelectorAll('[data-io-enable]').forEach(box => {
         box.addEventListener('change', () => setTestEnabled(Number(box.dataset.ioEnable), box.checked));
     });

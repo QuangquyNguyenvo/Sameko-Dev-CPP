@@ -130,6 +130,26 @@ async function main() {
             assert.equal(await page.evaluate(() => DockModel.signature(Dock.layout)), before);
         });
 
+        await t.check('let go outside the window: the drag ends when the pointer comes back, moving nothing', async () => {
+            const before = await page.evaluate(() => DockModel.signature(Dock.layout));
+            const from = await box(page, '.panel-title.problems');
+            const to = await box(page, EDITOR);
+            const x = from.x + from.width / 2, y = from.y + from.height / 2;
+            await page.mouse.move(x, y);
+            await page.mouse.down();
+            await page.mouse.move(x + 10, y + 4, { steps: 3 });
+            await page.mouse.move(to.x + to.width * 0.1, to.y + to.height * 0.4, { steps: 5 });
+            assert.equal(await page.evaluate(() => PanelDrag.active), true);
+            assert.equal(await page.locator('.panel-title.problems.dock-drag-source').count(), 1, 'the dragged panel is dimmed');
+            // The button comes up out of the window (no pointerup reaches the page), then the pointer returns.
+            await page.evaluate(({ px, py }) => document.dispatchEvent(new PointerEvent('pointermove', { clientX: px, clientY: py, buttons: 0, bubbles: true })),
+                { px: to.x + to.width * 0.1, py: to.y + to.height * 0.4 });
+            assert.equal(await page.evaluate(() => PanelDrag.active), false);
+            assert.equal(await page.locator('.dock-ghost, .dock-preview, .dock-drag-source').count(), 0);
+            await page.mouse.up();
+            assert.equal(await page.evaluate(() => DockModel.signature(Dock.layout)), before);
+        });
+
         await t.check('a panel moves from its right-click menu, and hides', async () => {
             await page.locator('.panel-title.tests').click({ button: 'right' });
             await page.locator('.tab-context-item', { hasText: 'Move to the bottom' }).click();

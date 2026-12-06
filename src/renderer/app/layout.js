@@ -219,10 +219,12 @@ function trackPanelDrag(resizer, cursor, apply, done) {
     let frame = 0;
     const flush = () => { frame = 0; if (latest) apply(latest); };
     const move = e => {
+        // The button came up where no mouseup reached the page: end here, as on release.
+        if ((e.buttons & 1) === 0) { end(); return; }
         latest = e;
         if (!frame) frame = requestAnimationFrame(flush);
     };
-    const end = () => {
+    function end() {
         document.removeEventListener('mousemove', move);
         document.removeEventListener('mouseup', end);
         window.removeEventListener('blur', end);
@@ -234,7 +236,7 @@ function trackPanelDrag(resizer, cursor, apply, done) {
         document.body.style.userSelect = '';
         done();
         fitTerminal();
-    };
+    }
     resizer.classList.add('dragging');
     document.body.classList.add('panel-resizing');
     document.body.style.cursor = cursor;

@@ -13,6 +13,10 @@ const Keymaps = (() => {
         buildRun: 'F11',
         run: 'F10',
         stop: 'Shift+F5',
+        runAllTests: 'Ctrl+Shift+F11',
+        nextTest: '',
+        prevTest: '',
+        getTests: '',
         debugStart: 'F5',
         debugContinue: '',
         debugStepOver: 'F10',
@@ -181,7 +185,7 @@ const Keymaps = (() => {
             name: 'Code::Blocks',
             keys: {
                 compile: 'Ctrl+F9', buildRun: 'F9', run: 'Ctrl+F10', stop: 'Shift+F8',
-                debugStart: 'F8', debugStepOver: 'F7', debugStepInto: 'Shift+F7', debugStepOut: 'Ctrl+F7', toggleBreakpoint: 'F5',
+                debugStart: 'F8', debugStepOver: 'F7', debugStepInto: 'Shift+F7', debugStepOut: 'Ctrl+Shift+F7', toggleBreakpoint: 'F5',
                 newTab: '', closeAllTabs: 'Ctrl+Shift+W', commentLine: 'Ctrl+Shift+C', copyLineDown: 'Ctrl+D', copyLineUp: '',
                 selectNextOccurrence: '', goToDefinition: 'Ctrl+.', quickFix: 'Alt+Enter', goToSymbol: 'Ctrl+Alt+G', quickOpen: 'Alt+G',
                 renameSymbol: 'Alt+N', toggleProblems: 'F2', toggleExplorer: 'Shift+F2'
@@ -204,6 +208,7 @@ const Keymaps = (() => {
 
     const GROUPS = {
         'Build and run': ['compile', 'buildRun', 'run', 'stop', 'submitToOJ'],
+        'Tests': ['runAllTests', 'nextTest', 'prevTest', 'getTests'],
         'Debugging': ['debugStart', 'debugContinue', 'debugStepOver', 'debugStepInto', 'debugStepOut', 'toggleBreakpoint'],
         'Files and tabs': ['newFile', 'openFile', 'openFolder', 'quickOpen', 'save', 'saveAs', 'newTab', 'closeTab', 'closeAllTabs', 'reopenClosedTab', 'nextTab', 'prevTab'],
         'Editing': ['formatCode', 'commentLine', 'deleteLine', 'moveLineUp', 'moveLineDown', 'copyLineUp', 'copyLineDown', 'selectNextOccurrence', 'selectAllOccurrences', 'renameSymbol', 'quickFix'],

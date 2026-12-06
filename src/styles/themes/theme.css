@@ -565,6 +565,28 @@ body.customizer-open::before {
     display: none;
 }
 
+/* Get Test Cases: the browser extension is connected. */
+.toggle-dot {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--success);
+    box-shadow: 0 0 0 2px var(--bg-panel, var(--editor-bg));
+    pointer-events: none;
+}
+
+.toggle-dot[hidden] {
+    display: none;
+}
+
+/* The warning badge (the port is taken) says more than the dot. */
+#btn-cc.cc-warning .toggle-dot {
+    display: none;
+}
+
 .action-btn {
     display: flex;
     align-items: center;

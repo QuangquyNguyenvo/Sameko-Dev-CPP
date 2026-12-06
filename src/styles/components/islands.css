@@ -534,43 +534,48 @@
     color: var(--text-muted);
 }
 
+/* Each test is a soft card: a one-line head (the verdict pill says how it went), and its fields
+ * headed like the I/O cards (dot + small caps). Fields grow with their text. */
 .io-all-card {
-    border-radius: 10px;
-    border: 1px solid var(--border, rgba(136, 201, 234, 0.35));
-    border-left: 3px solid var(--text-muted);
-    background: color-mix(in srgb, var(--bg-glass, rgba(255, 255, 255, 0.5)) 70%, transparent);
-    padding: 8px;
+    container: io-card / inline-size;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
+    padding: 9px 10px 10px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+    transition: background-color var(--duration-fast, 0.15s) ease;
 }
 
+.io-all-card:hover,
+.io-all-card:focus-within { background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
 .io-all-card.item-off { opacity: 0.55; }
-.io-all-details {
-    font-size: 11px;
-    color: var(--warning, #e5a00d);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.io-all-stderr { color: var(--error, #f05a6e); margin: 0; white-space: pre-wrap; }
-.io-all-pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: inherit; }
-
-.io-all-card.status-AC { border-left-color: var(--success); }
-.io-all-card.status-WA { border-left-color: var(--danger, var(--error)); }
-.io-all-card.status-TLE,
-.io-all-card.status-MLE,
-.io-all-card.status-RE { border-left-color: var(--warning); }
 
 .io-all-card-head {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
+    min-height: 22px;
+}
+
+.io-all-card-head > .test-enable {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.io-all-card-head > .test-result-status {
+    flex: none;
+    min-width: 0;
+    padding-inline: 7px;
 }
 
 .io-all-card-title {
-    font-size: 12px;
-    font-weight: 700;
+    font-size: 12.5px;
+    font-weight: 800;
     color: var(--text-primary);
     white-space: nowrap;
 }
@@ -582,11 +587,34 @@
     white-space: nowrap;
 }
 
-/* A card head stays one line: "Test 1" and "36 ms" never break. A narrow card gives up the graph
- * button (also on the TESTS row), then the time (also there). */
-.io-all-card { container: io-card / inline-size; }
-.io-all-card-head > .test-result-status { flex: none; min-width: 0; padding-inline: 7px; }
+.io-all-card-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
 
+/* Quiet icon buttons, as on a TESTS row: they light up under the pointer. */
+.io-all-act {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background-color var(--duration-fast, 0.15s) ease, color var(--duration-fast, 0.15s) ease;
+}
+
+.io-all-act:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.io-all-act.danger:hover { background: color-mix(in srgb, var(--error, #f05a6e) 16%, transparent); color: var(--error, #f05a6e); }
+.io-all-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* A narrow card gives up the graph button (also on the TESTS row), then the time (also there). */
 @container io-card (max-width: 250px) {
     .io-all-card-head { gap: 5px; }
     .io-all-card-actions [data-io-graph] { display: none; }
@@ -596,59 +624,120 @@
     .io-all-card-time { display: none; }
 }
 
-.io-all-card-actions {
-    margin-left: auto;
-    display: flex;
-    align-items: center;
-    gap: 4px;
+.io-all-details {
+    font-size: 11px;
+    color: var(--warning, #e5a00d);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .io-all-card-fields {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
 }
 
 .io-all-field {
+    --io-dot: var(--accent);
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 4px;
 }
 
+.io-all-field.expected { --io-dot: var(--success, #4cc38a); }
+.io-all-field.output { --io-dot: var(--warning, #f5a23a); }
+.io-all-field.stderr { --io-dot: var(--error, #f05a6e); }
+
 .io-all-field-label {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
-    color: var(--text-muted);
+    color: var(--text-secondary, var(--text-muted));
+}
+
+.io-all-field-label::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--io-dot);
 }
 
 .io-all-textarea,
 .io-all-output,
 .io-all-file {
     width: 100%;
-    min-height: 54px;
-    max-height: 150px;
-    padding: 6px 8px;
-    border-radius: 7px;
-    border: 1px solid var(--border, rgba(136, 201, 234, 0.35));
-    background: var(--editor-bg);
+    min-height: 0;
+    max-height: 168px;
+    margin: 0;
+    padding: 6px 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--editor-bg, #000) 55%, transparent);
     color: var(--text-primary);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 12px;
-    line-height: 1.4;
+    font-size: var(--panel-font-size, 12px);
+    line-height: 1.45;
     overflow: auto;
     box-sizing: border-box;
 }
 
+/* As tall as its text up to 8 lines (its rows, set when drawn); the corner grip pulls it taller. */
 .io-all-textarea {
+    max-height: none;
+    height: calc(var(--rows, 1) * 1.45em + 14px);   /* lines + padding + border: no scrollbar */
+    min-height: calc(1.45em + 14px);
     resize: vertical;
+    transition: border-color var(--duration-fast, 0.15s) ease;
 }
+
+/* The grip: two short diagonal strokes in the text colour, no box. */
+.io-all-textarea::-webkit-resizer {
+    background:
+        linear-gradient(135deg, transparent 0 55%, color-mix(in srgb, var(--text-muted) 70%, transparent) 55% 63%, transparent 63% 72%,
+            color-mix(in srgb, var(--text-muted) 70%, transparent) 72% 80%, transparent 80%);
+    border-bottom-right-radius: 8px;
+}
+
+.io-all-textarea:hover::-webkit-resizer,
+.io-all-textarea:focus::-webkit-resizer {
+    background:
+        linear-gradient(135deg, transparent 0 55%, var(--io-dot) 55% 63%, transparent 63% 72%, var(--io-dot) 72% 80%, transparent 80%);
+}
+
+.io-all-textarea::-webkit-scrollbar-corner { background: transparent; }
+/* All its lines are on screen: no scrollbar for the empty line a final newline leaves. */
+.io-all-textarea.fits { overflow-y: hidden; }
 
 .io-all-textarea:focus {
     outline: none;
-    border-color: var(--accent);
+    border-color: color-mix(in srgb, var(--io-dot) 55%, transparent);
 }
+
+.io-all-textarea::placeholder { color: var(--text-muted); opacity: 0.7; }
+/* The diff lines bring their own tint and padding: the box around them adds none. */
+.io-all-output.diff-display { padding: 0; border: none; background: none; overflow: auto; }
+.io-all-output.diff-display > .diff-line { box-sizing: border-box; width: 100%; margin-inline: 0; border-radius: 8px; }
+.io-all-output.diff-display > .diff-line + .diff-line { margin-top: 2px; }
+.io-all-output.diff-display > .diff-line.mismatch-compact { padding: 3px 8px; row-gap: 0; }
+/* "Missing: 8" and "[Extra] 8" take the whole line instead of the first of three columns, so they
+ * stay on one line; plain text like the other rows, not big italics. */
+.io-all-output.diff-display :is(.diff-missing, .diff-extra) {
+    grid-column: 1 / -1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-style: normal;
+    font-weight: 600;
+}
+.io-all-stderr { color: var(--error, #f05a6e); white-space: pre-wrap; }
+.io-all-pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: inherit; }
 
 .io-all-file {
     display: flex;
@@ -704,6 +793,17 @@
 .io-section .test-nav {
     margin-left: auto;
 }
+
+/* The counter is a switch: click for no test (Run uses your own input), click again for the test. */
+.io-section #test-nav-label {
+    cursor: pointer;
+    border-radius: 6px;
+    transition: background-color var(--duration-fast, 0.15s) ease, color var(--duration-fast, 0.15s) ease;
+}
+
+.io-section #test-nav-label:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.io-section #test-nav-label:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.io-section #test-nav-label.off { color: var(--text-muted); }
 
 /* The Input head holds the title, two buttons and the test switcher with View All (about 290px).
  * In a narrower card it gives up, in this order, what is also elsewhere: Graph Preview and Delete

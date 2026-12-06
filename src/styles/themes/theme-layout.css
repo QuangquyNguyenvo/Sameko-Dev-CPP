@@ -821,6 +821,43 @@ html:not([data-theme]) .setting-row>label:not(.switch) {
     border-color: var(--error);
 }
 
+/* Export / Import (ui/settings-profile.js) at the start of the footer, with their result beside
+ * them: Settings covers the status bar. Not destructive, so no red like Reset. */
+.settings-footer-start {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+}
+
+.settings-footer .btn-profile {
+    flex: none;
+    padding: 12px 18px;
+}
+
+.settings-footer .btn-profile:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+.settings-profile-msg {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--success);
+}
+
+.settings-profile-msg[data-kind="warning"] {
+    color: var(--warning);
+}
+
+.settings-profile-msg[data-kind="error"] {
+    color: var(--error);
+}
+
 /* ===== FORM CONTROLS - True Kawaii Style ===== */
 select,
 input[type="text"],
@@ -1058,9 +1095,9 @@ input[type="color"] {
     transform: scale(1.08);
 }
 
+/* Nothing running, nothing to send: no faded button beside an empty box. */
 .send-btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
+    display: none;
 }
 
 .send-btn svg {

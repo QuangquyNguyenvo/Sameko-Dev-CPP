@@ -28,7 +28,7 @@ const PanelDrag = (() => {
         const onControl = target => { const control = target.closest(NOT_A_HANDLE); return control && control !== handle; };
         handle.addEventListener('pointerdown', event => {
             if (event.button !== 0 || !when() || onControl(event.target)) return;
-            start(event, view);
+            start(event, view, handle);
         });
         handle.addEventListener('contextmenu', event => {
             if (!when() || onControl(event.target)) return;
@@ -38,12 +38,15 @@ const PanelDrag = (() => {
         });
     }
 
-    function start(event, view) {
+    function start(event, view, handle) {
         const origin = { x: event.clientX, y: event.clientY };
         const move = ev => {
+            // Let go outside the window: no pointerup came, and the pointer is back with no button
+            // held. The drag ends there, moving nothing, instead of sticking to the pointer.
+            if ((ev.buttons & 1) === 0) { stop(false); return; }
             if (!drag) {
                 if (Math.hypot(ev.clientX - origin.x, ev.clientY - origin.y) < THRESHOLD) return;
-                begin(view);
+                begin(view, handle);
             }
             drag.x = ev.clientX;
             drag.y = ev.clientY;
@@ -76,11 +79,11 @@ const PanelDrag = (() => {
         window.addEventListener('blur', cancel);
     }
 
-    function begin(view) {
+    function begin(view, handle) {
         const rect = el => el.getBoundingClientRect();
         const workspace = document.querySelector('.content-wrapper');
         drag = {
-            view, frame: 0, target: null,
+            view, frame: 0, target: null, handle,
             workspace: rect(workspace),
             editor: rect(document.querySelector('.content-wrapper > .main')),
             cards: Dock.cards.map(card => ({
@@ -100,6 +103,7 @@ const PanelDrag = (() => {
         drag.preview.append(drag.label);
         document.body.append(drag.preview, drag.ghost);
         document.body.classList.add('dock-dragging');
+        handle?.classList.add('dock-drag-source');   // the panel being moved, dimmed in place
         getSelection()?.removeAllRanges();
     }
 
@@ -121,7 +125,7 @@ const PanelDrag = (() => {
     }
 
     function end(commit) {
-        const { view, target, preview, ghost, frame } = drag;
+        const { view, target, preview, ghost, frame, handle } = drag;
         if (frame) { cancelAnimationFrame(frame); }
         // The last pointer position may not have been painted yet.
         const found = commit && targetAt(drag.x, drag.y);
@@ -130,6 +134,7 @@ const PanelDrag = (() => {
         preview.remove();
         ghost.remove();
         document.body.classList.remove('dock-dragging');
+        handle?.classList.remove('dock-drag-source');
         // The press that started the drag must not also click the handle.
         const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); };
         window.addEventListener('click', swallow, { capture: true, once: true });

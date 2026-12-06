@@ -79,6 +79,11 @@ function initCompetitiveCompanion() {
 
     document.getElementById('btn-prev-test')?.addEventListener('click', prevTestCase);
     document.getElementById('btn-next-test')?.addEventListener('click', nextTestCase);
+    const navLabel = document.getElementById('test-nav-label');
+    navLabel?.addEventListener('click', toggleTestSelection);
+    navLabel?.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleTestSelection(); }
+    });
     document.getElementById('btn-add-test')?.addEventListener('click', () => addTestCase());
     document.getElementById('btn-delete-test')?.addEventListener('click', deleteTestCase);
 
@@ -589,6 +594,10 @@ function updateTestNavUI() {
         testNav.style.display = 'flex';
         // "-/N": no test selected, Run uses the Input box as typed (not an empty "test 0").
         testLabel.textContent = `${ccTestIndex >= 0 ? ccTestIndex + 1 : '-'}/${testCount}`;
+        testLabel.classList.toggle('off', ccTestIndex < 0);
+        testLabel.title = I18n.t(ccTestIndex >= 0
+            ? 'Click: no test, Run uses your own input (or type in the terminal)'
+            : 'Click: back to the test');
         if (deleteBtn) deleteBtn.style.display = 'flex';
     } else {
         // Show only the "Add" button area?
@@ -607,9 +616,42 @@ function updateTestNavUI() {
 }
 
 
+// What the Input box held while no test was selected, per tab: unselecting a test brings it back.
+const ownInputByTab = new Map();
+// The test that was selected before unselecting, per tab: selecting again returns to it.
+const lastTestByTab = new Map();
+
+/**
+ * The test counter (1/3) as a switch: off, no test is selected and Run reads the Input box as the
+ * user left it (empty: type in the terminal); on again, the test that was selected comes back.
+ */
+function toggleTestSelection() {
+    const count = ccProblem?.tests?.length || 0;
+    if (!count) return;
+    if (ccTestIndex >= 0) unselectTestCase();
+    else switchTestCase(Math.min(lastTestByTab.get(getPreferredTabId()) ?? 0, count - 1));
+}
+
+function unselectTestCase() {
+    if (ccTestIndex >= 0) lastTestByTab.set(getPreferredTabId(), ccTestIndex);
+    ccTestIndex = -1;
+    showTestInBoxes(null);   // lets go of an input file the test had attached
+    const inputArea = document.getElementById('input-area');
+    const expectedArea = document.getElementById('expected-area');
+    if (inputArea) inputArea.value = ownInputByTab.get(getPreferredTabId()) ?? '';
+    if (expectedArea) {
+        expectedArea.readOnly = false;
+        expectedArea.value = '';
+    }
+    switchToExpectedEdit();
+    updateTestNavUI();
+    if (typeof markSelectedTestRow === 'function') markSelectedTestRow();
+}
+
 function switchTestCase(index) {
     if (!ccProblem || !ccProblem.tests || index < 0 || index >= ccProblem.tests.length) return;
 
+    if (ccTestIndex < 0) ownInputByTab.set(getPreferredTabId(), document.getElementById('input-area')?.value || '');
     ccTestIndex = index;
     const test = ccProblem.tests[index];
 
@@ -642,16 +684,19 @@ function showTestResultDiff(expectedText, actualText) {
     }
 }
 
+// The arrows go round "-", 1 … N: "-" is no test, Run reads the Input box as the user typed it
+// (empty: type in the terminal). It sits before test 1, so one step back from the first test
+// checks the program by hand and one step forward compares it with the tests.
 function nextTestCase() {
-    if (ccProblem && ccProblem.tests && ccProblem.tests.length > 0) {
-        switchTestCase((ccTestIndex + 1) % ccProblem.tests.length);
-    }
+    const n = ccProblem?.tests?.length || 0;
+    if (!n) return;
+    if (ccTestIndex === n - 1) unselectTestCase();
+    else switchTestCase(ccTestIndex + 1);
 }
 
 function prevTestCase() {
-    if (ccProblem && ccProblem.tests && ccProblem.tests.length > 0) {
-        // From "no test selected" (-1) the previous test is the last one.
-        const n = ccProblem.tests.length;
-        switchTestCase(ccTestIndex < 0 ? n - 1 : (ccTestIndex - 1 + n) % n);
-    }
+    const n = ccProblem?.tests?.length || 0;
+    if (!n) return;
+    if (ccTestIndex === 0) unselectTestCase();
+    else switchTestCase(ccTestIndex < 0 ? n - 1 : ccTestIndex - 1);
 }

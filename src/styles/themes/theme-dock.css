@@ -533,6 +533,14 @@
     width: min(338px, calc(100vw - 32px));
 }
 
+/* The still-background offer (#87) has the update notice's card, in the bottom corner above
+ * the status bar like the session-restore notice. */
+#still-background-notice,
+#oj-connected-notice {
+    top: auto;
+    bottom: 56px;
+}
+
 .portable-update-notice .session-restore-content {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -878,3 +886,8 @@
     transform: translateY(-1px);
 }
 
+/* Connected: the check in the extension's colour of success, as on the Get Test Cases dot. */
+#oj-connected-notice .session-restore-icon {
+    color: var(--success);
+    background: color-mix(in srgb, var(--success) 16%, transparent);
+}

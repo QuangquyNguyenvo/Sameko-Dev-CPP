@@ -1099,6 +1099,30 @@ const ThemeManager = {
     },
 
     /**
+     * Whether Chromium draws the page without the GPU (blocklisted or old driver, a VM, Remote
+     * Desktop). There a playing video costs as much as the rest of the page: scrolling the editor
+     * dropped from ~200 to ~66 frames a second in a measurement (#87), so the user is offered a
+     * still picture (offerStillBackground, settings.js). Any GPU, integrated ones too, is not this.
+     * Asked once: WebGL refuses a context with failIfMajorPerformanceCaveat when it would be
+     * software (SwiftShader).
+     */
+    _isSoftwareRendering() {
+        if (this._softwareRendering === undefined) {
+            this._softwareRendering = false;
+            try {
+                const canvas = typeof document?.createElement === 'function' ? document.createElement('canvas') : null;
+                if (typeof canvas?.getContext === 'function') {
+                    const gl = canvas.getContext('webgl', { failIfMajorPerformanceCaveat: true });
+                    this._softwareRendering = gl === null;
+                    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+                    if (this._softwareRendering) console.info('[ThemeManager] No GPU drawing: a background video slows the page.');
+                }
+            } catch (_) { /* treated as GPU drawing */ }
+        }
+        return this._softwareRendering;
+    },
+
+    /**
      * The first frame of a video as a picture, or '': of a bundled one from
      * scripts/make-theme-thumbs.js, of the user's own from _keepPoster().
      */
@@ -1280,6 +1304,11 @@ const ThemeManager = {
             if (play) video.play().catch(() => { });
             else video.pause();
         });
+
+        // A video plays on a computer that draws without the GPU: ask once about a still picture.
+        if (this._isBackgroundAnimated() && this._isSoftwareRendering() && typeof offerStillBackground === 'function') {
+            offerStillBackground();
+        }
     },
 
     /**

@@ -349,6 +349,95 @@ async function main() {
         assert.equal(settings.editor.scrollBeyondLastLine, false);
     });
 
+    await check('Settings › Export and Import carry settings, shortcuts, snippets and themes, not this computer\'s compiler paths', async () => {
+        const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+        const exported = await page.evaluate(async (pixel) => {
+            await loadScript('renderer/ui/settings-profile.js');
+            const before = await SettingsProfile.collect({ withMedia: true });
+            const theme = JSON.parse(ThemeManager.exportTheme('kawaii-dark'));
+            Object.assign(theme.meta, { id: 'profile-test', name: 'Profile Test' });
+            theme.colors.appBackground = pixel;
+            await ThemeManager.importTheme(JSON.stringify(theme)).persistence;
+            App.settings.editor.fontSize = 17;
+            App.settings.compiler.extraFlags = '-DPROFILE_TEST';
+            App.settings.keymap = 'clion';
+            App.settings.keymaps = { clion: { formatCode: 'Ctrl+Alt+F9' } };
+            App.settings.snippets = [...App.settings.snippets, { trigger: 'proftest', name: 'Profile test', content: 'int x;', lang: 'cpp' }];
+            App.settings.languages = { python: { path: 'C:/here/python.exe' } };
+            await saveSettings();
+            return {
+                before,
+                full: await SettingsProfile.collect({ withMedia: true }),
+                lean: await SettingsProfile.collect({ withMedia: false }),
+                // Saved compiler paths of Other Languages survive loading settings.json (they were dropped).
+                loadedLanguages: settingsFromSaved({ languages: { python: { path: 'p' } } }).languages,
+                problems: [SettingsProfile.problemWith({}), SettingsProfile.problemWith({ format: SettingsProfile.FORMAT, version: 99, settings: {} })]
+            };
+        }, pixel);
+        const { full, lean } = exported;
+        const themeIn = data => data.themes.find(t => t.meta.id === 'profile-test');
+        assert.equal(full.settings.editor.fontSize, 17);
+        assert.equal(full.settings.keymap, 'clion');
+        assert.equal(full.settings.languages, undefined, 'compiler paths stay on this computer');
+        assert.equal(full.settings.windowBounds, undefined);
+        assert.ok(themeIn(full).colors.appBackground.startsWith('data:image/png;base64,'), 'the background is embedded');
+        assert.equal(themeIn(lean).colors.appBackground, undefined, 'Leave Out drops it');
+        assert.deepEqual(exported.loadedLanguages, { python: { path: 'p' } });
+        assert.ok(exported.problems.every(Boolean), 'other files and newer versions are refused');
+
+        // Another computer: other settings, no such theme, its own compiler path.
+        const file = path.join(profile, 'exported-settings.json');
+        fs.writeFileSync(file, JSON.stringify(full));
+        await page.evaluate(async () => {
+            await ThemeManager.deleteTheme('profile-test');
+            App.settings.editor.fontSize = 12;
+            App.settings.compiler.extraFlags = '';
+            App.settings.keymap = 'default';
+            App.settings.keymaps = {};
+            App.settings.snippets = App.settings.snippets.filter(s => s.trigger !== 'proftest');
+            App.settings.languages = { python: { path: 'D:/there/python.exe' } };
+            await saveSettings();
+            applySettings();
+            openSettings();
+        });
+
+        const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#btn-import-settings')]);
+        await chooser.setFiles(file);
+        await page.waitForSelector('#confirm-dialog.active');
+        assert.match(await page.textContent('#confirm-dialog-message'), /-DPROFILE_TEST/, 'the compiler flags are named before anything changes');
+        await page.click('#confirm-dialog-confirm');
+        await page.waitForFunction(() => !document.getElementById('settings-profile-msg').hidden);
+        const after = await page.evaluate(() => ({
+            message: document.getElementById('settings-profile-msg').dataset.kind,
+            fontSize: App.settings.editor.fontSize,
+            editorFontSize: App.editor.getOption(monaco.editor.EditorOption.fontSize),
+            form: document.getElementById('set-fontSize').value,
+            keymap: App.settings.keymap,
+            formatKey: getEffectiveKeybindings('clion').formatCode,
+            snippet: App.settings.snippets.some(s => s.trigger === 'proftest'),
+            theme: ThemeManager.themes.has('profile-test'),
+            languages: App.settings.languages
+        }));
+        assert.deepEqual(after, {
+            message: 'success', fontSize: 17, editorFontSize: 17, form: '17', keymap: 'clion', formatKey: 'Ctrl+Alt+F9',
+            snippet: true, theme: true, languages: { python: { path: 'D:/there/python.exe' } }
+        });
+        const saved = JSON.parse(fs.readFileSync(path.join(profile, 'settings.json'), 'utf8'));
+        assert.equal(saved.editor.fontSize, 17);
+        assert.deepEqual(saved.languages, { python: { path: 'D:/there/python.exe' } });
+        const themes = JSON.parse(fs.readFileSync(path.join(profile, 'state', 'themes.json'), 'utf8'));
+        assert.ok(themes.themes.find(t => (t.meta?.id || t.id) === 'profile-test').colors.appBackground.startsWith('app://app/@asset/'),
+            'the imported picture is stored as a file of this profile');
+
+        await page.evaluate(async (before) => {
+            await SettingsProfile.apply(before);
+            await ThemeManager.deleteTheme('profile-test');
+            App.settings.languages = {};
+            await saveSettings();
+            closeSettings();
+        }, exported.before);
+    });
+
     await check('closing split respects Performance Mode and the minimap preference', async () => {
         const values = await page.evaluate(() => {
             const enabled = () => App.editor.getOption(monaco.editor.EditorOption.minimap).enabled;

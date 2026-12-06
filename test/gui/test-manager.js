@@ -134,6 +134,21 @@ async function main() {
     const row = i => page.locator(`.test-result-item[data-index="${i}"]`);
 
     try {
+        await t.check('the arrows go round "-", 1 … N; "-" keeps the input typed there', async () => {
+            await open('plain.cpp', { name: 'P', tests: [{ input: 'one\n', output: '1\n' }, { input: 'two\n', output: '2\n' }] });
+            const state = () => page.evaluate(() => [document.getElementById('test-nav-label').textContent, document.getElementById('input-area').value]);
+            await page.evaluate(() => { document.getElementById('input-area').value = 'mine'; });
+            const next = () => page.evaluate(() => nextTestCase());
+            const prev = () => page.evaluate(() => prevTestCase());
+            assert.deepEqual(await state(), ['-/2', 'mine']);
+            await next(); assert.deepEqual(await state(), ['1/2', 'one\n']);
+            await prev(); assert.deepEqual(await state(), ['-/2', 'mine'], 'back from test 1: no test, the own input');
+            await prev(); assert.deepEqual(await state(), ['2/2', 'two\n'], 'and round to the last test');
+            await next(); assert.deepEqual(await state(), ['-/2', 'mine'], 'forward from the last test: no test');
+            await page.evaluate(() => document.getElementById('test-nav-label').click());
+            assert.deepEqual(await state(), ['2/2', 'two\n'], 'the counter goes back to the test it left');
+        });
+
         await t.check('a solution with freopen and #define NAME is judged through its files', async () => {
             await open('fileio.cpp', { name: 'F', tests: [{ input: '1 2\n', output: '3\n' }, { input: '5 5\n', output: '11\n' }] });
             const r = await runAll();

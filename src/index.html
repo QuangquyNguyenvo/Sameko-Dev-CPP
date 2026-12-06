@@ -119,6 +119,7 @@
                     <button class="toggle-btn" id="btn-cc" title="Get test cases from Online Judge">
                         <svg class="ico" data-icon="cloud-arrow-down" data-weight="duo" data-alt="fill"><use href="#i-cloud-arrow-down-duo"/><use class="ico-alt" href="#i-cloud-arrow-down-fill"/></svg>
                         <span class="toggle-badge warning hidden" id="btn-cc-warn" aria-hidden="true">!</span>
+                        <span class="toggle-dot" id="btn-cc-dot" hidden aria-hidden="true"></span>
                     </button>
                 </div>
 
@@ -481,7 +482,7 @@
                             </div>
                             <div class="setting-row">
                                 <label>Cursor Blinking <span class="tooltip"
-                                        title="How the cursor blinks. Performance mode keeps it solid, except for Blink.">?</span></label>
+                                        title="How the cursor blinks.">?</span></label>
                                 <select id="set-cursorBlinking">
                                     <option value="blink">Blink</option>
                                     <option value="smooth">Smooth</option>
@@ -1130,6 +1131,11 @@
                 </div>
 
                 <div class="settings-footer">
+                    <div class="settings-footer-start">
+                        <button class="btn-reset btn-profile" id="btn-export-settings" title="Save your settings, shortcuts, layouts, snippets, templates and themes to a file, to import on another computer">Export…</button>
+                        <button class="btn-reset btn-profile" id="btn-import-settings" title="Load settings from a file made with Export">Import…</button>
+                        <span class="settings-profile-msg" id="settings-profile-msg" role="status" hidden></span>
+                    </div>
                     <button class="btn-reset" id="btn-reset-settings">Reset to Defaults</button>
                     <button class="btn-save" id="btn-save-settings">Save & Close</button>
                 </div>
@@ -1369,7 +1375,7 @@
                             <button class="test-nav-btn" id="btn-prev-test" title="Previous test">
                                 <svg class="ico" data-icon="caret-left" width="12" height="12"><use href="#i-caret-left"/></svg>
                             </button>
-                            <span class="test-nav-label" id="test-nav-label">1/1</span>
+                            <span class="test-nav-label" id="test-nav-label" role="button" tabindex="0">1/1</span>
                             <button class="test-nav-btn" id="btn-next-test" title="Next test">
                                 <svg class="ico" data-icon="caret-right" width="12" height="12"><use href="#i-caret-right"/></svg>
                             </button>
@@ -1467,7 +1473,7 @@
                     <div class="terminal-body" id="terminal"></div>
                     <div class="terminal-input">
                         <span class="prompt"></span>
-                        <textarea id="terminal-in" rows="1" placeholder="Input... (Ctrl+D: end of input)" disabled></textarea>
+                        <textarea id="terminal-in" rows="1" placeholder="Input…" title="Ctrl+D: end of input" disabled></textarea>
                         <button class="send-btn" id="btn-send" disabled title="Send">
                             <svg class="ico" data-icon="paper-plane-right" data-weight="fill"><use href="#i-paper-plane-right-fill"/></svg>
                         </button>

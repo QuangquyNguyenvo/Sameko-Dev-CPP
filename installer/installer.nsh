@@ -54,6 +54,13 @@
   LangString samekoInstallingGcc 1033 "Installing the GCC compiler... %s"
   LangString samekoInstallingGcc 1066 "Đang cài trình biên dịch GCC... %s"
   LangString samekoInstallingGcc 2052 "正在安装 GCC 编译器... %s"
+  ; electron-builder's Chinese "Install for all users" note says 管理员资格 (admin qualification);
+  ; the word is 管理员权限 (#97). Defined again here, after its assistedMessages.yml, so this one
+  ; wins; 6030 is the "set multiple times" warning that -WX would make an error.
+  !pragma warning push
+  !pragma warning disable 6030
+  LangString freshInstallForAll 2052 "为所有用户进行全新安装（需要管理员权限）"
+  !pragma warning pop
 !macroend
 
 ; The uninstaller. On an update it removes everything but the toolchain, which the new installer

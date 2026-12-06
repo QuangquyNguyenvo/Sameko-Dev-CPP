@@ -113,7 +113,7 @@ syntax/clangd, local history, Discord RPC.
 | `renderer/app/*.js` | The application itself, loaded in a fixed order (formerly one 7,900-line `app.js`). File index in §9. |
 | `renderer/boot.js` | Loaded first: error hooks, `loadScript()` (one-time script/module loader), shared `escHtml`. |
 | `vendor/monaco/` | Generated, gitignored Monaco ESM bundle. `scripts/build-monaco.js` runs for app startup, GUI test selections and platform builds. `vim.js` (monaco-vim) is a second entry sharing its chunks and loads when Vim Mode is enabled. |
-| `renderer/ui/` | `theme-manager.js` (logic) + `theme-manager-builtins.js` (builtin theme data, `_getHardcodedThemes()`), `theme-tokens.js`, `theme-customizer.js` (draft/history/save), `theme-customizer-view.js` (controls/scoped IDE preview), `theme-marketplace.js`, `confirm-dialog.js`, `motion.js`, `dock-model.js` (panel layouts as plain data: presets, moves, repair), `layout-picker.js` (Layouts popover, loaded on first use). |
+| `renderer/ui/` | `theme-manager.js` (logic) + `theme-manager-builtins.js` (builtin theme data, `_getHardcodedThemes()`), `theme-tokens.js`, `theme-customizer.js` (draft/history/save), `theme-customizer-view.js` (controls/scoped IDE preview), `theme-marketplace.js`, `confirm-dialog.js`, `motion.js`, `dock-model.js` (panel layouts as plain data: presets, moves, repair), `layout-picker.js` (Layouts popover, loaded on first use), `settings-profile.js` (Settings › Export / Import to one JSON file, loaded on first use). |
 | `styles/` | `base.css` (imports `animations.css` and fonts), `components/*.css`, `themes/theme.css` + `themes/theme-{layout,editor,dock,tests,explorer,contest,categories}.css` (the app stylesheet, one cascade in eight files, linked in that order), `themes/themes.css` + `themes/themes-{dark-panels,sakura,marketplace}.css` (theme-variant styling, same arrangement). `components/toolbar.css` and `components/islands.css` load after `themes.css`: the header buttons, and the floating-card layout (header islands, editor / panel / status bar cards, Run split button) for every theme. `components/panel-layout.css` is the dock grid, dividers, drag preview, file tabs on the editor and the icon bar; `layout-picker.css` loads with its script. |
 | `assets/` | Fonts, icons, backgrounds (five looping `.webm` + one `.jpg`), screenshots (README only). |
 
@@ -507,7 +507,8 @@ The page's Content Security Policy blocks inline scripts and event-handler attri
 | Data | Where |
 |---|---|
 | (zip build) | `userData` is `data\` next to the exe (`app/core/portable.js`, before anything reads it); first start copies settings, snippets and state from %APPDATA%, theme backgrounds follow once the window has loaded. `samekodev://` stays with an installed copy. No uninstaller next to the exe = zip build: updates are only announced, with a download link |
-| Settings, window bounds | `userData/settings.json` via `app/shared/settings-store.js` (+ `settings.json.bak`); `windowBounds` belongs to main |
+| Settings, window bounds | `userData/settings.json` via `app/shared/settings-store.js` (+ `settings.json.bak`); `windowBounds` belongs to main. Read through `settingsFromSaved()` (settings.js), which an imported file goes through too: every key the renderer keeps must be listed there, or the next save drops it |
+| Export / Import of the whole setup | one JSON file (`format: sameko-dev-cpp-settings`, `version: 1`) from `src/renderer/ui/settings-profile.js`: settings without `windowBounds`, `languages` and `oj.verified`, the custom themes and builtin backgrounds with media embedded as data: URLs or left out |
 | Checkpoints of saved files | `userData/local-history/<sha256(path)>/<timestamp>.snapshot`, pruned by age ("Delete After") |
 | Session (open tabs, unsaved text, each tab's test cases) | `userData/state/session.json`, every 30 s and 5 s after an edit; unchanged data is recognised without serializing it (`sessionSnapshot`) |
 | Checkpoints of untitled tabs | `userData/state/untitled-<key>.json`, removed when the tab closes (stale ones swept after 14 days) |
@@ -596,7 +597,7 @@ renderer oj-submit.js ─IPC─► main extension-bridge.js ◄─HTTP 127.0.0.1
 
 | File | Contents |
 |---|---|
-| `manifest.json` | One `content_scripts` entry per adapter, so a page loads only its own. Hosts of every supported judge appear twice: `host_permissions` and the entry's `matches`. The worker loads adapters from the content-script lists. |
+| `manifest.json` | One `content_scripts` entry per adapter, so a page loads only its own. Hosts of every supported judge appear twice: `host_permissions` and the entry's `matches`. The worker loads adapters from the content-script lists. `web_accessible_resources`: the Nunito fonts and the icon of the card a judge page shows, for judge hosts only. |
 | `shared/adapters.js` | `SamekoAdapters` registry (`register`, `get`, `byUrl`, `classifyUrl`, `list`) and pure helpers: `pickLanguage`, `normalizeVerdict`, `isPendingVerdict`, `parseTimeMs`, `parseMemoryKb`. Loaded by the worker and by pages. |
 | `adapters/<id>.js` | One judge each (`codeforces`, `atcoder`, `cses`, `dmoj` = VNOJ + LQDOJ + dmoj.ca + HNOJ + LTOJ + 28tech, `qoj`). Pure `classify` / `submitUrl`; DOM `parseProblem`, `isLoggedIn`, `fillAndSubmit`, `readVerdict`, optional `readSubmitError`. No DOM access at load time. |
 | `background/bridge.js` | `hello` / long poll (`POST …/poll`) / `events` client, pairing loop, reconnect and the 30 s alarm, cached theme snapshot, connection state (`disconnected`, `unpaired`, `denied`, `connected`). |
@@ -610,7 +611,8 @@ renderer oj-submit.js ─IPC─► main extension-bridge.js ◄─HTTP 127.0.0.1
 | `scripts/pack-extension.js` (repo root) | Store zips for Chrome/Edge and Firefox; `firefoxManifest()` turns the Chrome manifest into Firefox's (event page with `background.scripts`, gecko id). `--firefox-dir` writes the Firefox build unpacked. |
 | `test/mock-oj/`, `test/make-dev.js`, `test/e2e.js`, `test/e2e-firefox.js` | A local fake judge with a complete adapter (the worked example), a dev copy of the extension that includes it (`extension/.dev/`), and a real-browser end-to-end run (`node extension/test/e2e.js`, not in `npm test`). |
 
-Messages inside the extension — content → worker: `whoami`, `pageInfo`, `filled`, `submitted`,
+Messages inside the extension — content → worker: `whoami`, `pageInfo` (answered `{ askFetch: true }`
+when auto-fetch is off: the page asks in its corner), `fetchAnswer`, `filled`, `submitted`,
 `verdict`, `failed`, `setEditorText`; worker → content: `getProblem`; popup → worker:
 `popup:getState`, `popup:sendProblem`, `popup:retry`, `popup:setSetting`, `popup:clearRecent`; content/popup → worker: `i18n` (a text in the language picked in the popup).
 

@@ -1,21 +1,11 @@
 /**
- * Sameko Dev C++ IDE - renderer: Terminal input box, xterm setup, Ctrl+Shift+F11.
+ * Sameko Dev C++ IDE - renderer: Terminal input box and xterm setup.
  *
  * One of the files that used to be the single renderer/app.js. They are plain
  * <script> files sharing one global scope and are loaded by index.html in a
  * fixed order (see CODEBASE.md); nothing here may run at load time that needs
  * a function from a later file.
  */
-
-// ============================================================================
-// AUTO UPDATE - Check for new versions
-// ============================================================================
-document.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && e.shiftKey && e.key === 'F11') {
-        e.preventDefault();
-        runAllTests();
-    }
-});
 
 // ============================================================================
 // TERMINAL UX ENHANCEMENTS & LOGIC

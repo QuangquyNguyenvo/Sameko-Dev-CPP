@@ -431,6 +431,7 @@ function openOjSubmission() {
 function renderOjBridgeState() {
     // The extension is not on the browser stores yet: its controls appear once one has connected.
     document.body.classList.toggle('oj-no-extension', !(ojBridge.connected || ojBridge.paired || ojBridge.pendingPair));
+    renderOjConnectionDot();
     const state = document.getElementById('oj-ext-state');
     if (!state) return;
     let key = 'off';
@@ -441,6 +442,57 @@ function renderOjBridgeState() {
     state.textContent = text;
     const browser = ojPlain(ojBridge.browser, 32);
     state.title = key === 'on' && browser ? `${browser} ${ojPlain(ojBridge.extVersion, 32)}`.trim() : '';
+}
+
+// The extension's mark on the Get Test Cases button: a green dot while it is connected. A
+// browser lets its extension sleep and wake again, so the dot goes only after a while without it,
+// and "connected" is announced once per run of the app.
+const OJ_DOT_OFF_AFTER_MS = 35000;
+let ojDotOffTimer = null;
+let ojConnectAnnounced = false;
+
+function renderOjConnectionDot() {
+    const dot = document.getElementById('btn-cc-dot');
+    if (!dot) return;
+    const on = !!(ojBridge.connected && ojBridge.paired);
+    if (on) {
+        clearTimeout(ojDotOffTimer);
+        ojDotOffTimer = null;
+        dot.hidden = false;
+        if (!ojConnectAnnounced) {
+            ojConnectAnnounced = true;
+            showOjConnectedNotice();
+        }
+    } else if (!dot.hidden && !ojDotOffTimer) {
+        ojDotOffTimer = setTimeout(() => { ojDotOffTimer = null; dot.hidden = true; }, OJ_DOT_OFF_AFTER_MS);
+    }
+}
+
+/** A card in the corner for a few seconds: the browser extension is there to fetch and submit. */
+function showOjConnectedNotice() {
+    document.getElementById('oj-connected-notice')?.remove();
+    const notice = document.createElement('div');
+    notice.id = 'oj-connected-notice';
+    notice.className = 'session-restore-notification';
+    notice.innerHTML = `
+        <div class="session-restore-content">
+            <div class="session-restore-icon" aria-hidden="true">
+                <svg class="ico" width="20" height="20"><use href="#i-check-circle"/></svg>
+            </div>
+            <div class="portable-update-title" role="status">
+                <strong>Browser extension connected</strong>
+                <div class="session-restore-desc" translate="no"></div>
+            </div>
+        </div>`;
+    const browser = ojPlain(ojBridge.browser, 32);
+    const desc = notice.querySelector('.session-restore-desc');
+    desc.textContent = [browser && browser[0].toUpperCase() + browser.slice(1), ojPlain(ojBridge.extVersion, 32)].filter(Boolean).join(' · ');
+    desc.hidden = !desc.textContent;
+    const close = () => { notice.classList.remove('show'); setTimeout(() => notice.remove(), 250); };
+    notice.addEventListener('click', close);
+    document.body.appendChild(notice);
+    requestAnimationFrame(() => notice.classList.add('show'));
+    setTimeout(close, 4000);
 }
 
 function ojSetFetchMessage(text, kind = '') {

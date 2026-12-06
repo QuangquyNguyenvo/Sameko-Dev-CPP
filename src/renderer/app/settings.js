@@ -16,6 +16,45 @@ function changedKeys(saved, profile) {
     return Object.fromEntries(Object.entries(saved || {}).filter(([action, combo]) => action in own && own[action] !== combo));
 }
 
+/** A section of saved settings, or nothing when the file holds something else there. */
+const savedSection = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
+
+/**
+ * Saved settings over the defaults: settings.json at startup, or a file from Settings › Import
+ * (settings-profile.js), which is why every section is checked to be an object.
+ */
+function settingsFromSaved(saved) {
+    const section = name => ({ ...DEFAULT_SETTINGS[name], ...savedSection(saved[name]) });
+    const appearance = savedSection(saved.appearance);
+    return {
+        editor: section('editor'),
+        compiler: section('compiler'),
+        execution: section('execution'),
+        appearance: sanitizeAppearanceSettings({
+            ...DEFAULT_SETTINGS.appearance,
+            ...appearance,
+            perTheme: savedSection(appearance.perTheme)
+        }),
+        startup: section('startup'),
+        terminal: section('terminal'),
+        panels: section('panels'),
+        oj: section('oj'),
+        template: section('template'),
+        keymap: Object.hasOwn(Keymaps.PROFILES, saved.keymap) ? saved.keymap : 'default',
+        keymaps: { ...savedSection(saved.keymaps) },
+        keybindings: changedKeys(savedSection(saved.keybindings), 'default'),
+        keybindingsVim: changedKeys(savedSection(saved.keybindingsVim), 'vim'),
+        // Settings › Compiler › Other Languages. Left out here, the first save after a restart
+        // dropped them from settings.json.
+        languages: { ...savedSection(saved.languages) },
+        snippets: Array.isArray(saved.snippets) ? saved.snippets : DEFAULT_SETTINGS.snippets,
+        hiddenSnippets: Array.isArray(saved.hiddenSnippets) ? saved.hiddenSnippets : [],
+        localHistory: section('localHistory'),
+        discord: section('discord'),
+        updates: section('updates')
+    };
+}
+
 function loadSettings() {
     try {
         let saved = null;
@@ -26,32 +65,7 @@ function loadSettings() {
             if (storedStr) saved = JSON.parse(storedStr);
         }
 
-        if (saved) {
-            App.settings = {
-                editor: { ...DEFAULT_SETTINGS.editor, ...saved.editor },
-                compiler: { ...DEFAULT_SETTINGS.compiler, ...saved.compiler },
-                execution: { ...DEFAULT_SETTINGS.execution, ...saved.execution },
-                appearance: sanitizeAppearanceSettings({
-                    ...DEFAULT_SETTINGS.appearance,
-                    ...saved.appearance,
-                    perTheme: saved.appearance?.perTheme || {}
-                }),
-                startup: { ...DEFAULT_SETTINGS.startup, ...saved.startup },
-                terminal: { ...DEFAULT_SETTINGS.terminal, ...saved.terminal },
-                panels: { ...DEFAULT_SETTINGS.panels, ...saved.panels },
-                oj: { ...DEFAULT_SETTINGS.oj, ...saved.oj },
-                template: { ...DEFAULT_SETTINGS.template, ...saved.template },
-                keymap: Keymaps.PROFILES[saved.keymap] ? saved.keymap : 'default',
-                keymaps: { ...saved.keymaps },
-                keybindings: changedKeys(saved.keybindings, 'default'),
-                keybindingsVim: changedKeys(saved.keybindingsVim, 'vim'),
-                snippets: saved.snippets || DEFAULT_SETTINGS.snippets,
-                hiddenSnippets: Array.isArray(saved.hiddenSnippets) ? saved.hiddenSnippets : [],
-                localHistory: { ...DEFAULT_SETTINGS.localHistory, ...saved.localHistory },
-                discord: { ...DEFAULT_SETTINGS.discord, ...saved.discord },
-                updates: { ...DEFAULT_SETTINGS.updates, ...saved.updates }
-            };
-        }
+        if (saved) App.settings = settingsFromSaved(saved);
     } catch (e) {
         console.log('Using default settings', e);
     }
@@ -348,6 +362,10 @@ function initSettings() {
 
     document.getElementById('btn-save-settings').onclick = saveSettingsAndClose;
     document.getElementById('btn-reset-settings').onclick = resetSettings;
+    // Export / Import the whole setup to a file (ui/settings-profile.js, loaded on first use).
+    const profile = () => loadScript('renderer/ui/settings-profile.js').then(() => SettingsProfile);
+    document.getElementById('btn-export-settings').onclick = () => profile().then(p => p.exportToFile());
+    document.getElementById('btn-import-settings').onclick = () => profile().then(p => p.importFromFile());
 
     // Clear PCH Cache button
     const clearPchBtn = document.getElementById('btn-clear-pch');
@@ -1024,6 +1042,8 @@ function openSettings() {
 
 function closeSettings() {
     document.getElementById('settings-overlay').classList.remove('show');
+    const profileMsg = document.getElementById('settings-profile-msg');
+    if (profileMsg) profileMsg.hidden = true;
 }
 
 /**
@@ -1347,4 +1367,53 @@ function autoSaveFailed(tab, reason) {
             if (App.settings.editor.autoSave) autoSavePendingFiles();
         }, AUTO_SAVE_RETRY_MS);
     }
+}
+
+
+// ============================================================================
+// STILL BACKGROUND OFFER (#87)
+// ============================================================================
+const STILL_BACKGROUND_ASKED = 'still-background-asked';
+let stillBackgroundOffer = null;
+
+/**
+ * Drawn without the GPU, a playing background video slows the whole window (scrolling the editor
+ * most). Once per profile, a notice in the corner offers to show the video's still picture
+ * instead; the answer is Settings › Appearance › Animated Background.
+ */
+function offerStillBackground() {
+    stillBackgroundOffer ??= (async () => {
+        try {
+            if (await window.electronAPI?.stateRead?.(STILL_BACKGROUND_ASKED)) return;
+        } catch (_) { /* asked again next time */ }
+        const remember = () => window.electronAPI?.stateWrite?.(STILL_BACKGROUND_ASKED, true)?.catch(() => { });
+        const notice = document.createElement('div');
+        notice.id = 'still-background-notice';
+        notice.className = 'portable-update-notice session-restore-notification show';
+        notice.innerHTML = `
+            <div class="session-restore-content">
+                <div class="session-restore-icon" aria-hidden="true">
+                    <svg class="ico" width="20" height="20"><use href="#i-lightning-duo"/></svg>
+                </div>
+                <div class="portable-update-title" role="status">
+                    <strong>Background video slows scrolling</strong>
+                    <div class="session-restore-desc">This computer draws without the GPU, so the video makes the editor scroll slower. Show a still picture instead?</div>
+                </div>
+                <div class="session-restore-actions">
+                    <button type="button" class="session-restore-btn secondary" data-action="keep">Keep Video</button>
+                    <button type="button" class="session-restore-btn primary" data-action="still">Use Still Picture</button>
+                </div>
+            </div>`;
+        notice.querySelector('[data-action="keep"]').addEventListener('click', () => { remember(); notice.remove(); });
+        notice.querySelector('[data-action="still"]').addEventListener('click', () => {
+            remember();
+            notice.remove();
+            App.settings.appearance.animatedBackground = false;
+            const box = document.getElementById('set-animatedBackground');
+            if (box) box.checked = false;
+            saveSettings();
+            ThemeManager.syncBackgroundVideo();
+        });
+        document.body.appendChild(notice);
+    })();
 }

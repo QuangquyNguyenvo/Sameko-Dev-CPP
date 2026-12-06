@@ -353,6 +353,9 @@ body.dock-dragging * {
     color: var(--accent);
 }
 
+/* The handle of the panel being dragged: dimmed where it was, until it lands. */
+.dock-drag-source { opacity: .45; }
+
 .dock-ghost.refused {
     border-color: var(--border);
     opacity: 0.75;

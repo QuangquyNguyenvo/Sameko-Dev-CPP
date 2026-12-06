@@ -29,7 +29,9 @@ function createHarness(options = {}) {
             setAttribute() { },
             style: { setProperty() { }, removeProperty() { } }
         },
-        getElementById() { return null; }
+        getElementById() { return null; },
+        // options.webgl: what a canvas's getContext('webgl') gives (null: software drawing).
+        ...('webgl' in options ? { createElement: () => ({ getContext: () => options.webgl }) } : {})
     };
     const api = {
         async stateRead(name) {
@@ -308,6 +310,18 @@ function testMonacoColorsAreHex() {
     assert.strictEqual(manager._monacoColor('nope'), '');
 }
 
+// #87: drawn without the GPU, a playing background video halved the editor's scroll frame rate.
+// That is detected (the user is then asked, settings.js), and the video still plays until they
+// answer. Any GPU, or no way to ask, counts as GPU drawing.
+function testSoftwareRenderingIsDetected() {
+    const software = createHarness({ webgl: null }).manager;
+    assert.strictEqual(software._isSoftwareRendering(), true);
+    assert.strictEqual(software._isBackgroundAnimated(), true, 'the video is the user\'s choice');
+    const gpu = createHarness({ webgl: { getExtension: () => null } }).manager;
+    assert.strictEqual(gpu._isSoftwareRendering(), false);
+    assert.strictEqual(createHarness().manager._isSoftwareRendering(), false, 'no canvas to ask: as with the GPU');
+}
+
 async function testStillBackgrounds() {
     const harness = createHarness({ useTokens: true, state: new Map([['video-posters', { [`${ASSET}.webm`]: `${ASSET}.webp` }]]) });
     const manager = harness.manager;
@@ -381,6 +395,7 @@ async function quietly(fn) {
     await testPortableExportOfStoredAsset();
     await testOldAssetUrlsAreKept();
     testMonacoColorsAreHex();
+    testSoftwareRenderingIsDetected();
     await testStillBackgrounds();
     await testAssetUrlIsAValidBackground();
     console.log('theme-manager tests passed');
