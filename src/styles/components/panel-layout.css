@@ -468,7 +468,9 @@ body.dock-dragging * {
     box-shadow: var(--island-shadow);
 }
 
-:root[data-platform="mac"] [data-dock-tabs="editor"] .app-container > .header-bar { padding-left: 76px; }
+/* macOS: the window's own buttons sit at the start of the bar. Their room is a margin of the first
+ * column, not padding of the bar, so the sides stay equal and the search stays in the middle. */
+:root[data-platform="mac"] [data-dock-tabs="editor"] .app-container > .header-bar > #island-nav { margin-left: 70px; }
 
 [data-dock-tabs="editor"] .header-bar .header-island {
     padding: 0;
