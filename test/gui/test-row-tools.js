@@ -367,6 +367,9 @@ async function main() {
 
         await t.check('Graph Preview of I/O in a tab and in a card of its own starts with its current input', async () => {
             const data = '3 1\n1 3\n';
+            // A card narrower than 260px leaves Graph Preview to the TESTS rows (islands.css); the
+            // window a runner opens can be that small.
+            await page.setViewportSize({ width: 1440, height: 900 });
             await page.locator('#input-area').fill(data);
             await page.locator('#btn-input-graph').click();
             assert.equal(await dialog.getByRole('textbox', { name: 'Graph input' }).inputValue(), data);

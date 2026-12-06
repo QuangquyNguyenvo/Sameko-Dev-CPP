@@ -229,10 +229,12 @@ async function main() {
             editor.focus();
         }, name);
         const popup = () => page.evaluate(() => !!document.querySelector('.suggest-widget.visible .monaco-list-row'));
-        const typed = async (name) => {
+        const typed = async (name, expected = false) => {
             await start(name);
             await page.keyboard.type('fo', { delay: 50 });
-            await page.waitForTimeout(1000);
+            // Opening is waited for (a slow machine takes longer); staying shut takes a second.
+            if (expected) await page.waitForFunction(() => !!document.querySelector('.suggest-widget.visible .monaco-list-row'), null, { timeout: 8000 }).catch(() => { });
+            else await page.waitForTimeout(1000);
             const shown = await popup();
             await page.keyboard.press('Escape');
             return shown;
@@ -245,7 +247,7 @@ async function main() {
         try {
             await page.evaluate(() => newFile());
             await save({ 'set-intellisense': true, 'set-snippets-enabled': true });
-            assert.equal(await typed('main'), true, 'on: the list opens');
+            assert.equal(await typed('main', true), true, 'on: the list opens');
             await save({ 'set-intellisense': false });
             assert.equal(await typed('main'), false, 'off: nothing opens');
             await start('main');

@@ -27,7 +27,7 @@ async function main() {
     /** Presses a key in the editor and tells which actions ran. */
     const press = async combo => {
         await page.evaluate(() => { window.ran = []; document.activeElement?.blur(); });
-        await page.keyboard.press(combo.replace('Ctrl', 'Control'));
+        await page.keyboard.press(combo.replace('Ctrl', 'ControlOrMeta'));
         return page.evaluate(() => window.ran);
     };
     const openKeybindings = () => page.evaluate(() => { openSettings(); document.querySelector('.settings-tab[data-tab="keybindings"]').click(); });
@@ -56,14 +56,14 @@ async function main() {
             assert.deepEqual(await press('F9'), ['toggleBreakpoint']);
             assert.deepEqual(await press('F11'), []);
             assert.deepEqual(await press('Ctrl+Shift+KeyB'), ['compile']);
-            assert.equal(await page.locator('#menu-run [data-action="buildrun"] .key').textContent(), 'Ctrl+F5');
+            assert.equal(await page.locator('#menu-run [data-action="buildrun"] .key').textContent(), await page.evaluate(() => macKeyLabel('Ctrl+F5')));
             assert.deepEqual(await page.evaluate(() => App.settings.keybindings), { run: 'F8' });
         });
 
         await t.check('a changed key belongs to its profile, shows a clash, and can be taken back', async () => {
             await openKeybindings();
             await keyOf('run').click();
-            await page.keyboard.press('Control+F5');
+            await page.keyboard.press('ControlOrMeta+F5');
             assert.equal(await page.evaluate(() => App.settings.keymaps.vscode.run), 'Ctrl+F5');
             assert.match(await page.locator('.keybinding-item[data-action="buildRun"] .keybinding-clash').textContent(), /Run Only/);
             assert.equal(await page.locator('#btn-keybindings-reset').isVisible(), true);
@@ -216,7 +216,8 @@ async function main() {
             });
             assert.deepEqual(moving.menu.filter(name => name !== 'display'), ['opacity', 'transform']);
             assert.equal(moving.items, 0);
-            await page.waitForTimeout(300);
+            // Measured when it has opened: a slow machine is still scaling it after 300 ms.
+            await page.waitForFunction(() => !document.getElementById('menu-file').getAnimations().length, null, { timeout: 5000 });
             const offset = await page.evaluate(() => document.getElementById('menu-file').getBoundingClientRect().left
                 - document.querySelector('.menu-btn[data-menu="file"]').getBoundingClientRect().left);
             assert.ok(Math.abs(offset) < 2, 'under its button: ' + offset);

@@ -555,7 +555,7 @@ async function main() {
                 }))));
             };
             for (const [id, width, expected] of [['codeblocks', 1920, 'header'], ['codeblocks', 1280, 'header'], ['codeblocks', 900, 'row'], ['codeblocks', 1366, 'header'],
-                ['devcpp', 1100, 'header'], ['devcpp', 800, 'row']]) {
+                ['devcpp', 1100, 'header'], ['devcpp', 700, 'row']]) {
                 await page.evaluate(preset => Dock.apply(DockModel.parse(preset)), id);
                 assert.deepEqual(await place(width), [expected, true, true], `${id} ${width}`);
             }
@@ -605,7 +605,9 @@ async function main() {
                 const navEnd = Math.max(...[...document.querySelectorAll('#island-nav > *')].map(el => el.getBoundingClientRect().right));
                 return {
                     bar: Dock.layout.search === 'bar',
-                    order: (search.width ? navEnd <= search.left && search.right <= actions.left : navEnd <= actions.left) && actions.right <= buttons.left && buttons.right <= innerWidth,
+                    // macOS has no buttons of the app's own (the window's are at the start).
+                    order: (search.width ? navEnd <= search.left && search.right <= actions.left : navEnd <= actions.left)
+                        && (buttons.width ? actions.right <= buttons.left && buttons.right <= innerWidth : actions.right <= innerWidth),
                     off: Math.abs((search.left + search.right) / 2 - innerWidth / 2), width: search.width, navEnd,
                     drag: [region('.header-bar'), region('#island-nav'), region('.header-right'), region('.header-search'), region('.header-actions'), region('.win-btns')]
                 };

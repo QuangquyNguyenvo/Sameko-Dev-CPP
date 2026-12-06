@@ -175,10 +175,10 @@ async function main() {
         await t.check('a copy pasted beside its original gets a name of its own', async () => {
             await page.evaluate(() => FileExplorer.selectRow(FileExplorer.rows().find(el => el.dataset.path?.endsWith('/notes.md'))));
             await tree.focus();
-            await page.keyboard.press('Control+c');
-            await page.keyboard.press('Control+v');
+            await page.keyboard.press('ControlOrMeta+c');
+            await page.keyboard.press('ControlOrMeta+v');
             await row('notes copy.md').waitFor();
-            await page.keyboard.press('Control+v');
+            await page.keyboard.press('ControlOrMeta+v');
             await row('notes copy 2.md').waitFor();
             for (const name of ['notes copy.md', 'notes copy 2.md']) fs.unlinkSync(file(name));
         });
