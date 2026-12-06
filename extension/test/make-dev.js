@@ -43,6 +43,7 @@ function makeDev({ out, appUrl } = {}) {
     if (m) manifest.name = JSON.parse(fs.readFileSync(path.join(EXT, '_locales', manifest.default_locale, 'messages.json'), 'utf8'))[m[1]].message;
     manifest.name += ' (dev)';
     manifest.host_permissions.push('http://localhost/*');
+    for (const entry of manifest.web_accessible_resources || []) entry.matches.push('http://localhost/*');
     // A separate entry, so the shipped OJ entry stays exactly as in manifest.json.
     manifest.content_scripts.push({
         matches: ['http://localhost/*'],

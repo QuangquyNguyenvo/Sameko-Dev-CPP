@@ -6,7 +6,8 @@
  *   fill   isLoggedIn → adapter.fillAndSubmit(doc, job, h); `submitted` is sent from
  *          h.aboutToSubmit() before the form navigates, `filled` when autoSubmit is false
  *   watch  adapter.readVerdict() on DOM changes and once a second → `verdict` messages
- * It also answers the worker's `getProblem` with adapter.parseProblem().
+ * It also answers the worker's `getProblem` with adapter.parseProblem(), and when the worker's
+ * answer to pageInfo is `askFetch` (auto-fetch off), asks in the corner whether to send the problem.
  *
  * Everything takes its dependencies so test code can run it; in a page it starts itself.
  */
@@ -178,6 +179,96 @@
     const TOAST_KEYS = { sent: 'toastSent', offline: 'toastOffline', submitting: 'toastSubmitting' };
     const TOAST_FALLBACK = { sent: 'Sent to Sameko Dev C++', offline: 'Sameko Dev C++ is not running', submitting: 'Submitting\u2026' };
 
+    /** A text in the language picked in the popup (the worker has it loaded), else the browser's. */
+    async function uiText(chrome, key, fallback) {
+        let label = '';
+        try { label = ((await chrome.runtime.sendMessage({ type: 'i18n', key })) || {}).text || ''; } catch (_) { label = ''; }
+        if (!label) { try { label = chrome.i18n.getMessage(key) || ''; } catch (_) { label = ''; } }
+        return label || fallback || '';
+    }
+
+    /** The app's colours from its theme snapshot, or the companion's own (kawaii-dark). */
+    async function colours(chrome) {
+        let theme = null;
+        try { theme = (await chrome.storage.local.get('theme')).theme || null; } catch (_) { theme = null; }
+        return Object.assign({ variant: 'dark', bg: '#121633', text: '#eef0ff', textMuted: '#9aa0cc', border: '#2f3870', accent: '#ff9ec4', accentText: '#2a1030', success: '#8fe0b4', error: '#ff7a8f' }, theme || {});
+    }
+
+    /**
+     * The app's Nunito, under a name of the companion's own so the page's fonts are untouched.
+     * FontFace, not @font-face: a shadow root's @font-face is ignored. Without it: Segoe UI.
+     */
+    let fontsAdded = false;
+    function addFonts(chrome, doc, win) {
+        if (fontsAdded || !doc.fonts || typeof win.FontFace !== 'function') return;
+        fontsAdded = true;
+        const ranges = {
+            'nunito-latin': 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD',
+            'nunito-latin-ext': 'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF',
+            'nunito-vietnamese': 'U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB'
+        };
+        for (const [file, unicodeRange] of Object.entries(ranges)) {
+            try {
+                const face = new win.FontFace('Sameko Nunito', `url("${chrome.runtime.getURL(`fonts/${file}.woff2`)}") format("woff2")`, { weight: '200 1000', unicodeRange });
+                doc.fonts.add(face);
+                face.load().catch(() => {});
+            } catch (_) { /* the system font stays */ }
+        }
+    }
+
+    /** The look of the companion on a judge page: the popup's cards and pill buttons. */
+    function pageCss(c) {
+        const card = c.variant === 'light' ? c.bg : `color-mix(in srgb, ${c.bg}, ${c.text} 8%)`;
+        return `
+:host { all: initial; }
+.box { display: flex; align-items: center; gap: 10px; max-width: 360px; box-sizing: border-box;
+  border: 2px solid ${c.border}; background: ${card}; color: ${c.text};
+  font: 700 13px/1.3 'Sameko Nunito', 'Segoe UI', system-ui, -apple-system, 'Microsoft YaHei', sans-serif;
+  box-shadow: 0 10px 28px rgba(0,0,0,.28); -webkit-font-smoothing: antialiased;
+  transition: opacity .2s, transform .2s; opacity: 0; transform: translateY(6px); }
+.box.in { opacity: 1; transform: none; }
+.ask { padding: 6px 6px 6px 8px; border-radius: 16px; }
+.toast { padding: 7px 14px 7px 8px; border-radius: 999px; }
+.icon { flex: none; width: 24px; height: 24px; border-radius: 7px; }
+.text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+button { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; border-radius: 999px; border: 2px solid transparent; font: 800 12px/1 'Sameko Nunito', 'Segoe UI', system-ui, sans-serif;
+  transition: background-color .15s, border-color .15s, color .15s, transform .1s; }
+button:active { transform: scale(.97); }
+button:focus-visible { outline: 2px solid ${c.accent}; outline-offset: 2px; }
+.primary { height: 30px; padding: 0 16px; background: ${c.accent}; border-color: ${c.accent}; color: ${c.accentText}; }
+.primary:hover { background: color-mix(in srgb, ${c.accent} 86%, ${c.text}); border-color: color-mix(in srgb, ${c.accent} 86%, ${c.text}); }
+.close { width: 28px; height: 28px; color: ${c.textMuted || c.text}; }
+.close:hover { background: color-mix(in srgb, ${c.text} 8%, transparent); color: ${c.text}; }
+.close svg { width: 12px; height: 12px; }
+@media (prefers-reduced-motion: reduce) { .box, button { transition: none; } }`;
+    }
+
+    /** A host in the page's bottom-right corner with a shadow root styled like the companion. */
+    async function cornerCard({ chrome, doc, win }, id, className) {
+        const c = await colours(chrome);
+        addFonts(chrome, doc, win);
+        const old = doc.getElementById(id);
+        if (old) old.remove();
+        const host = doc.createElement('div');
+        host.id = id;
+        host.style.cssText = 'all:initial;position:fixed;right:16px;bottom:16px;z-index:2147483647;';
+        const shadow = host.attachShadow({ mode: 'closed' });
+        const style = doc.createElement('style');
+        style.textContent = pageCss(c);
+        const box = doc.createElement('div');
+        box.className = 'box ' + className;
+        const icon = doc.createElement('img');
+        icon.className = 'icon';
+        icon.alt = '';
+        try { icon.src = chrome.runtime.getURL('icons/icon-48.png'); } catch (_) { /* no icon */ }
+        icon.addEventListener('error', () => icon.remove());
+        box.append(icon);
+        shadow.append(style, box);
+        return { host, box, c, show() { doc.body.append(host); win.setTimeout(() => box.classList.add('in'), 20); } };
+    }
+
     /**
      * A small message in the corner of the judge page: the problem went to the app, a submit is
      * being filled in, the verdict. In a shadow root, so the page's CSS cannot restyle it and
@@ -186,45 +277,68 @@
      */
     async function showToast({ chrome, doc, win }, kind, text) {
         try {
-            let label = text || '';
-            if (!label) {
-                // In the language picked in the popup; the worker has it loaded.
-                try { label = ((await chrome.runtime.sendMessage({ type: 'i18n', key: TOAST_KEYS[kind] })) || {}).text || ''; } catch (_) { label = ''; }
-                if (!label) { try { label = chrome.i18n.getMessage(TOAST_KEYS[kind]) || ''; } catch (_) { label = ''; } }
-                label = label || TOAST_FALLBACK[kind] || '';
-            }
+            const label = text || await uiText(chrome, TOAST_KEYS[kind], TOAST_FALLBACK[kind]);
             if (!label || !doc.body) return;
-            let theme = null;
-            try { theme = (await chrome.storage.local.get('theme')).theme || null; } catch (_) { theme = null; }
-            const c = Object.assign({ bg: '#121633', text: '#eef0ff', border: '#2f3870', accent: '#ff9ec4', success: '#8fe0b4', error: '#ff7a8f' }, theme || {});
-            const tone = kind === 'sent' || kind === 'ok' ? c.success : (kind === 'offline' || kind === 'bad' ? c.error : c.accent);
-            const old = doc.getElementById('sameko-companion-toast');
-            if (old) old.remove();
-            const host = doc.createElement('div');
-            host.id = 'sameko-companion-toast';
-            host.style.cssText = 'all:initial;position:fixed;right:16px;bottom:16px;z-index:2147483647;';
-            const shadow = host.attachShadow({ mode: 'closed' });
-            const box = doc.createElement('div');
+            const { host, box, c, show } = await cornerCard({ chrome, doc, win }, 'sameko-companion-toast', 'toast');
             box.setAttribute('role', 'status');
-            box.style.cssText = 'display:flex;align-items:center;gap:8px;max-width:320px;padding:9px 14px;border-radius:999px;' +
-                'font:600 13px/1.3 system-ui,"Segoe UI",sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);' +
-                'transition:opacity .2s,transform .2s;opacity:0;transform:translateY(6px);';
-            box.style.background = c.bg;
-            box.style.color = c.text;
-            box.style.border = '1.5px solid ' + c.border;
             const dot = doc.createElement('span');
-            dot.style.cssText = 'flex:none;width:8px;height:8px;border-radius:50%;';
-            dot.style.background = tone;
+            dot.className = 'dot';
+            dot.style.background = kind === 'sent' || kind === 'ok' ? c.success : (kind === 'offline' || kind === 'bad' ? c.error : c.accent);
             const span = doc.createElement('span');
-            span.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+            span.className = 'text';
             span.textContent = label;
             box.append(dot, span);
-            shadow.append(box);
-            doc.body.append(host);
-            win.setTimeout(() => { box.style.opacity = '1'; box.style.transform = 'none'; }, 20);
-            win.setTimeout(() => { box.style.opacity = '0'; }, 3200);
+            doc.getElementById('sameko-companion-ask')?.remove();
+            show();
+            win.setTimeout(() => box.classList.remove('in'), 3200);
             win.setTimeout(() => host.remove(), 3500);
         } catch (_) { /* a toast must never break the page or the job */ }
+    }
+
+    /**
+     * Auto-fetch off: a card in the corner asks whether to send this problem to the app. It stays
+     * until answered; Fetch sends it (the worker then shows the "sent" toast), × leaves it. The
+     * worker remembers the page either way, so it asks once. → the card's host element, or null.
+     */
+    async function askToFetch({ chrome, doc, win }, url) {
+        try {
+            if (!doc.body) return null;
+            const send = sender(chrome);
+            const [question, yes, no] = await Promise.all([
+                uiText(chrome, 'askFetch', 'Fetch this problem?'),
+                uiText(chrome, 'askFetchYes', 'Fetch'),
+                uiText(chrome, 'askFetchNo', 'Not now')
+            ]);
+            const { host, box, show } = await cornerCard({ chrome, doc, win }, 'sameko-companion-ask', 'ask');
+            box.setAttribute('role', 'dialog');
+            box.setAttribute('aria-label', question);
+            const label = doc.createElement('span');
+            label.className = 'text';
+            label.textContent = question;
+            const fetchBtn = doc.createElement('button');
+            fetchBtn.type = 'button';
+            fetchBtn.className = 'primary';
+            fetchBtn.textContent = yes;
+            const closeBtn = doc.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'close';
+            closeBtn.title = no;
+            closeBtn.setAttribute('aria-label', no);
+            closeBtn.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+            box.append(label, fetchBtn, closeBtn);
+            show();
+
+            const close = () => { box.classList.remove('in'); win.setTimeout(() => host.remove(), 200); };
+            closeBtn.addEventListener('click', () => { close(); send({ type: 'fetchAnswer', url, fetch: false }); });
+            fetchBtn.addEventListener('click', async () => {
+                fetchBtn.disabled = true;
+                closeBtn.disabled = true;
+                host.remove();          // the worker's toast takes this corner
+                const r = await send({ type: 'fetchAnswer', url, fetch: true });
+                if (r && !r.ok && r.error) showToast({ chrome, doc, win }, 'bad', String(r.error).slice(0, 80));
+            });
+            return host;
+        } catch (_) { return null; }   // the question must never break the page
     }
 
     async function runContent({ chrome, doc, win, adapters }) {
@@ -255,7 +369,8 @@
         if (kind === 'problem') {
             try { hasProblem = !!adapter.parseProblem(doc, url); } catch (_) { hasProblem = false; }
         }
-        await send({ type: 'pageInfo', url, kind, hasProblem, adapterId: adapter.id });
+        const info = await send({ type: 'pageInfo', url, kind, hasProblem, adapterId: adapter.id });
+        if (info && info.askFetch) askToFetch({ chrome, doc, win }, url);
 
         const me = await send({ type: 'whoami' });
         if (!me || !me.job) return null;
@@ -268,7 +383,7 @@
         return null;
     }
 
-    const SamekoContent = { makeHelpers, makeError, runFill, startWatch, runContent };
+    const SamekoContent = { makeHelpers, makeError, runFill, startWatch, runContent, askToFetch };
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = SamekoContent;

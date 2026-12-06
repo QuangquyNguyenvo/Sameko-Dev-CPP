@@ -162,6 +162,35 @@ function cdpEval(wsUrl, expression) {
         const p2 = app.events.find(e => e.requestId === 'f2');
         check(p2 && p2.type === 'problem' && p2.problem.name === 'A. Sum of Two', 'fetchProblem without URL → last problem tab', p2 && (p2.problem ? p2.problem.name : JSON.stringify(p2.error)));
 
+        // Auto-fetch off (the default): a problem page asks in its corner, and Fetch sends it.
+        const asked = await cdpOpen(devPort, `${OJ}/problem/B`);
+        let card = null;
+        for (let i = 0; i < 40 && !card; i++) {
+            await sleep(150);
+            card = JSON.parse(await cdpEval(asked.webSocketDebuggerUrl, `JSON.stringify((() => {
+                const h = document.getElementById('sameko-companion-ask'); if (!h) return null;
+                const r = h.getBoundingClientRect(); return r.width ? { right: r.right, top: r.top, height: r.height, width: r.width } : null; })())`) || 'null');
+        }
+        check(!!card, 'auto-fetch off: the problem page asks to fetch it', JSON.stringify(card));
+        if (card) {
+            await sleep(300);
+            if (process.env.SAMEKO_E2E_SHOTS) {
+                const r = await cdp(asked.webSocketDebuggerUrl, 'Page.captureScreenshot', { format: 'png' });
+                if (r && r.data) fs.writeFileSync(path.join(process.env.SAMEKO_E2E_SHOTS, 'ask-fetch.png'), Buffer.from(r.data, 'base64'));
+            }
+            const before = app.events.filter(e => e.type === 'problem').length;
+            // Fetch sits left of the × (24 px + 8 px padding + 10 px gap).
+            const x = card.right - 8 - 24 - 10 - 20, y = card.top + card.height / 2;
+            for (const type of ['mousePressed', 'mouseReleased']) {
+                await cdp(asked.webSocketDebuggerUrl, 'Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+            }
+            try { await app.waitFor(() => app.events.filter(e => e.type === 'problem').length > before, 10000, 'ask fetch'); } catch (_) { /* below */ }
+            const got = app.events.filter(e => e.type === 'problem').slice(before)[0];
+            check(got && got.auto === false && got.problem.name === 'B. Vector <int> Reverse', 'Fetch on the card → problem', got && got.problem && got.problem.name);
+            const gone = await cdpEval(asked.webSocketDebuggerUrl, `!document.getElementById('sameko-companion-ask')`);
+            check(gone === true, 'the card goes away after Fetch');
+        }
+
         // The popup page, opened as a tab: connection state and recent submissions render.
         const extId = /^chrome-extension:\/\/([a-z]+)/.exec(app.hellos[0].origin)[1];
         const target = await cdpOpen(devPort, `chrome-extension://${extId}/popup/popup.html`);
@@ -180,9 +209,9 @@ function cdpEval(wsUrl, expression) {
         await shot(ws, 'popup-1-default');
 
         const row = JSON.parse(await ev(`JSON.stringify({
-            site: document.querySelector('.recent-site').textContent,
+            name: document.querySelector('.recent-item:last-child .recent-name').textContent,
             detail: document.querySelector('.recent-item:last-child .recent-detail').textContent })`) || '{}');
-        check(row.site === 'Mock OJ' && /C\+\+17/.test(row.detail) && !/c\+\+17/.test(row.detail), 'history row: judge tag and C++17', JSON.stringify(row));
+        check(row.name === 'A' && /^Mock OJ · /.test(row.detail) && /C\+\+17/.test(row.detail) && !/c\+\+17/.test(row.detail), 'history row: problem, then judge and C++17', JSON.stringify(row));
 
         await ev(`document.querySelector('.recent .fold-toggle').click()`);
         await sleep(200);

@@ -48,7 +48,7 @@
     "message": "Update needed"
   },
   "noticeOffline": {
-    "message": "The app is not open"
+    "message": "App is closed"
   },
   "noticeWaiting": {
     "message": "Click Allow in Sameko Dev C++"
@@ -80,14 +80,11 @@
   "sendFail": {
     "message": "Could not send"
   },
-  "settingAutoSend": {
-    "message": "Auto-fetch problems"
-  },
   "settingAutoSubmit": {
     "message": "Auto-submit"
   },
   "settingBackground": {
-    "message": "Submit in a background tab"
+    "message": "Submit in background"
   },
   "statusChecking": {
     "message": "Looking for Sameko Dev C++…"
@@ -122,9 +119,6 @@
   "languageAuto": {
     "message": "Browser language"
   },
-  "hintAutoSend": {
-    "message": "Send a problem to the app as soon as you open its page"
-  },
   "hintAutoSubmit": {
     "message": "Off: the code is only filled in, you press Submit"
   },
@@ -132,12 +126,36 @@
     "message": "The judge's tab opens without switching to it"
   },
   "actionOpenApp": {
-    "message": "Open"
+    "message": "Open the app"
   },
   "actionOpening": {
     "message": "Opening…"
   },
   "noticeNoApp": {
     "message": "No app yet?"
+  },
+  "askFetch": {
+    "message": "Fetch this problem?"
+  },
+  "askFetchYes": {
+    "message": "Fetch"
+  },
+  "askFetchNo": {
+    "message": "Not now"
+  },
+  "settingFetch": {
+    "message": "Fetch problems"
+  },
+  "fetchAuto": {
+    "message": "Auto"
+  },
+  "fetchAsk": {
+    "message": "Ask"
+  },
+  "fetchOff": {
+    "message": "Off"
+  },
+  "hintFetch": {
+    "message": "Auto: sent when you open a problem. Ask: the page asks first. Off: only the Send button."
   }
 }

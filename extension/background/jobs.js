@@ -12,8 +12,9 @@
  *   fetchTabs   { [tabId]: { requestId, url, startedAt } }   inactive tabs opened by fetchProblem
  *   tabSeen     { [tabId]: { url, kind, adapterId, at } }    for "the problem tab the user looked at last"
  *   autoSent    [url]                             auto-send de-duplication
+ *   fetchAsked  [url]                             problem pages already asked about (fetched or not)
  * chrome.storage.local:
- *   settings    { autoSendProblems, autoSubmit, submitInBackground }
+ *   settings    { autoSendProblems, askToFetch, autoSubmit, submitInBackground }
  *   recent      the last 10 submissions, newest first (the popup can clear it)
  *   uiLanguage  'auto' | 'en' | 'vi' | 'zh_CN', written by the popup (shared/i18n.js)
  *   popupFolds  { recent, settings }  which popup cards are open
@@ -23,6 +24,7 @@
 
     const DEFAULT_SETTINGS = Object.freeze({
         autoSendProblems: false,    // send a problem to the app when its page loads (auto:true)
+        askToFetch: true,           // auto-send off: the problem page asks whether to send it
         autoSubmit: true,           // off: every submit only fills the form, whatever the app asked
         submitInBackground: false   // open/reuse the submit tab without focusing it
     });
@@ -296,6 +298,36 @@
             await sendProblem(r.problem, { auto: true }, tabId);
         }
 
+        /**
+         * With auto-send off, whether this problem page should ask to be sent to the app: only
+         * while the app is running, and once per page until the browser closes, whatever the answer.
+         */
+        async function shouldAskFetch(url, settings) {
+            if (settings.autoSendProblems || !settings.askToFetch || !isConnected()) return false;
+            const asked = await load('fetchAsked', []);
+            return !asked.includes(url.replace(/#.*$/, ''));
+        }
+
+        /** The page's answer to "Fetch this problem?": remembered either way; yes sends it. */
+        async function answerFetch(tabId, msg) {
+            if (tabId == null) return { ok: false };
+            const key = String(msg.url || '').replace(/#.*$/, '');
+            const asked = await load('fetchAsked', []);
+            if (key && !asked.includes(key)) {
+                asked.push(key);
+                await save('fetchAsked', asked.slice(-500));
+            }
+            if (!msg.fetch) return { ok: true };
+            if (!isConnected()) {
+                notifyTab(tabId, 'offline');
+                return { ok: false };
+            }
+            const r = await problemFromTab(tabId);
+            if (!r.problem) return { ok: false, error: r.error || 'Could not read the problem on this page.' };
+            await sendProblem(r.problem, { auto: false }, tabId);
+            return { ok: true };
+        }
+
         /** The popup's "Send this problem to the app". */
         async function sendActiveTab() {
             const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
@@ -321,6 +353,7 @@
                 case 'verdict': return serial(() => onVerdict(tabId, msg));
                 case 'failed': return serial(() => onFailed(tabId, msg));
                 case 'setEditorText': return setEditorText(sender, msg);
+                case 'fetchAnswer': return serial(() => answerFetch(tabId, msg));
                 default: return Promise.resolve(undefined);
             }
         }
@@ -356,7 +389,9 @@
             }
             const jobTabs = await load('jobTabs', {});
             if (msg.kind === 'problem' && msg.hasProblem && !jobTabs[tabId]) {
-                serial(() => autoSend(tabId, String(msg.url || ''))).catch(e => log('autoSend', e));
+                const url = String(msg.url || '');
+                if (await shouldAskFetch(url, await getSettings())) return { askFetch: true };
+                serial(() => autoSend(tabId, url)).catch(e => log('autoSend', e));
             }
             return {};
         }

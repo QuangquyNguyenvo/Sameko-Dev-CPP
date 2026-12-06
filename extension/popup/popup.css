@@ -16,13 +16,25 @@ body { padding: 14px; display: flex; flex-direction: column; gap: 12px; font-siz
 .connection[data-state="connected"] { --c: var(--success); }
 .connection[data-state="unpaired"] { --c: var(--warning); }
 
-.notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 10px 8px 14px; font-weight: 700; }
-.notice-foot { flex-basis: 100%; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+/* What is needed from the user: an icon in its colour beside one short line (offline: and the
+ * download link under it), then the action as a full-width pill. */
+.notice {
+  --c: var(--accent);
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 10px;
+  padding: 12px; font-weight: 700;
+}
+.notice[data-tone="warning"] { --c: var(--warning); }
+.notice[data-tone="error"] { --c: var(--error); }
+.notice-icon {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c);
+}
+.notice-text { min-width: 0; font: 600 15px/1.25 var(--font-display); overflow-wrap: anywhere; }
+.notice .btn { grid-column: 1 / -1; width: 100%; min-height: 36px; font-size: 13px; font-weight: 800; }
+.notice-body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.notice-foot { font-size: 12.5px; font-weight: 600; line-height: 1.3; color: var(--text-muted); }
 .notice-foot a { font-weight: 800; }
-.notice-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.notice .btn { flex: none; min-height: 30px; padding: 4px 12px; font-size: 12px; white-space: nowrap; }
-/* Open → Opening… must not change the width, or the text beside it wraps differently. */
-.connection-open { min-width: 92px; }
+
 /* Opening…: still the primary button, readable; a ring pulses instead of the faded disabled look. */
 .connection-open:disabled { background: var(--accent); border-color: var(--accent); color: var(--accent-text); opacity: 1; cursor: progress; animation: ring 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .connection-open:disabled { animation: none; } }
@@ -33,8 +45,26 @@ body { padding: 14px; display: flex; flex-direction: column; gap: 12px; font-siz
 .send-icon { flex: none; }
 
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; cursor: pointer; font-weight: 700; }
-.setting-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.setting-hint { font-size: 11.5px; font-weight: 600; line-height: 1.3; color: var(--text-muted); }
+.setting:has(.segmented) { cursor: default; }
+
+/* Auto / Ask / Off: the switch's pill track, the chosen part a pill of the accent. */
+.segmented {
+  flex: none; display: inline-flex; gap: 2px; padding: 2px;
+  border: 2px solid var(--border); border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+.segmented:hover { border-color: var(--accent); }
+.segmented label { position: relative; }
+.segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.segmented span {
+  display: block; min-width: 38px; padding: 2px 10px; border-radius: 999px; text-align: center;
+  color: var(--text-muted); font: 800 12px/18px var(--font-body); cursor: pointer;
+  transition: background-color .15s, color .15s;
+}
+.segmented span:hover { color: var(--text); }
+.segmented input:checked + span { background: var(--accent); color: var(--accent-text); }
+.segmented input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .segmented span { transition: none; } }
 
 /* ── foldable cards ─────────────────────────────────────────────────────────────────── */
 .fold-head { display: flex; align-items: center; gap: 4px; padding: 2px 6px 2px 2px; }
@@ -67,16 +97,15 @@ body { padding: 14px; display: flex; flex-direction: column; gap: 12px; font-siz
 /* ── recent submissions: judge · problem · verdict, then details ─────────────────────── */
 .recent-list { list-style: none; padding: 4px; max-height: 248px; overflow-y: auto; border-top: 2px solid var(--line); scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 .recent-link {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 6px; row-gap: 1px; align-items: center;
-  padding: 6px 6px; border-radius: 10px; color: inherit; text-decoration: none;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 1px; align-items: center;
+  padding: 7px 8px; border-radius: 12px; color: inherit; text-decoration: none;
 }
 .recent-link:hover { background: var(--hover-bg); }
 .recent-link:focus-visible { outline-offset: -2px; }
-.recent-site {
-  max-width: 96px; padding: 1px 7px; border-radius: 6px;
-  background: color-mix(in srgb, var(--accent) 14%, transparent); color: color-mix(in srgb, var(--accent) 70%, var(--text));
-  font-size: 10.5px; font-weight: 800; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.recent-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* The verdict leads, as narrow as its word; the details below get the whole width. */
+.recent-link > .tag { box-sizing: border-box; min-width: 0; width: calc(var(--verdict-ch, 4) * (1ch + .02em) + 22px); padding: 0 8px; text-align: center; }
+.recent-name { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.recent-time { font-size: 11.5px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
 .recent-detail { grid-column: 1 / -1; font-size: 11.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-item + .recent-item { border-top: 1.5px solid color-mix(in srgb, var(--line) 60%, transparent); }
 @media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }

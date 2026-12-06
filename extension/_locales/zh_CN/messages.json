@@ -80,14 +80,11 @@
   "sendFail": {
     "message": "发送失败"
   },
-  "settingAutoSend": {
-    "message": "自动获取题目"
-  },
   "settingAutoSubmit": {
     "message": "自动提交"
   },
   "settingBackground": {
-    "message": "在后台标签页提交"
+    "message": "后台提交"
   },
   "statusChecking": {
     "message": "正在查找 Sameko Dev C++…"
@@ -122,9 +119,6 @@
   "languageAuto": {
     "message": "跟随浏览器"
   },
-  "hintAutoSend": {
-    "message": "打开题目页面时自动发送到应用"
-  },
   "hintAutoSubmit": {
     "message": "关闭时只填写代码，由你点击提交"
   },
@@ -132,12 +126,36 @@
     "message": "打开评测网站的标签页，但不切换过去"
   },
   "actionOpenApp": {
-    "message": "打开"
+    "message": "打开应用"
   },
   "actionOpening": {
     "message": "正在打开…"
   },
   "noticeNoApp": {
     "message": "还没有安装？"
+  },
+  "askFetch": {
+    "message": "获取这道题？"
+  },
+  "askFetchYes": {
+    "message": "获取"
+  },
+  "askFetchNo": {
+    "message": "暂不"
+  },
+  "settingFetch": {
+    "message": "获取题目"
+  },
+  "fetchAuto": {
+    "message": "自动"
+  },
+  "fetchAsk": {
+    "message": "询问"
+  },
+  "fetchOff": {
+    "message": "关闭"
+  },
+  "hintFetch": {
+    "message": "自动：打开题目即发送。询问：页面先询问。关闭：只用发送按钮。"
   }
 }

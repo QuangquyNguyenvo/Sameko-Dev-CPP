@@ -80,9 +80,6 @@
   "sendFail": {
     "message": "Không gửi được"
   },
-  "settingAutoSend": {
-    "message": "Tự lấy đề"
-  },
   "settingAutoSubmit": {
     "message": "Tự bấm nộp"
   },
@@ -122,9 +119,6 @@
   "languageAuto": {
     "message": "Theo trình duyệt"
   },
-  "hintAutoSend": {
-    "message": "Gửi đề sang app ngay khi mở trang đề"
-  },
   "hintAutoSubmit": {
     "message": "Tắt: chỉ điền sẵn code, bạn tự bấm Submit"
   },
@@ -139,5 +133,29 @@
   },
   "noticeNoApp": {
     "message": "Chưa có app?"
+  },
+  "askFetch": {
+    "message": "Lấy đề này?"
+  },
+  "askFetchYes": {
+    "message": "Lấy đề"
+  },
+  "askFetchNo": {
+    "message": "Để sau"
+  },
+  "settingFetch": {
+    "message": "Lấy đề"
+  },
+  "fetchAuto": {
+    "message": "Tự động"
+  },
+  "fetchAsk": {
+    "message": "Hỏi"
+  },
+  "fetchOff": {
+    "message": "Tắt"
+  },
+  "hintFetch": {
+    "message": "Tự động: gửi khi mở trang đề. Hỏi: trang đề hỏi trước. Tắt: chỉ gửi bằng nút Gửi."
   }
 }

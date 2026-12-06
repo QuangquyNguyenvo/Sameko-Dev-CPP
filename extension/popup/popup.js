@@ -27,6 +27,15 @@ const DETAIL_KEYS = {
     'bad-response': ['stOffline', 'noticePort']
 };
 
+// The notice's icon and colour per situation (24×24 strokes, the app's icon style).
+const NOTICE_LOOK = {
+    noticeOffline: ['accent', '<path d="M12 3v8"/><path d="M6.6 6.6a8 8 0 1 0 10.8 0"/>'],
+    noticeWaiting: ['warning', '<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10"/><path d="M12 9.5a1.5 1.5 0 0 1 3 0V11"/><path d="M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.6-2.2L4 15.5a1.5 1.5 0 0 1 2.3-1.9L9 16"/>'],
+    noticeDenied: ['error', '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'],
+    noticeProtocol: ['warning', '<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>'],
+    noticePort: ['error', '<path d="M12 4 2.5 20h19z"/><path d="M12 10v4"/><path d="M12 17.2v.1"/>']
+};
+
 let lastConnection = null;
 function renderConnection(c) {
     lastConnection = c || null;
@@ -37,6 +46,11 @@ function renderConnection(c) {
     $('.connection-label').textContent = t(keys[0]);
     $('.notice').hidden = !keys[1];
     $('.notice-text').textContent = keys[1] ? t(keys[1]) : '';
+    const look = NOTICE_LOOK[keys[1]];
+    if (look) {
+        $('.notice').dataset.tone = look[0];
+        $('.notice-icon').innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${look[1]}</svg>`;
+    }
     const offline = state === 'disconnected';
     // Not running: open it (or download it). Too old: download the new one.
     const notRunning = offline && (!detail || detail === 'unreachable');
@@ -100,11 +114,22 @@ function renderSettings(settings) {
     for (const input of document.querySelectorAll('[data-setting]')) {
         input.checked = !!(settings && settings[input.dataset.setting]);
     }
+    const mode = !settings ? 'ask' : settings.autoSendProblems ? 'auto' : settings.askToFetch === false ? 'off' : 'ask';
+    for (const radio of document.querySelectorAll('[name="fetch-mode"]')) radio.checked = radio.value === mode;
+}
+
+/** Fetch problems: Auto sends on page load, Ask puts a question on the page, Off does neither. */
+async function setFetchMode(mode) {
+    // One after the other: each one reads and writes the whole settings object.
+    await send({ type: 'popup:setSetting', key: 'autoSendProblems', value: mode === 'auto' });
+    if (mode !== 'auto') await send({ type: 'popup:setSetting', key: 'askToFetch', value: mode === 'ask' });
 }
 
 // ── recent submissions ────────────────────────────────────────────────────────────────
 const PENDING_STATES = new Set(['queued', 'opened', 'filled', 'submitted', 'judging']);
-const BAD_CODES = new Set(['WA', 'TLE', 'MLE', 'RE', 'CE', 'OLE', 'IE']);
+// The app's colours of verdicts: WA red, limits and crashes yellow, CE grey.
+const BAD_CODES = new Set(['WA', 'IE']);
+const LIMIT_CODES = new Set(['TLE', 'MLE', 'RE', 'OLE']);
 const STATE_LABELS = { queued: 'stateOpened', opened: 'stateOpened', filled: 'stateFilled', submitted: 'stateSubmitted', judging: 'stateJudging', done: 'stateDone', failed: 'stateFailed' };
 
 /** The stored item has only the URL: show the part that names the problem, e.g. "1900 / A". */
@@ -113,8 +138,13 @@ function problemLabel(item) {
     try {
         const u = new URL(item.url);
         const skip = new Set(['contest', 'contests', 'problem', 'problems', 'problemset', 'task', 'tasks', 'submit']);
-        const parts = u.pathname.split('/').filter(p => p && !skip.has(p.toLowerCase())).slice(-2);
-        if (parts.length) return decodeURIComponent(parts.join(' / '));
+        const parts = u.pathname.split('/').filter(p => p && !skip.has(p.toLowerCase())).slice(-2).map(decodeURIComponent);
+        if (parts.length === 2) {
+            // Codeforces 1900/A → "1900A"; AtCoder abc380/abc380_a → "abc380_a".
+            if (/^[A-Za-z]\d?$/.test(parts[1])) return parts[0] + parts[1];
+            if (parts[1].toLowerCase().startsWith(parts[0].toLowerCase())) return parts[1];
+        }
+        if (parts.length) return parts.join(' / ');
         return u.host;
     } catch (_) { return String(item.url || ''); }
 }
@@ -145,7 +175,7 @@ function languageLabel(item) {
 function relativeTime(ts) {
     if (!ts) return '';
     try {
-        const rtf = new Intl.RelativeTimeFormat(uiLocale(), { numeric: 'auto' });
+        const rtf = new Intl.RelativeTimeFormat(uiLocale(), { numeric: 'auto', style: 'narrow' });
         const s = Math.round((ts - Date.now()) / 1000);
         const abs = Math.abs(s);
         if (abs < 45) return rtf.format(0, 'second');
@@ -158,7 +188,8 @@ function relativeTime(ts) {
 function usage(v) {
     const out = [];
     if (v && Number.isFinite(v.timeMs)) out.push(v.timeMs + ' ms');
-    if (v && Number.isFinite(v.memoryKb)) out.push((Math.round(v.memoryKb / 102.4) / 10) + ' MB');
+    // Under 1 MB in KB: "0 MB" read as a broken number.
+    if (v && Number.isFinite(v.memoryKb)) out.push(v.memoryKb < 1024 ? Math.round(v.memoryKb) + ' KB' : (Math.round(v.memoryKb / 102.4) / 10) + ' MB');
     return out.join(' · ');
 }
 
@@ -170,6 +201,8 @@ function describe(item) {
         let kind = 'warn', label = code;
         if (code === 'AC') kind = 'ok';
         else if (BAD_CODES.has(code)) kind = 'bad';
+        else if (LIMIT_CODES.has(code)) kind = 'warn';
+        else if (code === 'CE') kind = 'muted';
         else if (code === 'PARTIAL') label = t('verdictPartial') || code;
         else if (code === 'OTHER') label = t('verdictOther') || code;
         // "Accepted" next to an AC chip says nothing new; "Wrong answer on test 7" does.
@@ -206,6 +239,11 @@ function renderRecent(recent) {
     summary.textContent = '';
     if (lastRecent[0]) summary.append(verdictTag(describe(lastRecent[0])));
 
+    // Every pill as wide as the longest verdict listed (the font is monospaced), so the names
+    // line up in one column whatever the verdicts are.
+    const longest = Math.max(2, ...lastRecent.map(item => [...describe(item).label].length));
+    list.style.setProperty('--verdict-ch', String(Math.min(longest, 10)));
+
     for (const item of lastRecent) {
         const li = el('li', 'recent-item');
         li.dataset.state = item.state || '';
@@ -216,16 +254,17 @@ function renderRecent(recent) {
         link.title = item.url || '';
         link.addEventListener('click', (e) => { e.preventDefault(); openTab(link.href); });
 
+        // verdict · problem · when, then the judge and the details in small print.
         const d = describe(item);
-        const site = el('span', 'recent-site', siteLabel(item.url));
         const name = el('span', 'recent-name', problemLabel(item));
-        site.setAttribute('translate', 'no');
         name.setAttribute('translate', 'no');
-        link.append(site, name, verdictTag(d));
+        link.append(verdictTag(d), name, el('span', 'recent-time', relativeTime(item.updatedAt || item.startedAt)));
 
-        const meta = [d.detail, item.state === 'done' ? usage(item.verdict) : '', languageLabel(item), relativeTime(item.updatedAt || item.startedAt)]
+        const meta = [siteLabel(item.url), d.detail, item.state === 'done' ? usage(item.verdict) : '', languageLabel(item)]
             .filter(Boolean).join(' · ');
-        if (meta) link.append(el('span', 'recent-detail', meta));
+        const detail = el('span', 'recent-detail', meta);
+        detail.setAttribute('translate', 'no');
+        link.append(detail);
         link.title = [meta, item.submissionUrl || item.url].filter(Boolean).join('\n');
         li.append(link);
         list.append(li);
@@ -315,6 +354,9 @@ function bind() {
     $('.language-select').addEventListener('change', (e) => { setLanguage(e.target.value); });
     for (const input of document.querySelectorAll('[data-setting]')) {
         input.addEventListener('change', () => send({ type: 'popup:setSetting', key: input.dataset.setting, value: input.checked }));
+    }
+    for (const radio of document.querySelectorAll('[name="fetch-mode"]')) {
+        radio.addEventListener('change', () => { if (radio.checked) setFetchMode(radio.value); });
     }
     chrome.runtime.onMessage.addListener((msg) => {
         if (msg && msg.type === 'connection') renderConnection(msg.connection);

@@ -17,11 +17,14 @@
   <!-- Shown only while something is needed from the user. Offline: Open starts the app through its
        samekodev:// link (a browser prompt); the link below is for people who do not have it. -->
   <section class="notice" hidden aria-live="polite">
-    <p class="notice-text"></p>
+    <span class="notice-icon" aria-hidden="true"></span>
+    <div class="notice-body">
+      <p class="notice-text"></p>
+      <p class="notice-foot" hidden><span data-i18n="noticeNoApp">No app yet?</span> <a class="connection-download" href="https://sameko.dev" data-i18n="actionGetApp">Get the app</a></p>
+    </div>
     <button type="button" class="btn btn-primary connection-open" hidden data-i18n="actionOpenApp">Open</button>
     <a class="btn btn-primary connection-link" href="https://sameko.dev" hidden data-i18n="actionGetApp">Get the app</a>
     <button type="button" class="btn btn-primary connection-retry" hidden data-i18n="actionRetry">Try again</button>
-    <p class="notice-foot" hidden><span data-i18n="noticeNoApp">No app yet?</span> <a class="connection-download" href="https://sameko.dev" data-i18n="actionGetApp">Get the app</a></p>
   </section>
 
   <!-- Only on a problem page: elsewhere there is nothing to send. -->
@@ -52,9 +55,16 @@
       </button>
     </div>
     <div class="fold-body" id="settings-body" hidden>
-      <label class="setting"><span class="setting-text"><span data-i18n="settingAutoSend">Auto-fetch problems</span><span class="setting-hint" data-i18n="hintAutoSend"></span></span><input type="checkbox" class="switch" data-setting="autoSendProblems"></label>
-      <label class="setting"><span class="setting-text"><span data-i18n="settingAutoSubmit">Auto-submit</span><span class="setting-hint" data-i18n="hintAutoSubmit"></span></span><input type="checkbox" class="switch" data-setting="autoSubmit"></label>
-      <label class="setting"><span class="setting-text"><span data-i18n="settingBackground">Submit in a background tab</span><span class="setting-hint" data-i18n="hintBackground"></span></span><input type="checkbox" class="switch" data-setting="submitInBackground"></label>
+      <!-- Hints are tooltips: the rows stay one line each. -->
+      <div class="setting" data-i18n-title="hintFetch"><span data-i18n="settingFetch">Fetch problems</span>
+        <span class="segmented" role="radiogroup" data-i18n-aria="settingFetch">
+          <label><input type="radio" name="fetch-mode" value="auto"><span data-i18n="fetchAuto">Auto</span></label>
+          <label><input type="radio" name="fetch-mode" value="ask"><span data-i18n="fetchAsk">Ask</span></label>
+          <label><input type="radio" name="fetch-mode" value="off"><span data-i18n="fetchOff">Off</span></label>
+        </span>
+      </div>
+      <label class="setting" data-i18n-title="hintAutoSubmit"><span data-i18n="settingAutoSubmit">Auto-submit</span><input type="checkbox" class="switch" data-setting="autoSubmit"></label>
+      <label class="setting" data-i18n-title="hintBackground"><span data-i18n="settingBackground">Submit in background</span><input type="checkbox" class="switch" data-setting="submitInBackground"></label>
       <label class="setting"><span data-i18n="settingLanguage">Language</span>
         <select class="select language-select">
           <option value="auto" data-i18n="languageAuto">Browser language</option>

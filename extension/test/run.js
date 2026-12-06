@@ -403,7 +403,8 @@ function makeJobs(opts) {
         now: () => clock.t,
         setTimeout: () => 0,                               // tests call checkTimeouts() themselves
         contentFilesFor: () => ['shared/adapters.js', 'adapters/mock-oj.js', 'content/main.js'],
-        pageWorld: SamekoPageWorld
+        pageWorld: SamekoPageWorld,
+        isConnected: opts && opts.isConnected
     });
     fake.chrome.tabs.onRemoved.addListener(id => jobs.onTabRemoved(id));
     const settle = async () => { for (let i = 0; i < 4; i++) { await jobs.idle(); await sleep(1); } };
@@ -643,6 +644,39 @@ test('jobs: auto-send on problem page load is opt-in and de-duplicated', async (
     await msg(t.id, info); await settle();
     await msg(t.id, info); await settle();
     assert.deepStrictEqual(events, [{ type: 'problem', auto: true, problem: PROBLEM }]);
+});
+
+test('jobs: with auto-send off a problem page asks once; Fetch sends it, Not now does not', async () => {
+    const { fake, jobs, events, msg, settle } = makeJobs();
+    const other = PROBLEM_URL.replace(/[^/]+$/, 'B');
+    const a = fake.addTab({ url: PROBLEM_URL, active: true });
+    const b = fake.addTab({ url: other, active: true });
+    fake.setTabHandler(a.id, () => ({ problem: PROBLEM }));
+    fake.setTabHandler(b.id, () => ({ problem: PROBLEM }));
+    const info = url => ({ type: 'pageInfo', url, kind: 'problem', hasProblem: true, adapterId: 'mock-oj' });
+
+    assert.deepStrictEqual(await msg(a.id, info(PROBLEM_URL)), { askFetch: true }, 'asks by default');
+    assert.deepStrictEqual(await msg(a.id, { type: 'fetchAnswer', url: PROBLEM_URL + '#x', fetch: true }), { ok: true });
+    await settle();
+    assert.deepStrictEqual(events, [{ type: 'problem', auto: false, problem: PROBLEM }]);
+    assert.deepStrictEqual(await msg(a.id, info(PROBLEM_URL)), {}, 'asked once');
+
+    assert.deepStrictEqual(await msg(b.id, info(other)), { askFetch: true });
+    assert.deepStrictEqual(await msg(b.id, { type: 'fetchAnswer', url: other, fetch: false }), { ok: true });
+    await settle();
+    assert.strictEqual(events.length, 1, 'Not now sends nothing');
+    assert.deepStrictEqual(await msg(b.id, info(other)), {}, 'and is not asked again');
+
+    const c = makeJobs();
+    const t = c.fake.addTab({ url: PROBLEM_URL, active: true });
+    await c.jobs.setSetting('askToFetch', false);
+    assert.deepStrictEqual(await c.msg(t.id, info(PROBLEM_URL)), {}, 'the popup switch turns it off');
+    await c.jobs.setSetting('askToFetch', true);
+    await c.jobs.setSetting('autoSendProblems', true);
+    assert.deepStrictEqual(await c.msg(t.id, info(PROBLEM_URL)), {}, 'auto-send does not ask');
+
+    const d = makeJobs({ isConnected: () => false });
+    assert.deepStrictEqual(await d.msg(d.fake.addTab({ url: PROBLEM_URL }).id, info(PROBLEM_URL)), {}, 'the app is closed: nothing to fetch into');
 });
 
 test('jobs: setEditorText runs page-world code in the MAIN world of the sender frame', async () => {

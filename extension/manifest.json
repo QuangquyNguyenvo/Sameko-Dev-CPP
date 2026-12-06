@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "default_locale": "en",
   "description": "__MSG_extDescription__",
   "minimum_chrome_version": "116",
@@ -109,5 +109,28 @@
     "32": "icons/icon-32.png",
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
-  }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "fonts/*.woff2",
+        "icons/icon-48.png"
+      ],
+      "matches": [
+        "https://codeforces.com/*",
+        "https://m1.codeforces.com/*",
+        "https://m2.codeforces.com/*",
+        "https://m3.codeforces.com/*",
+        "https://atcoder.jp/*",
+        "https://cses.fi/*",
+        "https://oj.vnoi.info/*",
+        "https://lqdoj.edu.vn/*",
+        "https://dmoj.ca/*",
+        "https://hnoj.edu.vn/*",
+        "https://laptrinhonline.club/*",
+        "https://oj.28tech.com.vn/*",
+        "https://qoj.ac/*"
+      ]
+    }
+  ]
 }
