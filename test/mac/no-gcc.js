@@ -16,9 +16,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { _electron } = require('playwright-core');
+const { quietProfile } = require('../helpers/app');
 
 async function main() {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'sameko-no-gcc-'));
+    quietProfile(profile);
     fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({
         discord: { enabled: false }, startup: { behavior: 'empty' }, editor: { liveCheck: false, autoSave: false },
     }));

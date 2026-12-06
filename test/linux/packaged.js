@@ -15,6 +15,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { _electron } = require('playwright-core');
+const { quietProfile } = require('../helpers/app');
 
 const [, , executableArg, appImageArg, shotDir] = process.argv;
 if (!executableArg || !appImageArg) {
@@ -30,6 +31,7 @@ const profile = path.join(root, 'profile');
 const dataHome = path.join(root, 'xdg-data');
 fs.mkdirSync(project, { recursive: true });
 fs.mkdirSync(profile);
+quietProfile(profile);
 fs.mkdirSync(dataHome);
 fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({
     discord: { enabled: false },

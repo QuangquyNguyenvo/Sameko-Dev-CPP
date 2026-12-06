@@ -21,8 +21,20 @@ const { _electron } = require('playwright-core');
 const ROOT = path.resolve(__dirname, '..', '..');
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
+/**
+ * What a new profile asks once and a test must not meet: on a computer that draws without the GPU
+ * (the CI runners), the offer of a still background picture (offerStillBackground, settings.js)
+ * sits in the bottom corner over what the tests click.
+ */
+function quietProfile(profile) {
+    const state = path.join(profile, 'state');
+    fs.mkdirSync(state, { recursive: true });
+    fs.writeFileSync(path.join(state, 'still-background-asked.json'), 'true');
+}
+
 /** How every gui suite starts the app: quietly (quiet.js), in English, on this profile. */
 function launchOptions(profile, { visible = false, timeout = 60000 } = {}) {
+    quietProfile(profile);
     return {
         executablePath: require('electron'),
         args: [...(visible ? [] : ['-r', path.join(__dirname, 'quiet.js')]), ROOT, '--user-data-dir=' + profile, '--lang=en-US'],
@@ -103,4 +115,4 @@ function checker() {
     };
 }
 
-module.exports = { ROOT, launchOptions, launchApp, waitInPage, checker, sleep };
+module.exports = { ROOT, quietProfile, launchOptions, launchApp, waitInPage, checker, sleep };

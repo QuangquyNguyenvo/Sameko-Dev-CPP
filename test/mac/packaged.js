@@ -14,6 +14,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { _electron } = require('playwright-core');
+const { quietProfile } = require('../helpers/app');
 const { describeExit } = require('../../app/shared/exit-codes');
 
 const [, , executablePath, shotDir] = process.argv;
@@ -23,6 +24,7 @@ const project = path.join(root, 'dir with space', 'bài tập');
 const profile = path.join(root, 'profile');
 fs.mkdirSync(project, { recursive: true });
 fs.mkdirSync(profile);
+quietProfile(profile);
 fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({
     discord: { enabled: false },
     startup: { behavior: 'empty' },

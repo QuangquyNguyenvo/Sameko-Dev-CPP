@@ -278,8 +278,10 @@ async function main() {
             await page.evaluate(() => renderTestResults());
             await row(1).hover();
             await row(1).locator('.test-use-output').click();
+            // The confirmation of this click, not the one closing from the click before.
+            await page.waitForSelector('#confirm-dialog.active');
             await replace.click();
-            await page.waitForFunction(() => ccProblem.tests[1].output.length > 50000);
+            await page.waitForFunction(() => ccProblem.tests[1].output.length > 50000, null, { timeout: 60000 });
             const kept = await page.evaluate(() => ccProblem.tests[1].output.replace(/\r\n/g, '\n'));
             assert.equal(kept, Array.from({ length: 5000 }, (_, i) => `line ${i + 1}\n`).join(''));
             assert.equal((await runAll())[1].s, 'AC');

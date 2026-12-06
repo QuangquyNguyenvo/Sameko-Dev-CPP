@@ -231,6 +231,8 @@ async function main() {
             await open('hint.cpp');
             await page.evaluate(() => compileOnly());
             const hint = page.locator('#problems-list .problem-hint');
+            // innerText is empty until Problems is on screen (it slides in): wait for it there.
+            await hint.filter({ hasText: /Add a semicolon/ }).waitFor({ state: 'visible', timeout: 15000 });
             assert.match(await hint.innerText(), /Add a semicolon/);
             await page.evaluate(() => I18n.setLanguage('vi'));
             assert.match(await hint.innerText(), /Thêm dấu chấm phẩy/);
