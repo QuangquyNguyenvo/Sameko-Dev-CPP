@@ -167,7 +167,9 @@
         if (!form || !input || !result) return;
 
         var sections = Array.prototype.slice.call(document.querySelectorAll('.wiki-content section[id]'));
-        var vietnamese = document.documentElement.lang.toLowerCase().indexOf('vi') === 0;
+        var lang = document.documentElement.lang.toLowerCase();
+        var vietnamese = lang.indexOf('vi') === 0;
+        var chinese = lang.indexOf('zh') === 0;
 
         function showResult(text) {
             result.textContent = text;
@@ -185,14 +187,18 @@
             });
 
             if (!matches.length) {
-                showResult(vietnamese
+                showResult(chinese
+                    ? '没有找到相关章节。试试“编译”、“调试”或“测试”。'
+                    : vietnamese
                     ? 'Chưa tìm thấy mục phù hợp. Thử “compiler”, “debugger” hoặc “tests”.'
                     : 'No matching section yet. Try “compiler”, “debugger”, or “tests”.');
                 return;
             }
 
             var first = matches[0];
-            showResult(vietnamese
+            showResult(chinese
+                ? '找到 ' + matches.length + ' 个相关章节'
+                : vietnamese
                 ? 'Tìm thấy ' + matches.length + ' mục phù hợp'
                 : matches.length + (matches.length === 1 ? ' matching section' : ' matching sections'));
             first.scrollIntoView({ behavior: reducedMotion() ? 'instant' : 'smooth', block: 'start' });

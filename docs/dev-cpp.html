@@ -7,7 +7,7 @@
     <script src="assets/js/theme-init.js"></script>
     <link rel="stylesheet" href="assets/css/fonts.css">
     <title>Dev-C++ in 2026: Which Version to Download and Use</title>
-    <meta name="description" content="What Dev-C++ is, how the Bloodshed, Orwell and Embarcadero versions differ, where to download it safely, how to fix common errors, and when to switch.">
+    <meta name="description" content="What Dev-C++ is, how the Bloodshed, Orwell and Embarcadero versions differ, what it lacks in 2026, how to fix common errors, and how to switch.">
     <meta name="author" content="QuangquyNguyenvo">
     <meta name="theme-color" content="#88c9ea">
     <meta name="robots" content="index, follow, max-image-preview:large">
@@ -21,7 +21,7 @@
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://sameko.dev/dev-cpp">
     <meta property="og:title" content="Dev-C++ in 2026: Which Version to Download and Use">
-    <meta property="og:description" content="What Dev-C++ is, how the Bloodshed, Orwell and Embarcadero versions differ, where to download it safely, how to fix common errors, and when to switch.">
+    <meta property="og:description" content="What Dev-C++ is, how the Bloodshed, Orwell and Embarcadero versions differ, what it lacks in 2026, how to fix common errors, and how to switch.">
     <meta property="og:image" content="https://sameko.dev/assets/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -37,7 +37,7 @@
       "@type": "Article",
       "@id": "https://sameko.dev/dev-cpp#article",
       "headline": "Dev-C++: which version to download?",
-      "description": "What Dev-C++ is, how the Bloodshed, Orwell and Embarcadero versions differ, where to download it safely, how to fix common errors, and when to switch.",
+      "description": "What Dev-C++ is, how the Bloodshed, Orwell and Embarcadero versions differ, what it lacks in 2026, how to fix common errors, and how to switch.",
       "inLanguage": "en",
       "datePublished": "2026-11-29",
       "dateModified": "2026-11-29",
@@ -122,30 +122,32 @@
     <link rel="stylesheet" href="assets/css/homepage.css">
     <link rel="stylesheet" href="assets/css/compare.css">
     <link rel="stylesheet" href="assets/css/guide.css">
+    <link rel="stylesheet" href="assets/css/site-nav.css">
 </head>
 
 <body class="sameko-home cmp-page guide">
     <a class="skip-link" href="#main">Skip to content</a>
 
-    <nav class="nav">
+    <nav class="nav site-nav">
         <div class="wrap nav__inner">
-            <a class="nav__brand" href="./" aria-label="Sameko Dev C++ home">
+            <a class="nav__brand" href="/" aria-label="Sameko Dev C++ home">
                 <img src="assets/logo-48.png" alt="" width="32" height="32">
                 <span>Sameko Dev C++</span>
             </a>
             <div class="nav__links">
-                <a href="./#features">Features</a>
-                <a href="./#benchmark">Speed</a>
-                <a href="/dev-cpp-alternative">Compare</a>
+                <a href="/#features">Features</a>
+                <a href="/#shortcuts">Shortcuts</a>
+                <a href="/#comparison">Compare</a>
                 <a href="/wiki">Wiki</a>
-                <a href="#faq">FAQ</a>
+                <a href="/changelog">Changelog</a>
+                <a href="/#faq">FAQ</a>
             </div>
             <div class="nav__actions">
-                <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark/light mode">
+                <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">
                     <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
                     <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
                 </button>
-                <a class="btn btn--primary" href="./#download-trigger">Download</a>
+                <a class="nav__download" href="/#download-trigger">Download</a>
             </div>
         </div>
     </nav>
@@ -168,14 +170,14 @@
                 <div class="hero__content">
                     <span class="badge hero__badge">Guide</span>
                     <h1 class="h-display hero__title cmp-hero__title">Dev-C++: which version <span class="hl">to download?<svg class="hl__squiggle" viewBox="0 0 220 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 14C24 4 40 22 60 13S96 4 116 13s36 9 56 0 32-7 44-2"/></svg></span></h1>
-                    <p class="lede hero__lede">Three different programs carry the Dev-C++ name, and the oldest stopped in 2005. Here is how to pick the right one and get it from the right place.</p>
+                    <p class="lede hero__lede">Three different programs carry the Dev-C++ name, and the newest came out in January 2021. Here is what each one is, what it can no longer do, and what to use instead.</p>
                 </div>
                 <div class="guide__answer">
                     <span class="tn__tag">Short answer</span>
                     <ul>
                         <li><strong>Dev-C++</strong> is a free C and C++ IDE for Windows with a compiler included.</li>
-                        <li>Need Dev-C++ itself? Get <strong>Embarcadero Dev-C++ 6.3</strong>, the newest release under that name.</li>
-                        <li>Need C++20 or later? Look at <strong>Red Panda C++</strong> or <strong>Sameko Dev C++</strong>.</li>
+                        <li>Its newest release, <strong>Embarcadero 6.3</strong>, is from 2021 and ships GCC 9.2: only part of C++20, no C++23.</li>
+                        <li>For contests and new C++, a maintained IDE such as <strong>Sameko Dev C++</strong> keeps the same open-and-run feel.</li>
                     </ul>
                 </div>
             </div>
@@ -185,35 +187,36 @@
             <div class="wrap">
                 <div class="band__head">
                     <span class="eyebrow">Versions</span>
-                    <h2 class="h-section">Three Dev-C++ releases, two IDEs in the same spirit.</h2>
-                    <p class="lede">All of them open a file and run it with one key. They differ in the compiler and in how recent they are.</p>
+                    <h2 class="h-section">Three programs carry the Dev-C++ name.</h2>
+                    <p class="lede">All three open a file and run it with one key. They differ in the compiler and in how recent they are.</p>
                 </div>
                 <div class="cmp"><table class="cmp__table">
                         <thead><tr><th scope="col">IDE</th><th scope="col">Latest release</th><th scope="col">Bundled compiler</th><th scope="col">Systems</th><th scope="col">Official download</th></tr></thead>
                         <tbody>
-                            <tr><th scope="row">Bloodshed Dev-C++</th><td>4.9.9.2 (2005)</td><td>GCC 3.4, too old for C++11</td><td>Old Windows</td><td><a href="https://sourceforge.net/projects/dev-cpp/" rel="noopener">dev-cpp</a></td></tr>
-                            <tr><th scope="row">Orwell Dev-C++</th><td>5.11 (April 2015)</td><td>TDM-GCC 4.9.2</td><td>Windows</td><td><a href="https://sourceforge.net/projects/orwelldevcpp/" rel="noopener">orwelldevcpp</a></td></tr>
-                            <tr><th scope="row">Embarcadero Dev-C++</th><td>6.3 (30 January 2021)</td><td>TDM-GCC 9.2, with C++17</td><td>Windows</td><td><a href="https://github.com/Embarcadero/Dev-Cpp/releases" rel="noopener">Embarcadero/Dev-Cpp</a></td></tr>
-                            <tr><th scope="row">Red Panda C++</th><td>3.5 (31 October 2026)</td><td>MinGW GCC 15.3</td><td>Windows, Linux, macOS</td><td><a href="https://github.com/royqh1979/RedPanda-CPP/releases" rel="noopener">RedPanda-CPP</a></td></tr>
-                            <tr><th scope="row">Sameko Dev C++</th><td>1.5.2 (29 November 2026)</td><td>GCC 16 (Windows), C++98 to C++26</td><td>Windows, Linux, macOS beta</td><td><a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/latest" rel="noopener">Sameko-Dev-CPP</a></td></tr>
+                            <tr><th scope="row">Bloodshed</th><td>4.9.9.2 (2005)</td><td>GCC 3.4, too old for C++11</td><td>Old Windows</td><td><a href="https://sourceforge.net/projects/dev-cpp/" rel="noopener">dev-cpp</a></td></tr>
+                            <tr><th scope="row">Orwell</th><td>5.11 (April 2015)</td><td>TDM-GCC 4.9.2</td><td>Windows</td><td><a href="https://sourceforge.net/projects/orwelldevcpp/" rel="noopener">orwelldevcpp</a></td></tr>
+                            <tr><th scope="row">Embarcadero</th><td>6.3 (30 January 2021)</td><td>TDM-GCC 9.2, with C++17</td><td>Windows</td><td><a href="https://github.com/Embarcadero/Dev-Cpp/releases" rel="noopener">Embarcadero/Dev-Cpp</a></td></tr>
                         </tbody>
                     </table></div>
+                <p class="guide__note">Not Dev-C++, but often used instead: <a href="https://github.com/royqh1979/RedPanda-CPP/releases" rel="noopener">Red Panda C++</a> 3.5 and <a href="/">Sameko Dev C++</a> 1.5.2, two separate IDEs.</p>
             </div>
         </section>
 
-        <section class="band band--alt" id="install">
+        <section class="band band--alt" id="gaps">
             <div class="wrap">
                 <div class="band__head">
-                    <span class="eyebrow">Install</span>
-                    <h2 class="h-section">Install Dev-C++ in four steps.</h2>
-                    <p class="lede">For when you need Dev-C++ itself, for example because your class uses it.</p>
+                    <span class="eyebrow">In 2026</span>
+                    <h2 class="h-section">Where Dev-C++ falls behind.</h2>
+                    <p class="lede">Every point is about Embarcadero 6.3, the newest release.</p>
                 </div>
-                <ol class="steps steps--four">
-                    <li class="steps__item"><span class="steps__num">1</span><p>Open <a href="https://github.com/Embarcadero/Dev-Cpp/releases" rel="noopener">Embarcadero/Dev-Cpp</a> on GitHub and download <code>TDM-GCC_9.2_Setup.exe</code>. Files named <code>No_Compiler</code> come without one.</p></li>
-                    <li class="steps__item"><span class="steps__num">2</span><p>Run the installer. Windows may warn about a downloaded file, so check that it came from the official page first.</p></li>
-                    <li class="steps__item"><span class="steps__num">3</span><p>On the first launch, choose the language and the theme.</p></li>
-                    <li class="steps__item"><span class="steps__num">4</span><p>Press <kbd>Ctrl</kbd> + <kbd>N</kbd> for a new file, write your code and press <kbd>F11</kbd> to compile and run.</p></li>
-                </ol>
+                <div class="feats">
+                    <article class="feat"><h3>No update since 2021</h3><p>Version 6.3 came out on 30 January 2021. Since then there are no fixes for new Windows versions or for new C++.</p></article>
+                    <article class="feat"><h3>An old compiler</h3><p>TDM-GCC 9.2 has only part of C++20 behind <code>-std=c++2a</code>, and no C++23. Most online judges accept both now.</p></article>
+                    <article class="feat"><h3>Errors after compiling</h3><p>Mistakes appear in the Compiler tab once you build. Nothing checks your code while you type.</p></article>
+                    <article class="feat"><h3>One test at a time</h3><p>Every run, you type the input into the console. There is no list of tests and no output comparison.</p></article>
+                    <article class="feat"><h3>Nothing for contests</h3><p>No problems fetched from the judge, no stress test, and no submitting from the IDE.</p></article>
+                    <article class="feat"><h3>Windows only</h3><p>There is no build for Linux or macOS, so it cannot follow you to another computer.</p></article>
+                </div>
             </div>
         </section>
 
@@ -225,11 +228,11 @@
                 </div>
                 <div class="feats">
                     <article class="feat"><h3>Id returned 1 exit status</h3><p>A linker error. Most often the old program is still running and its <code>.exe</code> is locked, so close the console window and compile again. If the log says <code>undefined reference</code>, a function is called but never defined, or <code>main</code> is missing.</p></article>
-                    <article class="feat"><h3>auto, range-for or lambdas fail</h3><p>The compiler is using an old standard. Open <strong>Tools &rarr; Compiler Options</strong> and add <code>-std=c++11</code> or <code>-std=c++17</code> to the compile command. Version 5.11 uses GCC 4.9, which has no C++17.</p></article>
+                    <article class="feat"><h3>auto or lambdas fail</h3><p>The compiler is using an old standard. Open <strong>Tools &rarr; Compiler Options</strong> and add <code>-std=c++11</code> or <code>-std=c++17</code> to the compile command. Version 5.11 uses GCC 4.9, which has no C++17.</p></article>
                     <article class="feat"><h3>Permission denied</h3><p>The compiler cannot overwrite the <code>.exe</code>. Stop the running program, check that the folder is writable, and see whether an antivirus is blocking it.</p></article>
                     <article class="feat"><h3>Source file not compiled</h3><p>You pressed Run before there was a program to run. Press <kbd>F11</kbd> to compile and run, and read the red lines in the Compiler tab.</p></article>
                     <article class="feat"><h3>bits/stdc++.h not found</h3><p>This header is part of GCC, so builds with TDM-GCC have it. If it is missing, you may have the <code>No_Compiler</code> build, or the IDE points to another compiler.</p></article>
-                    <article class="feat"><h3>Accented text prints as garbage</h3><p>The Windows console does not use UTF-8 by default. Add <code>system("chcp 65001");</code> at the start of <code>main</code> and save the file as UTF-8.</p></article>
+                    <article class="feat"><h3>Garbled accented text</h3><p>The Windows console does not use UTF-8 by default. Add <code>system("chcp 65001");</code> at the start of <code>main</code> and save the file as UTF-8.</p></article>
                 </div>
             </div>
         </section>
@@ -243,17 +246,84 @@
                 <div class="feats">
                     <article class="feat"><h3>Keep Dev-C++</h3><p>Your exam room or teacher requires it, your computer is very old, or you only write small C programs.</p></article>
                     <article class="feat"><h3>Switch</h3><p>You need C++20 or C++23, errors shown while you type, many tests at once, submitting from the IDE, or Linux and macOS.</p></article>
-                    <article class="feat"><h3>What about Sameko?</h3><p><kbd>F9</kbd>, <kbd>F10</kbd> and <kbd>F11</kbd> do the same things, and your <code>.cpp</code> files open as they are. Both IDEs can stay installed. See <a href="/dev-cpp-alternative">the detailed comparison</a>.</p></article>
+                    <article class="feat"><h3>Trying Sameko?</h3><p>It is a separate IDE written from scratch, not a new Dev-C++. With its Dev-C++ keyboard profile, <kbd>F9</kbd>, <kbd>F10</kbd> and <kbd>F11</kbd> do what you are used to, your <code>.cpp</code> files open as they are, and both IDEs can stay installed. See <a href="/dev-cpp-alternative">the detailed comparison</a>.</p></article>
                 </div>
             </div>
         </section>
 
-        <section class="band" id="shot">
+        <section class="band band--alt" id="move">
             <div class="wrap">
-                <div class="band__head"><span class="eyebrow">Sameko Dev C++</span><h2 class="h-section">It looks like this.</h2></div>
-                <div class="guide__shots">
-                    <figure><img src="assets/shots/welcome-en.webp" width="1600" height="900" loading="lazy" alt="Welcome screen in the Kawaii Dark theme"><figcaption>Welcome screen in the Kawaii Dark theme</figcaption></figure>
-                    <figure><img src="assets/shots/judge-en.webp" width="1600" height="900" loading="lazy" alt="Run All Tests with AC verdicts, time and memory"><figcaption>Run All Tests with AC verdicts, time and memory</figcaption></figure>
+                <div class="band__head">
+                    <span class="eyebrow">Switch</span>
+                    <h2 class="h-section">Move to Sameko in four steps.</h2>
+                    <p class="lede">Your <code>.cpp</code> files and your Dev-C++ habits come along.</p>
+                </div>
+                <ol class="steps steps--four">
+                    <li class="steps__item"><span class="steps__num">1</span><p>Get the installer from the <a href="/#download-trigger" target="_blank" rel="noopener">Download</a> button. It brings GCC&nbsp;16, clangd and GDB, so there is nothing else to install.</p></li>
+                    <li class="steps__item"><span class="steps__num">2</span><p>Run it. Sameko is not code-signed yet, so if Windows says it protected your PC, click <strong>More info &rarr; Run anyway</strong>.</p></li>
+                    <li class="steps__item"><span class="steps__num">3</span><p>In <strong>Settings &rarr; Keyboard Shortcuts</strong>, set the keyboard profile to <strong>Dev-C++</strong>: <kbd>F9</kbd>, <kbd>F10</kbd> and <kbd>F11</kbd> work as before.</p></li>
+                    <li class="steps__item"><span class="steps__num">4</span><p>Open a <code>.cpp</code> file you already have and press <kbd>F11</kbd> to compile and run it.</p></li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="band" id="why">
+            <div class="wrap">
+                <div class="band__head"><span class="eyebrow">Why Sameko</span><h2 class="h-section">What it does better.</h2><p class="lede">Seven things you get on the first day, each shown in the real app.</p></div>
+                <div class="why">
+                    <div class="why__text">
+                    <article class="why__item" id="why-welcome">
+                        <span class="why__num">01</span>
+                        <h3>Ready when it opens</h3>
+                        <p>The Windows installer brings GCC&nbsp;16, clangd and GDB. There is no MinGW to set up and no PATH to edit: open the app, press <kbd>F11</kbd> and your first program runs. The portable zip does the same from a USB stick.</p>
+                        <ul class="why__facts"><li>GCC 16 inside</li><li>No setup</li><li>Portable</li></ul>
+                    </article>
+                    <article class="why__item" id="why-judge">
+                        <span class="why__num">02</span>
+                        <h3>Every test, one click</h3>
+                        <p>Competitive Companion sends the problem and its samples from the browser. Run All Tests judges each case like an online judge, with AC, WA or TLE, time and memory. Sameko Companion then submits to Codeforces, AtCoder, CSES, QOJ.ac or VNOJ and brings the verdict back.</p>
+                        <ul class="why__facts"><li>Fetch problems</li><li>Judge locally</li><li>Submit</li></ul>
+                    </article>
+                    <article class="why__item" id="why-stress">
+                        <span class="why__num">03</span>
+                        <h3>Finds the test you missed</h3>
+                        <p>Put a generator and a brute force next to your solution. Sameko runs them until the answers differ, then shows the input and both outputs side by side, and one click adds the case to your tests. Dev-C++ and Code::Blocks need your own script for this.</p>
+                        <ul class="why__facts"><li>Generator</li><li>Brute force</li><li>Fixed seeds</li></ul>
+                    </article>
+                    <article class="why__item" id="why-graph">
+                        <span class="why__num">04</span>
+                        <h3>See the graph</h3>
+                        <p>Draw a test input as a graph: directed or not, weighted, numbered from 0 or 1. Check a tree, a cycle or an edge you read the wrong way round without drawing it on paper.</p>
+                        <ul class="why__facts"><li>Directed</li><li>Weighted</li><li>Many test cases</li></ul>
+                    </article>
+                    <article class="why__item" id="why-layout">
+                        <span class="why__num">05</span>
+                        <h3>Feels like home</h3>
+                        <p>Pick a layout and a keyboard profile from Dev-C++, Code::Blocks, Visual Studio, VS Code, CLion or Vim. Your old shortcuts keep working, and every panel can be dragged where you want it.</p>
+                        <ul class="why__facts"><li>6 layouts</li><li>IDE shortcuts</li><li>Drag panels</li></ul>
+                    </article>
+                    <article class="why__item" id="why-languages">
+                        <span class="why__num">06</span>
+                        <h3>Not only C++</h3>
+                        <p>C, Python, Java, Kotlin, Rust, Go, Pascal and JavaScript run with the same <kbd>F11</kbd> and the same tests, using the compiler on your computer. A Python generator can even feed a C++ solution in a stress test.</p>
+                        <ul class="why__facts"><li>C++98–C++26</li><li>+8 languages</li><li>Same tests</li></ul>
+                    </article>
+                    <article class="why__item" id="why-themes">
+                        <span class="why__num">07</span>
+                        <h3>Made to be looked at</h3>
+                        <p>Eleven built-in themes, light and dark, from Kawaii Light to Event Horizon. In the theme customizer you can make your own, with an image or a video behind the code.</p>
+                        <ul class="why__facts"><li>11 themes</li><li>Image, video</li><li>Custom</li></ul>
+                    </article>
+                    </div>
+                    <div class="guide__shots">
+                        <figure data-why="why-welcome"><img src="assets/shots/welcome-en.webp" width="1600" height="900" loading="lazy" alt="The welcome screen of Sameko Dev C++"></figure>
+                        <figure data-why="why-judge"><img src="assets/shots/judge-en.webp" width="1600" height="900" loading="lazy" alt="Run All Tests with AC verdicts, time and memory"></figure>
+                        <figure data-why="why-stress"><img src="assets/shots/stress-en.webp" width="1600" height="900" loading="lazy" alt="Stress test finds the failing case and shows both outputs"></figure>
+                        <figure data-why="why-graph"><img src="assets/shots/graph-en.webp" width="1600" height="900" loading="lazy" alt="Test input drawn as a graph, with weights and directions"></figure>
+                        <figure data-why="why-layout"><img src="assets/shots/layout-en.webp" width="1600" height="900" loading="lazy" alt="The layout picker with Sameko, Contest, VS Code, CLion, Code::Blocks and Dev-C++ layouts"></figure>
+                        <figure data-why="why-languages"><img src="assets/shots/languages-en.webp" width="1600" height="900" loading="lazy" alt="Python with four tests passing"></figure>
+                        <figure data-why="why-themes"><img src="assets/shots/themes.webp" width="1600" height="900" loading="lazy" alt="Built-in themes, from Kawaii Light to Event Horizon"></figure>
+                    </div>
                 </div>
             </div>
         </section>
@@ -319,15 +389,11 @@
                 <div class="foot__col">
                     <h3>Product</h3>
                     <ul>
-                        <li><a href="./#features">Features</a></li>
-                        <li><a href="./#benchmark">Speed</a></li>
-                        <li><a href="./#comparison">Compare</a></li>
-                        <li><a href="./#download-trigger">Download</a></li>
                         <li><a href="/dev-cpp-alternative">Dev-C++ alternative</a></li>
                         <li><a href="/cpp-ide">C++ IDEs compared</a></li>
                         <li><a href="/dev-cpp">Dev-C++ versions</a></li>
                         <li><a href="/thay-the-dev-cpp" lang="vi" hreflang="vi">Ti&#7871;ng Vi&#7879;t</a></li>
-                        <li><a href="/zh" lang="zh-CN" hreflang="zh-CN">&#31616;&#20307;&#20013;&#25991;</a></li>
+                        <li><a href="/?lang=zh" lang="zh-CN" hreflang="zh-CN">&#31616;&#20307;&#20013;&#25991;</a></li>
                     </ul>
                 </div>
 

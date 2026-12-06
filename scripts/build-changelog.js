@@ -53,19 +53,25 @@ const ld = { '@context': 'https://schema.org', '@graph': [
         { '@type': 'ListItem', position: 2, name: 'Changelog', item: 'https://sameko.dev/changelog' } ] },
 ] };
 
+// Older releases fold their sections behind "Show all changes"; the latest stays open.
+const countChanges = (r) => r.sections.reduce((n, sec) => n + (sec.html.match(/<li>/g) || []).length, 0);
+const sectionsHtml = (r) => r.sections.map((sec) => `                        <section class="rel__sec rel__sec--${sec.kind}">
+                            <h3><span class="rel__chip">${esc(sec.title)}</span></h3>
+                            ${sec.html}
+                        </section>`).join('\n');
 const article = (r, i) => `
                     <article class="rel${i === 0 ? ' rel--latest' : ''}" id="${r.id}">
                         <header class="rel__head">
-                            <h2 class="rel__version"><a href="#${r.id}">${esc(r.version)}</a></h2>${i === 0 ? `
+                            <h2 class="rel__version"><a href="#${r.id}">v${esc(r.version)}</a></h2>${i === 0 ? `
                             <span class="rel__tag">Latest</span>` : ''}${r.date ? `
                             <time class="rel__date" datetime="${r.date}">${fmtDate(r.date)}</time>` : ''}
                             <a class="rel__gh" href="${REPO}/releases/tag/v${esc(r.version)}" target="_blank" rel="noopener">Downloads on GitHub</a>
                         </header>
                         ${r.intro ? `<div class="rel__intro">${r.intro}</div>` : ''}
-${r.sections.map((s) => `                        <section class="rel__sec rel__sec--${s.kind}">
-                            <h3><span class="rel__chip">${esc(s.title)}</span></h3>
-                            ${s.html}
-                        </section>`).join('\n')}
+${i === 0 || !r.sections.length ? sectionsHtml(r) : `                        <details class="rel__more">
+                            <summary><span class="rel__open">Show all ${countChanges(r)} changes</span><span class="rel__close">Hide changes</span></summary>
+${sectionsHtml(r)}
+                        </details>`}
                     </article>`;
 
 const html = `<!DOCTYPE html>
@@ -105,25 +111,32 @@ ${JSON.stringify(ld, null, 2)}
     <link rel="stylesheet" href="assets/css/home.css">
     <link rel="stylesheet" href="assets/css/homepage.css">
     <link rel="stylesheet" href="assets/css/changelog.css">
+    <link rel="stylesheet" href="assets/css/site-nav.css">
 </head>
 
 <body class="sameko-home changelog-page">
     <a class="skip-link" href="#main">Skip to content</a>
 
-    <nav class="nav">
+    <nav class="nav site-nav">
         <div class="wrap nav__inner">
-            <a class="nav__brand" href="./" aria-label="Sameko Dev C++ home">
+            <a class="nav__brand" href="/" aria-label="Sameko Dev C++ home">
                 <img src="assets/logo-48.png" alt="" width="32" height="32">
                 <span>Sameko Dev C++</span>
             </a>
             <div class="nav__links">
-                <a href="./#features">Features</a>
-                <a href="./#comparison">Compare</a>
+                <a href="/#features">Features</a>
+                <a href="/#shortcuts">Shortcuts</a>
+                <a href="/#comparison">Compare</a>
                 <a href="/wiki">Wiki</a>
                 <a href="/changelog" aria-current="page">Changelog</a>
+                <a href="/#faq">FAQ</a>
             </div>
             <div class="nav__actions">
-                <a class="btn btn--primary" href="./#download-trigger">Download</a>
+                <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark/light mode">
+                    <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                    <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                </button>
+                <a class="nav__download" href="/#download-trigger">Download</a>
             </div>
         </div>
     </nav>
@@ -172,6 +185,8 @@ ${releases.map((r, i) => `                        <li><a href="#${r.id}"><b>${es
     </main>
 
     ${footer}
+    <script src="assets/js/site-nav.js"></script>
+    <script src="assets/js/changelog.js"></script>
 </body>
 
 </html>

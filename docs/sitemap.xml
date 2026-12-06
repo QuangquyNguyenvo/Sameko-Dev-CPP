@@ -14,22 +14,12 @@
     </url>
 
     <url>
-        <loc>https://sameko.dev/vi</loc>
-        <lastmod>2026-11-29</lastmod>
-    </url>
-
-    <url>
         <loc>https://sameko.dev/dev-cpp-alternative</loc>
         <lastmod>2026-11-29</lastmod>
     </url>
 
     <url>
         <loc>https://sameko.dev/thay-the-dev-cpp</loc>
-        <lastmod>2026-11-29</lastmod>
-    </url>
-
-    <url>
-        <loc>https://sameko.dev/zh</loc>
         <lastmod>2026-11-29</lastmod>
     </url>
 
@@ -45,6 +35,11 @@
 
     <url>
         <loc>https://sameko.dev/wiki-vi</loc>
+        <lastmod>2026-11-29</lastmod>
+    </url>
+
+    <url>
+        <loc>https://sameko.dev/wiki-zh</loc>
         <lastmod>2026-11-29</lastmod>
     </url>
 

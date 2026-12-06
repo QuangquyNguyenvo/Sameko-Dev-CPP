@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="assets/js/theme-init.js"></script>
+
+    <link rel="stylesheet" href="assets/css/fonts.css">
+
+    <title>Sameko Dev C++ 文档 | Windows、Linux、macOS 安装与功能指南</title>
+    <meta name="description"
+        content="Sameko Dev C++ 文档：在 Windows、Linux 或 macOS 上安装，配置 GCC 16，并使用测试、调试器、代码片段、主题和 Competitive Companion。">
+    <meta name="author" content="QuangquyNguyenvo">
+    <meta name="theme-color" content="#88c9ea">
+    <meta name="robots" content="index, follow">
+
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://sameko.dev/wiki-zh">
+    <meta property="og:title" content="Sameko Dev C++ 文档 | 安装与 C++ IDE 使用指南">
+    <meta property="og:description"
+        content="在 Windows、Linux 或 macOS 上安装 Sameko Dev C++，配置 GCC 16 和 C++26，并使用测试、调试器、代码片段、主题和 Competitive Companion。">
+    <meta property="og:image"
+        content="https://sameko.dev/assets/og-image.png">
+    <meta property="og:image:alt" content="Sameko Dev C++ 吉祥物插画">
+    <meta property="og:locale" content="zh_CN">
+    <meta property="og:locale:alternate" content="en_US">
+    <meta property="og:site_name" content="Sameko Dev C++">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Sameko Dev C++ 文档 | 安装与 C++ IDE 使用指南">
+    <meta name="twitter:description"
+        content="在 Windows、Linux 或 macOS 上安装 Sameko Dev C++，配置 GCC 16 和 C++26，并使用测试、调试器、代码片段、主题和 Competitive Companion。">
+    <meta name="twitter:image"
+        content="https://sameko.dev/assets/og-image.png">
+    <meta name="twitter:image:alt" content="Sameko Dev C++ 吉祥物插画">
+
+    <link rel="icon" href="assets/favicon-32.png" sizes="32x32">
+    <link rel="icon" href="assets/logo-48.png" sizes="48x48">
+    <link rel="apple-touch-icon" href="assets/icon-192.png">
+    <link rel="canonical" href="https://sameko.dev/wiki-zh">
+    <link rel="alternate" hreflang="en" href="https://sameko.dev/wiki">
+    <link rel="alternate" hreflang="vi" href="https://sameko.dev/wiki-vi">
+    <link rel="alternate" hreflang="zh-CN" href="https://sameko.dev/wiki-zh">
+    <link rel="alternate" hreflang="x-default" href="https://sameko.dev/wiki">
+
+    <link rel="stylesheet" href="assets/css/tokens.css">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="assets/css/wiki.css">
+    <link rel="stylesheet" href="assets/css/site-nav.css">
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "TechArticle",
+                "@id": "https://sameko.dev/wiki-zh#article",
+                "headline": "Sameko Dev C++ 文档：安装、GCC 16 编译器配置与 IDE 使用指南",
+                "alternativeHeadline": "少一点折腾，多一点开发。",
+                "dateModified": "2026-12-06",
+                "description": "在 Windows、Linux 或 macOS 上安装 Sameko Dev C++，配置 GCC 16 和 C++26，并使用测试、调试器、代码片段、主题和 Competitive Companion。",
+                "url": "https://sameko.dev/wiki-zh",
+                "inLanguage": "zh-CN",
+                "isPartOf": { "@id": "https://sameko.dev/#website" },
+                "about": { "@id": "https://sameko.dev/#software" },
+                "author": { "@type": "Person", "name": "QuangquyNguyenvo", "url": "https://github.com/QuangquyNguyenvo" },
+                "mainEntityOfPage": "https://sameko.dev/wiki-zh"
+            },
+            {
+                "@type": "BreadcrumbList",
+                "@id": "https://sameko.dev/wiki-zh#breadcrumb",
+                "itemListElement": [
+                    { "@type": "ListItem", "position": 1, "name": "首页", "item": "https://sameko.dev/" },
+                    { "@type": "ListItem", "position": 2, "name": "文档", "item": "https://sameko.dev/wiki-zh" }
+                ]
+            }
+        ]
+    }
+    </script>
+
+    <script>
+        (function () {
+            const theme = localStorage.getItem('theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+
+            // Keep the document language aligned with this URL.
+            document.documentElement.lang = 'zh-CN';
+        })();
+    </script>
+    <link rel="stylesheet" href="assets/css/atom-one-dark.min.css">
+    <script src="assets/js/highlight.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', (event) => {
+            hljs.highlightAll();
+        });
+    </script>
+</head>
+
+<body class="wiki-page">
+    <a class="skip-link" href="#wiki-main">跳到文档正文</a>
+
+
+    <!-- Scroll To Top Button -->
+    <button class="scroll-top" id="scroll-top" aria-label="回到顶部" title="回到顶部">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <polyline points="18 15 12 9 6 15"></polyline>
+        </svg>
+    </button>
+
+    <!-- Navigation -->
+    <nav class="nav site-nav">
+        <div class="wrap nav__inner">
+            <a class="nav__brand" href="/?lang=zh" aria-label="Sameko Dev C++ 首页">
+                <img src="assets/logo-48.png" alt="" width="32" height="32">
+                <span>Sameko Dev C++</span>
+            </a>
+            <div class="nav__links">
+                <a href="/?lang=zh#features">功能</a>
+                <a href="/?lang=zh#shortcuts">快捷键</a>
+                <a href="/?lang=zh#comparison">对比</a>
+                <a href="/wiki-zh" aria-current="page">Wiki</a>
+                <a href="/changelog">更新日志</a>
+                <a href="/?lang=zh#faq">FAQ</a>
+            </div>
+            <div class="nav__actions">
+                <div class="nav__lang" aria-label="Language"><a href="/wiki" class="lang-btn" hreflang="en">EN</a><a href="/wiki-vi" class="lang-btn" hreflang="vi">VI</a><a href="/wiki-zh" class="lang-btn" hreflang="zh-CN" aria-current="true">中文</a></div>
+                <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换深色模式" title="切换深色模式">
+                    <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
+                    <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                </button>
+                <a class="nav__download" href="/?lang=zh#download-trigger">下载</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- WIKI CONTENT -->
+    <div class="wiki-wrapper">
+        <section class="wiki-hero container" aria-labelledby="wiki-hero-title">
+            <div class="wiki-hero-art" aria-hidden="true">
+                <span class="wiki-hero-word">Wiki</span>
+                <span class="shape shape--circle" style="--x:6%;--y:18%;--sz:44px;--c:var(--shape-sky);--d:7s"></span>
+                <span class="shape shape--star" style="--x:16%;--y:58%;--sz:46px;--c:var(--shape-butter);--d:9s"><svg viewBox="0 0 48 48"><path d="M24 5l5.4 11.6 12.7 1.5-9.4 8.7 2.5 12.6L24 33.1l-11.2 6.3 2.5-12.6-9.4-8.7 12.7-1.5z"/></svg></span>
+                <span class="shape shape--pill" style="--x:3%;--y:80%;--sz:70px;--c:var(--shape-white);--d:8s;--r:-14deg"></span>
+                <span class="shape shape--ring" style="--x:20%;--y:8%;--sz:34px;--c:var(--shape-butter);--d:10s"></span>
+                <span class="shape shape--heart" style="--x:89%;--y:14%;--sz:42px;--c:var(--shape-butter);--d:6s"><svg viewBox="0 0 48 48"><path d="M24 40S7 29.5 7 17.8A8.8 8.8 0 0 1 24 13a8.8 8.8 0 0 1 17 4.8C41 29.5 24 40 24 40z"/></svg></span>
+                <span class="shape shape--spark" style="--x:80%;--y:62%;--sz:34px;--c:var(--shape-sky);--d:7.5s"><svg viewBox="0 0 48 48"><path d="M24 4c1.8 11 6.6 16.2 19 20-12.4 3.8-17.2 9-19 20-1.8-11-6.6-16.2-19-20 12.4-3.8 17.2-9 19-20z"/></svg></span>
+                <span class="shape shape--squircle" style="--x:93%;--y:76%;--sz:38px;--c:var(--shape-sky);--d:9.5s;--r:18deg"></span>
+                <span class="shape shape--circle" style="--x:77%;--y:6%;--sz:20px;--c:var(--shape-white);--d:6.5s"></span>
+                <span class="shape shape--spark" style="--x:10%;--y:40%;--sz:24px;--c:var(--shape-white);--d:8.5s"><svg viewBox="0 0 48 48"><path d="M24 4c1.8 11 6.6 16.2 19 20-12.4 3.8-17.2 9-19 20-1.8-11-6.6-16.2-19-20 12.4-3.8 17.2-9 19-20z"/></svg></span>
+            </div>
+            <div class="wiki-hero-wave" aria-hidden="true"></div>
+            <div class="wiki-hero-copy" data-reveal>
+                <a class="wiki-release-pill" href="/changelog"><b>v1.5.2</b> 更新日志 &rarr;</a>
+                <h1 id="wiki-hero-title">Sameko <span class="hl">Wiki<svg class="hl__squiggle" viewBox="0 0 220 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 14C24 4 40 22 60 13S96 4 116 13s36 9 56 0 32-7 44-2"/></svg><svg class="hl__shine" viewBox="0 0 40 40" aria-hidden="true"><path pathLength="1" d="M9 31 4 22M20 26 19 12M31 29l7-9"/></svg></span></h1>
+                <p>了解如何在电脑上安装 Sameko，以及如何使用各项功能。</p>
+                <form class="wiki-search" id="wiki-search-form" role="search">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <path d="m20 20-4-4"></path>
+                    </svg>
+                    <input id="wiki-search-input" data-wiki-search type="search" autocomplete="off" placeholder="搜索文档…" aria-label="搜索文档">
+                    <button type="submit">查找</button>
+                </form>
+                <div class="wiki-search-results" id="wiki-search-results" aria-live="polite"></div>
+            </div>
+        </section>
+        <div class="container wiki-layout">
+            <!-- SIDEBAR - Chinese -->
+            <aside class="wiki-sidebar">
+                <button class="wiki-sidebar-toggle" aria-label="切换导航">
+                    <span class="wiki-sidebar-toggle-text">导航</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </button>
+                <div class="wiki-sidebar-nav">
+                <div class="wiki-nav-group">
+                    <div class="wiki-nav-title">安装</div>
+                    <a href="#start" class="wiki-nav-link active">选择哪个版本？</a>
+                    <a href="#install-windows" class="wiki-nav-link">Windows 安装版</a>
+                    <a href="#install-portable" class="wiki-nav-link">Windows 便携版</a>
+                    <a href="#install-linux" class="wiki-nav-link">Linux</a>
+                    <a href="#install-mac" class="wiki-nav-link">macOS（测试版）</a>
+                    <a href="#updates" class="wiki-nav-link">更新</a>
+                    <a href="#requirements" class="wiki-nav-link">系统要求</a>
+                </div>
+                <div class="wiki-nav-group">
+                    <div class="wiki-nav-title">入门</div>
+                    <a href="#first-project" class="wiki-nav-link">第一个程序</a>
+                    <a href="#shortcuts" class="wiki-nav-link">快捷键与键盘方案</a>
+                </div>
+                <div class="wiki-nav-group">
+                    <div class="wiki-nav-title">功能</div>
+                    <a href="#competitive" class="wiki-nav-link">测试与评测</a>
+                    <a href="#companion" class="wiki-nav-link">Sameko Companion</a>
+                    <a href="#debugger" class="wiki-nav-link">调试器</a>
+                    <a href="#graph" class="wiki-nav-link">Graph Preview（图预览）</a>
+                    <a href="#editor-features" class="wiki-nav-link">编辑器</a>
+                    <a href="#file-explorer" class="wiki-nav-link">文件与历史</a>
+                    <a href="#themes" class="wiki-nav-link">主题</a>
+                    <a href="#snippets" class="wiki-nav-link">代码片段与模板</a>
+                    <a href="#compiler" class="wiki-nav-link">编译器设置</a>
+                    <a href="#languages" class="wiki-nav-link">其他语言</a>
+                </div>
+                <div class="wiki-nav-group">
+                    <div class="wiki-nav-title">帮助</div>
+                    <a href="#troubleshooting" class="wiki-nav-link">常见问题排查</a>
+                </div>
+                </div>
+            </aside>
+
+            <main class="wiki-content" id="wiki-main">
+                <div>
+
+                    <!-- WHICH DOWNLOAD -->
+                    <section id="start">
+                        <span class="wiki-eyebrow">从这里开始</span>
+                        <h2>我该下载哪个版本？</h2>
+                        <p class="wiki-subtitle">找到与你的电脑对应的一行，再阅读下方相应的章节。所有版本均免费，可通过<a href="/#download-trigger">下载按钮</a>或 <a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a> 获取文件。</p>
+
+                        <table class="wiki-download-table">
+                            <thead>
+                                <tr><th>下载</th><th>适合</th><th>编译器</th><th>更新</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><a href="#install-windows">Windows 安装版</a></td>
+                                    <td>大多数 Windows 10 / 11 用户</td>
+                                    <td><span class="wiki-yes">已内置</span></td>
+                                    <td><span class="wiki-yes">自动</span></td>
+                                </tr>
+                                <tr>
+                                    <td><a href="#install-portable">Windows 便携版</a></td>
+                                    <td>U 盘、学校电脑</td>
+                                    <td><span class="wiki-yes">已内置</span></td>
+                                    <td><span class="wiki-no">手动</span> <a href="#update-why">为什么？</a></td>
+                                </tr>
+                                <tr>
+                                    <td><a href="#install-linux">Linux AppImage</a></td>
+                                    <td>任意 64 位 Linux</td>
+                                    <td><span class="wiki-no">需装 g++</span></td>
+                                    <td><span class="wiki-yes">自动</span></td>
+                                </tr>
+                                <tr>
+                                    <td><a href="#install-linux">Linux .deb / .tar.gz</a></td>
+                                    <td>软件包，或直接使用文件夹</td>
+                                    <td><span class="wiki-no">需装 g++</span></td>
+                                    <td><span class="wiki-no">手动</span> <a href="#update-why">为什么？</a></td>
+                                </tr>
+                                <tr>
+                                    <td><a href="#install-mac">macOS（测试版）</a></td>
+                                    <td>Apple Silicon（M1 及之后）</td>
+                                    <td><span class="wiki-no">Homebrew GCC</span></td>
+                                    <td><span class="wiki-no">手动</span> <a href="#update-why">为什么？</a></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <p class="wiki-table-note">“已内置”表示 GCC 16、clangd、GDB 和 AStyle 随应用一起提供。</p>
+
+                        <div class="callout tip">
+                            <div class="callout-title">不确定选哪个？</div>
+                            <p>在自己的 Windows 电脑上，选<b>安装版</b>。如果电脑不能安装软件，或想把 Sameko 装在 U 盘里随身携带，选<b>便携版 zip</b>。</p>
+                        </div>
+                        <div class="callout warning">
+                            <div class="callout-title">只从这两个地方下载</div>
+                            <p><a href="https://sameko.dev/">sameko.dev</a> 和项目的 <a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>。其他网站上的副本不是我们提供的。</p>
+                        </div>
+                    </section>
+
+                    <!-- WINDOWS INSTALLER -->
+                    <section id="install-windows">
+                        <span class="wiki-eyebrow">Windows 10 / 11 &middot; 推荐</span>
+                        <h2>在 Windows 上安装（安装版）</h2>
+                        <p>安装版自带全部所需组件：GCC 16、用于代码提示的 clangd、用于调试的 GDB 和用于格式化的 AStyle。无需安装 MinGW，也无需修改 PATH。</p>
+
+                        <div class="tutorial-steps">
+                            <div class="tutorial-step">
+                                <h3>下载安装程序</h3>
+                                <p>文件 <code>sameko-dev-cpp-setup-&lt;version&gt;.exe</code> 可从<a href="/#download-trigger">下载按钮</a>获取（Windows &rarr; Installer）。</p>
+                            </div>
+                            <div class="tutorial-step">
+                                <h3>运行安装程序</h3>
+                                <p>双击该文件并按提示操作。只有安装到 Program Files 时才需要管理员权限。</p>
+                            </div>
+                            <div class="tutorial-step">
+                                <h3>打开 Sameko</h3>
+                                <p>从开始菜单或桌面快捷方式启动，然后前往<a href="#first-project">第一个程序</a>。</p>
+                            </div>
+                        </div>
+
+                        <div class="callout note">
+                            <div class="callout-title">出现“Windows 已保护你的电脑”？</div>
+                            <p>Sameko 暂未进行代码签名，因此 SmartScreen 可能会对新应用发出警告。点击<b>更多信息</b> &rarr; <b>仍要运行</b>。如果浏览器提示该文件“不常被下载”，请选择<b>保留</b>。</p>
+                        </div>
+                        <p>安装程序还会为 C++ 文件添加“使用 Sameko Dev C++ 打开”，在 Windows 设置中添加卸载项，并启用<a href="#updates">自动更新</a>。</p>
+                    </section>
+
+                    <!-- WINDOWS PORTABLE -->
+                    <section id="install-portable">
+                        <span class="wiki-eyebrow">Windows &middot; 免安装</span>
+                        <h2>使用便携版</h2>
+                        <p>zip 包含与安装版相同的应用和编译器。无需安装，也不需要管理员权限，因此可在学校或机房电脑上使用，也能放在 U 盘里运行。</p>
+
+                        <div class="tutorial-steps">
+                            <div class="tutorial-step">
+                                <h3>下载 zip</h3>
+                                <p>文件 <code>sameko-dev-cpp-&lt;version&gt;-portable.zip</code> 可从<a href="/#download-trigger">下载按钮</a>获取（Windows &rarr; Portable）。</p>
+                            </div>
+                            <div class="tutorial-step">
+                                <h3>解压</h3>
+                                <p>右键 &rarr; <b>全部解压缩</b>，解压到有写入权限的文件夹，例如 <code>D:\Sameko\</code> 或你的 U 盘。不要直接在 zip 内运行。</p>
+                            </div>
+                            <div class="tutorial-step">
+                                <h3>运行</h3>
+                                <p>双击该文件夹中的 <code>Sameko Dev C++.exe</code>。</p>
+                            </div>
+                        </div>
+
+                        <div class="callout note">
+                            <div class="callout-title">设置会随之携带</div>
+                            <p>便携版把设置、代码片段和会话保存在 exe 旁边的 <code>data</code> 文件夹中，而不是 Windows 里。复制整个文件夹，你的配置就一起带走了。</p>
+                        </div>
+                        <div class="callout warning">
+                            <div class="callout-title">没有自动更新</div>
+                            <p>有新版本时，Sameko 会通知你并给出下载链接。参见<a href="#update-portable">如何更新便携版</a>。</p>
+                        </div>
+                    </section>
+
+                    <!-- LINUX -->
+                    <section id="install-linux">
+                        <span class="wiki-eyebrow">Linux x64</span>
+                        <h2>在 Linux 上安装</h2>
+                        <p>Linux 版本不包含编译器。Sameko 使用你的发行版安装的工具，请先安装它们。</p>
+
+                        <div class="tutorial-steps">
+                            <div class="tutorial-step">
+                                <h3>安装编译器和工具</h3>
+                                <p><code>g++</code> 用于编译代码，<code>gdb</code> 用于调试，<code>clangd</code> 提供代码提示，<code>astyle</code> 用于格式化。</p>
+                                <div class="code-wrapper">
+                                    <button class="copy-btn" onclick="copyCode(this)">复制</button>
+                                    <pre><code class="language-bash"># Debian / Ubuntu / Linux Mint / Pop!_OS
+sudo apt update &amp;&amp; sudo apt install -y g++ gdb clangd astyle
+
+# Fedora / RHEL
+sudo dnf install -y gcc-c++ gdb clang-tools-extra astyle
+
+# Arch Linux / Manjaro
+sudo pacman -S --noconfirm gcc gdb clang astyle</code></pre>
+                                </div>
+                            </div>
+                            <div class="tutorial-step">
+                                <h3>下载 AppImage</h3>
+                                <p>文件 <code>sameko-dev-cpp-&lt;version&gt;-linux-x86_64.AppImage</code> 可从<a href="/#download-trigger">下载按钮</a>获取（Linux &rarr; AppImage）。</p>
+                            </div>
+                            <div class="tutorial-step">
+                                <h3>设为可执行并启动</h3>
+                                <div class="code-wrapper">
+                                    <button class="copy-btn" onclick="copyCode(this)">复制</button>
+                                    <pre><code class="language-bash">chmod +x sameko-dev-cpp-*-linux-x86_64.AppImage
+./sameko-dev-cpp-*-linux-x86_64.AppImage</code></pre>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="callout note">
+                            <div class="callout-title">想用 .deb 或普通文件夹？</div>
+                            <p>用 <code>sudo apt install ./sameko-dev-cpp-*.deb</code> 安装 <code>.deb</code>，或解压 <code>.tar.gz</code> 并运行其中的 <code>sameko-dev-cpp</code>。这两种方式不会自动更新，AppImage 会。</p>
+                        </div>
+                        <p>如果 AppImage 无法启动，请参见 <a href="#trouble-linux">Linux 常见问题</a>。</p>
+                    </section>
+
+                    <!-- MACOS -->
+                    <section id="install-mac">
+                        <span class="wiki-eyebrow">macOS &middot; 测试版</span>
+                        <h2>在 macOS 上安装（测试版）</h2>
+                        <p>适用于 Apple Silicon Mac（M1 及之后）。Sameko 使用 Homebrew 的 GCC、Apple Command Line Tools 中的 LLDB 进行调试，并使用 clangd 提供代码提示。</p>
+
+                        <div class="tutorial-steps">
+                            <div class="tutorial-step">
+                                <h3>安装工具</h3>
+                                <p>你需要先安装 <a href="https://brew.sh" target="_blank" rel="noopener noreferrer">Homebrew</a>。然后在终端中运行：</p>
+                                <div class="code-wrapper">
+                                    <button class="copy-btn" onclick="copyCode(this)">复制</button>
+                                    <pre><code class="language-bash">xcode-select --install
+brew install gcc astyle</code></pre>
+                                </div>
+                            </div>
+                            <div class="tutorial-step">
+                                <h3>安装应用</h3>
+                                <p>下载 <code>sameko-dev-cpp-&lt;version&gt;-mac-arm64.dmg</code>，打开后把 Sameko 拖进<b>应用程序</b>文件夹。</p>
+                            </div>
+                            <div class="tutorial-step">
+                                <h3>允许首次启动</h3>
+                                <p>该应用未经 Apple 签名，因此 macOS 首次会阻止它运行。在终端中运行一次下面的命令，然后正常打开 Sameko：</p>
+                                <div class="code-wrapper">
+                                    <button class="copy-btn" onclick="copyCode(this)">复制</button>
+                                    <pre><code class="language-bash">xattr -cr "/Applications/Sameko Dev C++.app"</code></pre>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="callout warning">
+                            <div class="callout-title">Mac 上没有自动更新</div>
+                            <p>有新版本时，Sameko 会显示下载按钮，用同样的方式安装即可。<a href="#update-why">为什么？</a></p>
+                        </div>
+                    </section>
+
+                    <!-- UPDATES -->
+                    <section id="updates">
+                        <span class="wiki-eyebrow">保持最新</span>
+                        <h2>更新</h2>
+                        <p>每个 Sameko 在启动后都会检查是否有新版本。之后会发生什么，取决于你下载的是哪个版本。</p>
+
+                        <table>
+                            <thead>
+                                <tr><th>你的版本</th><th>更新方式</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>Windows 安装版</td><td>在后台只下载变化的部分（约 20 MB）。点击<b>重启以更新</b>，应用会带着你的文件重新打开。</td></tr>
+                                <tr><td>Linux AppImage</td><td>在后台下载新的 AppImage，然后提示你重启。</td></tr>
+                                <tr><td>Windows 便携版</td><td>提示有新版本并附带下载链接，需要你自己替换文件夹。</td></tr>
+                                <tr><td>macOS</td><td>显示下载按钮，需要你自己安装新的 <code>.dmg</code>。</td></tr>
+                                <tr><td>Linux .deb / .tar.gz</td><td>不会自动更新。请从 GitHub Releases 下载新的软件包。</td></tr>
+                            </tbody>
+                        </table>
+
+                        <h3 id="update-why">为什么有些版本不能自动更新</h3>
+                        <ul>
+                            <li><b>便携版 zip：</b>更新程序的原理是运行 Windows 安装程序，而安装程序会装到它自己的文件夹。你的 zip 文件夹（在 U 盘或学校电脑上）仍会停留在旧版本，所以 Sameko 只提示你，不自动更新。</li>
+                            <li><b>macOS：</b>只有使用 Apple Developer ID 签名的应用才能在 macOS 上自我替换，而它每年要 99 美元。Sameko 是免费项目，目前还没有签名。</li>
+                            <li><b>.deb：</b><code>.deb</code> 归你的包管理器（apt）管理。Sameko 不会修改 apt 管理的文件。</li>
+                            <li><b>.tar.gz：</b>它只是一个普通文件夹，没有更新程序。</li>
+                        </ul>
+
+                        <h3 id="update-portable">更新便携版</h3>
+                        <ol>
+                            <li>关闭 Sameko。</li>
+                            <li>把新的 zip 解压到一个<b>新</b>文件夹。</li>
+                            <li>把旧文件夹中的 <code>data</code> 文件夹复制到新文件夹里。其中保存着你的设置、代码片段和会话。</li>
+                            <li>运行新的 <code>Sameko Dev C++.exe</code>，然后删除旧文件夹。</li>
+                        </ol>
+
+                        <div class="callout note">
+                            <div class="callout-title">测试版本</div>
+                            <p>默认只提供稳定版。如需尝试预发布版本，请开启 <b>Settings &rsaquo; About &rsaquo; Get beta updates</b>。</p>
+                        </div>
+                    </section>
+
+                    <!-- REQUIREMENTS -->
+                    <section id="requirements">
+                        <h2>系统要求</h2>
+                        <table>
+                            <thead>
+                                <tr><th></th><th>最低要求</th><th>推荐配置</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>系统</td><td>Windows 10 64 位、Linux x64，或 Apple Silicon 上的 macOS（测试版）</td><td>Windows 11</td></tr>
+                                <tr><td>处理器</td><td>Intel Core i3 / AMD Ryzen 3</td><td>Core i5 / Ryzen 5 或更好</td></tr>
+                                <tr><td>内存</td><td>4 GB</td><td>8 GB 或更多</td></tr>
+                                <tr><td>磁盘空间</td><td>1.5 GB 可用空间（Windows，含编译器）</td><td>2 GB 或更多</td></tr>
+                            </tbody>
+                        </table>
+                    </section>
+
+                    <!-- FIRST PROJECT -->
+                    <section id="first-project">
+                        <span class="wiki-eyebrow">入门</span>
+                        <h2>第一个程序</h2>
+                        <p>用一个小程序检查一切是否正常。</p>
+
+                        <div class="tutorial-steps">
+                            <div class="tutorial-step">
+                                <h3>新建文件</h3>
+                                <p>按 <kbd>Ctrl</kbd> + <kbd>N</kbd>。新文件会以你的模板为起点（Settings &rsaquo; Template）。粘贴下面的代码：</p>
+                                <div class="code-wrapper">
+                                    <button class="copy-btn" onclick="copyCode(this)">复制</button>
+                                    <pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+int main() {
+    cout &lt;&lt; "Hello, Sameko!" &lt;&lt; '\n';
+    return 0;
+}</code></pre>
+                                </div>
+                            </div>
+                            <div class="tutorial-step">
+                                <h3>运行</h3>
+                                <p>按 <kbd>F11</kbd>。无需先保存：Sameko 会编译编辑器中的当前内容。输出显示在 <b>Output</b> 卡片和终端中，状态栏会显示运行时间和内存。</p>
+                            </div>
+                            <div class="tutorial-step">
+                                <h3>需要保留就保存</h3>
+                                <p>按 <kbd>Ctrl</kbd> + <kbd>S</kbd>，并起一个名字，例如 <code>hello.cpp</code>。</p>
+                            </div>
+                        </div>
+
+                        <div class="callout tip">
+                            <div class="callout-title">记住三个键</div>
+                            <p><kbd>F9</kbd> 只编译，<kbd>F10</kbd> 只运行，<kbd>F11</kbd> 两者都做。<b>Run</b> 按钮旁边的箭头中也有同样的选项。</p>
+                        </div>
+                    </section>
+
+                    <!-- SHORTCUTS -->
+                    <section id="shortcuts">
+                        <h2>快捷键与键盘方案</h2>
+                        <p>打开 <b>Settings &rsaquo; Keybindings</b>，可以搜索所有快捷键、修改任意一个，或选择一个<b>方案</b>（profile）：Sameko、VS Code、Visual Studio、CLion、Code::Blocks 或 Dev-C++。选择方案后，按键会切换为对应 IDE 的习惯。<b>Vim Mode</b> 可叠加在任意方案之上。在 Mac 上，凡是显示 Ctrl 的地方请使用 Cmd。</p>
+
+                        <h3>Sameko 默认快捷键</h3>
+                        <table>
+                            <thead><tr><th>按键</th><th>操作</th></tr></thead>
+                            <tbody>
+                                <tr><td><kbd>F11</kbd></td><td>编译并运行</td></tr>
+                                <tr><td><kbd>F9</kbd> / <kbd>F10</kbd></td><td>仅编译 / 仅运行</td></tr>
+                                <tr><td><kbd>Shift</kbd> + <kbd>F5</kbd></td><td>停止程序或调试器</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F11</kbd></td><td>运行所有测试</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd></td><td>提交到在线评测</td></tr>
+                                <tr><td><kbd>F5</kbd></td><td>开始或继续调试</td></tr>
+                                <tr><td><kbd>F10</kbd> / <kbd>F11</kbd> / <kbd>Shift</kbd> + <kbd>F11</kbd></td><td>调试时：单步跳过 / 单步进入 / 单步跳出</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>N</kbd> / <kbd>Ctrl</kbd> + <kbd>O</kbd></td><td>新建文件 / 打开文件</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>S</kbd> / <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></td><td>保存 / 另存为</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>T</kbd> / <kbd>Ctrl</kbd> + <kbd>W</kbd></td><td>新建标签页 / 关闭标签页</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd></td><td>重新打开刚关闭的标签页</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>P</kbd> / <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd></td><td>转到文件 / 命令面板</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd></td><td>在文件中查找</td></tr>
+                                <tr><td><kbd>F12</kbd> / <kbd>Shift</kbd> + <kbd>F12</kbd></td><td>转到定义 / 查找所有引用</td></tr>
+                                <tr><td><kbd>F2</kbd> / <kbd>Ctrl</kbd> + <kbd>.</kbd></td><td>重命名符号 / Quick Fix</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>/</kbd></td><td>注释或取消注释当前行</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd></td><td>格式化代码（AStyle）</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>D</kbd> / <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd></td><td>选中下一个匹配项 / 所有匹配项</td></tr>
+                                <tr><td><kbd>Alt</kbd> + <kbd>&uarr;</kbd> / <kbd>&darr;</kbd></td><td>上移 / 下移当前行</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>J</kbd></td><td>显示或隐藏面板</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>E</kbd> / <kbd>Ctrl</kbd> + <kbd>B</kbd></td><td>显示或隐藏资源管理器 / 侧边栏</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>\</kbd></td><td>拆分编辑器</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd></td><td>Markdown 预览</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>,</kbd></td><td>设置</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd></td><td>放大 / 缩小 / 重置界面</td></tr>
+                            </tbody>
+                        </table>
+
+                        <h3>各方案中的对应操作</h3>
+                        <table class="wiki-keys-table">
+                            <thead><tr><th>操作</th><th>Sameko</th><th>VS Code</th><th>Visual Studio</th><th>CLion</th><th>Code::Blocks</th><th>Dev-C++</th></tr></thead>
+                            <tbody>
+                                <tr><td>编译</td><td><kbd>F9</kbd></td><td><kbd>Ctrl+Shift+B</kbd></td><td><kbd>Ctrl+Shift+B</kbd></td><td><kbd>Ctrl+F9</kbd></td><td><kbd>Ctrl+F9</kbd></td><td><kbd>F9</kbd></td></tr>
+                                <tr><td>编译并运行</td><td><kbd>F11</kbd></td><td><kbd>Ctrl+F5</kbd></td><td><kbd>Ctrl+F5</kbd></td><td><kbd>Shift+F10</kbd></td><td><kbd>F9</kbd></td><td><kbd>F11</kbd></td></tr>
+                                <tr><td>开始调试</td><td><kbd>F5</kbd></td><td><kbd>F5</kbd></td><td><kbd>F5</kbd></td><td><kbd>Shift+F9</kbd></td><td><kbd>F8</kbd></td><td><kbd>F5</kbd></td></tr>
+                                <tr><td>单步跳过</td><td><kbd>F10</kbd></td><td><kbd>F10</kbd></td><td><kbd>F10</kbd></td><td><kbd>F8</kbd></td><td><kbd>F7</kbd></td><td><kbd>F7</kbd></td></tr>
+                                <tr><td>切换断点</td><td>点击行号旁边的空白区</td><td><kbd>F9</kbd></td><td><kbd>F9</kbd></td><td><kbd>Ctrl+F8</kbd></td><td><kbd>F5</kbd></td><td><kbd>F4</kbd></td></tr>
+                                <tr><td>格式化代码</td><td><kbd>Ctrl+Shift+A</kbd></td><td><kbd>Shift+Alt+F</kbd></td><td><kbd>Ctrl+K Ctrl+D</kbd></td><td><kbd>Ctrl+Alt+L</kbd></td><td><kbd>Ctrl+Shift+A</kbd></td><td><kbd>Ctrl+Shift+A</kbd></td></tr>
+                                <tr><td>转到定义</td><td><kbd>F12</kbd></td><td><kbd>F12</kbd></td><td><kbd>F12</kbd></td><td><kbd>Ctrl+B</kbd></td><td><kbd>Ctrl+.</kbd></td><td><kbd>F12</kbd></td></tr>
+                            </tbody>
+                        </table>
+                    </section>
+
+                    <!-- TESTS AND JUDGES -->
+                    <section id="competitive">
+                        <span class="wiki-eyebrow">从题目到 Accepted</span>
+                        <h2>测试与在线评测</h2>
+                        <p>从评测网站获取题目，按评测机的方式测试你的解法，然后提交，全程无需离开 Sameko。</p>
+
+                        <h3>获取题目</h3>
+                        <p>安装 <a href="https://chromewebstore.google.com/detail/competitive-companion/cjnmckjndlpiamhfimnnjmnckgghkjbl" target="_blank" rel="noopener noreferrer">Competitive Companion</a> 扩展，在浏览器中打开一道题并点击它的图标。Sameko 会新建一个文件，并填好样例测试。标题栏中的云按钮会引导你完成设置。<a href="#companion">Sameko Companion</a> 同样可以获取题目。</p>
+
+                        <h3>输入、输出与期望输出</h3>
+                        <p>每个标签页都有 <b>Input</b>、<b>Output</b> 和 <b>Expected</b> 三张卡片。填好 Expected 后，每次运行完 Output 都会告诉你是 <b>AC</b> 还是 <b>WA</b>。对于超大的测试，可以把 <code>.txt</code> 文件拖到 Input 卡片上，程序会直接从磁盘读取。</p>
+
+                        <h3>像评测机一样运行所有测试</h3>
+                        <p><b>Run All Tests</b>（<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F11</kbd>）使用 -O2 编译，逐个单词比较输出（实数允许 1e-6 的误差），应用时间和内存限制，并像评测机那样给程序较大的栈空间。每个测试都会得到一个结果：<b>AC</b>、<b>WA</b>、<b>TLE</b>、<b>MLE</b>、带崩溃名称的 <b>RE</b>，或 <b>CE</b>。</p>
+
+                        <div class="wiki-update-grid">
+                            <article class="wiki-update-card">
+                                <strong>对拍</strong>
+                                <p>提供一个数据生成器和一个暴力解法，它会不断运行随机测试，直到你的解法与暴力解法结果不一致，并自动把该测试添加进来。</p>
+                            </article>
+                            <article class="wiki-update-card">
+                                <strong>检查器与交互器</strong>
+                                <p>对于有多个正确答案的题目，可使用 testlib 检查器（checker），也可以对接交互器（interactor）运行。应用已自带 <code>testlib.h</code>。</p>
+                            </article>
+                            <article class="wiki-update-card">
+                                <strong>文件输入输出</strong>
+                                <p>读取 <code>BAI.INP</code>、写入 <code>BAI.OUT</code> 的解法会按原样评测；文件名取自你的 <code>freopen</code>。</p>
+                            </article>
+                            <article class="wiki-update-card">
+                                <strong>每个测试上的工具</strong>
+                                <p>把鼠标悬停在测试上，可以看到 <b>Debug</b>、<b>Re-run with checks</b>（sanitizer）、<b>Graph</b> 和 <b>Profile</b>。</p>
+                            </article>
+                        </div>
+
+                        <h3>比赛与集合</h3>
+                        <p>在资源管理器中，<b>Contest</b> 和 <b>Collections</b> 会把题目放在一起，并为每道题保存状态（如 Done）、笔记和已保存的思路。</p>
+                    </section>
+
+                    <!-- SAMEKO COMPANION -->
+                    <section id="companion">
+                        <span class="wiki-eyebrow">浏览器扩展</span>
+                        <h2>Sameko Companion</h2>
+                        <p>Sameko Companion 是我们的浏览器扩展。它在你已登录的浏览器中提交代码，并把评测结果带回应用。Sameko 不会接触你的密码或 Cookie。</p>
+
+                        <h3>支持的评测网站</h3>
+                        <p>Codeforces、AtCoder、CSES、QOJ.ac，以及基于 DMOJ 的评测站：VNOJ、LQDOJ、dmoj.ca、HNOJ、LTOJ 和 28tech。</p>
+
+                        <div class="tutorial-steps">
+                            <div class="tutorial-step">
+                                <h3>安装扩展</h3>
+                                <p><b>Firefox：</b>从 <a href="https://addons.mozilla.org/firefox/addon/sameko-dev-c-companion/" target="_blank" rel="noopener noreferrer">Firefox Add-ons</a> 获取。<br><b>Chrome / Edge：</b>目前尚未上架它们的商店。在此之前，请下载<a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP" target="_blank" rel="noopener noreferrer">源代码</a>，打开 <code>chrome://extensions</code>（或 <code>edge://extensions</code>），开启<b>开发者模式</b>，点击<b>加载已解压的扩展程序</b>，然后选择 <code>extension</code> 文件夹。</p>
+                            </div>
+                            <div class="tutorial-step">
+                                <h3>连接到应用</h3>
+                                <p>启动 Sameko。应用会询问是否允许该扩展，点击 <b>Allow</b>。连接成功后，扩展的工具栏图标会有所提示。</p>
+                            </div>
+                            <div class="tutorial-step">
+                                <h3>登录并提交</h3>
+                                <p>先在浏览器中登录一次评测网站。然后在 Sameko 中打开你的解法，按 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd>，或点击 Tests 面板中的 <b>Submit</b>。评测结果会显示在应用中。</p>
+                            </div>
+                        </div>
+                        <div class="callout note">
+                            <div class="callout-title">须知</div>
+                            <p>如果题目是用 Competitive Companion 或 Sameko Companion 获取的，Sameko 就知道该提交到哪道题；否则它会让你输入题目链接。少数题目需要提交多个文件（例如部分 QOJ.ac 题目），请在评测网站页面上提交。</p>
+                        </div>
+                    </section>
+
+                    <!-- DEBUGGER -->
+                    <section id="debugger">
+                        <span class="wiki-eyebrow">检查、暂停、弄明白</span>
+                        <h2>调试器</h2>
+                        <p>点击行号左侧的空白区设置断点，然后按 <kbd>F5</kbd>。Sameko 会带调试信息编译并打开 Debug 面板。在 Windows 上使用内置的 GDB，在 Linux 上使用系统的 <code>gdb</code>，在 Mac 上使用 LLDB。</p>
+
+                        <div class="wiki-update-grid">
+                            <article class="wiki-update-card">
+                                <strong>控制运行</strong>
+                                <p>继续（Continue）、暂停（Pause）、单步跳过（Step Over）/ 单步进入（Step Into）/ 单步跳出（Step Out）、运行到光标处（Run to Cursor）、重新开始和停止。</p>
+                            </article>
+                            <article class="wiki-update-card">
+                                <strong>查看每个值</strong>
+                                <p>局部变量、监视（Watch）、STL 容器、调用栈（Call Stack），以及悬停时显示的值。</p>
+                            </article>
+                            <article class="wiki-update-card">
+                                <strong>观察数组变化</strong>
+                                <p>把 vector 或数组加入监视（Watch）：自上一步以来发生变化的单元格会高亮显示。</p>
+                            </article>
+                            <article class="wiki-update-card">
+                                <strong>监视点</strong>
+                                <p>变量一发生变化就立即停下，并显示它的旧值和新值。</p>
+                            </article>
+                            <article class="wiki-update-card">
+                                <strong>自动模拟运行</strong>
+                                <p>从 <code>main()</code> 开始，按你选择的速度逐步执行代码。按 <kbd>Esc</kbd> 停止。</p>
+                            </article>
+                            <article class="wiki-update-card">
+                                <strong>崩溃会告诉你原因</strong>
+                                <p>程序崩溃时会停在你的代码行，并说明发生了什么，例如栈溢出或下标越界。</p>
+                            </article>
+                        </div>
+                        <div class="callout tip">
+                            <div class="callout-title">断点小技巧</div>
+                            <p><kbd>Alt</kbd> + 点击行号旁的空白区可设置条件断点，<kbd>Ctrl</kbd> + 点击可禁用或启用断点。右键点击某一行可选择 <b>Run to Cursor</b>。暂停时，<kbd>Alt</kbd> + 点击某个值，可以试着改成别的值。</p>
+                        </div>
+                    </section>
+
+                    <!-- GRAPH PREVIEW -->
+                    <section id="graph">
+                        <h2>Graph Preview（图预览）</h2>
+                        <p>打开 <b>View &rsaquo; Graph Preview</b> 并粘贴一份输入，或在某个测试上点击 <b>Graph</b>。Sameko 可以绘制边列表、邻接表、邻接矩阵和树。你可以拖动节点，添加或删除节点和边，修改权重，然后把结果保存为新的测试。如果输入很长，可以选择包含图的那一段行范围。</p>
+                    </section>
+
+                    <!-- EDITOR -->
+                    <section id="editor-features">
+                        <h2>编辑器</h2>
+                        <p>编辑器基于 Monaco（VS Code 内置的同款编辑器），clangd 会读取你的 C++ 代码，在你输入时提供帮助。</p>
+                        <ul>
+                            <li><b>懂你代码的提示：</b>为 STL 和你自己的函数提供补全、悬停文档和参数提示。</li>
+                            <li><b>边写边报错：</b>停止输入片刻后就会出现红色和黄色标记，无需编译。第一个编译错误还会附上一句通俗的提示。</li>
+                            <li><b>快速跳转：</b><kbd>F12</kbd> 转到定义，<kbd>Shift</kbd> + <kbd>F12</kbd> 列出所有用到的地方，<kbd>F2</kbd> 全局重命名，<kbd>Ctrl</kbd> + <kbd>.</kbd> 应用 Quick Fix。</li>
+                            <li><b>查找：</b><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> 搜索整个文件夹；<kbd>Ctrl</kbd> + <kbd>P</kbd> 按文件名的一部分打开文件（<code>main:12</code> 会跳到第 12 行）。</li>
+                            <li><b>格式化：</b><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd>，提供 13 种 AStyle 风格，也可以在每次保存时自动格式化。</li>
+                            <li><b>标签页与拆分：</b>每个标签页都有自己的撤销历史和测试。可以拖动标签页，用 <kbd>Ctrl</kbd> + <kbd>\</kbd> 拆分，右键点击 <b>+</b> 可新建 C++、C、输入、输出、文本或 Markdown 文件。</li>
+                            <li><b>Markdown：</b><code>.md</code> 文件打开时旁边会有实时预览（<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd>）。</li>
+                            <li><b>Vim Mode</b>：支持 <code>:w</code>、<code>:q</code>、拆分和宏，另有光标拖尾效果以及滚动到最后一行之后。</li>
+                        </ul>
+                    </section>
+
+                    <!-- FILES & HISTORY -->
+                    <section id="file-explorer">
+                        <h2>文件与本地历史</h2>
+                        <p>打开一个文件夹，即可在资源管理器中查看它（<kbd>Ctrl</kbd> + <kbd>E</kbd> 显示或隐藏）。顶部的筛选框可以找到任意文件；右键可进行新建文件、重命名、删除等操作。编译产物（<code>.exe</code>、<code>.o</code>）默认隐藏。</p>
+
+                        <h3 id="checkpoints">检查点</h3>
+                        <p>每次改变了文件内容的保存都会创建一个检查点（checkpoint），关闭 Sameko 后依然保留。右键点击标签页 &rsaquo; <b>Checkpoints</b>，点击某个检查点即可预览，恢复它就能回到当时的状态。<kbd>Ctrl</kbd> + <kbd>Z</kbd> 可撤销恢复操作。检查点的保留时长可在设置中选择。</p>
+                        <p>Sameko 还会自动保存你的工作，下次启动时重新打开你的标签页，并在文件被编辑器之外的程序修改时提醒你。</p>
+                    </section>
+
+                    <!-- THEMES -->
+                    <section id="themes">
+                        <h2>主题</h2>
+                        <p>在 <b>Settings &rsaquo; Appearance</b> 中选择主题。内置 11 个：Kawaii Dark（默认）、Kawaii Light、Sakura、Dracula、Monokai、Nord、Catppuccin Mocha、Gruvbox Dark、Crimson、Event Horizon 和 Pixel Night。</p>
+
+                        <h3>Theme Customizer（主题定制器）</h3>
+                        <p>点击实时预览中的任意部分即可更改其颜色。可以添加图片或视频作为背景，并用滑块调节不透明度。导出主题即可分享，背景会一并带上。每个改动过的颜色都有各自的撤销，<kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Ctrl</kbd> + <kbd>Y</kbd> 用于撤销和重做。</p>
+                        <div class="callout tip">
+                            <div class="callout-title">缩放与动画</div>
+                            <p>Settings &rsaquo; Appearance 中还有 <b>Interface Scale</b>（80&ndash;200%；Auto 会在 4K 屏幕上自动放大），以及关闭主题背景视频的开关。</p>
+                        </div>
+                    </section>
+
+                    <!-- SNIPPETS -->
+                    <section id="snippets">
+                        <h2>代码片段与模板</h2>
+                        <p>输入一个简短的前缀，然后用 <kbd>Tab</kbd> 或 <kbd>Enter</kbd> 从提示中选择。</p>
+                        <table>
+                            <thead><tr><th>前缀</th><th>插入内容</th></tr></thead>
+                            <tbody>
+                                <tr><td><code>cp</code></td><td>包含 <code>bits/stdc++.h</code> 和快速 I/O 的竞赛模板</td></tr>
+                                <tr><td><code>for</code> / <code>for1</code> / <code>ford</code></td><td>循环 0 &rarr; n-1 / 1 &rarr; n / n-1 &rarr; 0</td></tr>
+                                <tr><td><code>vec</code> / <code>vecn</code> / <code>vecval</code> / <code>vv</code></td><td>vector / 大小为 n / 大小为 n 并带初值 / 二维 vector</td></tr>
+                                <tr><td><code>all</code> / <code>rall</code></td><td><code>v.begin(), v.end()</code> / 反向区间</td></tr>
+                                <tr><td><code>ios</code> / <code>fre</code> / <code>setp</code></td><td>快速 I/O / <code>freopen</code> / 输出精度</td></tr>
+                            </tbody>
+                        </table>
+                        <p>可以在 <b>Settings &rsaquo; Snippets</b> 中编写自己的代码片段（前缀加代码），或使用 <b>Import from File(s)</b> 导入：每个文件会成为一个代码片段。Settings &rsaquo; Template 用于设置每种语言新建文件时的初始内容。</p>
+                    </section>
+
+                    <!-- COMPILER -->
+                    <section id="compiler">
+                        <h2>编译器设置</h2>
+                        <p>在 <b>Settings &rsaquo; Compiler</b> 中修改 C++ 标准、优化级别和额外参数。支持从 C++98 到 C++26 的任意标准；默认是大多数评测机使用的 C++17。</p>
+                        <ul>
+                            <li><code>-O2</code>：优化速度，与大多数评测机一致。</li>
+                            <li><code>-Wall</code>：显示常常指向 bug 的警告。</li>
+                            <li><code>-g</code>：调试信息。按 <kbd>F5</kbd> 时会自动添加。</li>
+                        </ul>
+                        <div class="callout note">
+                            <div class="callout-title">项目有多个 .cpp 文件？</div>
+                            <p>如果出现 <code>undefined reference</code>，请关闭 <b>Settings &rsaquo; Compiler &rsaquo; Single-file Compile Mode</b>。Sameko 随后会为你包含的每个头文件链接对应的 <code>.cpp</code>。</p>
+                        </div>
+                    </section>
+
+                    <!-- OTHER LANGUAGES -->
+                    <section id="languages">
+                        <h2>其他语言</h2>
+                        <p>除了 C 和 C++，Sameko 还可以使用你电脑上已安装的编译器或解释器来编译并运行 <b>Python、Java、Kotlin、Rust、Go、Pascal 和 JavaScript</b>。测试和对拍同样适用于这些语言。代码提示和调试器仅支持 C 和 C++。</p>
+                    </section>
+
+                    <!-- TROUBLESHOOTING -->
+                    <section id="troubleshooting">
+                        <h2>常见问题排查</h2>
+
+                        <h3>Windows：应用打不开，或被 Windows 拦截</h3>
+                        <p>在 SmartScreen 窗口中选择<b>更多信息</b> &rarr; <b>仍要运行</b>。如果仍然无法启动，右键点击 <code>Sameko Dev C++.exe</code> &rarr; <b>属性</b>，勾选底部的<b>解除锁定</b>，然后点<b>确定</b>。</p>
+
+                        <h3>Windows：提示“缺少 DLL”</h3>
+                        <p>请安装 <a href="https://aka.ms/vs/17/release/vc_redist.x64.exe" target="_blank" rel="noopener noreferrer">Visual C++ Redistributable</a>。</p>
+
+                        <h3>编译时没有任何反应</h3>
+                        <ul>
+                            <li>杀毒软件可能拦截了 <code>gcc.exe</code> 或你的程序。请为 Sameko 文件夹添加例外。</li>
+                            <li>请把文件保存为 <code>.cpp</code> 或 <code>.c</code> 扩展名；文本和 Markdown 文件不会被编译。</li>
+                            <li>在 Linux 或 Mac 上，请检查是否已安装 <code>g++</code>：在终端中运行 <code>g++ --version</code>。</li>
+                        </ul>
+
+                        <h3 id="trouble-linux">Linux：AppImage 无法启动</h3>
+                        <ul>
+                            <li>Ubuntu 22.04 及更高版本可能需要 FUSE 2：<code>sudo apt install libfuse2</code>。或者加上 <code>--appimage-extract-and-run</code> 运行。</li>
+                            <li>在 Ubuntu 24.04 及更高版本上出现沙箱错误（<code>The SUID sandbox helper binary was found, but is not configured correctly</code>）：加上 <code>--no-sandbox</code> 运行，或改用 <code>.deb</code>。</li>
+                            <li><code>.tar.gz</code> 出现同样的错误：在其文件夹中运行 <code>sudo chown root:root chrome-sandbox &amp;&amp; sudo chmod 4755 chrome-sandbox</code>。</li>
+                        </ul>
+
+                        <h3>没有代码提示，或格式化没有反应</h3>
+                        <p>在 Linux 和 Mac 上，请安装 <code>clangd</code> 和 <code>astyle</code>（见上面的安装步骤），然后重启 Sameko。</p>
+
+                        <h3>看不到程序的输出</h3>
+                        <p>按 <kbd>Ctrl</kbd> + <kbd>J</kbd> 显示面板。如果仍然为空，请重启 Sameko。</p>
+
+                        <div class="callout note">
+                            <div class="callout-title">仍然没解决？</div>
+                            <p>请在 <a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues" target="_blank" rel="noopener noreferrer">GitHub 上提交 issue</a>，写明你做了什么、期望什么以及实际发生了什么。附上截图会更有帮助。</p>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Navigation -->
+                <div class="wiki-section-nav">
+                    <a href="/" class="wiki-nav-btn">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="15 18 9 12 15 6"></polyline>
+                        </svg>
+                        <div>
+                            <div class="label">返回</div>
+                            <div class="title">首页</div>
+                        </div>
+                    </a>
+                    <a href="/changelog" class="wiki-nav-btn">
+                        <div>
+                            <div class="label">更新内容</div>
+                            <div class="title">更新日志</div>
+                        </div>
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="9 18 15 12 9 6"></polyline>
+                        </svg>
+                    </a>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <div class="footer-bottom">
+                <p>© 2026 Sameko Dev C++ 项目。由 QuangquyNguyenvo 用 💙 打造</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script>
+        // Mobile sidebar toggle
+        (function() {
+            const sidebar = document.querySelector('.wiki-sidebar');
+            const toggle = document.querySelector('.wiki-sidebar-toggle');
+            const toggleText = document.querySelector('.wiki-sidebar-toggle-text');
+            if (toggle && sidebar) {
+                toggle.addEventListener('click', function() {
+                    sidebar.classList.toggle('open');
+                });
+                // Close sidebar when clicking a nav link (on mobile)
+                sidebar.querySelectorAll('.wiki-nav-link').forEach(function(link) {
+                    link.addEventListener('click', function() {
+                        sidebar.classList.remove('open');
+                    });
+                });
+                // Update toggle text with current section name
+                function updateToggleText(sectionId) {
+                    if (!toggleText) return;
+                    var activeLink = sidebar.querySelector('.wiki-nav-link[href="#' + sectionId + '"]');
+                    if (activeLink) {
+                        toggleText.textContent = activeLink.textContent;
+                    }
+                }
+                // Override updateActiveLink to also update toggle text
+                var origUpdateActiveLink = window.updateActiveLink || function(){};
+                window.updateActiveLinkAndToggle = function(sectionId) {
+                    origUpdateActiveLink(sectionId);
+                    updateToggleText(sectionId);
+                };
+            }
+        })();
+
+        // Theme Toggle
+        const themeToggle = document.getElementById('theme-toggle');
+        if (themeToggle) {
+            themeToggle.addEventListener('click', () => {
+                const html = document.documentElement;
+                const currentTheme = html.getAttribute('data-theme');
+                const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+                if (newTheme === 'dark') {
+                    html.setAttribute('data-theme', 'dark');
+                } else {
+                    html.removeAttribute('data-theme');
+                }
+                localStorage.setItem('theme', newTheme);
+            });
+        }
+
+        // Helper for custom smooth scroll
+        function smoothScrollTo(targetY, duration = 800) {
+            const startY = window.scrollY;
+            const diff = targetY - startY;
+            const startTime = performance.now();
+
+            function step(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                // Easing: easeOutCubic
+                const ease = 1 - Math.pow(1 - progress, 3);
+
+                window.scrollTo(0, startY + diff * ease);
+
+                if (progress < 1) {
+                    requestAnimationFrame(step);
+                }
+            }
+            requestAnimationFrame(step);
+        }
+
+        // Scroll to top
+        const scrollTopBtn = document.getElementById('scroll-top');
+        if (scrollTopBtn) {
+            window.addEventListener('scroll', () => {
+                scrollTopBtn.classList.toggle('visible', window.scrollY > 300);
+            });
+            scrollTopBtn.addEventListener('click', () => {
+                smoothScrollTo(0);
+            });
+        }
+
+        // Copy code functionality
+        function copyCode(btn) {
+            const code = btn.nextElementSibling.querySelector('code').innerText;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = '已复制！';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = '复制';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+
+        // ========== SIMPLIFIED TOC SYSTEM ==========
+
+        // Smooth scroll for sidebar links
+        document.querySelectorAll('.wiki-nav-link').forEach(link => {
+            link.addEventListener('click', function (e) {
+                e.preventDefault();
+                const targetId = this.getAttribute('href').substring(1);
+
+                const target = document.getElementById(targetId);
+                if (target) {
+                    const offset = 100;
+                    const targetPosition = target.getBoundingClientRect().top + window.pageYOffset - offset;
+                    smoothScrollTo(targetPosition);
+
+                    // Update active link immediately
+                    updateActiveLink(targetId);
+                }
+            });
+        });
+
+        // Update active link in sidebar
+        function updateActiveLink(sectionId) {
+            document.querySelectorAll('.wiki-nav-link').forEach(link => {
+                link.classList.remove('active');
+                const linkId = link.getAttribute('href').substring(1);
+                if (linkId === sectionId) {
+                    link.classList.add('active');
+                }
+            });
+            // Update mobile toggle text
+            const toggleText = document.querySelector('.wiki-sidebar-toggle-text');
+            if (toggleText) {
+                const activeLink = document.querySelector('.wiki-nav-link[href="#' + sectionId + '"]');
+                if (activeLink) toggleText.textContent = activeLink.textContent;
+            }
+        }
+
+        // Scroll tracking function
+        function updateTocOnScroll() {
+            const sections = document.querySelectorAll('section[id]');
+            if (sections.length === 0) return;
+
+            const headerOffset = 150;
+            let currentSection = null;
+
+            // Find section currently in view
+            sections.forEach(section => {
+                const rect = section.getBoundingClientRect();
+                if (rect.top <= headerOffset && rect.bottom > headerOffset) {
+                    currentSection = section;
+                }
+            });
+
+            // Fallback: find closest section above viewport
+            if (!currentSection) {
+                sections.forEach(section => {
+                    const rect = section.getBoundingClientRect();
+                    if (rect.top <= headerOffset) {
+                        currentSection = section;
+                    }
+                });
+            }
+
+            // If near top of page, use first section
+            if (!currentSection && window.scrollY < 200) {
+                currentSection = sections[0];
+            }
+
+            if (currentSection) {
+                updateActiveLink(currentSection.getAttribute('id'));
+            }
+        }
+
+        // Throttled scroll listener
+        let scrollTicking = false;
+        window.addEventListener('scroll', () => {
+            if (!scrollTicking) {
+                requestAnimationFrame(() => {
+                    updateTocOnScroll();
+                    scrollTicking = false;
+                });
+                scrollTicking = true;
+            }
+        }, { passive: true });
+
+        // Initial call
+        setTimeout(updateTocOnScroll, 150);
+
+        // Auto-wrap tables in scrollable wrapper with scroll indicators
+        document.querySelectorAll('.wiki-content table').forEach(function(table) {
+            if (table.parentElement.classList.contains('wiki-table-wrapper')) return;
+            var wrapper = document.createElement('div');
+            wrapper.className = 'wiki-table-wrapper';
+            table.parentNode.insertBefore(wrapper, table);
+            wrapper.appendChild(table);
+
+            // Check if table overflows and add scroll hint
+            function updateScrollHint() {
+                if (wrapper.scrollWidth > wrapper.clientWidth + 2) {
+                    wrapper.classList.add('has-scroll');
+                    // Check if scrolled to end
+                    if (wrapper.scrollLeft + wrapper.clientWidth >= wrapper.scrollWidth - 4) {
+                        wrapper.classList.add('scrolled-end');
+                    } else {
+                        wrapper.classList.remove('scrolled-end');
+                    }
+                } else {
+                    wrapper.classList.remove('has-scroll');
+                }
+            }
+
+            wrapper.addEventListener('scroll', updateScrollHint, { passive: true });
+            window.addEventListener('resize', updateScrollHint, { passive: true });
+            updateScrollHint();
+        });
+    </script>
+    <script src="assets/js/gsap.min.js"></script>
+    <script src="assets/js/ScrollTrigger.min.js"></script>
+    <script src="assets/js/wiki.js"></script>
+</body>
+
+</html>

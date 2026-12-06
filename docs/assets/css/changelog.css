@@ -46,7 +46,7 @@
 /* ---------- layout: version list + releases ---------- */
 .changelog-page .log {
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 250px minmax(0, 1fr);
     gap: clamp(24px, 4vw, 56px);
     align-items: start;
 }
@@ -156,10 +156,6 @@
     text-decoration: none;
 }
 
-.changelog-page .rel__version a::before {
-    content: "v";
-    opacity: 0.45;
-}
 
 .changelog-page .rel__tag {
     padding: 2px var(--sp-3);
@@ -346,3 +342,40 @@
         display: none;
     }
 }
+
+/* ---------- polish ---------- */
+/* Version title: one font, no underline (the generic .rel a rule would add one). */
+.changelog-page .rel .rel__version a {
+    color: var(--c-text); text-decoration: none; font-weight: 700; letter-spacing: -0.02em;
+}
+.changelog-page .rel .rel__version a:hover { color: var(--c-brand-strong); }
+.changelog-page .rel__version { font-size: clamp(26px, 3vw, 34px); }
+.changelog-page .rel__date { font-size: 14px; }
+.changelog-page .rel .rel__gh {
+    padding: 6px 14px; border: 2px solid var(--ink); border-radius: 99px; background: var(--c-surface);
+    color: var(--c-text); text-decoration: none; box-shadow: var(--pop-sm); white-space: nowrap;
+}
+.changelog-page .rel .rel__gh:hover { background: var(--c-accent); color: #10202c; }
+.changelog-page .rel__intro p { color: var(--c-text-soft); }
+
+/* Version list: one line per version, never wrapped. */
+.changelog-page .log__nav a { justify-content: flex-start; white-space: nowrap; }
+.changelog-page .log__nav b { white-space: nowrap; font-size: 13px; }
+.changelog-page .log__nav span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.changelog-page .log__nav li + li { margin-top: 2px; }
+
+/* Older releases: changes folded behind a button. */
+.changelog-page .rel__more > summary {
+    display: inline-flex; align-items: center; gap: 8px; margin-top: var(--sp-2); padding: 8px 18px;
+    border: 2px solid var(--ink); border-radius: 99px; background: var(--c-brand); color: #10202c;
+    font-size: 14px; font-weight: 700; cursor: pointer; list-style: none; box-shadow: var(--pop-sm);
+    transition: transform 0.12s, box-shadow 0.12s;
+}
+.changelog-page .rel__more > summary::-webkit-details-marker { display: none; }
+.changelog-page .rel__more > summary::after { content: ""; width: 8px; height: 8px; border: solid #10202c; border-width: 0 2.5px 2.5px 0; rotate: 45deg; translate: 0 -2px; transition: rotate 0.2s; }
+.changelog-page .rel__more[open] > summary::after { rotate: -135deg; translate: 0 2px; }
+.changelog-page .rel__more > summary:hover { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink-shadow); }
+.changelog-page .rel__more .rel__close,
+.changelog-page .rel__more[open] .rel__open { display: none; }
+.changelog-page .rel__more[open] .rel__close { display: inline; }
+.changelog-page .rel__more[open] > summary { margin-bottom: var(--sp-2); }

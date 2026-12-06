@@ -17,7 +17,7 @@
     <link rel="canonical" href="https://sameko.dev/thay-the-dev-cpp">
     <link rel="alternate" hreflang="en" href="https://sameko.dev/dev-cpp-alternative">
     <link rel="alternate" hreflang="vi" href="https://sameko.dev/thay-the-dev-cpp">
-    <link rel="alternate" hreflang="zh-CN" href="https://sameko.dev/zh">
+    <link rel="alternate" hreflang="zh-CN" href="https://sameko.dev/?lang=zh">
     <link rel="alternate" hreflang="x-default" href="https://sameko.dev/dev-cpp-alternative">
     <meta property="og:locale" content="vi_VN">
     <meta property="og:type" content="article">
@@ -59,7 +59,7 @@
           "@type": "ListItem",
           "position": 1,
           "name": "Sameko Dev C++",
-          "item": "https://sameko.dev/vi"
+          "item": "https://sameko.dev/?lang=vi"
         },
         {
           "@type": "ListItem",
@@ -121,30 +121,32 @@
     <link rel="stylesheet" href="assets/css/home.css">
     <link rel="stylesheet" href="assets/css/homepage.css">
     <link rel="stylesheet" href="assets/css/compare.css">
+    <link rel="stylesheet" href="assets/css/site-nav.css">
 </head>
 
 <body class="sameko-home cmp-page">
     <a class="skip-link" href="#main">Chuyển đến nội dung</a>
 
-    <nav class="nav">
+    <nav class="nav site-nav">
         <div class="wrap nav__inner">
-            <a class="nav__brand" href="/vi" aria-label="Trang chủ Sameko Dev C++">
+            <a class="nav__brand" href="/?lang=vi" aria-label="Trang chủ Sameko Dev C++">
                 <img src="assets/logo-48.png" alt="" width="32" height="32">
                 <span>Sameko Dev C++</span>
             </a>
             <div class="nav__links">
-                <a href="/vi#features">Tính năng</a>
-                <a href="/vi#benchmark">Tốc độ</a>
-                <a href="#compare">So sánh</a>
+                <a href="/?lang=vi#features">Tính năng</a>
+                <a href="/?lang=vi#shortcuts">Phím tắt</a>
+                <a href="/?lang=vi#comparison">So sánh</a>
                 <a href="/wiki-vi">Wiki</a>
-                <a href="#faq">FAQ</a>
+                <a href="/changelog">Cập nhật</a>
+                <a href="/?lang=vi#faq">FAQ</a>
             </div>
             <div class="nav__actions">
-                <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Bật/tắt chế độ tối" title="Chuyển chế độ tối/sáng">
+                <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Bật/tắt chế độ tối" title="Bật/tắt chế độ tối">
                     <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
                     <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
                 </button>
-                <a class="btn btn--primary" href="/vi#download-trigger">Tải về</a>
+                <a class="nav__download" href="/?lang=vi#download-trigger">Tải về</a>
             </div>
         </div>
     </nav>
@@ -169,7 +171,7 @@
                     <h1 class="h-display hero__title cmp-hero__title">Quen Dev&#8209;C++? Thử bản <span class="hl">đời mới.<svg class="hl__squiggle" viewBox="0 0 220 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 14C24 4 40 22 60 13S96 4 116 13s36 9 56 0 32-7 44-2"/></svg></span></h1>
                     <p class="lede hero__lede">Bạn vẫn mở file <code>.cpp</code>, nhấn <kbd>F11</kbd> là chương trình chạy, y như hồi dùng Dev-C++. Chỉ khác là compiler, trình soạn thảo và debugger đều mới hơn nhiều.</p>
                     <div class="hero__actions">
-                        <a href="/vi#download-trigger" class="btn btn--primary btn--lg">Tải Sameko Dev C++</a>
+                        <a href="/?lang=vi#download-trigger" class="btn btn--primary btn--lg">Tải Sameko Dev C++</a>
                         <a href="#compare" class="btn btn--ghost btn--lg">Xem bảng so sánh</a>
                     </div>
                 </div>
@@ -277,7 +279,7 @@
                     </article>
                     <article class="feat">
                         <span class="feat__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M12 11v9M9 4l1.5 3M15 4l-1.5 3M3 11h4M17 11h4M3 17h4M17 17h4"/></svg></span>
-                        <h3>Debugger ngay trong trình soạn thảo</h3>
+                        <h3>Debug trong editor</h3>
                         <p>Bạn đặt breakpoint ngay ở lề, theo dõi biến bằng watch và xem call stack, tất cả chạy bằng GDB.</p>
                     </article>
                     <article class="feat">
@@ -326,7 +328,7 @@
                                 <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">Một phần.</span> MinGW trên Windows</td>
                             </tr>
                             <tr>
-                                <th scope="row">Build đầu tiên trên Windows</th>
+                                <th scope="row">Build đầu tiên</th>
                                 <td class="cmp__me"><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">Có.</span> Mở file <code>.cpp</code></td>
                                 <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">Có.</span> Với TDM-GCC</td>
                                 <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">Một phần.</span> Chọn compiler</td>
@@ -399,7 +401,7 @@
                 <ol class="steps steps--four">
                     <li class="steps__item">
                         <span class="steps__num">1</span>
-                        <p><a href="/vi#download-trigger">Tải Sameko Dev C++ về</a>. Bạn chọn bản cài, hoặc bản zip portable nếu máy không cho cài phần mềm.</p>
+                        <p><a href="/?lang=vi#download-trigger">Tải Sameko Dev C++ về</a>. Bạn chọn bản cài, hoặc bản zip portable nếu máy không cho cài phần mềm.</p>
                     </li>
                     <li class="steps__item">
                         <span class="steps__num">2</span>
@@ -486,7 +488,7 @@
                 <h2 class="h-section">Bạn cứ cài thử, để cạnh <span class="hl">Dev-C++.<svg class="hl__squiggle" viewBox="0 0 220 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 14C24 4 40 22 60 13S96 4 116 13s36 9 56 0 32-7 44-2"/></svg></span></h2>
                 <p class="lede">Miễn phí, portable và mã nguồn mở.</p>
                 <div class="cta__actions">
-                    <a href="/vi#download-trigger" class="btn btn--primary btn--lg">Tải về</a>
+                    <a href="/?lang=vi#download-trigger" class="btn btn--primary btn--lg">Tải về</a>
                     <a href="/wiki-vi" class="btn btn--ghost btn--lg">Đọc tài liệu</a>
                 </div>
             </div>
@@ -497,7 +499,7 @@
         <div class="wrap">
             <div class="foot__cols">
                 <div class="foot__brand">
-                    <a class="nav__brand" href="/vi#">
+                    <a class="nav__brand" href="/?lang=vi#">
                         <img src="assets/logo-48.png" alt="" width="32" height="32">
                         Sameko Dev C++
                     </a>
@@ -507,10 +509,6 @@
                 <div class="foot__col">
                     <h3>Sản phẩm</h3>
                     <ul>
-                        <li><a href="/vi#features">Tính năng</a></li>
-                        <li><a href="/vi#benchmark">Tốc độ</a></li>
-                        <li><a href="/vi#comparison">So sánh</a></li>
-                        <li><a href="/vi#download-trigger">Tải về</a></li>
                         <li><a href="/thay-the-dev-cpp">Thay thế Dev-C++</a></li>
                         <li><a href="/ide-cpp">So sánh IDE C++</a></li>
                         <li><a href="/dev-cpp-la-gi">Dev C++ là gì</a></li>
@@ -523,7 +521,7 @@
                     <ul>
                         <li><a href="/wiki">Wiki (English)</a></li>
                         <li><a href="/wiki-vi">Wiki (Tiếng Việt)</a></li>
-                        <li><a href="/vi#faq">FAQ</a></li>
+                        <li><a href="/?lang=vi#faq">FAQ</a></li>
                         <li><a href="/changelog">Changelog</a></li>
                     </ul>
                 </div>

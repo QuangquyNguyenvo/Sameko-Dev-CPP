@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="assets/js/theme-init.js"></script>
     <link rel="stylesheet" href="assets/css/fonts.css">
-    <title>Dev C++ là gì? Tải bản nào, cài thế nào (2026)</title>
-    <meta name="description" content="Dev C++ là gì, có mấy bản, tải ở đâu cho đúng và cài thế nào. Kèm cách sửa lỗi hay gặp khi compile và khi nào bạn nên đổi sang IDE mới hơn.">
+    <title>Dev C++ là gì? Có mấy bản, còn nên dùng không (2026)</title>
+    <meta name="description" content="Dev C++ là gì, có mấy bản, giờ còn thiếu gì, cách sửa lỗi hay gặp khi compile và cách chuyển sang IDE mới hơn.">
     <meta name="author" content="QuangquyNguyenvo">
     <meta name="theme-color" content="#88c9ea">
     <meta name="robots" content="index, follow, max-image-preview:large">
@@ -20,8 +20,8 @@
     <link rel="alternate" hreflang="x-default" href="https://sameko.dev/dev-cpp">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://sameko.dev/dev-cpp-la-gi">
-    <meta property="og:title" content="Dev C++ là gì? Tải bản nào, cài thế nào (2026)">
-    <meta property="og:description" content="Dev C++ là gì, có mấy bản, tải ở đâu cho đúng và cài thế nào. Kèm cách sửa lỗi hay gặp khi compile và khi nào bạn nên đổi sang IDE mới hơn.">
+    <meta property="og:title" content="Dev C++ là gì? Có mấy bản, còn nên dùng không (2026)">
+    <meta property="og:description" content="Dev C++ là gì, có mấy bản, giờ còn thiếu gì, cách sửa lỗi hay gặp khi compile và cách chuyển sang IDE mới hơn.">
     <meta property="og:image" content="https://sameko.dev/assets/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -37,7 +37,7 @@
       "@type": "Article",
       "@id": "https://sameko.dev/dev-cpp-la-gi#article",
       "headline": "Dev C++ là gì, tải bản nào?",
-      "description": "Dev C++ là gì, có mấy bản, tải ở đâu cho đúng và cài thế nào. Kèm cách sửa lỗi hay gặp khi compile và khi nào bạn nên đổi sang IDE mới hơn.",
+      "description": "Dev C++ là gì, có mấy bản, giờ còn thiếu gì, cách sửa lỗi hay gặp khi compile và cách chuyển sang IDE mới hơn.",
       "inLanguage": "vi",
       "datePublished": "2026-11-29",
       "dateModified": "2026-11-29",
@@ -59,7 +59,7 @@
           "@type": "ListItem",
           "position": 1,
           "name": "Trang chủ",
-          "item": "https://sameko.dev/vi"
+          "item": "https://sameko.dev/?lang=vi"
         },
         {
           "@type": "ListItem",
@@ -122,30 +122,32 @@
     <link rel="stylesheet" href="assets/css/homepage.css">
     <link rel="stylesheet" href="assets/css/compare.css">
     <link rel="stylesheet" href="assets/css/guide.css">
+    <link rel="stylesheet" href="assets/css/site-nav.css">
 </head>
 
 <body class="sameko-home cmp-page guide">
     <a class="skip-link" href="#main">Chuyển đến nội dung</a>
 
-    <nav class="nav">
+    <nav class="nav site-nav">
         <div class="wrap nav__inner">
-            <a class="nav__brand" href="/vi" aria-label="Trang chủ Sameko Dev C++">
+            <a class="nav__brand" href="/?lang=vi" aria-label="Trang chủ Sameko Dev C++">
                 <img src="assets/logo-48.png" alt="" width="32" height="32">
                 <span>Sameko Dev C++</span>
             </a>
             <div class="nav__links">
-                <a href="/vi#features">Tính năng</a>
-                <a href="/vi#benchmark">Tốc độ</a>
-                <a href="/thay-the-dev-cpp">So sánh</a>
+                <a href="/?lang=vi#features">Tính năng</a>
+                <a href="/?lang=vi#shortcuts">Phím tắt</a>
+                <a href="/?lang=vi#comparison">So sánh</a>
                 <a href="/wiki-vi">Wiki</a>
-                <a href="#faq">FAQ</a>
+                <a href="/changelog">Cập nhật</a>
+                <a href="/?lang=vi#faq">FAQ</a>
             </div>
             <div class="nav__actions">
-                <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Bật/tắt chế độ tối" title="Chuyển chế độ tối/sáng">
+                <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Bật/tắt chế độ tối" title="Bật/tắt chế độ tối">
                     <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
                     <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
                 </button>
-                <a class="btn btn--primary" href="/vi#download-trigger">Tải về</a>
+                <a class="nav__download" href="/?lang=vi#download-trigger">Tải về</a>
             </div>
         </div>
     </nav>
@@ -168,14 +170,14 @@
                 <div class="hero__content">
                     <span class="badge hero__badge">Hướng dẫn</span>
                     <h1 class="h-display hero__title cmp-hero__title">Dev C++ là gì, <span class="hl">tải bản nào?<svg class="hl__squiggle" viewBox="0 0 220 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 14C24 4 40 22 60 13S96 4 116 13s36 9 56 0 32-7 44-2"/></svg></span></h1>
-                    <p class="lede hero__lede">Có tới ba bản mang tên Dev-C++, bản cũ nhất đã dừng từ năm 2005. Bài này giúp bạn chọn đúng bản và tải đúng chỗ.</p>
+                    <p class="lede hero__lede">Có ba chương trình mang tên Dev-C++, bản mới nhất ra từ tháng 1/2021. Bài này nói rõ từng bản là gì, giờ còn thiếu gì, và nên dùng gì thay.</p>
                 </div>
                 <div class="guide__answer">
                     <span class="tn__tag">Trả lời nhanh</span>
                     <ul>
                         <li><strong>Dev-C++</strong> là IDE C/C++ miễn phí cho Windows, có sẵn compiler.</li>
-                        <li>Trường bắt dùng Dev-C++? Tải <strong>Embarcadero Dev-C++ 6.3</strong>, bản mới nhất mang tên này.</li>
-                        <li>Cần C++20 trở lên? Bạn nên xem <strong>Red Panda C++</strong> hoặc <strong>Sameko Dev C++</strong>.</li>
+                        <li>Bản mới nhất, <strong>Embarcadero 6.3</strong>, ra năm 2021 với GCC 9.2: mới có một phần C++20, chưa có C++23.</li>
+                        <li>Để luyện thi và dùng C++ mới, một IDE còn được cập nhật như <strong>Sameko Dev C++</strong> vẫn giữ kiểu mở file là chạy.</li>
                     </ul>
                 </div>
             </div>
@@ -185,35 +187,36 @@
             <div class="wrap">
                 <div class="band__head">
                     <span class="eyebrow">Các bản</span>
-                    <h2 class="h-section">Ba bản Dev-C++ và hai IDE cùng kiểu.</h2>
-                    <p class="lede">Cùng một ý tưởng là mở file, bấm phím, chạy. Khác nhau ở compiler và độ mới.</p>
+                    <h2 class="h-section">Ba chương trình mang tên Dev-C++.</h2>
+                    <p class="lede">Cả ba cùng một ý tưởng: mở file, bấm phím, chạy. Khác nhau ở compiler và độ mới.</p>
                 </div>
                 <div class="cmp"><table class="cmp__table">
                         <thead><tr><th scope="col">IDE</th><th scope="col">Bản mới nhất</th><th scope="col">Compiler đi kèm</th><th scope="col">Hệ điều hành</th><th scope="col">Trang tải chính thức</th></tr></thead>
                         <tbody>
-                            <tr><th scope="row">Bloodshed Dev-C++</th><td>4.9.9.2 (2005)</td><td>GCC 3.4, quá cũ cho C++11</td><td>Windows đời cũ</td><td><a href="https://sourceforge.net/projects/dev-cpp/" rel="noopener">dev-cpp</a></td></tr>
-                            <tr><th scope="row">Orwell Dev-C++</th><td>5.11 (04/2015)</td><td>TDM-GCC 4.9.2</td><td>Windows</td><td><a href="https://sourceforge.net/projects/orwelldevcpp/" rel="noopener">orwelldevcpp</a></td></tr>
-                            <tr><th scope="row">Embarcadero Dev-C++</th><td>6.3 (30/01/2021)</td><td>TDM-GCC 9.2, có C++17</td><td>Windows</td><td><a href="https://github.com/Embarcadero/Dev-Cpp/releases" rel="noopener">Embarcadero/Dev-Cpp</a></td></tr>
-                            <tr><th scope="row">Red Panda C++</th><td>3.5 (31/10/2026)</td><td>MinGW GCC 15.3</td><td>Windows, Linux, macOS</td><td><a href="https://github.com/royqh1979/RedPanda-CPP/releases" rel="noopener">RedPanda-CPP</a></td></tr>
-                            <tr><th scope="row">Sameko Dev C++</th><td>1.5.2 (29/11/2026)</td><td>GCC 16 (Windows), C++98 đến C++26</td><td>Windows, Linux, macOS beta</td><td><a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/latest" rel="noopener">Sameko-Dev-CPP</a></td></tr>
+                            <tr><th scope="row">Bloodshed</th><td>4.9.9.2 (2005)</td><td>GCC 3.4, quá cũ cho C++11</td><td>Windows đời cũ</td><td><a href="https://sourceforge.net/projects/dev-cpp/" rel="noopener">dev-cpp</a></td></tr>
+                            <tr><th scope="row">Orwell</th><td>5.11 (04/2015)</td><td>TDM-GCC 4.9.2</td><td>Windows</td><td><a href="https://sourceforge.net/projects/orwelldevcpp/" rel="noopener">orwelldevcpp</a></td></tr>
+                            <tr><th scope="row">Embarcadero</th><td>6.3 (30/01/2021)</td><td>TDM-GCC 9.2, có C++17</td><td>Windows</td><td><a href="https://github.com/Embarcadero/Dev-Cpp/releases" rel="noopener">Embarcadero/Dev-Cpp</a></td></tr>
                         </tbody>
                     </table></div>
+                <p class="guide__note">Không phải Dev-C++ nhưng hay được dùng thay: <a href="https://github.com/royqh1979/RedPanda-CPP/releases" rel="noopener">Red Panda C++</a> 3.5 và <a href="/?lang=vi">Sameko Dev C++</a> 1.5.2, hai IDE riêng.</p>
             </div>
         </section>
 
-        <section class="band band--alt" id="cai-dat">
+        <section class="band band--alt" id="con-thieu">
             <div class="wrap">
                 <div class="band__head">
-                    <span class="eyebrow">Cài đặt</span>
-                    <h2 class="h-section">Cài Dev-C++ trong bốn bước.</h2>
-                    <p class="lede">Phần này dành cho bạn cần đúng Dev-C++, ví dụ phòng máy của trường dùng nó.</p>
+                    <span class="eyebrow">Năm 2026</span>
+                    <h2 class="h-section">Dev-C++ đang thiếu gì?</h2>
+                    <p class="lede">Mọi ý dưới đây nói về Embarcadero 6.3, bản mới nhất.</p>
                 </div>
-                <ol class="steps steps--four">
-                    <li class="steps__item"><span class="steps__num">1</span><p>Vào trang <a href="https://github.com/Embarcadero/Dev-Cpp/releases" rel="noopener">Embarcadero/Dev-Cpp</a> trên GitHub và tải file <code>TDM-GCC_9.2_Setup.exe</code>. File có chữ <code>No_Compiler</code> thì không kèm compiler.</p></li>
-                    <li class="steps__item"><span class="steps__num">2</span><p>Chạy file cài. Windows có thể cảnh báo vì file tải từ mạng, bạn kiểm tra lại đúng trang tải rồi hãy tiếp tục.</p></li>
-                    <li class="steps__item"><span class="steps__num">3</span><p>Mở Dev-C++ lần đầu, chọn ngôn ngữ và màu giao diện.</p></li>
-                    <li class="steps__item"><span class="steps__num">4</span><p>Nhấn <kbd>Ctrl</kbd> + <kbd>N</kbd> tạo file mới, viết code rồi nhấn <kbd>F11</kbd> để compile và chạy.</p></li>
-                </ol>
+                <div class="feats">
+                    <article class="feat"><h3>Không cập nhật từ 2021</h3><p>Bản 6.3 ra ngày 30/01/2021. Từ đó không còn bản sửa lỗi nào cho Windows mới hay cho C++ mới.</p></article>
+                    <article class="feat"><h3>Compiler cũ</h3><p>TDM-GCC 9.2 chỉ có một phần C++20 qua <code>-std=c++2a</code>, chưa có C++23. Phần lớn online judge giờ đã nhận cả hai.</p></article>
+                    <article class="feat"><h3>Lỗi chỉ hiện khi compile</h3><p>Lỗi nằm ở tab Compiler sau khi build. Không có gì kiểm tra code trong lúc bạn gõ.</p></article>
+                    <article class="feat"><h3>Mỗi lần một test</h3><p>Lần chạy nào cũng phải gõ input vào cửa sổ đen. Không có danh sách test, không so output.</p></article>
+                    <article class="feat"><h3>Thiếu đồ nghề thi đấu</h3><p>Không lấy đề từ judge, không có stress test, không nộp bài từ IDE.</p></article>
+                    <article class="feat"><h3>Chỉ có Windows</h3><p>Không có bản cho Linux hay macOS, sang máy khác là không dùng được.</p></article>
+                </div>
             </div>
         </section>
 
@@ -225,11 +228,11 @@
                 </div>
                 <div class="feats">
                     <article class="feat"><h3>Id returned 1 exit status</h3><p>Lỗi ở bước link. Thường là chương trình cũ vẫn đang chạy nên file <code>.exe</code> bị khoá, bạn đóng cửa sổ đen rồi compile lại. Nếu log có <code>undefined reference</code> thì một hàm được gọi mà chưa có định nghĩa, hoặc thiếu <code>main</code>.</p></article>
-                    <article class="feat"><h3>auto, range-for hoặc lambda báo lỗi</h3><p>Compiler đang chạy chuẩn C++ cũ. Bạn mở <strong>Tools &rarr; Compiler Options</strong>, thêm <code>-std=c++11</code> hoặc <code>-std=c++17</code> vào lệnh compile. Bản 5.11 dùng GCC 4.9 nên chưa có C++17.</p></article>
+                    <article class="feat"><h3>auto, lambda báo lỗi</h3><p>Compiler đang chạy chuẩn C++ cũ. Bạn mở <strong>Tools &rarr; Compiler Options</strong>, thêm <code>-std=c++11</code> hoặc <code>-std=c++17</code> vào lệnh compile. Bản 5.11 dùng GCC 4.9 nên chưa có C++17.</p></article>
                     <article class="feat"><h3>Permission denied</h3><p>Compiler không ghi đè được file <code>.exe</code>. Bạn tắt chương trình đang chạy, kiểm tra thư mục có quyền ghi, và xem phần mềm diệt virus có chặn không.</p></article>
                     <article class="feat"><h3>Source file not compiled</h3><p>Bạn bấm Run khi chưa có file chạy. Hãy nhấn <kbd>F11</kbd> để vừa compile vừa chạy, và đọc lỗi đỏ ở tab Compiler nếu có.</p></article>
-                    <article class="feat"><h3>bits/stdc++.h không tìm thấy</h3><p>Header này thuộc GCC, nên bản kèm TDM-GCC có sẵn. Nếu báo thiếu, có thể bạn đã cài bản <code>No_Compiler</code> hoặc IDE đang trỏ sang compiler khác.</p></article>
-                    <article class="feat"><h3>Chữ tiếng Việt thành ký tự lạ</h3><p>Console Windows mặc định không dùng UTF-8. Bạn thêm <code>system("chcp 65001");</code> ở đầu <code>main</code> và lưu file dạng UTF-8.</p></article>
+                    <article class="feat"><h3>Thiếu bits/stdc++.h</h3><p>Header này thuộc GCC, nên bản kèm TDM-GCC có sẵn. Nếu báo thiếu, có thể bạn đã cài bản <code>No_Compiler</code> hoặc IDE đang trỏ sang compiler khác.</p></article>
+                    <article class="feat"><h3>Lỗi font tiếng Việt</h3><p>Console Windows mặc định không dùng UTF-8. Bạn thêm <code>system("chcp 65001");</code> ở đầu <code>main</code> và lưu file dạng UTF-8.</p></article>
                 </div>
             </div>
         </section>
@@ -243,17 +246,84 @@
                 <div class="feats">
                     <article class="feat"><h3>Nên giữ Dev-C++</h3><p>Phòng thi hoặc thầy cô yêu cầu đúng Dev-C++, máy rất yếu, hoặc bạn chỉ viết vài bài C cơ bản.</p></article>
                     <article class="feat"><h3>Nên đổi</h3><p>Bạn cần C++20, C++23, muốn thấy lỗi ngay khi gõ, chạy nhiều test một lúc, nộp bài từ IDE, hoặc dùng Linux hay macOS.</p></article>
-                    <article class="feat"><h3>Đổi sang Sameko thì sao?</h3><p>Phím <kbd>F9</kbd>, <kbd>F10</kbd>, <kbd>F11</kbd> giống hệt, file <code>.cpp</code> cũ mở được ngay. Bạn cài song song với Dev-C++ cũng được. Xem <a href="/thay-the-dev-cpp">bảng so sánh chi tiết</a>.</p></article>
+                    <article class="feat"><h3>Thử Sameko?</h3><p>Sameko là IDE riêng, viết lại từ đầu, không phải bản mới của Dev-C++. Với bộ phím tắt Dev-C++, <kbd>F9</kbd>, <kbd>F10</kbd>, <kbd>F11</kbd> vẫn như cũ, file <code>.cpp</code> cũ mở được ngay, và cài song song với Dev-C++ cũng được. Xem <a href="/thay-the-dev-cpp">bảng so sánh chi tiết</a>.</p></article>
                 </div>
             </div>
         </section>
 
-        <section class="band" id="shot">
+        <section class="band band--alt" id="chuyen-sang">
             <div class="wrap">
-                <div class="band__head"><span class="eyebrow">Sameko Dev C++</span><h2 class="h-section">Trông nó như thế này.</h2></div>
-                <div class="guide__shots">
-                    <figure><img src="assets/shots/welcome-en.webp" width="1600" height="900" loading="lazy" alt="Màn hình Welcome với theme Kawaii Dark"><figcaption>Màn hình Welcome với theme Kawaii Dark</figcaption></figure>
-                    <figure><img src="assets/shots/judge-vi.webp" width="1600" height="900" loading="lazy" alt="Chạy tất cả test, báo AC kèm thời gian và bộ nhớ"><figcaption>Chạy tất cả test, báo AC kèm thời gian và bộ nhớ</figcaption></figure>
+                <div class="band__head">
+                    <span class="eyebrow">Chuyển sang</span>
+                    <h2 class="h-section">Chuyển sang Sameko trong bốn bước.</h2>
+                    <p class="lede">File <code>.cpp</code> cũ và thói quen dùng Dev-C++ vẫn giữ nguyên.</p>
+                </div>
+                <ol class="steps steps--four">
+                    <li class="steps__item"><span class="steps__num">1</span><p>Tải bản cài bằng nút <a href="/?lang=vi#download-trigger" target="_blank" rel="noopener">Tải về</a>. Bản cài có sẵn GCC&nbsp;16, clangd và GDB, không phải cài thêm gì.</p></li>
+                    <li class="steps__item"><span class="steps__num">2</span><p>Chạy file cài. Sameko chưa có chữ ký số nên Windows có thể báo đã chặn ứng dụng: bấm <strong>More info &rarr; Run anyway</strong>.</p></li>
+                    <li class="steps__item"><span class="steps__num">3</span><p>Vào <strong>Cài đặt &rarr; Phím tắt</strong>, chọn bộ phím <strong>Dev-C++</strong>: <kbd>F9</kbd>, <kbd>F10</kbd>, <kbd>F11</kbd> vẫn như cũ.</p></li>
+                    <li class="steps__item"><span class="steps__num">4</span><p>Mở file <code>.cpp</code> có sẵn và nhấn <kbd>F11</kbd> để compile và chạy.</p></li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="band" id="why">
+            <div class="wrap">
+                <div class="band__head"><span class="eyebrow">Vì sao chọn Sameko</span><h2 class="h-section">Sameko mạnh ở đâu?</h2><p class="lede">Bảy thứ bạn có ngay từ ngày đầu, ảnh chụp từ app thật.</p></div>
+                <div class="why">
+                    <div class="why__text">
+                    <article class="why__item" id="why-welcome">
+                        <span class="why__num">01</span>
+                        <h3>Mở lên là code</h3>
+                        <p>Bản cài Windows có sẵn GCC&nbsp;16, clangd và GDB. Không phải cài MinGW, không phải sửa PATH: mở app, nhấn <kbd>F11</kbd> là chương trình đầu tiên chạy. Bản portable làm được y như vậy, chạy thẳng từ USB.</p>
+                        <ul class="why__facts"><li>GCC 16</li><li>Không setup</li><li>Portable</li></ul>
+                    </article>
+                    <article class="why__item" id="why-judge">
+                        <span class="why__num">02</span>
+                        <h3>Chạy hết test một lần bấm</h3>
+                        <p>Competitive Companion gửi đề và test mẫu từ trình duyệt sang. Chạy tất cả test chấm từng test như online judge: AC, WA hay TLE, kèm thời gian và bộ nhớ. Sameko Companion nộp bài lên Codeforces, AtCoder, CSES, QOJ.ac hay VNOJ rồi báo kết quả về app.</p>
+                        <ul class="why__facts"><li>Lấy đề</li><li>Chấm tại máy</li><li>Nộp bài</li></ul>
+                    </article>
+                    <article class="why__item" id="why-stress">
+                        <span class="why__num">03</span>
+                        <h3>Tìm test bạn bỏ sót</h3>
+                        <p>Đặt file sinh test và code trâu cạnh bài làm. Sameko chạy đến khi hai đáp án khác nhau, đặt input và hai output cạnh nhau, một cú bấm là thêm test đó vào danh sách. Dev-C++ và Code::Blocks phải tự viết script mới làm được.</p>
+                        <ul class="why__facts"><li>Sinh test</li><li>Code trâu</li><li>Seed cố định</li></ul>
+                    </article>
+                    <article class="why__item" id="why-graph">
+                        <span class="why__num">04</span>
+                        <h3>Nhìn ra đồ thị</h3>
+                        <p>Vẽ input của test thành đồ thị: có hướng hoặc không, có trọng số, đánh số từ 0 hay 1. Kiểm tra cây, chu trình hay một cạnh đọc ngược mà không cần vẽ ra giấy.</p>
+                        <ul class="why__facts"><li>Có hướng</li><li>Có trọng số</li><li>Nhiều bộ test</li></ul>
+                    </article>
+                    <article class="why__item" id="why-layout">
+                        <span class="why__num">05</span>
+                        <h3>Quen tay như IDE cũ</h3>
+                        <p>Chọn bố cục và bộ phím tắt của Dev-C++, Code::Blocks, Visual Studio, VS Code, CLion hoặc Vim. Phím quen vẫn dùng được, và mọi panel kéo thả tới đâu cũng được.</p>
+                        <ul class="why__facts"><li>6 bố cục</li><li>Phím tắt IDE cũ</li><li>Kéo thả panel</li></ul>
+                    </article>
+                    <article class="why__item" id="why-languages">
+                        <span class="why__num">06</span>
+                        <h3>Không chỉ C++</h3>
+                        <p>C, Python, Java, Kotlin, Rust, Go, Pascal và JavaScript chạy bằng cùng phím <kbd>F11</kbd> và cùng bộ test, dùng compiler có trên máy bạn. File sinh test viết bằng Python vẫn stress test được bài C++.</p>
+                        <ul class="why__facts"><li>C++98–C++26</li><li>+8 ngôn ngữ</li><li>Cùng bộ test</li></ul>
+                    </article>
+                    <article class="why__item" id="why-themes">
+                        <span class="why__num">07</span>
+                        <h3>Đẹp để ngồi lâu</h3>
+                        <p>Mười một theme có sẵn, sáng lẫn tối, từ Kawaii Light tới Event Horizon. Trong Theme Customizer bạn tự làm theme riêng, đặt ảnh hoặc video phía sau code.</p>
+                        <ul class="why__facts"><li>11 theme</li><li>Ảnh, video</li><li>Màu của bạn</li></ul>
+                    </article>
+                    </div>
+                    <div class="guide__shots">
+                        <figure data-why="why-welcome"><img src="assets/shots/welcome-vi.webp" width="1600" height="900" loading="lazy" alt="Màn hình chào của Sameko Dev C++"></figure>
+                        <figure data-why="why-judge"><img src="assets/shots/judge-vi.webp" width="1600" height="900" loading="lazy" alt="Chạy tất cả test, báo AC kèm thời gian và bộ nhớ"></figure>
+                        <figure data-why="why-stress"><img src="assets/shots/stress-vi.webp" width="1600" height="900" loading="lazy" alt="Stress test tìm ra test sai và đặt hai output cạnh nhau"></figure>
+                        <figure data-why="why-graph"><img src="assets/shots/graph-vi.webp" width="1600" height="900" loading="lazy" alt="Input của test được vẽ thành đồ thị, có trọng số và hướng"></figure>
+                        <figure data-why="why-layout"><img src="assets/shots/layout-vi.webp" width="1600" height="900" loading="lazy" alt="Bảng chọn bố cục: Sameko, Contest, VS Code, CLion, Code::Blocks và Dev-C++"></figure>
+                        <figure data-why="why-languages"><img src="assets/shots/languages-vi.webp" width="1600" height="900" loading="lazy" alt="Chạy Python, qua cả bốn test"></figure>
+                        <figure data-why="why-themes"><img src="assets/shots/themes.webp" width="1600" height="900" loading="lazy" alt="Các theme có sẵn, từ Kawaii Light tới Event Horizon"></figure>
+                    </div>
                 </div>
             </div>
         </section>
@@ -298,7 +368,7 @@
                 <h2 class="h-section">Thử với bài tiếp theo của bạn.</h2>
                 <p class="lede">Miễn phí, portable và mã nguồn mở.</p>
                 <div class="cta__actions">
-                    <a href="/vi#download-trigger" class="btn btn--primary btn--lg">Tải Sameko Dev C++</a>
+                    <a href="/?lang=vi#download-trigger" class="btn btn--primary btn--lg">Tải Sameko Dev C++</a>
                     <a href="/wiki-vi" class="btn btn--ghost btn--lg">Xem hướng dẫn</a>
                 </div>
             </div>
@@ -309,7 +379,7 @@
         <div class="wrap">
             <div class="foot__cols">
                 <div class="foot__brand">
-                    <a class="nav__brand" href="/vi#">
+                    <a class="nav__brand" href="/?lang=vi#">
                         <img src="assets/logo-48.png" alt="" width="32" height="32">
                         Sameko Dev C++
                     </a>
@@ -319,10 +389,6 @@
                 <div class="foot__col">
                     <h3>Sản phẩm</h3>
                     <ul>
-                        <li><a href="/vi#features">Tính năng</a></li>
-                        <li><a href="/vi#benchmark">Tốc độ</a></li>
-                        <li><a href="/vi#comparison">So sánh</a></li>
-                        <li><a href="/vi#download-trigger">Tải về</a></li>
                         <li><a href="/thay-the-dev-cpp">Thay thế Dev-C++</a></li>
                         <li><a href="/ide-cpp">So sánh IDE C++</a></li>
                         <li><a href="/dev-cpp-la-gi">Dev C++ là gì</a></li>
@@ -335,7 +401,7 @@
                     <ul>
                         <li><a href="/wiki">Wiki (English)</a></li>
                         <li><a href="/wiki-vi">Wiki (Tiếng Việt)</a></li>
-                        <li><a href="/vi#faq">FAQ</a></li>
+                        <li><a href="/?lang=vi#faq">FAQ</a></li>
                         <li><a href="/changelog">Changelog</a></li>
                     </ul>
                 </div>

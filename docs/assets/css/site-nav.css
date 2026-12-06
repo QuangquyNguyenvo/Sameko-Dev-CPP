@@ -1,0 +1,92 @@
+/* One navigation bar for every page (home, wiki, changelog): a floating pill with the brand,
+   the same links in the same order, the theme toggle and Download. Loaded last on each page.
+   Its colors are set here (the home page's values), so pages that redefine tokens look the same. */
+body nav.site-nav {
+    --c-surface: #ffffff; --c-surface-sunk: #e8f4fc; --c-text: #2a4a5a; --c-text-soft: #3e5e6e;
+    --c-brand: #88c9ea; --c-accent: #f6d77f; --sec-butter: #fdf6e1;
+    --ink: #2a4a5a; --ink-shadow: #2a4a5a; --bd: 2.5px solid var(--ink); --pop: 0 5px 0 var(--ink-shadow); --pop-sm: 0 3px 0 var(--ink-shadow);
+}
+[data-theme="dark"] body nav.site-nav {
+    --c-surface: #1b3044; --c-surface-sunk: #1a2a3a; --c-text: #e0f0ff; --c-text-soft: #b4cddc;
+    --sec-butter: #1c2533; --ink: #050d14; --ink-shadow: #050d14;
+}
+body nav.site-nav {
+    position: sticky; top: 14px; z-index: 100; display: block;
+    width: calc(100% - 40px); max-width: 1180px; margin: 14px auto 0; padding: 0;
+    background: var(--c-surface); border: var(--bd); border-radius: 100px; box-shadow: var(--pop);
+    backdrop-filter: none; -webkit-backdrop-filter: none; transform: none;
+}
+body nav.site-nav .nav__inner {
+    display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    min-height: 64px; max-width: none; margin: 0; padding: 0 8px 0 22px;
+}
+body nav.site-nav .nav__brand {
+    display: inline-flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 700;
+    white-space: nowrap; color: var(--c-text); text-decoration: none;
+}
+body nav.site-nav .nav__brand img { width: 32px; height: 32px; }
+body nav.site-nav .nav__links { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; }
+body nav.site-nav .nav__links a {
+    position: relative; display: inline-flex; align-items: center; min-height: 42px; padding: 8px 14px;
+    border: 2px solid transparent; border-radius: 30px; background: transparent;
+    color: var(--c-text-soft); font-size: 14px; font-weight: 700; text-decoration: none; box-shadow: none;
+}
+body nav.site-nav .nav__links a::after { display: none; }
+body nav.site-nav .nav__links a:hover { background: var(--sec-butter); color: var(--c-text); }
+body nav.site-nav .nav__links a:is([aria-current="page"], [aria-current="location"]) {
+    background: var(--c-brand); color: #10202c; border-color: var(--ink);
+}
+body nav.site-nav .nav__actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+body nav.site-nav .theme-toggle {
+    position: static; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; flex-shrink: 0;
+    border: 0; border-radius: 50%; background: var(--c-surface-sunk); color: var(--c-text-soft); box-shadow: none; transform: none;
+    cursor: pointer;
+}
+body nav.site-nav .theme-toggle:hover { color: var(--c-text); }
+body nav.site-nav .theme-toggle svg { width: 20px; height: 20px; }
+body nav.site-nav .sun-icon { display: none; }
+body nav.site-nav .moon-icon { display: block; }
+[data-theme="dark"] body nav.site-nav .sun-icon { display: block; }
+[data-theme="dark"] body nav.site-nav .moon-icon { display: none; }
+body nav.site-nav .nav__download {
+    display: inline-flex; align-items: center; min-height: 46px; padding: 9px 24px; border: var(--bd); border-radius: 999px;
+    background: var(--c-brand); color: #10202c; font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap;
+    box-shadow: var(--pop-sm); transition: transform 0.12s, box-shadow 0.12s;
+}
+body nav.site-nav .nav__download:hover { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink-shadow); }
+/* Wiki only: English / Vietnamese */
+body nav.site-nav .nav__lang { display: flex; padding: 3px; gap: 2px; border-radius: 99px; background: var(--c-surface-sunk); }
+body nav.site-nav .nav__lang a { padding: 6px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; color: var(--c-text-soft); text-decoration: none; }
+body nav.site-nav .nav__lang a[aria-current="true"] { background: var(--c-accent); color: #10202c; }
+
+@media (max-width: 1100px) {
+    body nav.site-nav .nav__links a { padding-inline: 10px; font-size: 13px; }
+    body nav.site-nav .nav__lang a { padding-inline: 8px; }
+    body nav.site-nav .nav__inner { gap: 10px; }
+}
+@media (max-width: 900px) {
+    body nav.site-nav .nav__links { display: none; }
+}
+@media (max-width: 720px) {
+    body nav.site-nav { width: calc(100% - 24px); top: 10px; margin-top: 10px; }
+    body nav.site-nav .nav__inner { padding-inline: 16px 8px; }
+}
+@media (max-width: 480px) {
+    body nav.site-nav .nav__inner { min-height: 56px; gap: 8px; padding-inline: 12px 6px; }
+    body nav.site-nav .nav__brand { font-size: 13px; }
+    body nav.site-nav .nav__brand img { width: 27px; height: 27px; }
+    body nav.site-nav .nav__actions { gap: 6px; }
+    body nav.site-nav .nav__download { min-height: 42px; padding: 8px 14px; font-size: 13px; }
+    body nav.site-nav .theme-toggle { width: 38px; height: 38px; }
+}
+body nav.site-nav .nav__lang button {
+    padding: 6px 10px; border: 0; border-radius: 99px; background: transparent; cursor: pointer;
+    font: inherit; font-size: 12px; font-weight: 700; color: var(--c-text-soft);
+}
+body nav.site-nav .nav__lang button[aria-pressed="true"] { background: var(--c-accent); color: #10202c; }
+@media (max-width: 480px) { body nav.site-nav .nav__lang button { padding: 5px 7px; } }
+/* Phones: the language switch needs the room, so the brand shows only its logo. */
+@media (max-width: 560px) {
+    body nav.site-nav .nav__brand span { display: none; }
+    body nav.site-nav .nav__actions { gap: 6px; }
+}

@@ -130,6 +130,10 @@
 .feat__sticker--ac { background: var(--c-brand); rotate: -6deg; }
 
 /* ---------- 04 Compare ---------- */
+/* Column names stay on one line; narrower screens give them the room of the verdict icon. */
+.sameko-home.cmp-page .cmp__table :is(thead, tbody) th { white-space: nowrap; }
+@media (max-width: 1180px) { .sameko-home.cmp-page .cmp__table thead th:not(:first-child) { padding-left: 14px; letter-spacing: 0.02em; } }
+@media (max-width: 900px) { .sameko-home.cmp-page .cmp__table thead th:first-child { width: 200px; } }
 .cmp-page .cmp__table tbody td:nth-child(3) { background: var(--sec-butter); }
 .cmp-page .cmp__table thead th:nth-child(3) { background: var(--c-accent); color: #10202c; font-size: 14px; }
 @media (max-width: 1100px) {

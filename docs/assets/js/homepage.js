@@ -8,7 +8,9 @@
     const tabs = story ? Array.from(story.querySelectorAll('[data-go]')) : [];
     const statusLabel = story && story.querySelector('[data-status]');
     const storyNum = story && story.querySelector('[data-story-num]');
-    const swatches = story ? Array.from(story.querySelectorAll('[data-swatch]')) : [];
+    const profileItems = story ? Array.from(story.querySelectorAll('[data-profile]')) : [];
+    const profileKey = story && story.querySelector('[data-profile-key]');
+    const runKey = story && story.querySelector('[data-runkey]');
     const codeLines = story ? Array.from(story.querySelectorAll('.ide__code li')) : [];
     const exec = story && story.querySelector('.ide__exec');
     const stamp = story && story.querySelector('.ide__stamp');
@@ -21,8 +23,9 @@
     } : {};
     const values = [4, 8, 15, 16, 23];
     const sums = [4, 12, 27, 43, 66];
-    const STATUS = ['Built in 0.48 s', 'Debugging', 'Kawaii Light'];
-    const THEMES = ['kawaii-light', 'sakura', 'kawaii-dark', 'nord'];
+    const STATUS = ['Built in 0.48 s', 'Paused at line 8', 'Keybindings'];
+    // Compile & run in each keyboard profile (src/renderer/keymaps.js).
+    const PROFILE_KEYS = ['F11', 'Ctrl+F5', 'Shift+F10', 'F9'];
     let activeChapter = -1;
     let chapterLoop = null;
     let storyTrigger = null;
@@ -35,14 +38,15 @@
     function siteTheme() {
         return document.documentElement.getAttribute('data-theme') === 'dark' ? 'kawaii-dark' : 'kawaii-light';
     }
+    // The mock window always uses the site's own light or dark colors.
     function setIdeTheme(id) {
-        if (!ide) return;
-        ide.setAttribute('data-ide-theme', id);
-        swatches.forEach(swatch => swatch.classList.toggle('is-on', swatch.getAttribute('data-swatch') === id));
-        if (activeChapter === 2 && statusLabel) {
-            const swatch = swatches.find(item => item.getAttribute('data-swatch') === id);
-            statusLabel.textContent = swatch ? swatch.textContent : STATUS[2];
-        }
+        if (ide) ide.setAttribute('data-ide-theme', id);
+    }
+    function setProfile(i) {
+        profileItems.forEach((item, n) => item.classList.toggle('is-on', n === i));
+        if (profileKey) profileKey.textContent = PROFILE_KEYS[i];
+        if (runKey) runKey.textContent = PROFILE_KEYS[i];
+        if (activeChapter === 2 && statusLabel && profileItems[i]) statusLabel.textContent = 'Profile: ' + profileItems[i].textContent;
     }
     function setWatch(step) {
         if (!watch.i) return;
@@ -60,8 +64,8 @@
         if (chapterLoop) { chapterLoop.kill(); chapterLoop = null; }
         if (!hasGsap) return;
         const watchParts = Array.from(story.querySelectorAll('.ide__watch b, .ide__watch li'));
-        gsap.killTweensOf([ide, stamp, suggest, exec].concat(codeLines, tests, swatches, watchParts));
-        gsap.set(codeLines.concat(tests, swatches, watchParts), { clearProps: 'all' });
+        gsap.killTweensOf([ide, stamp, suggest, exec, profileKey, runKey].concat(codeLines, tests, profileItems, watchParts));
+        gsap.set(codeLines.concat(tests, profileItems, watchParts), { clearProps: 'all' });
         gsap.set([stamp, suggest, exec], { autoAlpha: 0 });
         gsap.set(ide, { clearProps: 'transform' });
     }
@@ -104,17 +108,17 @@
         } else if (index === 2) {
             if (!animate) {
                 if (suggest) { suggest.style.opacity = '1'; suggest.style.visibility = 'visible'; }
-                setIdeTheme(THEMES[0]);
+                setProfile(1);
                 return;
             }
             gsap.fromTo(suggest, { autoAlpha: 0, scale: 0.4, y: 10 },
                 { autoAlpha: 1, scale: 1, y: 0, duration: 0.5, ease: 'back.out(3)', delay: 0.2 });
             chapterLoop = gsap.timeline({ repeat: -1 });
-            THEMES.forEach((id, i) => {
-                chapterLoop.call(() => setIdeTheme(id))
-                    .fromTo(ide, { scaleX: 1.04, scaleY: 0.95 }, { scaleX: 1, scaleY: 1, duration: 0.6, ease: 'elastic.out(1, 0.45)', immediateRender: false })
-                    .fromTo(swatches[i], { scale: 1.25 }, { scale: 1, duration: 0.4, ease: 'back.out(3)', immediateRender: false }, '<')
-                    .to({}, { duration: 1.2 });
+            PROFILE_KEYS.forEach((_, i) => {
+                chapterLoop.call(() => setProfile(i))
+                    .fromTo(profileItems[i], { scale: 1.12 }, { scale: 1, duration: 0.4, ease: 'back.out(3)', immediateRender: false })
+                    .fromTo([profileKey, runKey], { y: -8, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.35, ease: 'back.out(2.5)', immediateRender: false }, '<')
+                    .to({}, { duration: 1.3 });
             });
         }
     }
@@ -127,27 +131,28 @@
         story.setAttribute('data-chapter', String(index));
         chapters.forEach((chapter, i) => chapter.classList.toggle('is-active', i === index));
         tabs.forEach((tab, i) => tab.setAttribute('aria-current', i === index ? 'true' : 'false'));
-        if (statusLabel) statusLabel.textContent = STATUS[index];
+        if (statusLabel) statusLabel.textContent = window.SamekoI18n ? SamekoI18n.t(STATUS[index]) : STATUS[index];
         if (storyNum) storyNum.textContent = String(index + 1).padStart(2, '0');
         if (story.querySelector('.ide__stamp')) {
             [stamp, suggest, exec].forEach(el => { if (el) el.removeAttribute('style'); });
         }
         resetStage();
-        if (index !== 2) setIdeTheme(siteTheme());
+        setIdeTheme(siteTheme());
+        if (index !== 2) setProfile(0);
 
         if (hasGsap && !reducedMotion() && !first) {
             gsap.fromTo(chapters[index].children, { y: 40 * direction, autoAlpha: 0 },
                 { y: 0, autoAlpha: 1, duration: 0.55, stagger: 0.07, ease: 'back.out(1.6)', clearProps: 'transform,opacity,visibility' });
             gsap.fromTo('.story__stage', { rotation: -3 * direction, scale: 0.95 },
                 { rotation: 0, scale: 1, duration: 0.7, ease: 'back.out(2.2)', overwrite: true, clearProps: 'transform' });
-            gsap.fromTo(storyNum, { scale: 0.3, rotation: -25 * direction }, { scale: 1, rotation: -8, duration: 0.6, ease: 'back.out(3)' });
+            if (storyNum) gsap.fromTo(storyNum, { scale: 0.3, rotation: -25 * direction }, { scale: 1, rotation: -8, duration: 0.6, ease: 'back.out(3)' });
         }
         playChapter(index);
     }
 
     if (story) {
         setIdeTheme(siteTheme());
-        new MutationObserver(() => { if (activeChapter !== 2) setIdeTheme(siteTheme()); })
+        new MutationObserver(() => setIdeTheme(siteTheme()))
             .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
         tabs.forEach((tab, i) => tab.addEventListener('click', () => {
             if (storyTrigger) {
@@ -158,6 +163,49 @@
             }
         }));
     }
+
+    // Key groups: a scroll-snap carousel with arrows and dots.
+    document.querySelectorAll('.keycarousel').forEach(carousel => {
+        const track = carousel.querySelector('.keycarousel__track');
+        const cards = Array.from(track.children);
+        const dotsBox = carousel.querySelector('.keycarousel__dots');
+        const [prev, next] = carousel.querySelectorAll('.keycarousel__btn');
+        const dots = cards.map((card, i) => {
+            const dot = document.createElement('button');
+            dot.type = 'button';
+            dot.tabIndex = -1;
+            dot.setAttribute('aria-label', 'Group ' + (i + 1));
+            dot.addEventListener('click', () => go(i));
+            dotsBox.appendChild(dot);
+            return dot;
+        });
+        const current = () => Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+        function go(i) {
+            const index = Math.max(0, Math.min(cards.length - 1, i));
+            track.scrollTo({ left: cards[index].offsetLeft - cards[0].offsetLeft, behavior: reducedMotion() ? 'auto' : 'smooth' });
+        }
+        function sync() {
+            const i = current();
+            dots.forEach((dot, d) => dot.setAttribute('aria-current', d === i ? 'true' : 'false'));
+            prev.disabled = i <= 0;
+            next.disabled = i >= cards.length - 1;
+        }
+        prev.addEventListener('click', () => go(current() - 1));
+        next.addEventListener('click', () => go(current() + 1));
+        track.addEventListener('keydown', event => {
+            const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+            if (!step) return;
+            event.preventDefault();
+            go(current() + step);
+        });
+        let ticking = false;
+        track.addEventListener('scroll', () => {
+            if (ticking) return;
+            ticking = true;
+            requestAnimationFrame(() => { ticking = false; sync(); });
+        }, { passive: true });
+        sync();
+    });
 
     if (!hasGsap) {
         if (story) setChapter(0);

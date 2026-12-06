@@ -1024,11 +1024,13 @@ body.wiki-page {
 
 .wiki-page .tutorial-steps {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     margin: 24px 0;
 }
 
 .wiki-page .tutorial-step {
+    min-width: 0;
     margin: 0;
     padding: 18px 20px 18px 72px;
     border: 0;
@@ -1463,3 +1465,37 @@ body.wiki-page {
         animation-iteration-count: 1 !important;
     }
 }
+
+/* Which download: Yes / No badges in the table */
+.wiki-page .wiki-yes, .wiki-page .wiki-no {
+    display: inline-block; margin-right: 6px; padding: 1px 9px; border: 2px solid var(--ink); border-radius: 99px;
+    font-size: 12px; font-weight: 700; line-height: 1.5; color: #10202c; vertical-align: 1px;
+}
+.wiki-page .wiki-yes { background: #a8e0c0; }
+.wiki-page .wiki-no { background: #f6d77f; }
+.wiki-page .wiki-download-table td:first-child code { font-size: 12px; word-break: break-all; }
+.wiki-page .wiki-content h3[id] { scroll-margin-top: 100px; }
+
+/* Links in the text: always underlined, so they never look like plain words. */
+.wiki-page .wiki-content :is(p, li, td) a {
+    color: var(--c-text); font-weight: 700; text-decoration: underline;
+    text-decoration-color: var(--c-brand-strong); text-decoration-thickness: 2px; text-underline-offset: 3px;
+}
+.wiki-page .wiki-content :is(p, li, td) a:hover { background: var(--c-accent); color: #10202c; text-decoration-color: currentColor; }
+.wiki-page .wiki-content .callout.warning a { color: #10202c; text-decoration-color: #10202c; }
+.wiki-page .wiki-download-table td, .wiki-page .wiki-download-table th { white-space: normal; }
+.wiki-page :is(.wiki-yes, .wiki-no) { white-space: nowrap; }
+.wiki-page .wiki-download-table td:nth-child(2) { white-space: normal; }
+.wiki-page .wiki-table-note { margin-top: 10px; font-size: 14px; color: var(--c-text-muted); }
+
+/* Tables size to their text; only a table that truly cannot fit scrolls inside its frame. */
+.wiki-page .wiki-content table { min-width: 0; }
+.wiki-page .wiki-content th, .wiki-page .wiki-content td { min-width: 0; }
+.wiki-page .wiki-content td:first-child { white-space: nowrap; }
+.wiki-page .wiki-keys-table th, .wiki-page .wiki-keys-table td { padding: 10px 8px; font-size: 13px; white-space: normal; }
+.wiki-page .wiki-keys-table td:first-child { white-space: nowrap; }
+.wiki-page .wiki-keys-table kbd { display: inline-block; font-size: 11px; padding: 1px 5px; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.wiki-page .wiki-download-table td:first-child { white-space: normal; }
+
+/* Column names stay on one line; the cells below them wrap. */
+.wiki-page .wiki-content table th { white-space: nowrap; }

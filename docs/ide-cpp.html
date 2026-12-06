@@ -59,7 +59,7 @@
           "@type": "ListItem",
           "position": 1,
           "name": "Trang chủ",
-          "item": "https://sameko.dev/vi"
+          "item": "https://sameko.dev/?lang=vi"
         },
         {
           "@type": "ListItem",
@@ -122,30 +122,32 @@
     <link rel="stylesheet" href="assets/css/homepage.css">
     <link rel="stylesheet" href="assets/css/compare.css">
     <link rel="stylesheet" href="assets/css/guide.css">
+    <link rel="stylesheet" href="assets/css/site-nav.css">
 </head>
 
 <body class="sameko-home cmp-page guide">
     <a class="skip-link" href="#main">Chuyển đến nội dung</a>
 
-    <nav class="nav">
+    <nav class="nav site-nav">
         <div class="wrap nav__inner">
-            <a class="nav__brand" href="/vi" aria-label="Trang chủ Sameko Dev C++">
+            <a class="nav__brand" href="/?lang=vi" aria-label="Trang chủ Sameko Dev C++">
                 <img src="assets/logo-48.png" alt="" width="32" height="32">
                 <span>Sameko Dev C++</span>
             </a>
             <div class="nav__links">
-                <a href="/vi#features">Tính năng</a>
-                <a href="/vi#benchmark">Tốc độ</a>
-                <a href="/thay-the-dev-cpp">So sánh</a>
+                <a href="/?lang=vi#features">Tính năng</a>
+                <a href="/?lang=vi#shortcuts">Phím tắt</a>
+                <a href="/?lang=vi#comparison">So sánh</a>
                 <a href="/wiki-vi">Wiki</a>
-                <a href="#faq">FAQ</a>
+                <a href="/changelog">Cập nhật</a>
+                <a href="/?lang=vi#faq">FAQ</a>
             </div>
             <div class="nav__actions">
-                <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Bật/tắt chế độ tối" title="Chuyển chế độ tối/sáng">
+                <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Bật/tắt chế độ tối" title="Bật/tắt chế độ tối">
                     <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
                     <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
                 </button>
-                <a class="btn btn--primary" href="/vi#download-trigger">Tải về</a>
+                <a class="nav__download" href="/?lang=vi#download-trigger">Tải về</a>
             </div>
         </div>
     </nav>
@@ -191,12 +193,12 @@
                 <div class="cmp"><table class="cmp__table">
                         <thead><tr><th scope="col">IDE / editor</th><th scope="col">Hệ điều hành</th><th scope="col">Compiler đi kèm</th><th scope="col">Giấy phép</th><th scope="col">Hợp với</th></tr></thead>
                         <tbody>
-                            <tr><th scope="row"><a href="https://sameko.dev/vi" rel="noopener">Sameko Dev C++</a></th><td>Windows, Linux, macOS beta</td><td>Windows: GCC 16</td><td>MIT</td><td>Người mới, luyện thi</td></tr>
-                            <tr><th scope="row"><a href="https://github.com/Embarcadero/Dev-Cpp" rel="noopener">Embarcadero Dev-C++</a></th><td>Windows</td><td>TDM-GCC 9.2</td><td>GPL</td><td>Trường yêu cầu Dev-C++</td></tr>
+                            <tr><th scope="row"><a href="https://sameko.dev/?lang=vi" rel="noopener">Sameko Dev C++</a></th><td>Windows, Linux, macOS beta</td><td>Windows: GCC 16</td><td>MIT</td><td>Người mới, luyện thi</td></tr>
+                            <tr><th scope="row"><a href="https://github.com/Embarcadero/Dev-Cpp" rel="noopener">Dev-C++</a></th><td>Windows</td><td>TDM-GCC 9.2</td><td>GPL</td><td>Trường yêu cầu Dev-C++</td></tr>
                             <tr><th scope="row"><a href="https://github.com/royqh1979/RedPanda-CPP" rel="noopener">Red Panda C++</a></th><td>Windows, Linux, macOS</td><td>GCC 15.3 (bản Windows)</td><td>GPL-3.0</td><td>Thích kiểu Dev-C++, máy nhẹ</td></tr>
                             <tr><th scope="row"><a href="https://www.codeblocks.org/" rel="noopener">Code::Blocks 25.03</a></th><td>Windows, Linux</td><td>GCC 14.2 (bản mingw-setup)</td><td>GPL</td><td>Bài tập và dự án nhỏ</td></tr>
                             <tr><th scope="row"><a href="https://code.visualstudio.com/" rel="noopener">VS Code</a></th><td>Windows, Linux, macOS</td><td>Không, tự cài</td><td>Miễn phí</td><td>Nhiều ngôn ngữ, thích tuỳ biến</td></tr>
-                            <tr><th scope="row"><a href="https://visualstudio.microsoft.com/" rel="noopener">Visual Studio Community</a></th><td>Windows</td><td>MSVC</td><td>Miễn phí có điều kiện</td><td>Ứng dụng Windows, game, dự án lớn</td></tr>
+                            <tr><th scope="row"><a href="https://visualstudio.microsoft.com/" rel="noopener">Visual Studio</a></th><td>Windows</td><td>MSVC</td><td>Miễn phí có điều kiện</td><td>Ứng dụng Windows, game, dự án lớn</td></tr>
                             <tr><th scope="row"><a href="https://www.jetbrains.com/clion/" rel="noopener">CLion</a></th><td>Windows, Linux, macOS</td><td>MinGW (Windows)</td><td>Miễn phí khi không kinh doanh</td><td>Dự án CMake, refactor sâu</td></tr>
                             <tr><th scope="row"><a href="https://cpeditor.org/" rel="noopener">CP Editor</a></th><td>Windows, Linux, macOS</td><td>Không, tự cài</td><td>GPL</td><td>Lập trình thi đấu</td></tr>
                             <tr><th scope="row"><a href="https://www.onlinegdb.com/" rel="noopener">OnlineGDB</a></th><td>Trình duyệt</td><td>Chạy trên máy chủ</td><td>Miễn phí, có quảng cáo</td><td>Thử nhanh, không cài được gì</td></tr>
@@ -215,8 +217,8 @@
                     <article class="feat"><h3>Vừa bắt đầu học C++</h3><p>Chọn IDE có sẵn compiler để không mất buổi đầu vào việc cài MinGW. Sameko, Red Panda và bản <code>mingw-setup</code> của Code::Blocks đều cài xong là chạy.</p></article>
                     <article class="feat"><h3>Luyện HSG, OLP, ICPC</h3><p>Bạn cần chạy nhiều test một lúc, stress test và lấy đề từ online judge. Sameko có sẵn cả ba và nộp bài được từ app. CP Editor cũng mạnh nhưng bạn tự cài g++.</p></article>
                     <article class="feat"><h3>Máy yếu hoặc ổ cứng nhỏ</h3><p>Red Panda và Dev-C++ nhẹ hơn vì không chạy trên Electron. Sameko cần khoảng 1 GB ổ trống, nên có 8 GB RAM.</p></article>
-                    <article class="feat"><h3>Làm dự án nhiều thư mục, CMake</h3><p>CLion hoặc Visual Studio hợp hơn hẳn. Sameko tập trung vào file đơn và bài tập, không dành cho dự án CMake lớn.</p></article>
-                    <article class="feat"><h3>Viết ứng dụng Windows, game</h3><p>Visual Studio Community có MSVC, trình debug rất tốt và thư viện cho Windows. Lưu ý MSVC không có sẵn <code>bits/stdc++.h</code>.</p></article>
+                    <article class="feat"><h3>Dự án nhiều file, CMake</h3><p>CLion hoặc Visual Studio hợp hơn hẳn. Sameko tập trung vào file đơn và bài tập, không dành cho dự án CMake lớn.</p></article>
+                    <article class="feat"><h3>App Windows và game</h3><p>Visual Studio Community có MSVC, trình debug rất tốt và thư viện cho Windows. Lưu ý MSVC không có sẵn <code>bits/stdc++.h</code>.</p></article>
                     <article class="feat"><h3>Dùng nhiều ngôn ngữ</h3><p>VS Code linh hoạt nhất nhờ extension, đổi lại bạn phải tự cấu hình compiler, task và debug cho C++.</p></article>
                 </div>
             </div>
@@ -239,12 +241,63 @@
             </div>
         </section>
 
-        <section class="band" id="shot">
+        <section class="band" id="why">
             <div class="wrap">
-                <div class="band__head"><span class="eyebrow">Sameko Dev C++</span><h2 class="h-section">Trông nó như thế này.</h2></div>
-                <div class="guide__shots">
-                    <figure><img src="assets/shots/welcome-en.webp" width="1600" height="900" loading="lazy" alt="Màn hình Welcome với theme Kawaii Dark"><figcaption>Màn hình Welcome với theme Kawaii Dark</figcaption></figure>
-                    <figure><img src="assets/shots/judge-vi.webp" width="1600" height="900" loading="lazy" alt="Chạy tất cả test, báo AC kèm thời gian và bộ nhớ"><figcaption>Chạy tất cả test, báo AC kèm thời gian và bộ nhớ</figcaption></figure>
+                <div class="band__head"><span class="eyebrow">Vì sao chọn Sameko</span><h2 class="h-section">Sameko mạnh ở đâu?</h2><p class="lede">Bảy thứ bạn có ngay từ ngày đầu, ảnh chụp từ app thật.</p></div>
+                <div class="why">
+                    <div class="why__text">
+                    <article class="why__item" id="why-welcome">
+                        <span class="why__num">01</span>
+                        <h3>Mở lên là code</h3>
+                        <p>Bản cài Windows có sẵn GCC&nbsp;16, clangd và GDB. Không phải cài MinGW, không phải sửa PATH: mở app, nhấn <kbd>F11</kbd> là chương trình đầu tiên chạy. Bản portable làm được y như vậy, chạy thẳng từ USB.</p>
+                        <ul class="why__facts"><li>GCC 16</li><li>Không setup</li><li>Portable</li></ul>
+                    </article>
+                    <article class="why__item" id="why-judge">
+                        <span class="why__num">02</span>
+                        <h3>Chạy hết test một lần bấm</h3>
+                        <p>Competitive Companion gửi đề và test mẫu từ trình duyệt sang. Chạy tất cả test chấm từng test như online judge: AC, WA hay TLE, kèm thời gian và bộ nhớ. Sameko Companion nộp bài lên Codeforces, AtCoder, CSES, QOJ.ac hay VNOJ rồi báo kết quả về app.</p>
+                        <ul class="why__facts"><li>Lấy đề</li><li>Chấm tại máy</li><li>Nộp bài</li></ul>
+                    </article>
+                    <article class="why__item" id="why-stress">
+                        <span class="why__num">03</span>
+                        <h3>Tìm test bạn bỏ sót</h3>
+                        <p>Đặt file sinh test và code trâu cạnh bài làm. Sameko chạy đến khi hai đáp án khác nhau, đặt input và hai output cạnh nhau, một cú bấm là thêm test đó vào danh sách. Dev-C++ và Code::Blocks phải tự viết script mới làm được.</p>
+                        <ul class="why__facts"><li>Sinh test</li><li>Code trâu</li><li>Seed cố định</li></ul>
+                    </article>
+                    <article class="why__item" id="why-graph">
+                        <span class="why__num">04</span>
+                        <h3>Nhìn ra đồ thị</h3>
+                        <p>Vẽ input của test thành đồ thị: có hướng hoặc không, có trọng số, đánh số từ 0 hay 1. Kiểm tra cây, chu trình hay một cạnh đọc ngược mà không cần vẽ ra giấy.</p>
+                        <ul class="why__facts"><li>Có hướng</li><li>Có trọng số</li><li>Nhiều bộ test</li></ul>
+                    </article>
+                    <article class="why__item" id="why-layout">
+                        <span class="why__num">05</span>
+                        <h3>Quen tay như IDE cũ</h3>
+                        <p>Chọn bố cục và bộ phím tắt của Dev-C++, Code::Blocks, Visual Studio, VS Code, CLion hoặc Vim. Phím quen vẫn dùng được, và mọi panel kéo thả tới đâu cũng được.</p>
+                        <ul class="why__facts"><li>6 bố cục</li><li>Phím tắt IDE cũ</li><li>Kéo thả panel</li></ul>
+                    </article>
+                    <article class="why__item" id="why-languages">
+                        <span class="why__num">06</span>
+                        <h3>Không chỉ C++</h3>
+                        <p>C, Python, Java, Kotlin, Rust, Go, Pascal và JavaScript chạy bằng cùng phím <kbd>F11</kbd> và cùng bộ test, dùng compiler có trên máy bạn. File sinh test viết bằng Python vẫn stress test được bài C++.</p>
+                        <ul class="why__facts"><li>C++98–C++26</li><li>+8 ngôn ngữ</li><li>Cùng bộ test</li></ul>
+                    </article>
+                    <article class="why__item" id="why-themes">
+                        <span class="why__num">07</span>
+                        <h3>Đẹp để ngồi lâu</h3>
+                        <p>Mười một theme có sẵn, sáng lẫn tối, từ Kawaii Light tới Event Horizon. Trong Theme Customizer bạn tự làm theme riêng, đặt ảnh hoặc video phía sau code.</p>
+                        <ul class="why__facts"><li>11 theme</li><li>Ảnh, video</li><li>Màu của bạn</li></ul>
+                    </article>
+                    </div>
+                    <div class="guide__shots">
+                        <figure data-why="why-welcome"><img src="assets/shots/welcome-vi.webp" width="1600" height="900" loading="lazy" alt="Màn hình chào của Sameko Dev C++"></figure>
+                        <figure data-why="why-judge"><img src="assets/shots/judge-vi.webp" width="1600" height="900" loading="lazy" alt="Chạy tất cả test, báo AC kèm thời gian và bộ nhớ"></figure>
+                        <figure data-why="why-stress"><img src="assets/shots/stress-vi.webp" width="1600" height="900" loading="lazy" alt="Stress test tìm ra test sai và đặt hai output cạnh nhau"></figure>
+                        <figure data-why="why-graph"><img src="assets/shots/graph-vi.webp" width="1600" height="900" loading="lazy" alt="Input của test được vẽ thành đồ thị, có trọng số và hướng"></figure>
+                        <figure data-why="why-layout"><img src="assets/shots/layout-vi.webp" width="1600" height="900" loading="lazy" alt="Bảng chọn bố cục: Sameko, Contest, VS Code, CLion, Code::Blocks và Dev-C++"></figure>
+                        <figure data-why="why-languages"><img src="assets/shots/languages-vi.webp" width="1600" height="900" loading="lazy" alt="Chạy Python, qua cả bốn test"></figure>
+                        <figure data-why="why-themes"><img src="assets/shots/themes.webp" width="1600" height="900" loading="lazy" alt="Các theme có sẵn, từ Kawaii Light tới Event Horizon"></figure>
+                    </div>
                 </div>
             </div>
         </section>
@@ -289,7 +342,7 @@
                 <h2 class="h-section">Thử với bài tiếp theo của bạn.</h2>
                 <p class="lede">Miễn phí, portable và mã nguồn mở.</p>
                 <div class="cta__actions">
-                    <a href="/vi#download-trigger" class="btn btn--primary btn--lg">Tải Sameko Dev C++</a>
+                    <a href="/?lang=vi#download-trigger" class="btn btn--primary btn--lg">Tải Sameko Dev C++</a>
                     <a href="/wiki-vi" class="btn btn--ghost btn--lg">Xem hướng dẫn</a>
                 </div>
             </div>
@@ -300,7 +353,7 @@
         <div class="wrap">
             <div class="foot__cols">
                 <div class="foot__brand">
-                    <a class="nav__brand" href="/vi#">
+                    <a class="nav__brand" href="/?lang=vi#">
                         <img src="assets/logo-48.png" alt="" width="32" height="32">
                         Sameko Dev C++
                     </a>
@@ -310,10 +363,6 @@
                 <div class="foot__col">
                     <h3>Sản phẩm</h3>
                     <ul>
-                        <li><a href="/vi#features">Tính năng</a></li>
-                        <li><a href="/vi#benchmark">Tốc độ</a></li>
-                        <li><a href="/vi#comparison">So sánh</a></li>
-                        <li><a href="/vi#download-trigger">Tải về</a></li>
                         <li><a href="/thay-the-dev-cpp">Thay thế Dev-C++</a></li>
                         <li><a href="/ide-cpp">So sánh IDE C++</a></li>
                         <li><a href="/dev-cpp-la-gi">Dev C++ là gì</a></li>
@@ -326,7 +375,7 @@
                     <ul>
                         <li><a href="/wiki">Wiki (English)</a></li>
                         <li><a href="/wiki-vi">Wiki (Tiếng Việt)</a></li>
-                        <li><a href="/vi#faq">FAQ</a></li>
+                        <li><a href="/?lang=vi#faq">FAQ</a></li>
                         <li><a href="/changelog">Changelog</a></li>
                     </ul>
                 </div>

@@ -20,11 +20,53 @@
 .guide.cmp-page .cmp__table td { padding-left: 16px; }
 
 .guide .feat code, .guide .steps__item code { overflow-wrap: anywhere; }
+.guide__note { margin: 20px 0 0; font-size: 16px; line-height: 1.6; color: var(--c-text-soft); }
+.guide__note a { color: var(--c-text); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
-.guide__shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-.guide__shots figure { margin: 0; border: var(--bd); border-radius: 22px; overflow: hidden; background: var(--c-surface); box-shadow: var(--pop); }
-.guide__shots img { display: block; width: 100%; height: auto; }
-.guide__shots figcaption { padding: 12px 16px; font-size: 15px; color: var(--c-text-soft); }
+/* Screenshots: a scroll-snap carousel. compare.js adds the arrows and dots; without it the row still scrolls. */
+.guide__carousel { display: grid; gap: 18px; min-width: 0; }
+.guide__shots {
+    display: flex; gap: 24px; min-width: 0; overflow-x: auto; scroll-snap-type: x mandatory;
+    scrollbar-width: none; padding: 6px 10px 14px 4px; margin: -6px -10px -14px -4px;
+}
+.guide__shots::-webkit-scrollbar { display: none; }
+.guide__shots:focus-visible { outline: 3px solid var(--c-brand-strong); outline-offset: 4px; border-radius: 24px; }
+.guide__shots figure {
+    flex: 0 0 84%; scroll-snap-align: center; margin: 0; border: var(--bd); border-radius: 22px; overflow: hidden;
+    background: var(--c-surface); box-shadow: var(--pop);
+    transition: opacity var(--dur-fast, .2s) ease, scale var(--dur-fast, .2s) ease;
+}
+.guide__shots--js figure:not(.is-active) { opacity: .5; scale: .96; }
+.guide__shots figure { align-self: start; }
+.guide__shots img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; background: #0f1326; }
 
-@media (max-width: 900px) { .guide__answer { rotate: none; } }
-@media (max-width: 720px) { .guide__shots { grid-template-columns: minmax(0, 1fr); } }
+/* Strengths: the text of the shown screenshot beside the carousel. Without JS every text is listed. */
+.why { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: clamp(28px, 4vw, 56px); align-items: center; }
+.why__text { display: grid; gap: 28px; min-width: 0; }
+.why--js .why__item { grid-area: 1 / 1; align-self: center; }
+.why--js .why__item:not(.is-active) { visibility: hidden; }
+.why__item { display: grid; gap: 14px; justify-items: start; }
+.why--js .why__item.is-active { animation: why-in var(--dur-med, .35s) ease both; }
+.why__num {
+    display: inline-grid; place-items: center; min-width: 44px; height: 32px; padding: 0 10px; border: 2px solid var(--ink);
+    border-radius: 99px; background: var(--c-accent); color: #10202c; font-weight: 800; font-size: 14px;
+}
+.why__item h3 { margin: 0; font-size: clamp(24px, 2vw, 28px); line-height: 1.2; color: var(--c-text); white-space: nowrap; }
+.why__item p { margin: 0; font-size: 16px; line-height: 1.65; color: var(--c-text-soft); }
+.why__facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+.why__facts li {
+    padding: 4px 10px; border: 2px solid var(--ink); border-radius: 99px; background: var(--c-surface);
+    font-size: 13px; font-weight: 700; color: var(--c-text); white-space: nowrap;
+}
+.why .guide__shots figure { flex-basis: 100%; }
+@media (max-width: 420px) { .why__item h3 { white-space: normal; } }
+@keyframes why-in { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
+
+@media (max-width: 900px) {
+    .guide__answer { rotate: none; }
+    .why { grid-template-columns: minmax(0, 1fr); }
+    .why__text { order: 2; }
+}
+@media (prefers-reduced-motion: reduce) { .why--js .why__item.is-active { animation: none; } }
+@media (max-width: 720px) { .guide__shots figure { flex-basis: 92%; } }
+@media (prefers-reduced-motion: reduce) { .guide__shots figure { transition: none; } }

@@ -15,7 +15,9 @@
     controls.hidden = true;
     const label = document.createElement('label');
     label.htmlFor = 'compare-ide';
-    label.textContent = 'Compare Sameko with';
+    const tr = s => (window.SamekoI18n ? SamekoI18n.t(s) : s);
+    label.setAttribute('data-i18n-src', 'Compare Sameko with');
+    label.textContent = tr('Compare Sameko with');
     const select = document.createElement('select');
     select.id = 'compare-ide';
     select.setAttribute('aria-controls', 'compare-table');
@@ -27,7 +29,8 @@
     });
     const hint = document.createElement('span');
     hint.className = 'cmp__hint';
-    hint.textContent = 'One matchup at a time. Same details, easier to read.';
+    hint.setAttribute('data-i18n-src', 'One matchup at a time. Same details, easier to read.');
+    hint.textContent = tr('One matchup at a time. Same details, easier to read.');
     controls.append(label, select, hint);
     const status = document.createElement('span');
     status.className = 'sr-only';
@@ -47,7 +50,7 @@
     function updateColumns(animate) {
         const selectedColumn = Number(select.value);
         controls.hidden = !compact.matches;
-        if (animate) status.textContent = 'Showing Sameko Dev C++ alongside ' + headers[selectedColumn].textContent.trim() + '.';
+        if (animate) status.textContent = tr('Showing Sameko Dev C++ alongside {0}.').replace('{0}', headers[selectedColumn].textContent.trim());
         frame.classList.toggle('cmp--pair', compact.matches);
         rows.forEach(row => Array.from(row.cells).forEach((cell, index) => {
             cell.hidden = compact.matches && index > 1 && index !== selectedColumn;

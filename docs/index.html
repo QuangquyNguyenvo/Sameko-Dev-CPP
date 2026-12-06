@@ -24,7 +24,8 @@
     <link rel="apple-touch-icon" href="assets/icon-192.png">
     <link rel="canonical" href="https://sameko.dev/">
     <link rel="alternate" hreflang="en" href="https://sameko.dev/">
-    <link rel="alternate" hreflang="vi" href="https://sameko.dev/vi">
+    <link rel="alternate" hreflang="vi" href="https://sameko.dev/?lang=vi">
+    <link rel="alternate" hreflang="zh-CN" href="https://sameko.dev/?lang=zh">
     <link rel="alternate" hreflang="x-default" href="https://sameko.dev/">
 
     <meta property="og:type" content="website">
@@ -71,7 +72,7 @@
             "releaseNotes": "https://sameko.dev/changelog",
             "softwareHelp": { "@type": "CreativeWork", "url": "https://sameko.dev/wiki" },
             "image": "https://sameko.dev/assets/og-image.png",
-            "featureList": "GCC 16, clangd and GDB bundled on Windows; Linux AppImage; macOS beta for Apple Silicon; C++98 through C++26; Monaco Editor; Competitive Companion; submit to Codeforces, AtCoder, CSES, VNOI and other judges; judge-style Run All Tests; stress testing; testlib checkers and interactors; watchpoints and array view in the debugger; portable Windows package; English, Vietnamese and Simplified Chinese interface",
+            "featureList": "GCC 16, clangd and GDB bundled on Windows; Linux AppImage; macOS beta for Apple Silicon; C++98 through C++26; Monaco Editor; Competitive Companion; submit to Codeforces, AtCoder, CSES, QOJ.ac, VNOJ and other judges with Sameko Companion; keyboard profiles of VS Code, Visual Studio, CLion, Code::Blocks and Dev-C++; judge-style Run All Tests; stress testing; testlib checkers and interactors; watchpoints and array view in the debugger; portable Windows package; English, Vietnamese and Simplified Chinese interface",
             "license": "https://opensource.org/license/mit",
             "screenshot": [ "https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/screenshots/editor.png", "https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/screenshots/customizer.png", "https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/screenshots/settings.png" ],
             "sameAs": [ "https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP", "https://unikorn.vn/p/sameko-dev-cpp" ]
@@ -127,7 +128,7 @@
               {
                 "@type": "Question",
                 "name": "Can I submit to online judges from the app?",
-                "acceptedAnswer": { "@type": "Answer", "text": "Yes. With the Sameko Companion browser extension, Ctrl+Alt+S submits to Codeforces, AtCoder, CSES and DMOJ-based judges such as VNOI and LQDOJ, plus HNOJ, LTOJ and 28tech. It uses your logged-in browser and shows the verdict in the app." }
+                "acceptedAnswer": { "@type": "Answer", "text": "Yes, with Sameko Companion, our browser extension. Press Ctrl+Alt+S and it submits to Codeforces, AtCoder, CSES, QOJ.ac and DMOJ-based judges such as VNOJ, LQDOJ, HNOJ, LTOJ and 28tech. It uses the browser you are already logged in to, so the app never sees your password, and the verdict comes back to the app." }
               },
               {
                 "@type": "Question",
@@ -145,6 +146,7 @@
     <link rel="stylesheet" href="assets/css/tokens.css">
     <link rel="stylesheet" href="assets/css/home.css">
     <link rel="stylesheet" href="assets/css/homepage.css">
+    <link rel="stylesheet" href="assets/css/site-nav.css">
     <noscript>
         <style>.hero__actions .dropdown-wrapper { display: none; }</style>
     </noscript>
@@ -161,39 +163,27 @@
         </svg>
     </button>
 
-    <nav class="nav">
+    <nav class="nav site-nav">
         <div class="wrap nav__inner">
-            <a class="nav__brand" href="#" aria-label="Sameko Dev C++">
+            <a class="nav__brand" href="#" aria-label="Sameko Dev C++ home">
                 <img src="assets/logo-48.png" alt="" width="32" height="32">
                 <span>Sameko Dev C++</span>
             </a>
             <div class="nav__links">
                 <a href="#features">Features</a>
-                <a href="#benchmark">Speed</a>
+                <a href="#shortcuts">Shortcuts</a>
                 <a href="#comparison">Compare</a>
                 <a href="/wiki">Wiki</a>
+                <a href="/changelog">Changelog</a>
                 <a href="#faq">FAQ</a>
             </div>
             <div class="nav__actions">
-                <button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle dark/light mode">
-                    <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="5"></circle>
-                        <line x1="12" y1="1" x2="12" y2="3"></line>
-                        <line x1="12" y1="21" x2="12" y2="23"></line>
-                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-                        <line x1="1" y1="12" x2="3" y2="12"></line>
-                        <line x1="21" y1="12" x2="23" y2="12"></line>
-                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-                    </svg>
-                    <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-                    </svg>
+                <div class="nav__lang" role="group" aria-label="Language" data-i18n-skip><button type="button" data-set-lang="en" aria-pressed="true">EN</button><button type="button" data-set-lang="vi" aria-pressed="false" lang="vi">VI</button><button type="button" data-set-lang="zh" aria-pressed="false" lang="zh-CN">中文</button></div>
+                <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark/light mode">
+                    <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                    <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
                 </button>
-                <a class="btn btn--primary" href="#download-trigger">Download</a>
+                <a class="nav__download" href="#download-trigger">Download</a>
             </div>
         </div>
     </nav>
@@ -380,8 +370,6 @@
                         </a>
                     </div>
 
-                    <p class="dl-hint" id="dl-hint">Windows 10/11 &middot; macOS (beta) &middot; Linux x64 &middot; Free &amp; open source</p>
-                    <p class="dl-hint dl-hint--version">Latest version: <a href="/changelog#v1-5-2">Sameko Dev C++ 1.5.2</a>, released <time datetime="2026-11-29">29 November 2026</time></p>
                     <noscript><p class="dl-hint">Choose an installer or portable package from GitHub releases above.</p></noscript>
                 </div>
 
@@ -475,27 +463,39 @@
                 </div>
 
                 <div class="story" data-chapter="0">
+                    <div class="story__tabs" role="group" aria-label="Feature chapters">
+                        <button type="button" data-go="0" aria-current="true"><b>01</b> Write &amp; run</button>
+                        <button type="button" data-go="1"><b>02</b> Test &amp; debug</button>
+                        <button type="button" data-go="2"><b>03</b> Make it yours</button>
+                    </div>
                     <div class="story__text">
-                        <div class="story__tabs" role="group" aria-label="Feature chapters">
-                            <button type="button" data-go="0" aria-current="true"><b>01</b> Write &amp; run</button>
-                            <button type="button" data-go="1"><b>02</b> Inspect &amp; fix</button>
-                            <button type="button" data-go="2"><b>03</b> Make it yours</button>
-                        </div>
                         <div class="story__chapters">
                             <article class="chapter" data-chapter-index="0">
                                 <h3>Write &amp; run</h3>
-                                <p>Ideas in, output out, in about half a second.</p>
-                                <ul class="chapter__tags"><li>500&nbsp;ms builds</li><li>clangd IntelliSense</li><li>Competitive Companion</li></ul>
+                                <p>Open a <code>.cpp</code> and press <kbd>F11</kbd>. That's it.</p>
+                                <ul class="chapter__list">
+                                    <li>~500&nbsp;ms builds, skipped if nothing changed</li>
+                                    <li>Code completion and live errors from clangd</li>
+                                    <li>C++98 to C++26, plus Python, Java and more</li>
+                                </ul>
                             </article>
                             <article class="chapter" data-chapter-index="1">
-                                <h3>Inspect &amp; fix</h3>
-                                <p>Watch every value change, one line at a time.</p>
-                                <ul class="chapter__tags"><li>GDB debugger</li><li>Auto dry run</li><li>Step back</li></ul>
+                                <h3>Test &amp; debug</h3>
+                                <p>Judge every test, then debug the one that fails.</p>
+                                <ul class="chapter__list">
+                                    <li>AC, WA, TLE and memory verdicts for each test</li>
+                                    <li>GDB debugger with watches and STL values</li>
+                                    <li>Submit from the app with Sameko Companion</li>
+                                </ul>
                             </article>
                             <article class="chapter" data-chapter-index="2">
                                 <h3>Make it yours</h3>
-                                <p>Your colors, your templates, your history.</p>
-                                <ul class="chapter__tags"><li>6 themes + customizer</li><li>Snippets</li><li>Checkpoints</li></ul>
+                                <p>Your old IDE's keys, your own colors.</p>
+                                <ul class="chapter__list">
+                                    <li>Keyboard profiles from 5 other IDEs</li>
+                                    <li>11 themes, or your own with an image or video</li>
+                                    <li>Snippets, templates and local history</li>
+                                </ul>
                             </article>
                         </div>
                     </div>
@@ -503,57 +503,73 @@
                     <div class="story__stage" aria-hidden="true">
                         <span class="story__blob story__blob--sky"></span>
                         <span class="story__blob story__blob--butter"></span>
-                        <span class="story__num" data-story-num>01</span>
                         <div class="ide" data-ide-theme="kawaii-light">
                             <div class="ide__bar">
-                                <span class="ide__dots"><i></i><i></i><i></i></span>
-                                <span class="ide__tab">solution.cpp</span>
-                                <span class="ide__status"><i></i><b data-status>Ready</b></span>
+                                <span class="ide__pill ide__menu"><b class="ide__logo">C++</b><span>File</span><span>Edit</span><span>View</span><span>Run</span></span>
+                                <span class="ide__pill ide__tabs"><span class="ide__tab">solution.cpp <em>&times;</em></span><span class="ide__plus">+</span></span>
+                                <span class="ide__run">&#9654; Run <kbd data-runkey>F11</kbd></span>
                             </div>
-                            <div class="ide__body">
-                                <span class="ide__exec"></span>
-                                <ol class="ide__code">
-                                    <li><span class="t-kw">#include</span> <span class="t-str">&lt;bits/stdc++.h&gt;</span></li>
-                                    <li><span class="t-kw">using namespace</span> std;</li>
-                                    <li>&nbsp;</li>
-                                    <li><span class="t-type">int</span> <span class="t-fn">main</span>() {</li>
-                                    <li>&nbsp;&nbsp;<span class="t-type">int</span> n = <span class="t-num">5</span>, sum = <span class="t-num">0</span>;</li>
-                                    <li>&nbsp;&nbsp;<span class="t-type">vector</span>&lt;<span class="t-type">int</span>&gt; a = {<span class="t-num">4</span>, <span class="t-num">8</span>, <span class="t-num">15</span>, <span class="t-num">16</span>, <span class="t-num">23</span>};</li>
-                                    <li>&nbsp;&nbsp;<span class="t-kw">for</span> (<span class="t-type">int</span> i = <span class="t-num">0</span>; i &lt; n; ++i)</li>
-                                    <li class="ide__line--bp">&nbsp;&nbsp;&nbsp;&nbsp;sum += a[i];</li>
-                                    <li>&nbsp;&nbsp;cout &lt;&lt; sum &lt;&lt; <span class="t-str">'\n'</span>;</li>
-                                    <li>}</li>
-                                </ol>
-                                <span class="ide__stamp">Build OK!</span>
-                                <span class="ide__suggest"><b>snippet</b> bfs <em>&#9166;</em></span>
-                            </div>
-
-                            <div class="ide__panels">
-                                <div class="ide__panel" data-panel="0">
-                                    <p class="ide__term"><span>&gt;</span> g++ -std=c++17 -O2 solution.cpp</p>
-                                    <p class="ide__term ide__term--ok"><span>&#10003;</span> Built in <b>0.48 s</b> &middot; output: 66</p>
+                            <div class="ide__work">
+                                <div class="ide__island ide__editor">
+                                    <div class="ide__body">
+                                        <span class="ide__exec"></span>
+                                        <ol class="ide__code">
+                                            <li><span class="t-kw">#include</span> <span class="t-str">&lt;bits/stdc++.h&gt;</span></li>
+                                            <li><span class="t-kw">using namespace</span> std;</li>
+                                            <li>&nbsp;</li>
+                                            <li><span class="t-type">int</span> <span class="t-fn">main</span>() {</li>
+                                            <li>&nbsp;&nbsp;<span class="t-type">int</span> n = <span class="t-num">5</span>, sum = <span class="t-num">0</span>;</li>
+                                            <li>&nbsp;&nbsp;<span class="t-type">vector</span>&lt;<span class="t-type">int</span>&gt; a = {<span class="t-num">4</span>, <span class="t-num">8</span>, <span class="t-num">15</span>, <span class="t-num">16</span>, <span class="t-num">23</span>};</li>
+                                            <li>&nbsp;&nbsp;<span class="t-kw">for</span> (<span class="t-type">int</span> i = <span class="t-num">0</span>; i &lt; n; ++i)</li>
+                                            <li class="ide__line--bp">&nbsp;&nbsp;&nbsp;&nbsp;sum += a[i];</li>
+                                            <li>&nbsp;&nbsp;cout &lt;&lt; sum &lt;&lt; <span class="t-str">'\n'</span>;</li>
+                                            <li>}</li>
+                                        </ol>
+                                        <span class="ide__stamp">Build OK!</span>
+                                        <span class="ide__suggest"><b>snippet</b> bfs <em>&#9166;</em></span>
+                                    </div>
+                                </div>
+                                <div class="ide__side">
+                                    <div class="ide__panel" data-panel="0">
+                                        <div class="ide__island ide__card"><p class="ide__label"><i></i>Input</p><pre>5
+4 8 15 16 23</pre></div>
+                                        <div class="ide__island ide__card"><p class="ide__label"><i class="is-ok"></i>Output <b>AC</b></p><pre>66</pre></div>
+                                        <div class="ide__island ide__card"><p class="ide__label"><i class="is-ok"></i>Expected</p><pre>66</pre></div>
+                                    </div>
+                                    <div class="ide__panel ide__island" data-panel="1">
+                                        <p class="ide__label">Debugger <b class="ide__paused">Paused</b></p>
+                                        <p class="ide__dbgbar"><i>&#9654;</i><i>&#8631;</i><i>&#8615;</i><i>&#8613;</i><i>&#9632;</i></p>
+                                        <p class="ide__sub">Variables</p>
+                                        <ul class="ide__watch">
+                                            <li><span>i</span><b data-watch="i">0</b></li>
+                                            <li><span>a[i]</span><b data-watch="ai">4</b></li>
+                                            <li><span>sum</span><b data-watch="sum">4</b></li>
+                                        </ul>
+                                        <p class="ide__sub">Call stack</p>
+                                        <p class="ide__frame">main() <span>line 8</span></p>
+                                    </div>
+                                    <div class="ide__panel ide__island" data-panel="2">
+                                        <p class="ide__label">Keybindings</p>
+                                        <ul class="ide__profiles">
+                                            <li data-profile="0">Sameko</li>
+                                            <li data-profile="1">VS Code</li>
+                                            <li data-profile="2">CLion</li>
+                                            <li data-profile="3">Code::Blocks</li>
+                                        </ul>
+                                        <p class="ide__sub">Compile &amp; run</p>
+                                        <p class="ide__keyrow"><kbd data-profile-key>F11</kbd></p>
+                                    </div>
+                                </div>
+                                <div class="ide__island ide__bottom">
+                                    <p class="ide__ptabs"><span>Problems</span><span>Terminal</span><span class="is-on">Tests <b>3/3</b></span></p>
                                     <ul class="ide__tests">
-                                        <li><b>AC</b> Test 1</li><li><b>AC</b> Test 2</li><li><b>AC</b> Test 3</li>
+                                        <li><b>AC</b> Test 1 <em>41 ms &middot; 6.4 MB</em></li>
+                                        <li><b>AC</b> Test 2 <em>40 ms &middot; 6.4 MB</em></li>
+                                        <li><b>AC</b> Test 3 <em>42 ms &middot; 6.4 MB</em></li>
                                     </ul>
-                                </div>
-                                <div class="ide__panel" data-panel="1">
-                                    <ul class="ide__watch">
-                                        <li><span>i</span><b data-watch="i">0</b></li>
-                                        <li><span>a[i]</span><b data-watch="ai">4</b></li>
-                                        <li><span>sum</span><b data-watch="sum">4</b></li>
-                                    </ul>
-                                    <p class="ide__dbg"><span>&#9646;&#9646;</span> Paused at line 8 &middot; <em>Back</em> &middot; <em>Step</em></p>
-                                </div>
-                                <div class="ide__panel" data-panel="2">
-                                    <ul class="ide__themes">
-                                        <li data-swatch="kawaii-light">Kawaii Light</li>
-                                        <li data-swatch="sakura">Sakura</li>
-                                        <li data-swatch="kawaii-dark">Kawaii Dark</li>
-                                        <li data-swatch="nord">Nord</li>
-                                    </ul>
-                                    <p class="ide__term"><span>&#9719;</span> Checkpoint saved &middot; 2 min ago</p>
                                 </div>
                             </div>
+                            <div class="ide__statusbar"><span><i></i><b data-status>Ready</b></span><span class="ide__pos">Ln 8, Col 1</span><b class="ide__lang">C++</b></div>
                         </div>
                     </div>
                 </div>
@@ -617,8 +633,8 @@
                                 <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">Yes.</span> Built in</td>
                             </tr>
                             <tr>
-                                <th scope="row">Competitive Companion</th>
-                                <td class="cmp__me"><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">Yes.</span> Built in</td>
+                                <th scope="row">Fetch problems</th>
+                                <td class="cmp__me"><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">Yes.</span> Competitive Companion</td>
                                 <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">No</span></td>
                                 <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">No</span></td>
                                 <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">Partly.</span> Extension</td>
@@ -631,6 +647,14 @@
                                 <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">Partly.</span> Manual input</td>
                                 <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">Partly.</span> Extensions</td>
                                 <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">Partly.</span> Custom setup</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Submit to judges</th>
+                                <td class="cmp__me"><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">Yes.</span> Sameko Companion</td>
+                                <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">No</span></td>
+                                <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">No</span></td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">Partly.</span> Extensions</td>
+                                <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">No</span></td>
                             </tr>
                             <tr>
                                 <th scope="row">Source debugger</th>
@@ -647,6 +671,14 @@
                                 <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">Not documented.</span></td>
                                 <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">Yes.</span> Timeline</td>
                                 <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">Yes.</span> Local History</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Keymaps of other IDEs</th>
+                                <td class="cmp__me"><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">Yes.</span> 5 IDEs + Vim</td>
+                                <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">No</span></td>
+                                <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">No</span></td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">Partly.</span> Extensions</td>
+                                <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">Yes.</span> Built in</td>
                             </tr>
                             <tr>
                                 <th scope="row">Portable</th>
@@ -667,22 +699,95 @@
         <!-- 05 · KEYS -->
         <section id="shortcuts" class="band">
             <div class="wrap">
+                <div class="keys-row">
                 <div class="band__head">
                     <span class="eyebrow">Keyboard first</span>
                     <h2 class="h-section">Hands stay<br>on the keys.</h2>
-                    <p class="lede">Remap any of them in Settings.</p>
+                    <p class="lede">Remap any key in Settings, or switch to the keys of the IDE you came from.</p>
+                </div>
+                <div class="keycarousel" aria-roledescription="carousel" aria-label="Default shortcuts">
+                    <div class="keycarousel__track" tabindex="0">
+                    <section class="keygroup">
+                        <h3>Build &amp; run</h3>
+                        <dl>
+                            <div class="is-hero"><dt><kbd>F11</kbd></dt><dd>Compile &amp; run</dd></div>
+                            <div><dt><kbd>F9</kbd></dt><dd>Compile</dd></div>
+                            <div><dt><kbd>F10</kbd></dt><dd>Run</dd></div>
+                            <div><dt><kbd>Shift</kbd><kbd>F5</kbd></dt><dd>Stop</dd></div>
+                            <div><dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>F11</kbd></dt><dd>Run all tests</dd></div>
+                            <div><dt><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>S</kbd></dt><dd>Submit to the judge</dd></div>
+                        </dl>
+                    </section>
+                    <section class="keygroup">
+                        <h3>Debugging</h3>
+                        <dl>
+                            <div><dt><kbd>F5</kbd></dt><dd>Start or continue</dd></div>
+                            <div><dt><kbd>F10</kbd></dt><dd>Step over</dd></div>
+                            <div><dt><kbd>F11</kbd></dt><dd>Step into</dd></div>
+                            <div><dt><kbd>Shift</kbd><kbd>F11</kbd></dt><dd>Step out</dd></div>
+                            <div><dt><kbd>Shift</kbd><kbd>F5</kbd></dt><dd>Stop debugging</dd></div>
+                            <div><dt>Click the gutter</dt><dd>Breakpoint</dd></div>
+                        </dl>
+                    </section>
+                    <section class="keygroup">
+                        <h3>Code</h3>
+                        <dl>
+                            <div><dt><kbd>F12</kbd></dt><dd>Go to definition</dd></div>
+                            <div><dt><kbd>Shift</kbd><kbd>F12</kbd></dt><dd>Find references</dd></div>
+                            <div><dt><kbd>F2</kbd></dt><dd>Rename symbol</dd></div>
+                            <div><dt><kbd>Ctrl</kbd><kbd>.</kbd></dt><dd>Quick fix</dd></div>
+                            <div><dt><kbd>Ctrl</kbd><kbd>/</kbd></dt><dd>Comment line</dd></div>
+                            <div><dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>A</kbd></dt><dd>Format code</dd></div>
+                            <div><dt><kbd>Ctrl</kbd><kbd>D</kbd></dt><dd>Select next match</dd></div>
+                            <div><dt><kbd>Alt</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd></dt><dd>Move line</dd></div>
+                        </dl>
+                    </section>
+                    <section class="keygroup">
+                        <h3>Files &amp; window</h3>
+                        <dl>
+                            <div><dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd></dt><dd>Command palette</dd></div>
+                            <div><dt><kbd>Ctrl</kbd><kbd>P</kbd></dt><dd>Go to file</dd></div>
+                            <div><dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>F</kbd></dt><dd>Find in files</dd></div>
+                            <div><dt><kbd>Ctrl</kbd><kbd>N</kbd></dt><dd>New file</dd></div>
+                            <div><dt><kbd>Ctrl</kbd><kbd>S</kbd></dt><dd>Save</dd></div>
+                            <div><dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>T</kbd></dt><dd>Reopen closed tab</dd></div>
+                            <div><dt><kbd>Ctrl</kbd><kbd>J</kbd></dt><dd>Show or hide panels</dd></div>
+                            <div><dt><kbd>Ctrl</kbd><kbd>\</kbd></dt><dd>Split editor</dd></div>
+                        </dl>
+                    </section>
+                    </div>
+                    <div class="keycarousel__nav">
+                        <button type="button" class="keycarousel__btn" data-dir="-1" aria-label="Previous group">&larr;</button>
+                        <div class="keycarousel__dots" aria-hidden="true"></div>
+                        <button type="button" class="keycarousel__btn" data-dir="1" aria-label="Next group">&rarr;</button>
+                    </div>
+                </div>
                 </div>
 
-                <ul class="keys">
-                    <li><span class="keys__combo"><kbd>F9</kbd></span><span class="keys__label">Compile</span></li>
-                    <li><span class="keys__combo"><kbd>F10</kbd></span><span class="keys__label">Run</span></li>
-                    <li class="is-hero"><span class="keys__combo"><kbd>F11</kbd></span><span class="keys__label">Compile &amp; run</span></li>
-                    <li><span class="keys__combo"><kbd>Shift</kbd><kbd>F5</kbd></span><span class="keys__label">Stop</span></li>
-                    <li><span class="keys__combo"><kbd>Ctrl</kbd><kbd>N</kbd></span><span class="keys__label">New file</span></li>
-                    <li><span class="keys__combo"><kbd>Ctrl</kbd><kbd>S</kbd></span><span class="keys__label">Save</span></li>
-                    <li><span class="keys__combo"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>A</kbd></span><span class="keys__label">Format</span></li>
-                    <li><span class="keys__combo"><kbd>Ctrl</kbd><kbd>J</kbd></span><span class="keys__label">Panel</span></li>
-                </ul>
+                <div class="profiles">
+                    <div class="profiles__head">
+                        <h3>Keyboard profiles</h3>
+                        <p>The same actions in each profile. Vim Mode works on top of any of them.</p>
+                    </div>
+                    <div class="profiles__scroll">
+                        <table class="profiles__table">
+                            <caption class="sr-only">The same actions in each keyboard profile</caption>
+                            <thead>
+                                <tr><th scope="col">Action</th><th scope="col" class="is-me">Sameko</th><th scope="col">VS Code</th><th scope="col">Visual Studio</th><th scope="col">CLion</th><th scope="col">Code::Blocks</th><th scope="col">Dev-C++</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><th scope="row">Compile</th><td class="is-me"><kbd>F9</kbd></td><td><kbd>Ctrl+Shift+B</kbd></td><td><kbd>Ctrl+Shift+B</kbd></td><td><kbd>Ctrl+F9</kbd></td><td><kbd>Ctrl+F9</kbd></td><td><kbd>F9</kbd></td></tr>
+                                <tr><th scope="row">Compile &amp; run</th><td class="is-me"><kbd>F11</kbd></td><td><kbd>Ctrl+F5</kbd></td><td><kbd>Ctrl+F5</kbd></td><td><kbd>Shift+F10</kbd></td><td><kbd>F9</kbd></td><td><kbd>F11</kbd></td></tr>
+                                <tr><th scope="row">Start debugging</th><td class="is-me"><kbd>F5</kbd></td><td><kbd>F5</kbd></td><td><kbd>F5</kbd></td><td><kbd>Shift+F9</kbd></td><td><kbd>F8</kbd></td><td><kbd>F5</kbd></td></tr>
+                                <tr><th scope="row">Step over</th><td class="is-me"><kbd>F10</kbd></td><td><kbd>F10</kbd></td><td><kbd>F10</kbd></td><td><kbd>F8</kbd></td><td><kbd>F7</kbd></td><td><kbd>F7</kbd></td></tr>
+                                <tr><th scope="row">Toggle breakpoint</th><td class="is-me">Click line number</td><td><kbd>F9</kbd></td><td><kbd>F9</kbd></td><td><kbd>Ctrl+F8</kbd></td><td><kbd>F5</kbd></td><td><kbd>F4</kbd></td></tr>
+                                <tr><th scope="row">Format code</th><td class="is-me"><kbd>Ctrl+Shift+A</kbd></td><td><kbd>Shift+Alt+F</kbd></td><td><kbd>Ctrl+K Ctrl+D</kbd></td><td><kbd>Ctrl+Alt+L</kbd></td><td><kbd>Ctrl+Shift+A</kbd></td><td><kbd>Ctrl+Shift+A</kbd></td></tr>
+                                <tr><th scope="row">Go to definition</th><td class="is-me"><kbd>F12</kbd></td><td><kbd>F12</kbd></td><td><kbd>F12</kbd></td><td><kbd>Ctrl+B</kbd></td><td><kbd>Ctrl+.</kbd></td><td><kbd>F12</kbd></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="profiles__note">On macOS, use Cmd where a key shows Ctrl.</p>
+                </div>
             </div>
         </section>
 
@@ -773,7 +878,7 @@
                             <svg class="faq-chevron icon" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
                         </button>
                         <div class="faq-answer"><div class="faq-answer__inner">
-                            <p>Yes. With the Sameko Companion browser extension, Ctrl+Alt+S submits to Codeforces, AtCoder, CSES and DMOJ-based judges such as VNOI and LQDOJ, plus HNOJ, LTOJ and 28tech. It uses your logged-in browser and shows the verdict in the app.</p></div>
+                            <p>Yes, with <a href="/wiki#companion">Sameko Companion</a>, our browser extension. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd> and it submits to Codeforces, AtCoder, CSES, QOJ.ac and DMOJ-based judges such as VNOJ, LQDOJ, HNOJ, LTOJ and 28tech. It uses the browser you are already logged in to, so the app never sees your password, and the verdict comes back to the app.</p></div>
                         </div>
                     </div>
                     <div class="faq-item">
@@ -782,8 +887,9 @@
                             <svg class="faq-chevron icon" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
                         </button>
                         <div class="faq-answer"><div class="faq-answer__inner">
-                            <p>It's named after Sameko Saba. She kept me motivated while I was making this app, and I listened to her karaoke streams a lot while building it. Sameko Dev C++ is a free, unofficial fan project. It isn't connected to her, and I don't make any money from it.</p>
-                            <p><b>Saba, if you ever see this:</b> hi! I wanted to ask your permission, but I couldn't find a way to message you. I'd also love to make a Saba theme for the app, but I haven't, because I wanted to ask you first. If you'd rather I change the name or anything else, please email me at <a href="mailto:nguyenvoquangquy.it@gmail.com">nguyenvoquangquy.it@gmail.com</a> and I'll do it right away.</p></div>
+                            <p>Sameko Dev C++ started because I wanted a nicer place to practice CP. Dev-C++ felt too old and barely let me customize anything, while VS Code made me set everything up again every time I switched computers at school, so I started building my own. I had no idea what it should look like, but I always had Saba's covers playing while I worked. Then one of her songs came on and I thought: why not build it around her? She's cute and one of a kind, exactly what I wanted for my own little IDE.</p>
+                            <p><b>Not an official project.</b> It is a free, unofficial fan project, not affiliated with or endorsed by Sameko Saba or anyone who represents her. Her name, likeness and artwork belong to their owners. The built-in themes don't use her artwork; I'd love to make a Saba theme one day, but only with permission.</p>
+                            <p><b>Saba, if you ever see this:</b> hi! I wanted to ask your permission, but I couldn't find a way to message you. If you'd rather I change the name or anything else, please email me at <a href="mailto:nguyenvoquangquy.it@gmail.com">nguyenvoquangquy.it@gmail.com</a> and I'll do it right away.</p></div>
                         </div>
                     </div>
                 </div>
@@ -827,17 +933,13 @@
                 </div>
 
                 <div class="foot__col">
-                    <h3>Product</h3>
+                    <h3>More</h3>
                     <ul>
-                        <li><a href="#features">Features</a></li>
-                        <li><a href="#benchmark">Speed</a></li>
-                        <li><a href="#comparison">Compare</a></li>
-                        <li><a href="#download-trigger">Download</a></li>
                         <li><a href="/dev-cpp-alternative">Dev-C++ alternative</a></li>
                         <li><a href="/cpp-ide">C++ IDEs compared</a></li>
                         <li><a href="/dev-cpp">Dev-C++ versions</a></li>
-                        <li><a href="/vi" lang="vi" hreflang="vi">Ti&#7871;ng Vi&#7879;t</a></li>
-                        <li><a href="/zh" lang="zh-CN" hreflang="zh-CN">&#31616;&#20307;&#20013;&#25991;</a></li>
+                        <li><a href="/?lang=vi" lang="vi" hreflang="vi">Ti&#7871;ng Vi&#7879;t</a></li>
+                        <li><a href="/?lang=zh" lang="zh-CN" hreflang="zh-CN">&#31616;&#20307;&#20013;&#25991;</a></li>
                     </ul>
                 </div>
 
@@ -876,6 +978,8 @@
 
     <script src="assets/js/gsap.min.js"></script>
     <script src="assets/js/ScrollTrigger.min.js"></script>
+    <script src="assets/js/i18n-home.js"></script>
+    <script src="assets/js/site-i18n.js"></script>
     <script src="script.js"></script>
     <script src="assets/js/comparison.js"></script>
     <script src="assets/js/homepage.js"></script>

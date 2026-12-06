@@ -122,30 +122,32 @@
     <link rel="stylesheet" href="assets/css/homepage.css">
     <link rel="stylesheet" href="assets/css/compare.css">
     <link rel="stylesheet" href="assets/css/guide.css">
+    <link rel="stylesheet" href="assets/css/site-nav.css">
 </head>
 
 <body class="sameko-home cmp-page guide">
     <a class="skip-link" href="#main">Skip to content</a>
 
-    <nav class="nav">
+    <nav class="nav site-nav">
         <div class="wrap nav__inner">
-            <a class="nav__brand" href="./" aria-label="Sameko Dev C++ home">
+            <a class="nav__brand" href="/" aria-label="Sameko Dev C++ home">
                 <img src="assets/logo-48.png" alt="" width="32" height="32">
                 <span>Sameko Dev C++</span>
             </a>
             <div class="nav__links">
-                <a href="./#features">Features</a>
-                <a href="./#benchmark">Speed</a>
-                <a href="/dev-cpp-alternative">Compare</a>
+                <a href="/#features">Features</a>
+                <a href="/#shortcuts">Shortcuts</a>
+                <a href="/#comparison">Compare</a>
                 <a href="/wiki">Wiki</a>
-                <a href="#faq">FAQ</a>
+                <a href="/changelog">Changelog</a>
+                <a href="/#faq">FAQ</a>
             </div>
             <div class="nav__actions">
-                <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark/light mode">
+                <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">
                     <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
                     <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
                 </button>
-                <a class="btn btn--primary" href="./#download-trigger">Download</a>
+                <a class="nav__download" href="/#download-trigger">Download</a>
             </div>
         </div>
     </nav>
@@ -192,11 +194,11 @@
                         <thead><tr><th scope="col">IDE or editor</th><th scope="col">Systems</th><th scope="col">Bundled compiler</th><th scope="col">License</th><th scope="col">Suits</th></tr></thead>
                         <tbody>
                             <tr><th scope="row"><a href="https://sameko.dev/" rel="noopener">Sameko Dev C++</a></th><td>Windows, Linux, macOS beta</td><td>Windows: GCC 16</td><td>MIT</td><td>Beginners, contests</td></tr>
-                            <tr><th scope="row"><a href="https://github.com/Embarcadero/Dev-Cpp" rel="noopener">Embarcadero Dev-C++</a></th><td>Windows</td><td>TDM-GCC 9.2</td><td>GPL</td><td>Classes that require Dev-C++</td></tr>
+                            <tr><th scope="row"><a href="https://github.com/Embarcadero/Dev-Cpp" rel="noopener">Dev-C++</a></th><td>Windows</td><td>TDM-GCC 9.2</td><td>GPL</td><td>Classes that require Dev-C++</td></tr>
                             <tr><th scope="row"><a href="https://github.com/royqh1979/RedPanda-CPP" rel="noopener">Red Panda C++</a></th><td>Windows, Linux, macOS</td><td>GCC 15.3 (Windows builds)</td><td>GPL-3.0</td><td>Dev-C++ style on a light app</td></tr>
                             <tr><th scope="row"><a href="https://www.codeblocks.org/" rel="noopener">Code::Blocks 25.03</a></th><td>Windows, Linux</td><td>GCC 14.2 (mingw-setup)</td><td>GPL</td><td>Homework and small projects</td></tr>
                             <tr><th scope="row"><a href="https://code.visualstudio.com/" rel="noopener">VS Code</a></th><td>Windows, Linux, macOS</td><td>None, install your own</td><td>Free</td><td>Many languages, customizing</td></tr>
-                            <tr><th scope="row"><a href="https://visualstudio.microsoft.com/" rel="noopener">Visual Studio Community</a></th><td>Windows</td><td>MSVC</td><td>Free with conditions</td><td>Windows apps, games, big projects</td></tr>
+                            <tr><th scope="row"><a href="https://visualstudio.microsoft.com/" rel="noopener">Visual Studio</a></th><td>Windows</td><td>MSVC</td><td>Free with conditions</td><td>Windows apps, games, big projects</td></tr>
                             <tr><th scope="row"><a href="https://www.jetbrains.com/clion/" rel="noopener">CLion</a></th><td>Windows, Linux, macOS</td><td>MinGW (Windows)</td><td>Free for non-commercial use</td><td>CMake projects, refactoring</td></tr>
                             <tr><th scope="row"><a href="https://cpeditor.org/" rel="noopener">CP Editor</a></th><td>Windows, Linux, macOS</td><td>None, install your own</td><td>GPL</td><td>Competitive programming</td></tr>
                             <tr><th scope="row"><a href="https://www.onlinegdb.com/" rel="noopener">OnlineGDB</a></th><td>Browser</td><td>Runs on a server</td><td>Free, with ads</td><td>Quick tries, no install</td></tr>
@@ -213,7 +215,7 @@
                 </div>
                 <div class="feats">
                     <article class="feat"><h3>Starting to learn C++</h3><p>Choose an IDE that includes a compiler, so the first lesson is not spent installing MinGW. Sameko, Red Panda and the <code>mingw-setup</code> build of Code::Blocks run right after installing.</p></article>
-                    <article class="feat"><h3>Contests: OI, ICPC, Codeforces</h3><p>You want many tests at once, stress testing and problems fetched from the judge. Sameko has all three and submits from the app. CP Editor is strong too, with your own g++.</p></article>
+                    <article class="feat"><h3>OI, ICPC, Codeforces</h3><p>You want many tests at once, stress testing and problems fetched from the judge. Sameko has all three and submits from the app. CP Editor is strong too, with your own g++.</p></article>
                     <article class="feat"><h3>A slow computer</h3><p>Red Panda and Dev-C++ are lighter because they do not run on Electron. Sameko needs about 1 GB of disk space, and 8 GB of RAM is better.</p></article>
                     <article class="feat"><h3>Many folders and CMake</h3><p>CLion or Visual Studio fit much better. Sameko is about single files and practice, not large CMake projects.</p></article>
                     <article class="feat"><h3>Windows apps and games</h3><p>Visual Studio Community has MSVC, an excellent debugger and the Windows libraries. MSVC does not come with <code>bits/stdc++.h</code>.</p></article>
@@ -229,7 +231,7 @@
                     <h2 class="h-section">What to look at in a C++ IDE.</h2>
                 </div>
                 <div class="feats">
-                    <article class="feat"><h3>Compiler and C++ standard</h3><p>Does your judge use C++17 or C++20? The IDE needs a compiler at least that new.</p></article>
+                    <article class="feat"><h3>Compiler and standard</h3><p>Does your judge use C++17 or C++20? The IDE needs a compiler at least that new.</p></article>
                     <article class="feat"><h3>Errors while typing</h3><p>Seeing mistakes before compiling helps beginners a lot. Look for clangd or a similar engine.</p></article>
                     <article class="feat"><h3>Debugger</h3><p>Breakpoints, variables, vectors and arrays. This is what separates an IDE from an editor.</p></article>
                     <article class="feat"><h3>Tests and online judges</h3><p>For contests, pasting tests by hand wastes time. Check whether it runs many tests and compares the output.</p></article>
@@ -239,12 +241,63 @@
             </div>
         </section>
 
-        <section class="band" id="shot">
+        <section class="band" id="why">
             <div class="wrap">
-                <div class="band__head"><span class="eyebrow">Sameko Dev C++</span><h2 class="h-section">It looks like this.</h2></div>
-                <div class="guide__shots">
-                    <figure><img src="assets/shots/welcome-en.webp" width="1600" height="900" loading="lazy" alt="Welcome screen in the Kawaii Dark theme"><figcaption>Welcome screen in the Kawaii Dark theme</figcaption></figure>
-                    <figure><img src="assets/shots/judge-en.webp" width="1600" height="900" loading="lazy" alt="Run All Tests with AC verdicts, time and memory"><figcaption>Run All Tests with AC verdicts, time and memory</figcaption></figure>
+                <div class="band__head"><span class="eyebrow">Why Sameko</span><h2 class="h-section">What it does better.</h2><p class="lede">Seven things you get on the first day, each shown in the real app.</p></div>
+                <div class="why">
+                    <div class="why__text">
+                    <article class="why__item" id="why-welcome">
+                        <span class="why__num">01</span>
+                        <h3>Ready when it opens</h3>
+                        <p>The Windows installer brings GCC&nbsp;16, clangd and GDB. There is no MinGW to set up and no PATH to edit: open the app, press <kbd>F11</kbd> and your first program runs. The portable zip does the same from a USB stick.</p>
+                        <ul class="why__facts"><li>GCC 16 inside</li><li>No setup</li><li>Portable</li></ul>
+                    </article>
+                    <article class="why__item" id="why-judge">
+                        <span class="why__num">02</span>
+                        <h3>Every test, one click</h3>
+                        <p>Competitive Companion sends the problem and its samples from the browser. Run All Tests judges each case like an online judge, with AC, WA or TLE, time and memory. Sameko Companion then submits to Codeforces, AtCoder, CSES, QOJ.ac or VNOJ and brings the verdict back.</p>
+                        <ul class="why__facts"><li>Fetch problems</li><li>Judge locally</li><li>Submit</li></ul>
+                    </article>
+                    <article class="why__item" id="why-stress">
+                        <span class="why__num">03</span>
+                        <h3>Finds the test you missed</h3>
+                        <p>Put a generator and a brute force next to your solution. Sameko runs them until the answers differ, then shows the input and both outputs side by side, and one click adds the case to your tests. Dev-C++ and Code::Blocks need your own script for this.</p>
+                        <ul class="why__facts"><li>Generator</li><li>Brute force</li><li>Fixed seeds</li></ul>
+                    </article>
+                    <article class="why__item" id="why-graph">
+                        <span class="why__num">04</span>
+                        <h3>See the graph</h3>
+                        <p>Draw a test input as a graph: directed or not, weighted, numbered from 0 or 1. Check a tree, a cycle or an edge you read the wrong way round without drawing it on paper.</p>
+                        <ul class="why__facts"><li>Directed</li><li>Weighted</li><li>Many test cases</li></ul>
+                    </article>
+                    <article class="why__item" id="why-layout">
+                        <span class="why__num">05</span>
+                        <h3>Feels like home</h3>
+                        <p>Pick a layout and a keyboard profile from Dev-C++, Code::Blocks, Visual Studio, VS Code, CLion or Vim. Your old shortcuts keep working, and every panel can be dragged where you want it.</p>
+                        <ul class="why__facts"><li>6 layouts</li><li>IDE shortcuts</li><li>Drag panels</li></ul>
+                    </article>
+                    <article class="why__item" id="why-languages">
+                        <span class="why__num">06</span>
+                        <h3>Not only C++</h3>
+                        <p>C, Python, Java, Kotlin, Rust, Go, Pascal and JavaScript run with the same <kbd>F11</kbd> and the same tests, using the compiler on your computer. A Python generator can even feed a C++ solution in a stress test.</p>
+                        <ul class="why__facts"><li>C++98–C++26</li><li>+8 languages</li><li>Same tests</li></ul>
+                    </article>
+                    <article class="why__item" id="why-themes">
+                        <span class="why__num">07</span>
+                        <h3>Made to be looked at</h3>
+                        <p>Eleven built-in themes, light and dark, from Kawaii Light to Event Horizon. In the theme customizer you can make your own, with an image or a video behind the code.</p>
+                        <ul class="why__facts"><li>11 themes</li><li>Image, video</li><li>Custom</li></ul>
+                    </article>
+                    </div>
+                    <div class="guide__shots">
+                        <figure data-why="why-welcome"><img src="assets/shots/welcome-en.webp" width="1600" height="900" loading="lazy" alt="The welcome screen of Sameko Dev C++"></figure>
+                        <figure data-why="why-judge"><img src="assets/shots/judge-en.webp" width="1600" height="900" loading="lazy" alt="Run All Tests with AC verdicts, time and memory"></figure>
+                        <figure data-why="why-stress"><img src="assets/shots/stress-en.webp" width="1600" height="900" loading="lazy" alt="Stress test finds the failing case and shows both outputs"></figure>
+                        <figure data-why="why-graph"><img src="assets/shots/graph-en.webp" width="1600" height="900" loading="lazy" alt="Test input drawn as a graph, with weights and directions"></figure>
+                        <figure data-why="why-layout"><img src="assets/shots/layout-en.webp" width="1600" height="900" loading="lazy" alt="The layout picker with Sameko, Contest, VS Code, CLion, Code::Blocks and Dev-C++ layouts"></figure>
+                        <figure data-why="why-languages"><img src="assets/shots/languages-en.webp" width="1600" height="900" loading="lazy" alt="Python with four tests passing"></figure>
+                        <figure data-why="why-themes"><img src="assets/shots/themes.webp" width="1600" height="900" loading="lazy" alt="Built-in themes, from Kawaii Light to Event Horizon"></figure>
+                    </div>
                 </div>
             </div>
         </section>
@@ -310,15 +363,11 @@
                 <div class="foot__col">
                     <h3>Product</h3>
                     <ul>
-                        <li><a href="./#features">Features</a></li>
-                        <li><a href="./#benchmark">Speed</a></li>
-                        <li><a href="./#comparison">Compare</a></li>
-                        <li><a href="./#download-trigger">Download</a></li>
                         <li><a href="/dev-cpp-alternative">Dev-C++ alternative</a></li>
                         <li><a href="/cpp-ide">C++ IDEs compared</a></li>
                         <li><a href="/dev-cpp">Dev-C++ versions</a></li>
                         <li><a href="/thay-the-dev-cpp" lang="vi" hreflang="vi">Ti&#7871;ng Vi&#7879;t</a></li>
-                        <li><a href="/zh" lang="zh-CN" hreflang="zh-CN">&#31616;&#20307;&#20013;&#25991;</a></li>
+                        <li><a href="/?lang=zh" lang="zh-CN" hreflang="zh-CN">&#31616;&#20307;&#20013;&#25991;</a></li>
                     </ul>
                 </div>
 
