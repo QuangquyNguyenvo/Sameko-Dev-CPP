@@ -281,7 +281,8 @@ async function main() {
             // The confirmation of this click, not the one closing from the click before.
             await page.waitForSelector('#confirm-dialog.active');
             await replace.click();
-            await page.waitForFunction(() => ccProblem.tests[1].output.length > 50000, null, { timeout: 60000 });
+            // 48 893 characters with \n line ends, 53 893 with the \r\n of Windows.
+            await page.waitForFunction(() => ccProblem.tests[1].output.length > 40000, null, { timeout: 60000 });
             const kept = await page.evaluate(() => ccProblem.tests[1].output.replace(/\r\n/g, '\n'));
             assert.equal(kept, Array.from({ length: 5000 }, (_, i) => `line ${i + 1}\n`).join(''));
             assert.equal((await runAll())[1].s, 'AC');
