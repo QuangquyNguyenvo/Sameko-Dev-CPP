@@ -399,7 +399,9 @@ async function main() {
             await saveSettings();
             applySettings();
             openSettings();
+            document.querySelector('.settings-tab[data-tab="backup"]').click();
         });
+        assert.ok(await page.isVisible('#panel-backup #btn-import-settings'), 'Import is in Settings → Backup');
 
         const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#btn-import-settings')]);
         await chooser.setFiles(file);

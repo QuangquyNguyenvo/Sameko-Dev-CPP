@@ -821,32 +821,13 @@ html:not([data-theme]) .setting-row>label:not(.switch) {
     border-color: var(--error);
 }
 
-/* Export / Import (ui/settings-profile.js) at the start of the footer, with their result beside
- * them: Settings covers the status bar. Not destructive, so no red like Reset. */
-.settings-footer-start {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex: 1;
-    min-width: 0;
-}
-
-.settings-footer .btn-profile {
-    flex: none;
-    padding: 12px 18px;
-}
-
-.settings-footer .btn-profile:hover {
-    color: var(--accent);
-    border-color: var(--accent);
-}
-
+/* Settings → Backup (ui/settings-profile.js): the result of Export or Import, under the buttons
+ * (Settings covers the status bar, and a toast would sit under it). */
 .settings-profile-msg {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 12px;
+    margin: -6px 0 12px;
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
     color: var(--success);
 }
 

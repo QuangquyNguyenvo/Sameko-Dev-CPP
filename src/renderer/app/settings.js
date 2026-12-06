@@ -434,7 +434,7 @@ function initSettings() {
 // Typing in the header search shows every panel at once, keeping only the rows that match
 // (label, tooltip, select options, keybinding name or key). A panel whose own name matches
 // is shown whole. Clicking a tab or clearing the box returns to the normal one-panel view.
-const SETTINGS_SEARCH_ITEMS = '.setting-row, .template-new-file, .keybinding-item';
+const SETTINGS_SEARCH_ITEMS = '.setting-row, .template-new-file, .keybinding-item, .backup-actions';
 
 function initSettingsSearch() {
     const input = document.getElementById('settings-search');

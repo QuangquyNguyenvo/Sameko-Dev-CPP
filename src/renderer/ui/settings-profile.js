@@ -77,7 +77,7 @@ const SettingsProfile = (() => {
 
     /** Why the parsed file cannot be imported, or '' when it can. */
     function problemWith(data) {
-        if (!isObject(data) || data.format !== FORMAT || !isObject(data.settings)) return 'This file is not a Sameko settings file.';
+        if (!isObject(data) || data.format !== FORMAT || !isObject(data.settings)) return 'This is not a Sameko settings file. Choose one made with Export Settings.';
         if (!(Number(data.version) >= 1 && Number(data.version) <= VERSION)) return 'This file comes from a newer Sameko Dev C++. Update the app, then import it again.';
         return '';
     }
