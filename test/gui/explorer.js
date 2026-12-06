@@ -95,6 +95,8 @@ async function main() {
         const tabPaths = () => page.evaluate(() => App.tabs.filter(tab => tab.path).map(tab => tab.path.replace(/\\/g, '/').split('/').slice(-2).join('/')));
 
         await t.check('F2 renames in place, with the extension left out; Esc gives up; a refresh does not sweep it away', async () => {
+            // No refresh of the steps before still on its way (a slow runner).
+            await page.evaluate(() => FileExplorer.refreshTree());
             await tree.focus();
             await page.keyboard.press('F2');
             assert.equal(await nameBox.inputValue(), '2.cpp');
@@ -199,7 +201,10 @@ async function main() {
         await t.check('a pinned file shows above the tree', async () => {
             await row('notes.md').click({ button: 'right' });
             await page.locator('.tab-context-item', { hasText: 'Rename' }).waitFor();
-            await page.mouse.click(900, 300);
+            // A click elsewhere closes it: inside the window, which a runner opens small.
+            const [x, y] = await page.evaluate(() => [Math.round(innerWidth * 0.7), Math.round(innerHeight * 0.4)]);
+            await page.mouse.click(x, y);
+            await page.locator('.tab-context-menu').waitFor({ state: 'hidden' });
             await row('10.cpp').click({ button: 'right' });
             await page.locator('.tab-context-item', { hasText: 'Pin to Top' }).click();
             assert.equal(await page.locator('.explorer-pins .explorer-item').count(), 1);

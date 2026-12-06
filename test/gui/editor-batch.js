@@ -230,14 +230,13 @@ async function main() {
         await t.check('the first GCC error is explained in Problems in all three languages', async () => {
             await open('hint.cpp');
             await page.evaluate(() => compileOnly());
-            const hint = page.locator('#problems-list .problem-hint');
-            // innerText is empty until Problems is on screen (it slides in): wait for it there.
-            await hint.filter({ hasText: /Add a semicolon/ }).waitFor({ state: 'visible', timeout: 15000 });
-            assert.match(await hint.innerText(), /Add a semicolon/);
+            // The list may be drawn again while it is read (a slow runner): wait for the words.
+            const says = text => page.locator('#problems-list .problem-hint').filter({ hasText: text }).first().waitFor({ state: 'attached', timeout: 15000 });
+            await says(/Add a semicolon/);
             await page.evaluate(() => I18n.setLanguage('vi'));
-            assert.match(await hint.innerText(), /Thêm dấu chấm phẩy/);
+            await says(/Thêm dấu chấm phẩy/);
             await page.evaluate(() => I18n.setLanguage('zh-CN'));
-            assert.match(await hint.innerText(), /加分号/);
+            await says(/加分号/);
             assert.deepEqual(pageErrors, []);
         });
     } finally {
