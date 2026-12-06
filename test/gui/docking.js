@@ -630,10 +630,13 @@ async function main() {
             // The header of the other layouts: islands with gaps.
             const islands = await page.evaluate(() => {
                 Dock.apply(window.BELOW, { keep: true });
-                const boxes = [...document.querySelectorAll('.header-bar .header-island')].map(el => el.getBoundingClientRect());
+                // Shown ones: macOS has no island of window buttons.
+                const boxes = [...document.querySelectorAll('.header-bar .header-island')].filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect());
                 return { gaps: boxes.slice(1).map((box, i) => Math.round(box.left - boxes[i].right)), heights: boxes.map(box => box.height), bar: getComputedStyle(document.querySelector('.header-bar')).backgroundImage };
             });
-            assert.deepEqual(islands, { gaps: [10, 10, 10], heights: [46, 46, 46, 46], bar: 'none' });
+            const count = islands.heights.length;
+            assert.ok(count >= 3, JSON.stringify(islands));
+            assert.deepEqual(islands, { gaps: Array(count - 1).fill(10), heights: Array(count).fill(46), bar: 'none' });
         });
 
         await t.check('the menu, the suggestions and Quick Fix of the editor lie over the panels, and can be clicked', async () => {

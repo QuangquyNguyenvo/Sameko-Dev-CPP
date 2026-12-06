@@ -232,8 +232,9 @@ async function main() {
         const typed = async (name, expected = false) => {
             await start(name);
             await page.keyboard.type('fo', { delay: 50 });
-            // Opening is waited for (a slow machine takes longer); staying shut takes a second.
-            if (expected) await page.waitForFunction(() => !!document.querySelector('.suggest-widget.visible .monaco-list-row'), null, { timeout: 8000 }).catch(() => { });
+            // Opening is waited for: with IntelliSense on the list waits for clangd too, slow to start
+            // on a runner. Staying shut takes a second.
+            if (expected) await page.waitForFunction(() => !!document.querySelector('.suggest-widget.visible .monaco-list-row'), null, { timeout: 30000 }).catch(() => { });
             else await page.waitForTimeout(1000);
             const shown = await popup();
             await page.keyboard.press('Escape');
