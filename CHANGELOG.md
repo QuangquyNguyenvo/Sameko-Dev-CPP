@@ -4,7 +4,9 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## [1.6.0] - 2026-12-06
+
+Make the window look and type like the IDE you know: layouts, panels you can move anywhere and keyboard profiles. Also a keyboard-friendly explorer, every test on one screen, QOJ.ac in the browser companion and the feature requests from #84 to #95.
 
 ### Added
 
@@ -13,7 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Window options.** The bottom panel can span the editor or the full width, file tabs can sit on the editor, and an icon bar can hold the panel buttons.
 - **Keyboard profiles** in Settings → Keybindings: VS Code, Visual Studio, CLion, Code::Blocks, Dev-C++ and Vim, beside the shortcuts Sameko comes with. Changes are kept per profile, clashes are shown, and a shortcut can be removed with Backspace. A layout modelled on an IDE offers its shortcuts too, and Sameko's own layouts offer Sameko's.
 - **Vim Mode**: the Vim profile lists Vim's commands, and more of them work: `gd`, `gr`, `K`, `]d`, `gcc`, `za`, `gt`, `Ctrl+W` for panes, `:e`, `:sp`, `:vs`, `:bn`, `:tabnew`, `:wa`, `:qa`, `:make`. `zz` / `zt` / `zb`, `H` / `M` / `L` and `cc` on the first line do what they should.
-- **Toggle Breakpoint**, **Delete Line**, **Step Over**, **Step Into** and **Continue** can be given keys of their own.
+- **Toggle Breakpoint**, **Delete Line**, **Step Over**, **Step Into**, **Continue**, **Run All Tests** (Ctrl+Shift+F11, now changeable), **Next Test**, **Previous Test** and **Get Test Cases** can be given keys of their own.
 - **Explorer**: follows files made, renamed or deleted outside the IDE and the file in the editor, and can be used with the keyboard (arrows, Home/End, letters, Enter, Space, F2).
 - **Explorer, naming in place**: New File, New Folder and Rename are typed in the tree. A name without an extension is a C++ file, `graphs/bfs` also makes the folder, and a name that is taken says so. Folders can be renamed, and tabs, statuses and collections follow.
 - **Explorer, folders**: the folder's name opens a menu with recent folders, the parent folder and Close Folder; with no folder open the recent ones are listed.
@@ -23,9 +25,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Alt+Z** turns word wrap on and off, as in VS Code; it is also in the command palette (#86).
 - **Cursor** options in Settings → Editor: its shape (line, block, underline and thin variants), how it blinks (blink, smooth, phase, expand, solid) and smooth movement (#88).
 - **Compact title bar** in Layouts → Customize → Title bar: a shorter title bar, so the code starts higher and more lines fit. Switching to another preset keeps it (#89).
-- **After import** in the Companion options: keep your own input with no test selected (as before), or select test 1 right away (#93). With no test selected the counter reads `-/N` instead of `0/N`.
+- **After import** in the Companion options: keep your own input with no test selected (as before), or select test 1 right away (#93). With no test selected the counter reads `-/N` instead of `0/N`. `-` is your own input, one step back from test 1 with the arrows (they go round `-`, 1 … N), or a click on the counter; an empty Input box lets you type in the terminal.
+- **View All tests** (#94, by @Saksham-Adhikari-NP): the button beside the test counter shows every test at once in the Input/Output panel, each a card with its input, expected output, result and buttons to run, delete or graph it. A box is as tall as its text, up to 8 lines.
+- **Export and Import settings**: the two buttons at the bottom of Settings save your settings, keyboard profile, layouts, snippets, templates and custom themes to one file, and load them on another computer. Background pictures and videos come along if you say so. Window position and compiler paths stay with each computer, and an imported file names its extra compiler flags before anything changes.
 - **Import VS Code snippets**: Settings → Snippets → Import from File(s) also takes a VS Code snippets file (`cpp.json`, `*.code-snippets`) and adds every snippet in it (#95).
 - **Sameko Companion: QOJ.ac** problems can be fetched (#84) and submitted, with the verdict sent back to the app. Problems that need several files are submitted by hand.
+- **Browser extension status**: the Get Test Cases button has a green dot while the Sameko Companion is connected, and the first connection after the app starts is announced in the corner.
+- **Sameko Companion asks before fetching**: **Fetch problems** in its settings is Auto, Ask or Off. With Ask (the default), a problem page asks in its corner whether to fetch it, once per page. The settings are one line each, with the explanations as tooltips.
 
 ### Changed
 
@@ -44,11 +50,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Right-click menus close with Escape, and one opened by a click no longer closes at once after an item of another was chosen.
 - Explorer sorts names as people count (2.cpp before 10.cpp), and a refresh that finds nothing new leaves the list and its scrolling alone.
 - Dragging a divider, opening a panel and switching its tabs are smoother, and panels slide into place.
-- **Panels covered the editor's popups**: the right-click menu, the suggestions and Quick Fix of a line near the bottom or the edge of the editor went under the terminal and the other panels (reported by JuggyBob).
 - While debugging, F10 and F11 step even when Run or Compile & Run was given another key.
+- With **IntelliSense** off, nothing pops up while typing, snippets included. A snippet still comes with its trigger and Tab, or with Ctrl+Space.
 
 ### Fixed
 
+- **Competitive Companion port in use** (by @Saksham-Adhikari-NP): when another app, such as CPH in VS Code, holds port 27121, the Get Test Cases button shows a warning and its panel a **Retry** button. Problems used to stop arriving without a word.
+- **Panels covered the editor's popups**: the right-click menu, the suggestions and Quick Fix of a line near the bottom or the edge of the editor went under the terminal and the other panels (reported by JuggyBob).
+- Chinese interface: one word for each thing (预期输出, 单步跳过, 比赛, 低配模式 …), Chinese brackets and ellipses, and "Build & Run" no longer left in English in a debugger message.
+- Chinese installer: "Install for all users" says 需要管理员权限 (needs administrator rights) instead of 管理员资格 (#97).
+- **Other Languages** compiler paths (Settings → Compiler) were lost after a restart, at the first change of any setting.
 - A custom theme with a see-through editor (an `rgba()` colour) lost its code colours and showed all code in one colour (#85).
 - The template editor and the snippet editor follow **Intellisense** and **Snippets** in Settings; suggestions opened there with both off.
 - **Stress Test: Stop** ends the programs that are running and starts none after it. The brute force and the solution used to follow a generator that was running.
@@ -60,6 +71,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Performance
 
+- **Scrolling the editor** (#87): on a computer that draws without the GPU (an old or blocked graphics driver, a virtual machine, Remote Desktop), a playing background video cut the scroll frame rate to a third; there the app offers once to show a still picture instead. Computers with a GPU, integrated ones included, are not asked. The cursor trail no longer works through every frame of a scroll.
 - **Run All Tests** keeps large outputs on disk until their test is opened, limits the memory of a whole run, and compares expected files up to 64 MB.
 - Switching tabs no longer asks clangd for completions with the whole file, and sends nothing when IntelliSense is off.
 - The session checkpoint of an unchanged session costs almost nothing, also with many large tests.
