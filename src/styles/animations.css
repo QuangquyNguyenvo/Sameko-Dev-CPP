@@ -100,6 +100,28 @@
     }
 }
 
+/* Settings › Appearance › Reduce Motion: the same as the OS setting above. */
+:root[data-reduce-motion] {
+    --duration-instant: 0ms;
+    --duration-fast: 0ms;
+    --duration-medium: 0ms;
+    --transition-duration: 0.01s;
+    --transition-timing: linear;
+    --menu-in: 0s;
+    --menu-out: 0s;
+}
+
+:root[data-reduce-motion] *,
+:root[data-reduce-motion] *::before,
+:root[data-reduce-motion] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+}
+
 /* Settings and their dialogs respond immediately, including nested controls and
  * legacy !important rules. Keep this independent of Performance Mode. */
 :is(#settings-overlay, .settings-overlay, .fullscreen-popup, .snippet-editor-modal, .confirm-dialog-overlay, .confirm-dialog, .note-dialog-overlay),

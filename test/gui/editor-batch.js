@@ -239,6 +239,20 @@ async function main() {
             await says(/加分号/);
             assert.deepEqual(pageErrors, []);
         });
+
+        await t.check('a build error of an untitled file names its tab in Problems, not its temp copy', async () => {
+            await page.evaluate(() => {
+                I18n.setLanguage('en');
+                if (App.isSplit) closeSplit();
+                newFile('cpp');
+                setTabText(App.tabs.find(t => t.id === App.activeTabId), 'int main() {\n    return 0\n}\n');
+                return compileOnly();
+            });
+            const where = page.locator('#problems-list .problem-location').first();
+            await where.waitFor({ state: 'attached', timeout: 15000 });
+            assert.match((await where.textContent()).trim(), /^untitled\.cpp:2$/);
+            assert.deepEqual(pageErrors, []);
+        });
     } finally {
         await session?.close();
         await fs.rm(dir, { recursive: true, force: true });

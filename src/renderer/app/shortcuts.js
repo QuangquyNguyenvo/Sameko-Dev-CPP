@@ -87,14 +87,24 @@ const ACTION_HANDLERS = {
 const NEWER_SHORTCUTS = new Set(['openFolder', 'quickOpen', 'commandPalette', 'goToSymbol', 'renameSymbol',
     'reopenClosedTab', 'closeAllTabs', 'toggleSidebar', 'toggleTerminal', 'toggleAllPanels', 'deleteLine', 'toggleWordWrap']);
 
-/** Alt+Z: flips Settings › Editor › Word Wrap for every editor (write-ups always wrap). */
+/**
+ * Alt+Z: flips Settings › Editor › Word Wrap for code. A write-up (.md, .txt) wraps whatever that
+ * says, so there it unwraps or wraps that file alone: before, it changed nothing on screen (a long
+ * line of test data stayed wrapped) while the status bar said "Word wrap: off".
+ */
 function toggleWordWrap() {
-    App.settings.editor.wordWrap = !App.settings.editor.wordWrap;
+    const tab = getTabForModel(getActiveEditor()?.getModel());
+    let on;
+    if (isProseTab(tab)) {
+        on = tab.wordWrap = tab.wordWrap === false;
+    } else {
+        on = App.settings.editor.wordWrap = !App.settings.editor.wordWrap;
+        const box = document.getElementById('set-wordWrap');
+        if (box) box.checked = on;
+        saveSettings();
+    }
     for (const editor of [App.editor, App.editor2]) if (editor) applyFileTypeOptions(editor);
-    const box = document.getElementById('set-wordWrap');
-    if (box) box.checked = App.settings.editor.wordWrap;
-    saveSettings();
-    setStatus(I18n.t(App.settings.editor.wordWrap ? 'Word wrap: on' : 'Word wrap: off'), 'ready');
+    setStatus(I18n.t(on ? 'Word wrap: on' : 'Word wrap: off'), 'ready');
 }
 
 /** Runs a Monaco action on the active editor, which must hold focus for its widget to open. */
@@ -125,6 +135,9 @@ const UI_SCALE_STEPS = [80, 90, 100, 110, 125, 150, 175, 200];
 
 function setUiScale(value) {
     App.settings.appearance.uiScale = value;
+    // Settings may be open: its Save writes this field back.
+    const field = document.getElementById('set-uiScale');
+    if (field) field.value = String(value);
     saveSettings();
     setStatus(value === 'auto' ? 'Interface scale: Auto' : `Interface scale: ${value}%`, 'ready');
 }

@@ -82,6 +82,76 @@ async function main() {
                 await page.evaluate(() => ThemeCustomizer.close(true));
             }
         });
+        // The Codeforces report after #98: "the color of the text does not match the preview".
+        await check('Theme cards and the customizer preview colour code as the editor does', async () => {
+            const builtins = await page.evaluate(() => ThemeManager.builtinThemeIds.slice());
+            for (const id of builtins) {
+                await page.evaluate(id => ThemeCustomizer.open(id), id);
+                const result = await page.evaluate(async (id) => {
+                    const hex = (value) => '#' + (value.match(/[\d.]+/g) || []).slice(0, 3)
+                        .map(n => Number(n).toString(16).padStart(2, '0')).join('');
+                    // Each visible character of some code with how it is drawn (`skip`: line numbers).
+                    const chars = (root, skip) => {
+                        const list = [];
+                        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+                        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                            if (skip && node.parentElement.closest(skip)) continue;
+                            const style = getComputedStyle(node.parentElement);
+                            for (const ch of node.data) {
+                                if (ch.trim()) list.push({ ch, color: hex(style.color), italic: style.fontStyle === 'italic', bold: Number(style.fontWeight) >= 600 });
+                            }
+                        }
+                        return list;
+                    };
+                    // The same text as the editor draws it: Monaco's token colours, with a colour per
+                    // bracket nesting level over them.
+                    const inEditor = async (text) => {
+                        const box = document.createElement('div');
+                        box.innerHTML = await monaco.editor.colorize(text, 'cpp', {});
+                        document.body.appendChild(box);
+                        const list = chars(box);
+                        box.remove();
+                        const scope = document.body.appendChild(document.createElement('div'));
+                        scope.className = 'monaco-editor';
+                        let depth = 0;
+                        for (const item of list) {
+                            const level = '([{'.includes(item.ch) ? depth++ : ')]}'.includes(item.ch) ? --depth : -1;
+                            if (level < 0) continue;
+                            const probe = scope.appendChild(document.createElement('span'));
+                            probe.className = 'bracket-highlighting-' + level;
+                            item.color = hex(getComputedStyle(probe).color);
+                        }
+                        scope.remove();
+                        return list;
+                    };
+                    const say = (c) => `'${c.ch}' ${c.color}${c.italic ? ' italic' : ''}${c.bold ? ' bold' : ''}`;
+                    const differences = (shown, drawn) => (shown.length !== drawn.length
+                        ? [`${shown.length} characters, the editor ${drawn.length}`]
+                        : shown.flatMap((c, i) => (say(c) === say(drawn[i]) ? [] : [`${say(c)}, editor ${say(drawn[i])}`])).slice(0, 4));
+
+                    monaco.editor.setTheme(id);
+                    const code = document.querySelector('.tcf-preview-host').shadowRoot.querySelector('.code');
+                    const previewText = [...code.querySelectorAll('.code-line')].map(line => line.lastElementChild.textContent).join('\n');
+                    const preview = differences(chars(code, '.ln'), await inEditor(previewText));
+
+                    const card = document.body.appendChild(document.createElement('div'));
+                    card.innerHTML = ThemeMarketplace._renderPreview(ThemeMarketplace._previewColors(id), 'probe-card');
+                    const cardCode = card.querySelector('.tp-code');
+                    const cardText = [...cardCode.querySelectorAll('.tp-ln')].map(line => [...line.childNodes]
+                        .filter(node => node.nodeName !== 'B').map(node => node.textContent).join('')).join('\n');
+                    const shown = chars(cardCode, 'b');
+                    card.remove();
+                    const cardDifferences = differences(shown, await inEditor(cardText));
+
+                    const scheme = App.settings.editor?.colorScheme;
+                    monaco.editor.setTheme(scheme && scheme !== 'auto' && ThemeManager.themes.has(scheme) ? scheme : ThemeManager.activeThemeId);
+                    return { preview, card: cardDifferences };
+                }, id);
+                assert.deepEqual(result.preview, [], `${id} customizer preview: ${result.preview.join('; ')}`);
+                assert.deepEqual(result.card, [], `${id} theme card: ${result.card.join('; ')}`);
+                await page.evaluate(() => ThemeCustomizer.close(true));
+            }
+        });
         await page.evaluate(() => ThemeCustomizer.open('monokai'));
         await check('Backgrounds opens first and preview adapts to window width', async () => {
             const initial = await page.evaluate(() => ({
@@ -366,6 +436,7 @@ async function main() {
             const result = await page.evaluate(async () => {
                 const t = ThemeCustomizer;
                 t.setName('Customizer Regression');
+                t.setSyntax('keyword', '#ff6ad5');   // drawn by the editor after the restart (#98)
                 App.settings.editor.colorScheme = 'dracula';
                 const saved = await t.save({ asNew: true });
                 const portable = JSON.parse(await ThemeManager.exportThemePortable(t.sourceThemeId));
@@ -399,6 +470,31 @@ async function main() {
             assert.equal(result.scheme, 'dracula');
             assert.ok(result.exists);
             assert.equal(result.cleared, '');
+        });
+        // #98: 1.6.0 drew code in Monaco's own colours for every theme, while the Syntax tab and its
+        // preview showed the theme's.
+        await check('The editor draws code in the saved theme colours after restart', async () => {
+            const result = await page.evaluate(async () => {
+                // The colour the editor gives `return` under the Monaco theme set now.
+                const keywordColor = async () => {
+                    const html = await monaco.editor.colorize('return', 'cpp', {});
+                    const span = document.createElement('span');
+                    span.className = (html.match(/<span class="([^"]*)">return<\/span>/) || [])[1] || '';
+                    span.textContent = 'return';
+                    document.body.appendChild(span);
+                    const rgb = getComputedStyle(span).color.match(/\d+/g).slice(0, 3);
+                    span.remove();
+                    return '#' + rgb.map(n => Number(n).toString(16).padStart(2, '0')).join('');
+                };
+                const scheme = App.settings.editor.colorScheme;
+                const inScheme = await keywordColor();
+                monaco.editor.setTheme('customizer-regression');
+                const inTheme = await keywordColor();
+                monaco.editor.setTheme(scheme);
+                return { inScheme, inTheme, schemeKeyword: ThemeManager.themes.get(scheme).editor.syntax.keyword.color };
+            });
+            assert.equal(result.inTheme, '#ff6ad5');
+            assert.equal(result.inScheme, '#' + result.schemeKeyword.toLowerCase());
         });
         await check('Normal Settings save preserves the theme background', async () => {
             const result = await page.evaluate(async () => {

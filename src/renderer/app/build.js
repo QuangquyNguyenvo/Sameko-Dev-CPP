@@ -415,11 +415,21 @@ function clearProblems(tabId = null) {
     renderProblems();
 }
 
+// The temp copy g++ compiles for an untitled tab: temp_code-<tab>.cpp, or untitled-<tab>/Main.<ext>.
+const UNTITLED_SOURCE_RE = /[\\/](?:temp_code(?:-[\w-]+)?\.cpp|untitled-[\w-]+[\\/][^\\/]+)$/i;
+
+/** The file name a problem shows: an untitled tab's temp copy is shown as that tab. */
+function problemFileName(p) {
+    const file = String(p.file || '');
+    const tab = UNTITLED_SOURCE_RE.test(file) ? App.tabs.find(t => t.id === App.problemsTabId) : null;
+    return tab && !tab.path ? tab.name : file.split(/[/\\]/).pop();
+}
+
 /** Show a problem: in the tab with the file it names, else in the tab that produced it. */
 async function revealProblem(p) {
     const key = p.file ? pathKey(p.file) : '';
     let tab = key ? App.tabs.find(t => t.path && pathKey(t.path) === key) : null;
-    if (!tab && p.file && /^(?:[a-zA-Z]:[\\/]|[\\/])/.test(p.file) && !/[\\/](?:temp_code(?:-[\w-]+)?\.cpp|untitled-[\w-]+[\\/][^\\/]+)$/i.test(p.file)) {
+    if (!tab && p.file && /^(?:[a-zA-Z]:[\\/]|[\\/])/.test(p.file) && !UNTITLED_SOURCE_RE.test(p.file)) {
         // A header the problem is in, not open yet.
         await openFileFromPath(p.file);
         tab = App.tabs.find(t => t.path && pathKey(t.path) === key) || null;
@@ -494,7 +504,7 @@ function renderProblems() {
         el.innerHTML = `<span class="problem-icon">${icon}</span>
       <span><span class="problem-message" translate="no">${escHtml(p.message)}</span>
         ${p.hint ? `<br><span class="problem-hint">${escHtml(p.hint)}</span>` : ''}</span>
-      <span class="problem-location" style="margin-left:auto;opacity:0.7;color:var(--text-secondary)">${escHtml(String(p.file || '').split(/[/\\]/).pop())}:${Number(p.line) || 0}</span>`;
+      <span class="problem-location" style="margin-left:auto;opacity:0.7;color:var(--text-secondary)">${escHtml(problemFileName(p))}:${Number(p.line) || 0}</span>`;
         el.onclick = () => { revealProblem(p); };
         list.appendChild(el);
     });

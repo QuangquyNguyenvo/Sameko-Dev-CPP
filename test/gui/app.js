@@ -352,6 +352,91 @@ async function main() {
         assert.equal(settings.editor.scrollBeyondLastLine, false);
     });
 
+    await check('Save in Settings keeps font sizes zoomed with Ctrl+wheel and a scale set with Ctrl+=', async () => {
+        // Ctrl+wheel as far as it goes over the editor and over the terminal. The Settings sliders
+        // were 10-24 px while the wheel went to 8-40 (8-30 for panels): Save cut a zoomed size.
+        await page.evaluate(() => Dock.show('terminal'));
+        const zoom = async (selector, read, up) => {
+            const box = await page.locator(selector).first().boundingBox();
+            await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+            await page.keyboard.down('Control');
+            for (let i = 0; i < 40; i++) await page.mouse.wheel(0, up ? -100 : 100);
+            await page.keyboard.up('Control');
+            await page.waitForTimeout(100);
+            return page.evaluate(read);
+        };
+        const editorFont = () => App.settings.editor.fontSize;
+        const panelFont = () => App.settings.execution.panelFontSize;
+        const sliders = await page.evaluate(() => ['set-fontSize', 'set-panelFontSize'].map(id => {
+            const slider = document.getElementById(id);
+            return [Number(slider.min), Number(slider.max)];
+        }));
+        const saved = async () => {
+            await page.evaluate(async () => { openSettings(); await saveSettingsAndClose(); });
+            return page.evaluate(() => [App.settings.editor.fontSize, App.settings.execution.panelFontSize]);
+        };
+        try {
+            const largest = [await zoom('#editor-container', editorFont, true), await zoom('#terminal-section', panelFont, true)];
+            assert.deepEqual(largest, [sliders[0][1], sliders[1][1]], 'Ctrl+wheel stops where the sliders end');
+            assert.deepEqual(await saved(), largest, 'Save keeps the largest sizes');
+            const smallest = [await zoom('#editor-container', editorFont, false), await zoom('#terminal-section', panelFont, false)];
+            assert.deepEqual(smallest, [sliders[0][0], sliders[1][0]], 'Ctrl+wheel stops where the sliders start');
+            assert.deepEqual(await saved(), smallest, 'Save keeps the smallest sizes');
+
+            await page.evaluate(() => openSettings());
+            await page.keyboard.press('Control+=');
+            const scale = await page.evaluate(() => [App.settings.appearance.uiScale, document.getElementById('set-uiScale').value]);
+            assert.notEqual(scale[0], 'auto');
+            assert.equal(scale[1], String(scale[0]), 'Settings shows the new scale');
+            await page.evaluate(() => saveSettingsAndClose());
+            assert.equal(await page.evaluate(() => App.settings.appearance.uiScale), scale[0]);
+        } finally {
+            // The later checks read the terminal and drag by coordinates.
+            await page.keyboard.up('Control');
+            await page.evaluate(async () => {
+                closeSettings();
+                App.settings.editor.fontSize = 14; App.settings.execution.panelFontSize = 13;
+                App.settings.appearance.uiScale = 'auto';
+                applySettings(); await saveSettings();
+            });
+        }
+    });
+
+    await check('Alt+Z unwraps a text file on its own, and code by the setting', async () => {
+        const input = path.join(profile, 'long-input.txt');
+        fs.writeFileSync(input, Array.from({ length: 4000 }, (_, i) => i).join(' ') + '\n');
+        const wrapOf = () => page.evaluate(() => getActiveEditor().getOption(monaco.editor.EditorOption.wordWrap));
+        const altZ = async () => { await page.evaluate(() => getActiveEditor().focus()); await page.keyboard.press('Alt+z'); };
+        const codeTab = await page.evaluate(async () => {
+            if (App.isSplit) closeSplit({ keep: 1 });
+            await newFile('cpp');
+            return App.activeTabId;
+        });
+        try {
+            await page.evaluate(file => openFileFromPath(file), input);
+            const text = [await wrapOf()];
+            await altZ();
+            text.push(await wrapOf(), await page.evaluate(() => App.settings.editor.wordWrap));
+            await altZ();
+            text.push(await wrapOf());
+            assert.deepEqual(text, ['on', 'off', false, 'on'], 'the text file: wrapped, unwrapped alone, wrapped again');
+
+            await page.evaluate(id => setActive(id), codeTab);
+            const code = [await wrapOf()];
+            await altZ();
+            code.push(await wrapOf(), await page.evaluate(() => [App.settings.editor.wordWrap, document.getElementById('set-wordWrap').checked]));
+            await altZ();
+            code.push(await wrapOf());
+            assert.deepEqual(code, ['off', 'on', [true, true], 'off'], 'code follows Settings › Word Wrap');
+        } finally {
+            await page.evaluate(async ({ file, codeTab }) => {
+                App.settings.editor.wordWrap = false;
+                for (const tab of App.tabs.filter(t => t.path === file || t.id === codeTab)) await closeTab(tab.id, { quiet: true });
+                applySettings();
+            }, { file: input, codeTab });
+        }
+    });
+
     await check('Settings › Export and Import carry settings, shortcuts, snippets and themes, not this computer\'s compiler paths', async () => {
         const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
         const exported = await page.evaluate(async (pixel) => {
@@ -1088,6 +1173,19 @@ async function main() {
         assert.ok(dlg.open);
         assert.match(dlg.text, /in Chrome will receive the code you submit\. ID: abcdefghijklmnop/);
         assert.equal(dlg.focus, 'confirm-dialog-cancel');
+    });
+
+    // Last: a reset puts back everything the checks above set up.
+    await check('Settings › Reset brings the interface back to the default language', async () => {
+        const shown = async () => page.evaluate(() => [App.settings.appearance.language, I18n.lang, document.getElementById('set-language').value]);
+        await page.evaluate(async () => { openSettings(); document.getElementById('set-language').value = 'vi'; await saveSettingsAndClose(); });
+        assert.deepEqual(await shown(), ['vi', 'vi', 'vi']);
+        const reset = page.evaluate(() => resetSettings());   // settles once the reset is done
+        await page.click('.confirm-dialog-btn:not(.confirm-dialog-cancel)');
+        await reset;
+        const language = await page.evaluate(() => DEFAULT_SETTINGS.appearance.language);
+        assert.deepEqual(await shown(), [language, language, language], 'the setting, the interface and Settings agree');
+        await page.evaluate(() => closeSettings());
     });
 
     // ---- whole session ----------------------------------------------------------

@@ -28,7 +28,11 @@ async function openThemeCustomizer(page, theme) {
         await ThemeCustomizer.setBackgroundFile(file, 'editorBackground');
     }, theme);
     await page.getByRole('heading', { name: 'Theme Customizer', exact: true }).waitFor();
-    await page.waitForFunction(() => ThemeCustomizer.workingTheme?.colors?.editorBackground?.startsWith('file:'));
+    // A saved asset is an app://app/@asset/ URL (older builds stored file: URLs).
+    await page.waitForFunction(() => {
+        const value = ThemeCustomizer.workingTheme?.colors?.editorBackground || '';
+        return value.startsWith('app://app/@asset/') || value.startsWith('file:');
+    });
 }
 
 async function openTestGraph(page, profile) {

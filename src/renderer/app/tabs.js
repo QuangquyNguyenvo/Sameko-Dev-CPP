@@ -161,7 +161,8 @@ async function closeTab(id, { quiet = false } = {}) {
 
     const tab = App.tabs[idx];
 
-    if (App.isRunning && !quiet) {
+    // Only the tab the program was started from: closing another file asked to stop it, and did.
+    if (App.isRunning && !quiet && (!currentRun || currentRun.tabId === id)) {
         const confirmed = await showConfirmDialog({
             title: 'Process Running',
             message: `A process is running. Stop it and close "${tab.name}"?`,

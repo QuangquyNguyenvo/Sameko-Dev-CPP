@@ -1,14 +1,12 @@
 /**
  * Sameko Dev C++ IDE - Motion
  * The Run button reacting to a build result. Menus and popups open with CSS alone
- * (components/popups.css). Nothing moves while the OS "reduce motion" setting is on.
+ * (components/popups.css). Nothing moves while the OS "reduce motion" setting or Reduce Motion in Settings is on.
  *
  * @module src/renderer/ui/motion
  */
 
 const Motion = (() => {
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-
     /** Falls back and bounces three times, each lower. */
     const BOUNCE = (() => {
         const n = 7.5625;
@@ -23,7 +21,7 @@ const Motion = (() => {
 
     /** Run button after a build: a bounce on success, a shake on failure. */
     function buildResult(button, ok) {
-        if (!button || reducedMotion.matches) return;
+        if (!button || prefersReducedMotion()) return;
         const icon = button.querySelector('.ico');
         for (const el of [button, icon]) el?.getAnimations().filter(a => a.id === 'build-result').forEach(a => a.cancel());
         if (ok) {

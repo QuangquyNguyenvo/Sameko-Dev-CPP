@@ -210,6 +210,8 @@
     'Already at the first recorded line.': 'Đã ở dòng được ghi lại đầu tiên.',
     'Also offer pre-release versions. They get new features first but may be less stable.': 'Nhận cả bản thử nghiệm (pre-release): có tính năng mới sớm hơn nhưng có thể chưa ổn định.',
     'Animated Background': 'Hình nền video',
+    'Reduce Motion': 'Giảm chuyển động',
+    'Turns off every animation and transition, the background video and the cursor animations, as the reduce motion setting of Windows or macOS does.': 'Tắt mọi animation và hiệu ứng chuyển cảnh, video nền và hiệu ứng con trỏ, giống tùy chọn giảm chuyển động của Windows hoặc macOS.',
     'ANSI 16 Colors': 'ANSI 16 màu',
     'ANSI 16: Show colored output&#10;Disabled: Plain text only': 'ANSI 16: Hiển thị output có màu&#10;Tắt: Chỉ văn bản thuần',
     'ANSI 256 Colors': 'ANSI 256 màu',

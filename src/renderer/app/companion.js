@@ -366,7 +366,18 @@ async function startCCServer(silent = false) {
     }
 }
 
-async function handleProblemReceived(problem) {
+// Competitive Companion sends a contest's problems one after another, the next as soon as the app
+// has answered, before the last one's file is written. Imported side by side, the first contest
+// made two "Fetched Problems" categories and its tabs came out of order (B before A).
+let problemImports = Promise.resolve();
+
+function handleProblemReceived(problem) {
+    const imported = problemImports.then(() => importReceivedProblem(problem));
+    problemImports = imported.catch(() => { });
+    return imported;
+}
+
+async function importReceivedProblem(problem) {
     // From the Sameko extension (oj-submit.js): drop the transport fields, and a problem sent
     // automatically for a page an open tab already has. An automatic one leaves the panels and focus alone.
     const quiet = problem?.auto === true;
@@ -420,7 +431,7 @@ async function handleProblemReceived(problem) {
             .substring(0, 50);
         const fileName = safeName + '.cpp';
 
-        const id = 'tab_' + Date.now();
+        const id = createRestoredTabId();
         const template = applyHeadComment(App.settings.template?.code || DEFAULT_CODE, problem);
 
         let targetPath = null;

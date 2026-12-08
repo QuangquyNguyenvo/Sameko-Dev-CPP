@@ -195,10 +195,15 @@
         return /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|rgba?\([^)]*\)|hsla?\([^)]*\)|oklch\([^)]*\)|color-mix\([^)]*\)|[a-z]+)$/i.test(text);
     }
 
+    /* Code colours are hex, stored without the '#' (the field shows one in front). */
+    function isSyntaxHex(value) {
+        return /^#?(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(asString(value, '').trim());
+    }
+
     function swatchColor(value) {
         var text = asString(value, '').trim();
         /* Monaco token colours are stored without the '#'. */
-        if (/^(?:[\da-f]{6}|[\da-f]{8})$/i.test(text)) text = '#' + text;
+        if (/^(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(text)) text = '#' + text;
         if (/^#[\da-f]{6}$/i.test(text)) return text;
         if (/^#[\da-f]{3}$/i.test(text)) {
             return '#' + text.slice(1).split('').map(function (part) { return part + part; }).join('');
@@ -211,7 +216,11 @@
     }
 
     function sameColor(a, b) {
-        var norm = function (value) { return asString(value, '').trim().replace(/^#/, '').toLowerCase(); };
+        /* f80 and ff8800 are one colour: a short hex must not show a revert button. */
+        var norm = function (value) {
+            var text = asString(value, '').trim().replace(/^#/, '').toLowerCase();
+            return /^[\da-f]{3,4}$/.test(text) ? text.replace(/./g, function (c) { return c + c; }) : text;
+        };
         return norm(a) === norm(b);
     }
 
@@ -252,7 +261,7 @@
         var swatch = row.querySelector('.tcf-swatch');
         if (!swatch) return;
         var text = asString(value, '').trim();
-        if (/^(?:[\da-f]{6}|[\da-f]{8})$/i.test(text)) text = '#' + text;
+        if (/^(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(text)) text = '#' + text;
         swatch.style.setProperty('--tcf-swatch', isSafeCssValue(text) ? text : swatchColor(text));
     }
 
@@ -416,7 +425,7 @@
             '.code{position:relative;z-index:1;padding-top:10px;font:14px/19px "JetBrains Mono",Consolas,monospace;color:var(--tcf-editor-fg,var(--text-primary));}',
             '.code-line{display:flex;height:19px;white-space:pre;}.code-line.current{background:var(--tcf-line-highlight,transparent);}',
             '.ln{flex:0 0 64px;padding-right:26px;text-align:right;color:var(--tcf-line-number,var(--text-muted));}.code-line.current .ln{color:var(--tcf-line-number-active,var(--text-primary));}',
-            '.syntax-keyword{color:var(--syntax-keyword);}.syntax-string{color:var(--syntax-string);}.syntax-number{color:var(--syntax-number);}.syntax-type{color:var(--syntax-type);}.syntax-function{color:var(--syntax-function);}.syntax-variable{color:var(--syntax-variable);}.syntax-comment{color:var(--syntax-comment);font-style:italic;}.syntax-operator{color:var(--syntax-operator);}.syntax-bracket{color:var(--syntax-bracket);}',
+            '.syntax-keyword{color:var(--syntax-keyword);}.syntax-string{color:var(--syntax-string);}.syntax-number{color:var(--syntax-number);}.syntax-type{color:var(--syntax-type);font-style:var(--tcf-type-style,normal);}.syntax-function{color:var(--syntax-function);}.syntax-variable{color:var(--syntax-variable);}.syntax-comment{color:var(--syntax-comment);font-style:var(--tcf-comment-style,italic);}.syntax-operator{color:var(--syntax-operator);}.syntax-bracket{color:var(--tcf-bracket-1,var(--syntax-bracket));}.syntax-bracket-2{color:var(--tcf-bracket-2);}.syntax-escape{color:var(--tcf-syntax-escape,var(--syntax-keyword));font-weight:bold;}',
             '.resizer{position:relative;flex:0 0 10px;}.resizer::before{content:"";position:absolute;left:50%;top:50%;width:40px;height:5px;margin:-2px 0 0 -20px;border-radius:999px;background:color-mix(in srgb,var(--text-primary) 28%,transparent);}',
             '.problems-panel{display:flex;flex-direction:column;flex:0 0 34%;min-height:0;border:var(--tcf-line);border-radius:22px;background:color-mix(in srgb,var(--tcf-panel-bg) calc(var(--panel-opacity,1) * 100%),transparent);overflow:hidden;}',
             '.problems-panel>.panel-head{display:flex;align-items:center;gap:2px;padding:4px 10px 0;border-bottom:1.5px solid color-mix(in srgb,var(--border) 70%,transparent);}',
@@ -459,16 +468,19 @@
 
     function previewMarkup() {
         var code = [
-            ['<span class="syntax-keyword">#include</span> <span class="syntax-string">&lt;bits/stdc++.h&gt;</span>', true],
-            ['<span class="syntax-keyword">using namespace</span> <span class="syntax-type">std</span><span class="syntax-operator">;</span>'],
+            /* Coloured as the editor's C++ tokenizer (core.js) and Monaco theme colour them:
+             * ; and , take the text colour, cin/cout the function colour, nested ( ) the second
+             * bracket-pair colour. */
+            ['<span class="syntax-keyword">#include</span> <span class="syntax-keyword">&lt;</span><span class="syntax-string">bits/stdc++.h</span><span class="syntax-keyword">&gt;</span>', true],
+            ['<span class="syntax-keyword">using</span> <span class="syntax-keyword">namespace</span> <span class="syntax-variable">std</span>;'],
             [''],
             ['<span class="syntax-comment">// Sum of the first n numbers</span>'],
-            ['<span class="syntax-keyword">int</span> <span class="syntax-function">main</span><span class="syntax-bracket">()</span> <span class="syntax-bracket">{</span>'],
-            ['    <span class="syntax-type">long long</span> <span class="syntax-variable">n</span><span class="syntax-operator">,</span> <span class="syntax-variable">sum</span> <span class="syntax-operator">=</span> <span class="syntax-number">0</span><span class="syntax-operator">;</span>'],
-            ['    <span class="syntax-variable">cin</span> <span class="syntax-operator">&gt;&gt;</span> <span class="syntax-variable">n</span><span class="syntax-operator">;</span>'],
-            ['    <span class="syntax-keyword">for</span> <span class="syntax-bracket">(</span><span class="syntax-keyword">int</span> <span class="syntax-variable">i</span> <span class="syntax-operator">=</span> <span class="syntax-number">1</span><span class="syntax-operator">;</span> <span class="syntax-variable">i</span> <span class="syntax-operator">&lt;=</span> <span class="syntax-variable">n</span><span class="syntax-operator">;</span> <span class="syntax-operator">++</span><span class="syntax-variable">i</span><span class="syntax-bracket">)</span> <span class="syntax-variable">sum</span> <span class="syntax-operator">+=</span> <span class="syntax-variable">i</span><span class="syntax-operator">;</span>'],
-            ['    <span class="syntax-variable">cout</span> <span class="syntax-operator">&lt;&lt;</span> <span class="syntax-string">"Sum: "</span> <span class="syntax-operator">&lt;&lt;</span> <span class="syntax-variable">sum</span> <span class="syntax-operator">&lt;&lt;</span> <span class="syntax-string">\'\\n\'</span><span class="syntax-operator">;</span>'],
-            ['    <span class="syntax-keyword">return</span> <span class="syntax-number">0</span><span class="syntax-operator">;</span>'],
+            ['<span class="syntax-type">int</span> <span class="syntax-function">main</span><span class="syntax-bracket">()</span> <span class="syntax-bracket">{</span>'],
+            ['    <span class="syntax-type">long long</span> <span class="syntax-variable">n</span>, <span class="syntax-variable">sum</span> <span class="syntax-operator">=</span> <span class="syntax-number">0</span>;'],
+            ['    <span class="syntax-function">cin</span> <span class="syntax-operator">&gt;&gt;</span> <span class="syntax-variable">n</span>;'],
+            ['    <span class="syntax-keyword">for</span> <span class="syntax-bracket-2">(</span><span class="syntax-type">int</span> <span class="syntax-variable">i</span> <span class="syntax-operator">=</span> <span class="syntax-number">1</span>; <span class="syntax-variable">i</span> <span class="syntax-operator">&lt;=</span> <span class="syntax-variable">n</span>; <span class="syntax-operator">++</span><span class="syntax-variable">i</span><span class="syntax-bracket-2">)</span> <span class="syntax-variable">sum</span> <span class="syntax-operator">+=</span> <span class="syntax-variable">i</span>;'],
+            ['    <span class="syntax-function">cout</span> <span class="syntax-operator">&lt;&lt;</span> <span class="syntax-string">"Sum: "</span> <span class="syntax-operator">&lt;&lt;</span> <span class="syntax-variable">sum</span> <span class="syntax-operator">&lt;&lt;</span> <span class="syntax-string">\'</span><span class="syntax-escape">\\n</span><span class="syntax-string">\'</span>;'],
+            ['    <span class="syntax-keyword">return</span> <span class="syntax-number">0</span>;'],
             ['<span class="syntax-bracket">}</span>']
         ].map(function (line, index) {
             return '<div class="code-line' + (line[1] ? ' current' : '') + '"><span class="ln">' + (index + 1) + '</span><span>' + line[0] + '</span></div>';
@@ -808,12 +820,12 @@
         }
         if (target.matches('[data-tcf-syntax-input]')) {
             var syntaxInput = target.getAttribute('data-syntax-key');
-            if (!isSafeCssValue(target.value)) {
+            if (!isSyntaxHex(target.value)) {
                 target.setAttribute('aria-invalid', 'true');
                 return;
             }
             target.removeAttribute('aria-invalid');
-            this._invoke('setSyntax', syntaxInput, target.value);
+            this._invoke('setSyntax', syntaxInput, target.value.trim());
             return;
         }
         if (target.matches('[data-tcf-syntax-picker]')) {
@@ -1583,6 +1595,25 @@
         }
     };
 
+    /* How the editor draws code beyond the Syntax rows (ThemeManager._defineMonacoTheme): bracket
+     * levels, escapes, and comments and types in the theme's font style. */
+    CustomizerView.prototype._applyPreviewCodeColors = function (theme) {
+        var editor = theme.editor || {};
+        var syntax = editor.syntax || {};
+        var style = this._previewApp.style;
+        /* Bracket levels by the editor's own rule, so the preview cannot drift from it. */
+        var manager = typeof window !== 'undefined' ? window.ThemeManager : null;
+        var levels = manager && typeof manager.bracketColorsAsDrawn === 'function' ? manager.bracketColorsAsDrawn(theme) : [];
+        if (levels[0]) style.setProperty('--tcf-bracket-1', levels[0]); else style.removeProperty('--tcf-bracket-1');
+        if (levels[1]) style.setProperty('--tcf-bracket-2', levels[1]); else style.removeProperty('--tcf-bracket-2');
+        var escape = syntax.escape && isSyntaxHex(syntax.escape.color) ? swatchColor(syntax.escape.color) : '';
+        if (escape) style.setProperty('--tcf-syntax-escape', escape);
+        else style.removeProperty('--tcf-syntax-escape');
+        var fontStyle = function (entry) { return /\bitalic\b/.test(asString(entry && entry.fontStyle, '')) ? 'italic' : 'normal'; };
+        style.setProperty('--tcf-comment-style', fontStyle(syntax.comment));
+        style.setProperty('--tcf-type-style', fontStyle(syntax.type));
+    };
+
     CustomizerView.prototype.renderPreview = function (theme) {
         if (!this._previewApp || !theme) return this._previewHost;
         var colors = themeColors(theme);
@@ -1590,6 +1621,7 @@
         if (tokens && typeof tokens.applyToElement === 'function') {
             tokens.applyToElement(this._previewApp, colors, { clearFirst: true });
             if (typeof tokens.applySyntax === 'function') tokens.applySyntax(this._previewApp, theme.editor && theme.editor.syntax || {});
+            this._applyPreviewCodeColors(theme);
         } else {
             Object.keys(colors).forEach(function (key) {
                 var def = definitions()[key];

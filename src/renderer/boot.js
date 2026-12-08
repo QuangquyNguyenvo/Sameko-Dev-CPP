@@ -57,6 +57,17 @@ function escHtml(value) {
 }
 
 /**
+ * Whether things should stand still: the OS "reduce motion" setting, or Settings ›
+ * Appearance › Reduce Motion (applyTheme() sets `data-reduce-motion` on <html>;
+ * CSS reads the same attribute in styles/animations.css).
+ * @returns {boolean}
+ */
+function prefersReducedMotion() {
+    return document.documentElement.hasAttribute('data-reduce-motion')
+        || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
+
+/**
  * The page is served from app:// (for Chromium's code cache), and such a page
  * may not load file:// URLs. Pictures, videos and audio on disk are fetched
  * through app://app/@local?u=<file URL> or ?p=<path> instead; the main process

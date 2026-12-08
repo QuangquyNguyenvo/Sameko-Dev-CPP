@@ -226,6 +226,22 @@ async function main() {
             assert.equal(await row(0).isVisible(), true);
         });
 
+        await t.check('tests turned off after a run leave the count (Turn off passed tests showed 2/1)', async () => {
+            await open('plain.cpp', { name: 'T', tests: [{ input: '1 1\n', output: '2\n' }, { input: '1 1\n', output: '9\n' }, { input: '2 2\n', output: '4\n' }] });
+            await runAll();
+            const count = () => page.evaluate(() => ['#test-results-count', '.test-summary-stat.passed', '.test-summary-stat.failed']
+                .map(s => document.querySelector(s).textContent.trim()));
+            try {
+                await page.evaluate(() => disablePassedTests());
+                assert.deepEqual(await count(), ['0/1', '✓ 0 passed', '✗ 1 failed']);
+                await page.evaluate(() => setAllTestsEnabled());
+                await row(1).locator('.test-enable').uncheck();
+                assert.deepEqual(await count(), ['2/2', '✓ 2 passed', '✗ 0 failed']);
+            } finally {
+                await page.evaluate(() => setAllTestsEnabled());
+            }
+        });
+
         await t.check('output becomes the expected output, after asking', async () => {
             await row(1).hover();
             await row(1).locator('.test-use-output').click();
@@ -404,6 +420,25 @@ async function main() {
             await page.evaluate(() => handleProblemReceived({ name: 'A + B', url: 'https://example.com/p/1', tests: [{ input: '1 1\n', output: '2\n' }] }));
             const text = await page.evaluate(() => getActiveEditor().getValue());
             assert.ok(text.startsWith('// A + B\n// https://example.com/p/1\n'), text.slice(0, 60));
+        });
+
+        await t.check('a contest from Competitive Companion: one Fetched Problems category, its tabs in order', async () => {
+            const contest = path.join(dir, 'contest');
+            fs.mkdirSync(contest);
+            await page.evaluate(d => FileExplorer.openFolder(d), contest.split(path.sep).join('/'));
+            // Competitive Companion sends a contest's next problem once the last one was answered,
+            // which is before the app has written the last one's file: the imports overlap.
+            const state = await page.evaluate(async () => {
+                await Promise.all(['A. Alpha', 'B. Beta', 'C. Gamma'].map(name =>
+                    handleProblemReceived({ name, url: 'https://example.com/' + name[0], tests: [{ input: name[0] + '\n', output: '' }] })));
+                return {
+                    categories: FileExplorer.categories.filter(c => c.name === 'Fetched Problems').length,
+                    tabs: App.tabs.filter(t => /^(a_alpha|b_beta|c_gamma)\.cpp$/.test(t.name))
+                        .map(t => `${t.name} ${t.testState.problem.tests[0].input.trim()}`)
+                };
+            });
+            assert.deepEqual(state, { categories: 1, tabs: ['a_alpha.cpp A', 'b_beta.cpp B', 'c_gamma.cpp C'] });
+            assert.deepEqual(fs.readdirSync(path.join(contest, 'Fetched Problems')).sort(), ['a_alpha.cpp', 'b_beta.cpp', 'c_gamma.cpp']);
         });
 
         await t.check('multiline problem metadata stays inside the generated C++ header comment', async () => {

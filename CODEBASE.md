@@ -362,7 +362,8 @@ The page's Content Security Policy blocks inline scripts and event-handler attri
 - `languageForFile()` (`core.js`) picks the model language from the extension: C/C++ and untitled
   tabs are `cpp`, `.md` is `markdown`, the other languages their Monaco id (`OTHER_LANGUAGES`),
   everything else `plaintext`. `isCppTab()` gates Build,
-  live check, Format and clangd; `.md`/`.txt` wrap lines and text files do not flag non-ASCII
+  live check, Format and clangd; `.md`/`.txt` wrap lines (`isProseTab`; Alt+Z unwraps one such file,
+  `tab.wordWrap`, while for code it flips Settings › Word Wrap) and text files do not flag non-ASCII
   letters. `renderTabs()` re-syncs the language after a rename or Save As.
 - Monaco's suggestions, hovers and menus are in `#editor-popups` at the end of `body` (`editorPopupLayer`), over the
   panels, not in the editor's element. Its menus and Quick Fix need the `PATCHES` of `scripts/build-monaco.js`.

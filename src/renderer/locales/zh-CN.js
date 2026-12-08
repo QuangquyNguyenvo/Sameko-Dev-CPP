@@ -213,6 +213,8 @@
     'Already at the first recorded line.': '已经在记录的第一行。',
     'Also offer pre-release versions. They get new features first but may be less stable.': '同时提供预发布版本。它们会率先获得新功能，但可能不够稳定。',
     'Animated Background': '动态背景',
+    'Reduce Motion': '减少动画',
+    'Turns off every animation and transition, the background video and the cursor animations, as the reduce motion setting of Windows or macOS does.': '关闭所有动画和过渡效果、背景视频以及光标动画，与 Windows 或 macOS 的“减少动画”设置相同。',
     'ANSI 16 Colors': 'ANSI 16 色',
     'ANSI 16: Show colored output&#10;Disabled: Plain text only': 'ANSI 16：显示彩色输出&#10;禁用：仅纯文本',
     'ANSI 256 Colors': 'ANSI 256 色',

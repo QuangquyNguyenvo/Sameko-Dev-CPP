@@ -245,7 +245,7 @@ const Dock = (() => {
         layout = next;
         render();
         persist();
-        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (!prefersReducedMotion()) {
             // What was on screen glides from where it was to where it is now.
             for (const [card, from] of before) {
                 const to = card.isConnected && card.getClientRects().length && card.getBoundingClientRect();

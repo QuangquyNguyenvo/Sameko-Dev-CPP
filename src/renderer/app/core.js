@@ -77,6 +77,7 @@ const DEFAULT_SETTINGS = {
         performanceMode: true,
         animatedBackground: true,  // play a theme's background video (only while the window has focus)
         cursorTrail: true,         // Neovide-style cursor trail (independent of performance mode)
+        reduceMotion: false,       // no UI animation, background video or cursor animation (as the OS setting does)
         uiScale: 'auto',  // 'auto' or a percentage; applied by the main process as the page zoom
         language: 'en'    // interface language (renderer/i18n.js): 'en', 'vi', 'zh-CN'
     },
@@ -416,18 +417,24 @@ function syncTabLanguage(tab) {
     }
 }
 
+/** A write-up (.md, .txt): it wraps long lines whatever Settings › Word Wrap says. */
+function isProseTab(tab) {
+    return !!tab && (languageForFile(tab.path || tab.name) === 'markdown' || fileExtension(tab.path || tab.name) === 'txt');
+}
+
 /**
- * Options that follow the file shown: write-ups (.md, .txt) wrap long lines, and text files do
- * not flag Vietnamese and other non-ASCII letters as "ambiguous" or "invisible" characters.
+ * Options that follow the file shown: write-ups wrap long lines unless Alt+Z unwrapped that one
+ * (`tab.wordWrap`), and text files do not flag Vietnamese and other non-ASCII letters as
+ * "ambiguous" or "invisible" characters.
  */
 function applyFileTypeOptions(editor) {
     if (!editor) return;
     const tab = getTabForModel(editor.getModel());
     const language = tab ? languageForFile(tab.path || tab.name) : 'cpp';
-    const prose = language === 'markdown' || fileExtension(tab?.path || tab?.name) === 'txt';
     const text = language !== 'cpp';
+    const wrap = isProseTab(tab) ? tab.wordWrap !== false : App.settings.editor.wordWrap;
     editor.updateOptions({
-        wordWrap: prose || App.settings.editor.wordWrap ? 'on' : 'off',
+        wordWrap: wrap ? 'on' : 'off',
         unicodeHighlight: { ambiguousCharacters: !text, invisibleCharacters: !text }
     });
     if (typeof updateLanguageStatus === 'function') updateLanguageStatus();
@@ -727,6 +734,7 @@ function initMonaco(onReady, onLoadError) {
         }
 
         App.editor = createEditor('editor-container');
+        remeasureEditorFontsWhenLoaded();
         App.ready = true;
 
         // Bring up the debugger UI now that Monaco + the main editor exist.
@@ -926,7 +934,8 @@ const CURSOR_STYLES = ['line', 'line-thin', 'block', 'block-outline', 'underline
  */
 function cursorOptions() {
     const ed = App.settings.editor;
-    const opts = { cursorSmoothCaretAnimation: ed.cursorSmoothCaret && !App.settings.appearance.performanceMode ? 'on' : 'off' };
+    const still = App.settings.appearance.performanceMode || App.settings.appearance.reduceMotion;
+    const opts = { cursorSmoothCaretAnimation: ed.cursorSmoothCaret && !still ? 'on' : 'off' };
     if (typeof isVimModeOn === 'function' && isVimModeOn()) return opts;
     opts.cursorBlinking = CURSOR_BLINKING.includes(ed.cursorBlinking) ? ed.cursorBlinking : 'smooth';
     opts.cursorStyle = CURSOR_STYLES.includes(ed.cursorStyle) ? ed.cursorStyle : 'line';
@@ -975,6 +984,26 @@ function editorPopupLayer() {
         document.body.append(layer);
     }
     return layer.firstElementChild;
+}
+
+/**
+ * Monaco measures the font once, when an editor is created or its font changes. The editor fonts
+ * are `font-display: swap` and load later (each unicode-range part on first use), so it measured
+ * the fallback font: JetBrains Mono 14px is 8.4px wide, the fallback 7.7px, and word wrap broke
+ * lines about 9% too late, a word or two past the edge. Measure again whenever a font arrives.
+ */
+function remeasureEditorFontsWhenLoaded() {
+    if (!document.fonts) return;
+    let pending = 0;
+    const remeasure = () => {
+        cancelAnimationFrame(pending);
+        pending = requestAnimationFrame(() => monaco.editor.remeasureFonts());
+    };
+    document.fonts.addEventListener('loadingdone', remeasure);
+    document.fonts.ready.then(remeasure);
+    // Ask for the editor font now instead of when some text first draws in it.
+    const family = App.settings.editor.fontFamily || '';
+    document.fonts.load(`${App.settings.editor.fontSize || 14}px ${family}`).then(remeasure, () => { });
 }
 
 function createEditor(containerId) {
@@ -1442,7 +1471,7 @@ function createCursorTrail() {
     }
 
     function trailDisabled() {
-        return App.settings?.appearance?.cursorTrail === false;
+        return App.settings?.appearance?.cursorTrail === false || !!App.settings?.appearance?.reduceMotion;
     }
 
     function cursorMoved() {

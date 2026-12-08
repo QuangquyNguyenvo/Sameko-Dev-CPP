@@ -225,8 +225,15 @@ const ThemeCustomizer = {
         }, options);
     },
     setSyntax(key, value, options = {}) {
+        // Code colours must be hex (ThemeTokens.validateTheme); a name or rgb() would become '#red'.
+        if (typeof value !== 'string' || !/^#?(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value.trim())) return false;
+        value = value.trim();
         return this._change(theme => {
             theme.editor.syntax[key] = { ...theme.editor.syntax[key], color: value.replace(/^#/, '') };
+            // With bracket pair colours on, the Bracket row is the outermost level.
+            if (key === 'bracket' && Array.isArray(theme.editor.bracketPairs) && theme.editor.bracketPairs.length) {
+                theme.editor.bracketPairs = ['#' + value.replace(/^#/, ''), ...theme.editor.bracketPairs.slice(1)];
+            }
             const tokenKey = 'syntax' + key[0].toUpperCase() + key.slice(1);
             if (ThemeTokens.definitions[tokenKey]) theme.colors[tokenKey] = value.startsWith('#') ? value : '#' + value;
         }, options);
@@ -260,6 +267,10 @@ const ThemeCustomizer = {
                 const saved = base.editor?.syntax?.[syntax];
                 if (saved === undefined) delete theme.editor.syntax[syntax];
                 else theme.editor.syntax[syntax] = this._clone(saved);
+                if (syntax === 'bracket') {
+                    if (base.editor?.bracketPairs === undefined) delete theme.editor.bracketPairs;
+                    else theme.editor.bracketPairs = this._clone(base.editor.bracketPairs);
+                }
             }
         }, { force: true });
     },

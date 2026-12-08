@@ -695,11 +695,12 @@ function renderTestResults() {
     for (const r of results) if (!resultOf.has(r.testIndex)) resultOf.set(r.testIndex, r);
     const total = tests.filter(t => !t.disabled).length;   // the tests a run covers
 
-    // Calculate passed from results that match existing tests
-    // Note: batchTestResults might be cleared or partial.
-    const passed = results.filter(r => r.status === 'AC').length;
-    const notJudged = results.filter(r => r.status === 'RAN').length;   // no expected output
-    const executed = results.length;
+    // Counted as a run counts them: a test turned off after a run keeps its verdict in its row but
+    // leaves the count ("Turn off passed tests" showed 2/1, 2 passed, 1 failed).
+    const counted = [...resultOf.values()].filter(r => tests[r.testIndex] && !tests[r.testIndex].disabled);
+    const passed = counted.filter(r => r.status === 'AC').length;
+    const notJudged = counted.filter(r => r.status === 'RAN').length;   // no expected output
+    const executed = counted.length;
 
 
     if (countEl) {
@@ -717,12 +718,12 @@ function renderTestResults() {
     // Summary if run
     if (executed > 0) {
         const allPassed = passed === total && total > 0;
-        const totalTime = results.reduce((s, r) => s + (r.executionTime || 0), 0);
+        const totalTime = counted.reduce((s, r) => s + (r.executionTime || 0), 0);
         const summaryClass = allPassed ? 'test-results-summary all-passed' : 'test-results-summary has-failed';
         // One segment per test, in its verdict's color.
         const bar = tests.flatMap((t, idx) => {
+            if (t.disabled) return [];
             const r = resultOf.get(idx);
-            if (t.disabled && !r) return [];
             return [`<span class="${r ? escHtml(r.status) : 'pending'}"></span>`];
         }).join('');
         html += `

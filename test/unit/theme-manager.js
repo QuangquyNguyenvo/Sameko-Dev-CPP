@@ -77,7 +77,9 @@ function createHarness(options = {}) {
         btoa: (value) => Buffer.from(value, 'binary').toString('base64'),
         fetch: options.fetch,
         setTimeout,
-        clearTimeout
+        clearTimeout,
+        // options.monaco: a stand-in for the editor (themes are defined in it when present).
+        monaco: options.monaco
     };
     if (options.useTokens) vm.runInNewContext(tokenSource, context, { filename: 'theme-tokens.js' });
     vm.runInNewContext(source, context, { filename: 'theme-manager.js' });
@@ -308,6 +310,88 @@ function testMonacoColorsAreHex() {
     assert.strictEqual(manager._monacoColor('#ABC'), '#aabbcc');
     assert.strictEqual(manager._monacoColor('#11223344'), '#11223344');
     assert.strictEqual(manager._monacoColor('nope'), '');
+    // #98: code colours are stored without '#' (every builtin, ThemeCustomizer.setSyntax).
+    assert.strictEqual(manager._monacoColor('ff9ec4'), '#ff9ec4');
+    assert.strictEqual(manager._monacoColor('FF9EC480'), '#ff9ec480');
+    assert.strictEqual(manager._monacoColor('f80'), '#ff8800');
+}
+
+// #98: 1.6.0 dropped every code colour written without '#', which is all of them, so the editor
+// drew code in Monaco's own blue, orange and green whatever the theme. Each one must reach Monaco.
+function testSyntaxColorsReachMonaco() {
+    const defined = new Map();
+    const manager = createHarness({ monaco: { editor: { defineTheme: (id, data) => defined.set(id, data) } } }).manager;
+    manager._loadAllHardcodedThemes();
+    // As the customizer saves a theme, with a see-through editor (#85).
+    manager.registerTheme({
+        id: 'saved-in-customizer', name: 'Saved', type: 'dark', colors: {},
+        editor: {
+            background: 'rgba(1, 22, 39, 0.85)',
+            syntax: {
+                keyword: { color: 'ff6ad5' }, string: { color: '#FFE66D' }, number: { color: 'f80' },
+                comment: { color: '637777', fontStyle: 'italic' }, bracket: { color: 'ffd700' }
+            }
+        }
+    }, true);
+    const tokenOf = { escape: 'string.escape', bracket: 'delimiter.bracket' };
+    const hex = (color) => {
+        const digits = color.replace(/^#/, '').toLowerCase();
+        return '#' + (digits.length <= 4 ? digits.replace(/./g, d => d + d) : digits);
+    };
+    assert.strictEqual(defined.size, manager.themes.size, 'every theme is defined in Monaco');
+    for (const theme of manager.themes.values()) {
+        const { rules } = defined.get(theme.id);
+        for (const rule of rules) {
+            assert.match(rule.foreground || '', /^#[\da-f]{6}(?:[\da-f]{2})?$/, `${theme.id}: ${rule.token} has no colour`);
+        }
+        for (const [name, entry] of Object.entries(theme.editor.syntax || {})) {
+            const rule = rules.find(r => r.token === (tokenOf[name] || name));
+            assert.strictEqual(rule && rule.foreground, hex(entry.color), `${theme.id}: ${name}`);
+            // The base theme colours hex numbers (0x3f3f3f3f) itself: the theme's number colour must win.
+            if (name === 'number') assert.strictEqual((rules.find(r => r.token === 'number.hex') || {}).foreground, hex(entry.color), `${theme.id}: hex numbers`);
+        }
+    }
+    assert.strictEqual(defined.get('saved-in-customizer').colors['editor.background'], '#011627d9');
+
+    // Plain names use the Variable colour, ; , < > the text colour; a theme's bracket pair colours
+    // (written with or without '#') come before its Bracket colour, which is the outermost level
+    // only for a theme without them.
+    manager.registerTheme({
+        id: 'pairs-without-hash', name: 'Pairs', type: 'dark', colors: {},
+        editor: {
+            foreground: '#e6e8fb', bracketPairs: ['ff0000', '00ff00', '#0000ff'],
+            syntax: { variable: { color: 'c9d1ff' }, bracket: { color: 'abcdef' } }
+        }
+    }, true);
+    const pairs = defined.get('pairs-without-hash');
+    const ruleFor = (token) => (pairs.rules.find(r => r.token === token) || {}).foreground;
+    assert.strictEqual(ruleFor('identifier'), '#c9d1ff');
+    assert.strictEqual(ruleFor('delimiter'), '#e6e8fb');
+    assert.strictEqual(ruleFor('delimiter.angle'), '#e6e8fb');
+    assert.strictEqual(pairs.colors['editorBracketHighlight.foreground1'], '#ff0000');
+    assert.strictEqual(pairs.colors['editorBracketHighlight.foreground2'], '#00ff00');
+    assert.strictEqual(pairs.colors['editorBracketHighlight.foreground3'], '#0000ff');
+    manager.registerTheme({
+        id: 'bracket-only', name: 'Bracket', type: 'dark', colors: {},
+        editor: { syntax: { bracket: { color: 'abcdef' } } }
+    }, true);
+    assert.strictEqual(defined.get('bracket-only').colors['editorBracketHighlight.foreground1'], '#abcdef');
+    assert.strictEqual(defined.get('bracket-only').colors['editorBracketHighlight.foreground2'], undefined);
+    // Builtins keep their editor look: names in the text colour.
+    for (const theme of manager.themes.values()) {
+        if (!manager.builtinThemeIds.includes(theme.id)) continue;
+        const syntax = theme.editor.syntax || {};
+        if (syntax.variable) assert.strictEqual(hex(syntax.variable.color), theme.editor.foreground.toLowerCase(), `${theme.id}: variable`);
+    }
+
+    // The previews draw brackets from the same rule, with Monaco's own colours by editor base.
+    // (copied out of the vm context, whose arrays have another prototype)
+    const drawn = (editor, type) => [...manager.bracketColorsAsDrawn({ type, editor })];
+    assert.deepStrictEqual(drawn({ bracketPairs: ['ff0000'], syntax: { bracket: { color: 'abcdef' } } }), ['#ff0000', '#da70d6', '#179fff']);
+    assert.deepStrictEqual(drawn({ syntax: { bracket: { color: 'abcdef' } } }), ['#abcdef', '#da70d6', '#179fff']);
+    assert.deepStrictEqual(drawn({ base: 'vs' }), ['#0431fa', '#319331', '#7b3814']);
+    // A light theme on a dark base (Sakura) gets the dark base's colours.
+    assert.deepStrictEqual(drawn({ base: 'vs-dark' }, 'light'), ['#ffd700', '#da70d6', '#179fff']);
 }
 
 // #87: drawn without the GPU, a playing background video halved the editor's scroll frame rate.
@@ -395,6 +479,7 @@ async function quietly(fn) {
     await testPortableExportOfStoredAsset();
     await testOldAssetUrlsAreKept();
     testMonacoColorsAreHex();
+    testSyntaxColorsReachMonaco();
     testSoftwareRenderingIsDetected();
     await testStillBackgrounds();
     await testAssetUrlIsAValidBackground();

@@ -976,6 +976,7 @@ function openSettings() {
     document.getElementById('set-performanceMode').checked = App.settings.appearance.performanceMode || false;
     syncMinimapSwitch();
     document.getElementById('set-cursorTrail').checked = App.settings.appearance.cursorTrail !== false;
+    document.getElementById('set-reduceMotion').checked = !!App.settings.appearance.reduceMotion;
 
     document.getElementById('set-animatedBackground').checked = App.settings.appearance.animatedBackground !== false;
     document.getElementById('set-uiScale').value = String(App.settings.appearance.uiScale ?? 'auto');
@@ -1149,6 +1150,7 @@ async function saveSettingsAndClose() {
         App.settings.appearance.theme = document.getElementById('set-theme').value;
         App.settings.appearance.performanceMode = document.getElementById('set-performanceMode').checked;
         App.settings.appearance.cursorTrail = document.getElementById('set-cursorTrail').checked;
+        App.settings.appearance.reduceMotion = document.getElementById('set-reduceMotion').checked;
 
         App.settings.appearance.animatedBackground = document.getElementById('set-animatedBackground').checked;
         const uiScale = document.getElementById('set-uiScale').value;
@@ -1241,6 +1243,8 @@ async function resetSettings() {
         // controls): without this a reset left it as it was until a restart.
         if (typeof LocalHistory !== 'undefined' && LocalHistory.loadSettings) LocalHistory.loadSettings();
         applySettings();
+        // As Save does: else the interface kept its language until a restart while Settings showed the default.
+        I18n.setLanguage(App.settings.appearance.language);
         updateShortcutMap();   // the shortcuts shown are the defaults; dispatch must match
         saveSettings();
         openSettings();

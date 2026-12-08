@@ -409,7 +409,8 @@
                             <div class="setting-row">
                                 <label>Font Size</label>
                                 <div class="setting-control">
-                                    <input type="range" id="set-fontSize" min="10" max="24" value="14">
+                                    <!-- The range Ctrl+wheel zooms in (initCtrlWheelZoom): a narrower one cut a zoomed size on Save. -->
+                                    <input type="range" id="set-fontSize" min="8" max="40" value="14">
                                     <span class="setting-value" id="val-fontSize">14px</span>
                                 </div>
                             </div>
@@ -808,7 +809,8 @@
                                 <label>Panel Font Size <span class="tooltip"
                                         title="Font size for Input, Output, and Terminal panels">?</span></label>
                                 <div class="setting-control">
-                                    <input type="range" id="set-panelFontSize" min="10" max="24" value="13">
+                                    <!-- The range Ctrl+wheel zooms the panels in (initCtrlWheelZoom). -->
+                                    <input type="range" id="set-panelFontSize" min="8" max="30" value="13">
                                     <span class="setting-value" id="val-panelFontSize">13px</span>
                                 </div>
                             </div>
@@ -887,6 +889,14 @@
                                             title="Enable Neovide-style elastic damped spring cursor trail animation in the editor.">?</span></label>
                                     <label class="switch">
                                         <input type="checkbox" id="set-cursorTrail" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="setting-row">
+                                    <label>Reduce Motion <span class="tooltip"
+                                            title="Turns off every animation and transition, the background video and the cursor animations, as the reduce motion setting of Windows or macOS does.">?</span></label>
+                                    <label class="switch">
+                                        <input type="checkbox" id="set-reduceMotion">
                                         <span class="slider"></span>
                                     </label>
                                 </div>

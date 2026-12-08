@@ -144,6 +144,25 @@ async function main() {
         assert.match(await terminalWith(/^sum 11$/m), /^sum 11$/m);
     });
 
+    await check('closing another file leaves a running program alone; closing its own tab asks first', async () => {
+        await runCode(SUM);
+        await page.waitForFunction(() => App.isRunning, null, { timeout: 30000 });   // it waits for input
+        const runTab = await page.evaluate(() => App.activeTabId);
+        const other = await page.evaluate(() => { newFile(); getActiveEditor().focus(); return App.activeTabId; });
+        await page.keyboard.press('Control+w');
+        await page.waitForFunction(id => !App.tabs.some(t => t.id === id), other, { timeout: 5000 });
+        assert.equal(await page.isVisible('#confirm-dialog-cancel'), false, 'no question about a program of another file');
+        assert.equal(await page.evaluate(() => App.isRunning), true, 'the program still runs');
+        await page.evaluate(id => { setActive(id); getActiveEditor().focus(); }, runTab);
+        await page.keyboard.press('Control+w');
+        await page.waitForSelector('#confirm-dialog-cancel', { state: 'visible', timeout: 5000 });
+        await page.click('#confirm-dialog-cancel');
+        await page.fill('#terminal-in', '7 8');
+        await page.press('#terminal-in', 'Control+d');
+        await waitDone();
+        assert.match(await terminalWith(/^sum 15$/m), /^sum 15$/m);
+    });
+
     await check('stress test: every TLE of a crowded round is checked alone, not only the lowest', async () => {
         const r = await page.evaluate(async () => {
             const saved = { runStressTest, runStressSolution, paintStressSoon, parallel: App.settings.execution.parallelTests };
@@ -190,6 +209,30 @@ async function main() {
         await page.evaluate(f => dismissReloadNotification(f), file);
     });
 
+    await check('an unanswered Reload prompt reloads a file with no unsaved edits, so a build keeps the new text', async () => {
+        const plain = path.join(profile, 'outside.cpp');
+        const edited = path.join(profile, 'edited.cpp');
+        fs.writeFileSync(plain, 'int main() { return 0; }\n');
+        fs.writeFileSync(edited, 'int main() { return 0; }\n');
+        await page.evaluate(async ([a, b]) => {
+            if (App.isSplit) closeSplit();
+            reloadPromptMs = 800;
+            await openFileFromPath(b);
+            setTabText(App.tabs.find(t => t.id === App.activeTabId), 'int main() { return 1; }\n');   // unsaved
+            await openFileFromPath(a);
+        }, [plain, edited]);
+        // Changed by git, another editor or an AI agent; nobody answers the prompts.
+        fs.writeFileSync(plain, '// from outside\nint main() { return 2; }\n');
+        fs.writeFileSync(edited, '// from outside\nint main() { return 3; }\n');
+        await page.evaluate(files => files.forEach(f => handleExternalFileChange(f)), [plain, edited]);
+        await page.waitForFunction(() => !document.querySelector('.reload-notification'), null, { timeout: 10000 });
+        const texts = await page.evaluate(([a, b]) => [a, b].map(f => tabForPath(f).model.getValue()), [plain, edited]);
+        assert.deepEqual(texts, ['// from outside\nint main() { return 2; }\n', 'int main() { return 1; }\n'], 'unsaved edits are kept');
+        await page.evaluate(() => buildActiveTab({ runAfter: false }));
+        assert.match(fs.readFileSync(plain, 'utf8'), /from outside/, 'the build kept the new text');
+        await page.evaluate(() => { reloadPromptMs = 30000; });
+    });
+
     await check('unsaved work of the last session is kept while its restore prompt waits', async () => {
         const file = path.join(profile, 'kept.cpp');
         fs.writeFileSync(file, 'int main() {}\n');
@@ -207,6 +250,40 @@ async function main() {
         }, file);
         const entries = (saved && saved.tabs || []).filter(t => t.path && path.resolve(t.path) === path.resolve(file));
         assert.ok(entries.some(t => t.modified && /UNSAVED/.test(t.content || '')), 'the unsaved text is still in the checkpoint');
+    });
+
+    await check('Reduce Motion stops animations, the cursor animations and the background video (#99)', async () => {
+        const state = await page.evaluate(() => {
+            const read = () => {
+                const probe = document.createElement('div');
+                probe.style.transition = 'opacity 300ms';
+                document.body.appendChild(probe);
+                const t = getComputedStyle(probe).transitionDuration;
+                probe.remove();
+                return { attr: document.documentElement.hasAttribute('data-reduce-motion'), t,
+                    reduced: prefersReducedMotion(), video: ThemeManager._isBackgroundAnimated(),
+                    caret: cursorOptions().cursorSmoothCaretAnimation };
+            };
+            const prev = { ...App.settings.appearance }, ed = App.settings.editor.cursorSmoothCaret;
+            App.settings.editor.cursorSmoothCaret = true;
+            App.settings.appearance.performanceMode = false;
+            App.settings.appearance.reduceMotion = false;
+            applyTheme(App.settings.appearance.theme);
+            const off = read();
+            App.settings.appearance.reduceMotion = true;
+            applyTheme(App.settings.appearance.theme);
+            const on = read();
+            Object.assign(App.settings.appearance, prev);
+            App.settings.editor.cursorSmoothCaret = ed;
+            applyTheme(App.settings.appearance.theme);
+            return { off, on };
+        });
+        assert.deepEqual(state.off, { attr: false, t: '0.3s', reduced: false, video: true, caret: 'on' });
+        assert.equal(state.on.attr, true);
+        assert.equal(state.on.reduced, true);
+        assert.equal(state.on.video, false);
+        assert.equal(state.on.caret, 'off');
+        assert.ok(parseFloat(state.on.t) < 0.001, 'transitions are cut: ' + state.on.t);
     });
 
     assert.deepEqual(pageErrors, [], 'page errors');

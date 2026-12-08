@@ -249,6 +249,23 @@ async function testUndoRedoKeepsDraftOnly() {
     assert.strictEqual(harness.controller.workingTheme.colors.accent, '#abcdef');
 }
 
+// Code colours are hex without '#': a typed 'f80' is stored, a name or rgb() is refused
+// (it became '#red' and failed validateTheme on save).
+async function testSyntaxColorsStayHex() {
+    const harness = createHarness();
+    harness.begin();
+    const c = harness.controller;
+    c.workingTheme.editor.syntax = c.workingTheme.editor.syntax || {};
+    assert.strictEqual(c.setSyntax('keyword', ' f80 '), true);
+    assert.strictEqual(c.workingTheme.editor.syntax.keyword.color, 'f80');
+    assert.strictEqual(c.setSyntax('keyword', '#FF9EC480'), true);
+    assert.strictEqual(c.workingTheme.editor.syntax.keyword.color, 'FF9EC480');
+    for (const bad of ['red', 'rgb(255, 0, 0)', '#ggg', '']) {
+        assert.strictEqual(c.setSyntax('keyword', bad), false, bad);
+    }
+    assert.strictEqual(c.workingTheme.editor.syntax.keyword.color, 'FF9EC480');
+}
+
 async function testDraftDoesNotTouchGlobalMonaco() {
     const harness = createHarness();
     harness.begin();
@@ -267,6 +284,7 @@ async function testDraftDoesNotTouchGlobalMonaco() {
         ['invalid JSON does not replace draft', testInvalidJsonDoesNotReplaceDraft],
         ['base copy keeps source identity', testBaseCopyKeepsSourceIdentity],
         ['undo/redo keeps draft only', testUndoRedoKeepsDraftOnly],
+        ['syntax colours stay hex', testSyntaxColorsStayHex],
         ['draft does not touch global Monaco', testDraftDoesNotTouchGlobalMonaco]
     ];
     const failures = [];

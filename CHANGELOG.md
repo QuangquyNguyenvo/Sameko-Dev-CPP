@@ -4,6 +4,34 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- **Plain Dark theme** (#99): flat grey panels, one blue accent and quiet code colours, with no background picture or video.
+- **Settings › Appearance › Reduce Motion** (#99): turns off every animation and transition, the background video and the cursor animations, as the reduce motion setting of Windows or macOS already did.
+
+### Fixed
+
+- **Code in the editor lost its theme colours in 1.6.0** (#98, #100): with every theme, built-in or your own, the editor drew code in its default blue, orange and green, while the Syntax tab and its preview showed the theme's colours. Themes store these colours without a `#`, and 1.6.0 dropped them.
+- **Syntax colour fields in the Theme Customizer**: typing a hex code after the `#` shown in front (`ff79c6`) was refused, a short code (`f80`) showed a black swatch, and a colour name or `rgb()` was taken and then failed when the theme was saved. Each field now takes 3, 4, 6 or 8 hex digits, with or without `#`.
+- **Word wrap broke lines a word or two past the edge of the editor.** The editor measured its font before JetBrains Mono had loaded (7.7 px instead of 8.4 px a character at 14 px), so it fitted about 9% too many characters on a line. It measures again once the font arrives, as VS Code does.
+- **Hex numbers** such as `0x3f3f3f3f` use the theme's Number colour instead of Monaco's own green or blue.
+- **`;` `,` `<` `>`** use the theme's text colour instead of Monaco's grey or black.
+- **The Variable colour** now colours names in the editor; before, the row changed nothing. Kawaii Dark and Pixel Night keep their look.
+- **The Bracket colour** sets the outermost bracket level when brackets are coloured by depth (before, it only applied in performance mode), and a theme's bracket-pair colours may be written without `#`.
+- **The Customizer preview** colours code as the editor does: `int`, `std`, `;`, `cin`/`cout`, nested brackets, `\n` and the theme's italic types.
+- **Theme cards** in Settings and the marketplace colour code as the editor does too, including colours written with `#`, as imported theme files often do.
+- **Saving Settings cut a font size zoomed with Ctrl+wheel**: the Font Size sliders went from 10 to 24 px while Ctrl+wheel zooms the editor from 8 to 40 px (panels to 30), so a zoomed size went back to the slider's end. The sliders now cover the whole range.
+- **Interface Scale set with Ctrl+= / Ctrl+- / Ctrl+0 while Settings was open** was undone by its Save, and Settings showed the old value.
+- **Alt+Z in a text file** (`.txt`, `.md`) unwraps that file, or wraps it again; before, it changed nothing on screen, since these files always wrap, while the status bar said "Word wrap: off". A long line of test data can now be read unwrapped.
+- **Settings › Reset** puts the interface back in the default language at once; before, it stayed in the language you had picked until a restart, while Settings showed the default.
+- **A contest from Competitive Companion** made two or three "Fetched Problems" groups in the Explorer the first time, and its tabs could come out of order (B before A). Problems are now imported one at a time, in the order they arrive.
+- **Closing another tab while a program runs** asked to stop that program, and stopped it; only closing the program's own tab asks now.
+- **A file changed outside the app** (by git, another editor or an AI agent) went back to its old text at the next build when the Reload prompt was left unanswered: after 30 s the prompt closed and the build saved the tab's old text over the file. A file with no unsaved edits now takes the new text when the prompt closes by itself; one with unsaved edits keeps them, as before.
+- **The test count** after turning tests off counts only the tests that are on: after **Turn off passed tests** it said 2/1, with 2 passed and 1 failed.
+- **Problems** names an unsaved file's tab (`untitled.cpp:2`) instead of its temporary copy (`temp_code-tab_1796…_c6sl.cpp:2`).
+
 ## [1.6.0] - 2026-12-06
 
 Make the window look and type like the IDE you know: layouts, panels you can move anywhere and keyboard profiles. Also a keyboard-friendly explorer, every test on one screen, QOJ.ac in the browser companion and the feature requests from #84 to #95.
@@ -933,7 +961,8 @@ A full code audit, Electron 44, a reworked interface (floating cards, Explorer, 
 - Keyboard shortcuts for all major actions
 - Custom frameless window with native controls
 
-[Unreleased]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.5.2...HEAD
+[Unreleased]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.5.2...v1.6.0
 [1.5.2]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.4.0...v1.5.0

@@ -11,6 +11,7 @@
 // FILE WATCHER - Detect external changes
 // ============================================================================
 const pendingReloadNotifications = new Set(); // pathKey of each file with a prompt on screen
+let reloadPromptMs = 30000;   // how long the prompt waits for an answer (tests shorten it)
 
 
 function startFileWatch(filePath) {
@@ -131,9 +132,15 @@ function showReloadNotification(tab) {
     document.body.appendChild(notification);
 
 
+    // Unanswered after 30 s: a tab without unsaved edits takes the file's new text, which loses
+    // nothing. Kept as it was, its old text went back over the file at the next build or save,
+    // and a change made by git, another editor or an AI agent was lost without a word.
     setTimeout(() => {
-        if (document.body.contains(notification)) dismissReloadNotification(filePath);
-    }, 30000);
+        if (!document.body.contains(notification)) return;
+        const open = tabForPath(filePath);
+        if (open && !open.modified) notification.querySelector('.reload-btn-yes').click();
+        else dismissReloadNotification(filePath);
+    }, reloadPromptMs);
 }
 
 // Initialize file watcher listener

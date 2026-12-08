@@ -56,7 +56,8 @@ const ThemeManager = {
         'gruvbox-dark',
         'crimson',
         'event-horizon',
-        'pixel-night'
+        'pixel-night',
+        'plain-dark'
     ],
 
     /**
@@ -621,12 +622,13 @@ const ThemeManager = {
 
     /**
      * A CSS colour as Monaco wants it (#rrggbb or #rrggbbaa), or '' if it cannot be read.
-     * Takes hex, rgb()/rgba() and, in the browser, any other CSS colour (names, hsl()).
+     * Takes hex with or without '#' (themes store code colours without it, #98), rgb()/rgba()
+     * and, in the browser, any other CSS colour (names, hsl()).
      */
     _monacoColor(value) {
         if (typeof value !== 'string' || !value.trim()) return '';
         let color = value.trim();
-        const hex = color.match(/^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i);
+        const hex = color.match(/^#?([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i);
         if (hex) {
             const digits = hex[1].length <= 4 ? hex[1].replace(/./g, c => c + c) : hex[1];
             return '#' + digits.toLowerCase();
@@ -651,6 +653,31 @@ const ThemeManager = {
         return '#' + channel(rgb[1], 255) + channel(rgb[2], 255) + channel(rgb[3], 255) + (alpha === 'ff' ? '' : alpha);
     },
 
+    /** Monaco's own bracket colours by nesting level, for a dark and a light (vs, hc-light) editor base. */
+    MONACO_BRACKET_COLORS: { dark: ['#ffd700', '#da70d6', '#179fff'], light: ['#0431fa', '#319331', '#7b3814'] },
+
+    /**
+     * The colours a theme gives brackets by nesting level, outermost first ('' where it leaves
+     * Monaco's own): its bracket pair colours, else its Bracket colour for the outermost level.
+     */
+    bracketLevelColors(theme) {
+        const editor = theme?.editor || {};
+        const pairs = Array.isArray(editor.bracketPairs) ? editor.bracketPairs.slice(0, 6) : [];
+        if (!pairs.length && editor.syntax?.bracket) pairs[0] = editor.syntax.bracket.color;
+        return pairs.map(color => this._monacoColor(color));
+    },
+
+    /**
+     * The first three bracket levels as the editor draws them with bracket pair colours on, for
+     * the previews (Customizer, theme cards). Monaco picks its own by the editor's base, not by
+     * the theme's type: Sakura is a light theme on a dark base.
+     */
+    bracketColorsAsDrawn(theme) {
+        const own = this.bracketLevelColors(theme);
+        const fallback = this.MONACO_BRACKET_COLORS[/^(?:vs|hc-light)$/.test(theme?.editor?.base || '') ? 'light' : 'dark'];
+        return fallback.map((color, i) => own[i] || color);
+    },
+
     /**
      * Define Monaco Editor theme from normalized theme data
      */
@@ -669,10 +696,23 @@ const ThemeManager = {
             // Auto-derive: use keyword color with bold to make escapes stand out from strings
             rules.push({ token: 'string.escape', foreground: syntax.keyword.color, fontStyle: 'bold' });
         }
-        if (syntax.number) rules.push({ token: 'number', foreground: syntax.number.color });
+        if (syntax.number) {
+            rules.push({ token: 'number', foreground: syntax.number.color });
+            // The base theme gives hex numbers (0x3f3f3f3f) a colour of its own, which beat the theme's.
+            rules.push({ token: 'number.hex', foreground: syntax.number.color });
+        }
         if (syntax.type) rules.push({ token: 'type', foreground: syntax.type.color, fontStyle: syntax.type.fontStyle });
         if (syntax.function) rules.push({ token: 'function', foreground: syntax.function.color });
-        if (syntax.variable) rules.push({ token: 'variable', foreground: syntax.variable.color });
+        if (syntax.variable) {
+            rules.push({ token: 'variable', foreground: syntax.variable.color });
+            // The C++ tokenizer (core.js) marks plain names as `identifier`.
+            rules.push({ token: 'identifier', foreground: syntax.variable.color });
+        }
+        // ; , . and < > (vector<int>, a < b): the base theme's grey or black, not the theme's text.
+        if (editorConfig.foreground) {
+            rules.push({ token: 'delimiter', foreground: editorConfig.foreground });
+            rules.push({ token: 'delimiter.angle', foreground: editorConfig.foreground });
+        }
         // Built-in identifiers (cout, sort, etc.) — use function color to distinguish from plain variables
         if (syntax.function) rules.push({ token: 'variable.predefined', foreground: syntax.function.color });
         if (syntax.operator) rules.push({ token: 'operator', foreground: syntax.operator.color });
@@ -712,12 +752,13 @@ const ThemeManager = {
             const hex = this._monacoColor(value);
             if (hex) monacoTheme.colors[key] = hex; else delete monacoTheme.colors[key];
         }
-        // Bracket pair colours (Monaco's defaults are gold, orchid and blue).
-        if (Array.isArray(editorConfig.bracketPairs)) {
-            editorConfig.bracketPairs.slice(0, 6).forEach((color, i) => {
-                if (typeof color === 'string' && /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(color)) monacoTheme.colors[`editorBracketHighlight.foreground${i + 1}`] = color;
-            });
-        }
+        // Bracket pair colours (Monaco's defaults are gold, orchid and blue), used when performance
+        // mode is off. A theme without its own takes the Bracket colour for the outermost level;
+        // the Customizer's Bracket row also writes bracketPairs[0] when the theme has them. The
+        // previews draw them from the same bracketLevelColors().
+        this.bracketLevelColors(theme).forEach((hex, i) => {
+            if (hex) monacoTheme.colors[`editorBracketHighlight.foreground${i + 1}`] = hex;
+        });
 
         try {
             monaco.editor.defineTheme(theme.id, monacoTheme);
@@ -1095,7 +1136,7 @@ const ThemeManager = {
 
     _isBackgroundAnimated() {
         return (typeof App === 'undefined' || App.settings?.appearance?.animatedBackground !== false)
-            && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+            && !(typeof prefersReducedMotion === 'function' && prefersReducedMotion());
     },
 
     /**

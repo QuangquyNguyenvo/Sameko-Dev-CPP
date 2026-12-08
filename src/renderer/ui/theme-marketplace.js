@@ -165,13 +165,20 @@ const ThemeMarketplace = {
         const editor = theme.editor || {};
         const syntax = editor.syntax || {};
         const css = (value, fallback) => (/^[#\w(),.%\s-]{1,64}$/.test(String(value ?? '')) ? String(value) : fallback);
-        const hex = (value, fallback) => (/^[0-9a-fA-F]{3,8}$/.test(String(value ?? '')) ? '#' + value : fallback);
+        // Code colours are stored without '#', but a theme's JSON may have one (ThemeTokens takes both).
+        const hex = (value, fallback) => {
+            const digits = /^#?([\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i.exec(String(value ?? ''));
+            return digits ? '#' + digits[1] : fallback;
+        };
         const pct = (value, fallback) => {
             const n = Number(value);
             return (Number.isFinite(n) ? Math.max(0, Math.min(200, n)) : fallback) / 100;
         };
         const accent = css(colors.accent, '#88c9ea');
         const muted = css(colors.textMuted, '#7a8a99');
+        // The outermost brackets as the editor draws them, by its own rule.
+        const bracket = ThemeManager.bracketColorsAsDrawn(theme)[0];
+        const fontStyle = (entry) => (/\bitalic\b/.test(String(entry?.fontStyle || '')) ? '; font-style: italic' : '');
         return {
             theme,
             colors,
@@ -210,7 +217,10 @@ const ThemeMarketplace = {
                 function: hex(syntax.function?.color, '#7ec8e3'),
                 variable: hex(syntax.variable?.color, 'inherit'),
                 operator: hex(syntax.operator?.color, 'inherit'),
+                bracket,
             },
+            // Extra style per syntax key, as the editor draws it (types are italic in some themes).
+            fontStyle: { type: fontStyle(syntax.type) },
         };
     },
 
@@ -249,15 +259,17 @@ const ThemeMarketplace = {
         if (!p) return `<span class="${className} tp" aria-hidden="true"></span>`;
         const style = Object.entries(p.vars).map(([key, value]) => `${key}: ${value}`).join('; ');
         const s = p.syntax;
-        const t = (key, text) => `<span style="color: ${s[key]}${key === 'comment' ? '; font-style: italic' : ''}">${text}</span>`;
+        const t = (key, text) => `<span style="color: ${s[key]}${p.fontStyle?.[key] || ''}">${text}</span>`;
         const ico = (id, cls) => `<svg class="tp-ico${cls ? ' ' + cls : ''}"><use href="#${id}"/></svg>`;
+        // Coloured as the editor's C++ tokenizer (core.js) colours it: std and n are names, cin and
+        // cout take the function colour, ; is plain text.
         const lines = [
-            `${t('keyword', '#include')} ${t('string', '&lt;bits/stdc++.h&gt;')}`,
-            `${t('keyword', 'using namespace')} ${t('type', 'std')}${t('operator', ';')}`,
-            `${t('type', 'int')} ${t('function', 'main')}() {`,
-            `    ${t('type', 'int')} ${t('variable', 'n')}${t('operator', ';')} ${t('variable', 'cin')} ${t('operator', '&gt;&gt;')} ${t('variable', 'n')}${t('operator', ';')}<span class="tp-caret"></span>`,
-            `    ${t('variable', 'cout')} ${t('operator', '&lt;&lt;')} ${t('string', '"Hi "')} ${t('operator', '&lt;&lt;')} ${t('variable', 'n')}${t('operator', ';')}`,
-            '}',
+            `${t('keyword', '#include &lt;')}${t('string', 'bits/stdc++.h')}${t('keyword', '&gt;')}`,
+            `${t('keyword', 'using namespace')} ${t('variable', 'std')};`,
+            `${t('type', 'int')} ${t('function', 'main')}${t('bracket', '()')} ${t('bracket', '{')}`,
+            `    ${t('type', 'int')} ${t('variable', 'n')}; ${t('function', 'cin')} ${t('operator', '&gt;&gt;')} ${t('variable', 'n')};<span class="tp-caret"></span>`,
+            `    ${t('function', 'cout')} ${t('operator', '&lt;&lt;')} ${t('string', '"Hi "')} ${t('operator', '&lt;&lt;')} ${t('variable', 'n')};`,
+            t('bracket', '}'),
         ].map((line, i) => `<span class="tp-ln${i === 3 ? ' tp-ln-active' : ''}"><b>${i + 1}</b>${line}</span>`).join('');
         const io = (dot, title, text, verdict) => `<span class="tp-island tp-io" style="--tp-dot: var(${dot})">`
             + `<span class="tp-io-head"><b></b>${title}${verdict ? '<span class="tp-ac">AC</span>' : ''}</span>`

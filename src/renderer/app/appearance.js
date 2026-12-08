@@ -16,6 +16,8 @@ function applyTheme(themeName) {
     // the UI theme. Passing it in lets ThemeManager set Monaco exactly once (no
     // double-set / flash).
     const editorScheme = App.settings.editor?.colorScheme || 'auto';
+    // Before setTheme: it decides from this whether the background video plays.
+    document.documentElement.toggleAttribute('data-reduce-motion', !!App.settings.appearance?.reduceMotion);
     ThemeManager.setTheme(themeName, { editorScheme });
 
     // Additional app-specific background logic (opacity, image...)
