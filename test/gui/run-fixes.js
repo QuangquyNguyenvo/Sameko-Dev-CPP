@@ -149,12 +149,12 @@ async function main() {
         await page.waitForFunction(() => App.isRunning, null, { timeout: 30000 });   // it waits for input
         const runTab = await page.evaluate(() => App.activeTabId);
         const other = await page.evaluate(() => { newFile(); getActiveEditor().focus(); return App.activeTabId; });
-        await page.keyboard.press('Control+w');
+        await page.keyboard.press('ControlOrMeta+w');
         await page.waitForFunction(id => !App.tabs.some(t => t.id === id), other, { timeout: 5000 });
         assert.equal(await page.isVisible('#confirm-dialog-cancel'), false, 'no question about a program of another file');
         assert.equal(await page.evaluate(() => App.isRunning), true, 'the program still runs');
         await page.evaluate(id => { setActive(id); getActiveEditor().focus(); }, runTab);
-        await page.keyboard.press('Control+w');
+        await page.keyboard.press('ControlOrMeta+w');
         await page.waitForSelector('#confirm-dialog-cancel', { state: 'visible', timeout: 5000 });
         await page.click('#confirm-dialog-cancel');
         await page.fill('#terminal-in', '7 8');

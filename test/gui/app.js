@@ -384,7 +384,7 @@ async function main() {
             assert.deepEqual(await saved(), smallest, 'Save keeps the smallest sizes');
 
             await page.evaluate(() => openSettings());
-            await page.keyboard.press('Control+=');
+            await page.keyboard.press('ControlOrMeta+=');
             const scale = await page.evaluate(() => [App.settings.appearance.uiScale, document.getElementById('set-uiScale').value]);
             assert.notEqual(scale[0], 'auto');
             assert.equal(scale[1], String(scale[0]), 'Settings shows the new scale');
