@@ -253,6 +253,36 @@ async function main() {
             assert.match((await where.textContent()).trim(), /^untitled\.cpp:2$/);
             assert.deepEqual(pageErrors, []);
         });
+
+        await t.check('word wrap measures the loaded editor font, so wrapped lines end inside the editor', async () => {
+            const r = await page.evaluate(async () => {
+                if (App.isSplit) closeSplit();
+                newFile('cpp');
+                const editor = getActiveEditor();
+                const words = Array.from({ length: 400 }, (_, i) => 'word' + (i % 7)).join(' ');
+                setTabText(App.tabs.find(t => t.id === App.activeTabId), '// ' + words + '\n');
+                editor.updateOptions({ wordWrap: 'on' });
+                await document.fonts.ready;
+                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                const O = monaco.editor.EditorOption;
+                const info = editor.getOption(O.fontInfo);
+                const probe = document.createElement('span');
+                probe.style.cssText = `position:absolute;white-space:pre;font-family:${info.fontFamily};font-size:${info.fontSize}px;font-weight:${info.fontWeight}`;
+                probe.textContent = 'x'.repeat(100);
+                document.body.appendChild(probe);
+                const real = probe.getBoundingClientRect().width / 100 / (parseFloat(getComputedStyle(document.body).zoom) || 1);
+                probe.remove();
+                const layout = editor.getOption(O.layoutInfo);
+                const box = editor.getDomNode().querySelector('.view-lines').getBoundingClientRect();
+                const widest = Math.max(...[...editor.getDomNode().querySelectorAll('.view-line > span')].map(s => s.getBoundingClientRect().right - box.left));
+                editor.updateOptions({ wordWrap: App.settings.editor.wordWrap ? 'on' : 'off' });
+                return { measured: info.typicalHalfwidthCharacterWidth, real, widest, room: box.width, lines: editor.getDomNode().querySelectorAll('.view-line').length };
+            });
+            assert.ok(Math.abs(r.measured - r.real) < 0.05, `Monaco measured ${r.measured}px a character, the font is ${r.real}px`);
+            assert.ok(r.lines > 3, 'the long line wraps: ' + JSON.stringify(r));
+            assert.ok(r.widest <= r.room + 1, `a wrapped line ends at ${r.widest}px in ${r.room}px`);
+            assert.deepEqual(pageErrors, []);
+        });
     } finally {
         await session?.close();
         await fs.rm(dir, { recursive: true, force: true });
