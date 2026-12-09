@@ -111,7 +111,7 @@
 <img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Code format** with 13 AStyle styles<br />
 <img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Snippets and templates** you can import<br />
 <img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Auto-save and local history** to keep work safe<br />
-<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**11 themes**, plus your own with image or video<br />
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**12 themes**, plus your own with image or video<br />
 <img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Searchable settings** and custom keybindings<br clear="all" />
 
 <details>
@@ -174,15 +174,30 @@ Explore the [user guide](https://sameko.dev/wiki) for more features and instruct
 
 <div align="center">
 
-### <picture><source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/vectors/section-line-left-short.svg"><img src="src/assets/vectors/section-line-left.svg" alt="" align="absmiddle" /></picture><picture><source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/vectors/titles/whatsnew.svg 1.6x"><img src="src/assets/vectors/titles/whatsnew.svg" alt="" align="absmiddle" /></picture>What's New in v1.5.2<picture><source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/vectors/blank.svg"><img src="src/assets/vectors/titles/whatsnew.svg" alt="" align="absmiddle" /></picture><picture><source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/vectors/section-line-right-short.svg"><img src="src/assets/vectors/section-line-right.svg" alt="" align="absmiddle" /></picture>
+### <picture><source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/vectors/section-line-left-short.svg"><img src="src/assets/vectors/section-line-left.svg" alt="" align="absmiddle" /></picture><picture><source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/vectors/titles/whatsnew.svg 1.6x"><img src="src/assets/vectors/titles/whatsnew.svg" alt="" align="absmiddle" /></picture>What's New in v1.6<picture><source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/vectors/blank.svg"><img src="src/assets/vectors/titles/whatsnew.svg" alt="" align="absmiddle" /></picture><picture><source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/vectors/section-line-right-short.svg"><img src="src/assets/vectors/section-line-right.svg" alt="" align="absmiddle" /></picture>
 
 </div>
+
+- **Layouts.** `View → Layouts` arranges the window like VS Code, CLion, Code::Blocks or Dev-C++, or as a contest layout with the tests beside the editor. Drag any panel by its title.
+- **Keyboard profiles.** VS Code, Visual Studio, CLion, Code::Blocks, Dev-C++ or Vim shortcuts in `Settings → Keybindings`.
+- **Every test on one screen.** View All shows each test's input, expected output and result.
+- **Plain Dark and Reduce Motion (1.6.1).** A flat theme with no background video, and a switch that turns off every animation.
+- **Code colours fixed (1.6.1).** Code in the editor follows the theme again; 1.6.0 showed every theme in the default colours.
+- **Backup.** `Settings → Backup` exports settings, shortcuts, layouts, snippets and themes to one file.
+- **QOJ.ac** in the Sameko Companion browser extension, and **VS Code snippets** import.
+
+<details>
+<summary><b>New in 1.5.2</b></summary>
+
+<br />
 
 - **Graph Preview on its own.** Open it from `View → Graph Preview`, paste an input and see the graph. No test needed.
 - **Edit graphs with the mouse.** Add or remove nodes and edges, change weights, then save the result as a test.
 - **More graph inputs.** Adjacency matrices, adjacency lists, and a line range from a long input.
 - **Theme Customizer.** A larger live preview, and videos as the editor background.
 - **Copy program output.** `Ctrl + C` copies from the terminal and the Output panel.
+
+</details>
 
 <details>
 <summary><b>New in 1.5.0 and 1.5.1</b></summary>
