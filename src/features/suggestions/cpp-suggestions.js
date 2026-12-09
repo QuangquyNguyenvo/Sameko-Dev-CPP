@@ -192,12 +192,29 @@ window.registerCppIntellisense = function (monaco) {
             return { suggestions };
         }
 
+        // User snippets of the file's language only (snippet-editor.js snippetAppliesTo).
+        const settings = (typeof App !== 'undefined' && App.settings) || {};
+        const applies = (s) => typeof snippetAppliesTo !== 'function' || snippetAppliesTo(s, languageId);
+        const userSnippets = Array.isArray(settings.snippets)
+            ? settings.snippets.filter(s => s && typeof s.trigger === 'string' && applies(s)) : [];
+        // A trigger may hold characters Monaco's word stops at (`fast-io`, `#fio`): its range
+        // starts where the typed trigger does (snippetTriggerRange, snippet-editor.js).
+        const userSnippetItem = (s) => ({
+            label: s.trigger, filterText: s.trigger, kind: monaco.languages.CompletionItemKind.Snippet,
+            insertText: s.content, insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+            documentation: s.name || 'Custom Snippet',
+            range: typeof snippetTriggerRange === 'function' ? snippetTriggerRange(s.trigger, textUntilPosition, range) : range
+        });
+
         if (atPreprocessor) {
             ['include', 'define', 'ifdef', 'ifndef', 'endif', 'pragma'].forEach(d => {
                 suggestions.push({
                     label: d, kind: monaco.languages.CompletionItemKind.Keyword, insertText: d, range: range
                 });
             });
+            // Typing on after `#` filters this list rather than asking again, so user snippets
+            // whose trigger starts with # have to be in it.
+            userSnippets.filter(s => s.trigger.startsWith('#')).forEach(s => suggestions.push(userSnippetItem(s)));
             return { suggestions };
         }
 
@@ -212,11 +229,7 @@ window.registerCppIntellisense = function (monaco) {
         // A built-in is skipped when the user hid it, or when a user snippet has the
         // same trigger (the user's copy replaces it; deleting the copy brings it back).
         const SNIPPETS = window.BUILTIN_SNIPPETS;
-        const settings = (typeof App !== 'undefined' && App.settings) || {};
         const hidden = new Set(Array.isArray(settings.hiddenSnippets) ? settings.hiddenSnippets : []);
-        // User snippets of the file's language only (snippet-editor.js snippetAppliesTo).
-        const applies = (s) => typeof snippetAppliesTo !== 'function' || snippetAppliesTo(s, languageId);
-        const userSnippets = Array.isArray(settings.snippets) ? settings.snippets.filter(applies) : [];
         userSnippets.forEach(s => hidden.add(s.trigger));
         const langSnippets = (languageId === 'cpp') ? SNIPPETS.cpp : SNIPPETS.c;
         [...SNIPPETS.common, ...langSnippets].forEach(s => {
@@ -236,11 +249,7 @@ window.registerCppIntellisense = function (monaco) {
         const insideParentheses = /\([^)]*$/.test(textUntilPosition);
         userSnippets.forEach(s => {
             if (!statementOK && insideParentheses && !exprTriggers.has(s.trigger)) return;
-            suggestions.push({
-                label: s.trigger, kind: monaco.languages.CompletionItemKind.Snippet,
-                insertText: s.content, insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-                documentation: s.name || 'Custom Snippet', range: range
-            });
+            suggestions.push(userSnippetItem(s));
         });
 
         const cppKeywords = [

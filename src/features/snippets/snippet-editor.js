@@ -35,6 +35,20 @@ function snippetAppliesTo(s, monacoLang) {
     return SNIPPET_LANGS[snippetLang(s)][1].includes(monacoLang);
 }
 
+/**
+ * The range a user snippet replaces. Monaco's word stops at - # . ! and the like, so a trigger
+ * such as `fast-io` or `#fio` gets a range that starts where its typed part starts: with the
+ * word range `fast-` stayed in front of the inserted code and `#fio` never matched.
+ * `range` is the word range ending at the cursor; `textUntilPosition` the line up to it.
+ */
+function snippetTriggerRange(trigger, textUntilPosition, range) {
+    const typedWord = range.endColumn - range.startColumn;
+    for (let k = Math.min(trigger.length, textUntilPosition.length); k > typedWord; k--) {
+        if (textUntilPosition.endsWith(trigger.slice(0, k))) return { ...range, startColumn: range.endColumn - k };
+    }
+    return range;
+}
+
 function snippetLangsOverlap(a, b) {
     const x = SNIPPET_LANGS[a][1];
     return SNIPPET_LANGS[b][1].some(l => x.includes(l));
@@ -410,14 +424,16 @@ function registerSnippetCompletions(monacoApi) {
                 if (App.settings?.editor?.snippets === false) return { suggestions: [] };
                 const word = model.getWordUntilPosition(position);
                 const range = { startLineNumber: position.lineNumber, endLineNumber: position.lineNumber, startColumn: word.startColumn, endColumn: word.endColumn };
+                const textUntilPosition = model.getLineContent(position.lineNumber).slice(0, position.column - 1);
                 return {
                     suggestions: (App.settings.snippets || []).filter(s => snippetAppliesTo(s, lang)).map(s => ({
                         label: s.trigger,
+                        filterText: s.trigger,
                         kind: monacoApi.languages.CompletionItemKind.Snippet,
                         insertText: s.content,
                         insertTextRules: monacoApi.languages.CompletionItemInsertTextRule.InsertAsSnippet,
                         documentation: s.name || 'Custom Snippet',
-                        range
+                        range: snippetTriggerRange(s.trigger, textUntilPosition, range)
                     }))
                 };
             }
@@ -451,5 +467,5 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof App !== 'undefined' && App.settings) renderSnippetsList();
 });
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { snippetAppliesTo, snippetLang, SNIPPET_LANGS };
-else Object.assign(window, { snippetAppliesTo, snippetLang, registerSnippetCompletions });
+if (typeof module !== 'undefined' && module.exports) module.exports = { snippetAppliesTo, snippetLang, snippetTriggerRange, SNIPPET_LANGS };
+else Object.assign(window, { snippetAppliesTo, snippetLang, snippetTriggerRange, registerSnippetCompletions });
