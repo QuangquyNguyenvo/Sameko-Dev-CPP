@@ -154,6 +154,8 @@ const SCENES = {
     'theme-pixel-night': { theme: 'pixel-night', run: runTests },
     'theme-crimson': { theme: 'crimson', run: runTests },
     'theme-sakura': { theme: 'sakura', run: runTests },
+    'theme-plain-dark': { theme: 'plain-dark', run: runTests },
+    'customizer-plain-dark': { theme: 'plain-dark', run: customizer },
 };
 
 // A welcome-screen shot per builtin theme, the pieces of the themes collage.
