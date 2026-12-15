@@ -308,6 +308,23 @@ const ShellTerminal = (() => {
         activate(OUTPUT_ID);
     }
 
+    /**
+     * The shell tab's screen as [{ text }], read from xterm's buffer when called.
+     * For probes and tests, as TerminalManager.getLines() is for the OUTPUT page.
+     * @param {string} [id] session id, or the one in front by default
+     */
+    function getLines(id = activeId) {
+        const s = sessions.get(id);
+        if (!s || !s.handle) return [];
+        const buffer = s.handle.term.buffer.active;
+        const lines = [];
+        for (let i = 0; i < buffer.length; i++) {
+            const line = buffer.getLine(i);
+            lines.push({ text: line ? line.translateToString(true) : '' });
+        }
+        return lines;
+    }
+
     // ------------------------------------------------------------ live sync
 
     function applyTheme() {
@@ -406,6 +423,7 @@ const ShellTerminal = (() => {
         showOutput,
         closeSession,
         clearActive,
+        getLines,
         fitActive,
         applyTheme,
         setFontSize,
