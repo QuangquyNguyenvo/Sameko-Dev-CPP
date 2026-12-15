@@ -116,10 +116,10 @@ check('buildEnv keeps the host env and drops credential-looking names', () => {
         baseEnv: {
             PATH: '/usr/bin',
             HOME: '/home/me',
-            GITHUB_TOKEN: 'ghp_secret',
-            MY_API_KEY: 'sk-secret',
-            DB_PASSWORD: 'hunter2',
-            NPM_TOKEN: 'npm_secret',
+            GITHUB_TOKEN: 'dummy-token-a',
+            MY_API_KEY: 'dummy-key-b',
+            DB_PASSWORD: 'dummy-pass-c',
+            NPM_TOKEN: 'dummy-token-d',
             LEGIT_NAME: 'ok'
         }
     });
