@@ -330,6 +330,7 @@ async function runAllTests() {
     // The results show in TESTS; the log in the terminal, if that is a card of its own.
     showTestsTab();
     if (!Dock.isShared('terminal') && App.settings.execution.showTerminalOnRun !== false) Dock.show('terminal');
+    showOutputPage();   // the log goes to the OUTPUT page, not to a shell tab
 
     log('=== Run All Tests ===', 'system');
     setStatus('Compiling...', '');

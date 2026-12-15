@@ -286,12 +286,26 @@ const ShellTerminal = (() => {
             return;
         }
         const s = sessions.get(activeId);
-        if (s?.handle) {
-            try {
-                s.handle.term.clear();
-                s.handle.term.focus();
-            } catch (_) { }
-        }
+        if (!s) return;
+        try {
+            // xterm's clear() keeps the cursor line (and does nothing at all when
+            // the cursor is on the first line), so erase the display ourselves.
+            // Ctrl+L then asks the shell to redraw its prompt at the top, leaving
+            // the tab the way typing `clear` in it would.
+            s.handle?.term.clear();
+            s.handle?.term.write('\x1b[2J\x1b[H');
+            if (s.alive) api()?.shellWrite?.(s.id, '\x0c');
+            s.handle?.term.focus();
+        } catch (_) { }
+    }
+
+    /**
+     * Bring the OUTPUT page forward. The program's log lands there, so a run must
+     * not leave it sitting behind a shell tab. Does not open the panel.
+     */
+    function showOutput() {
+        if (!initialized) return;
+        activate(OUTPUT_ID);
     }
 
     // ------------------------------------------------------------ live sync
@@ -389,6 +403,7 @@ const ShellTerminal = (() => {
         init,
         newTerminal,
         activate,
+        showOutput,
         closeSession,
         clearActive,
         fitActive,

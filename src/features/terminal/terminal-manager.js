@@ -309,11 +309,19 @@ function copySelection() {
 }
 
 /**
- * Clear the terminal
+ * Clear the terminal.
+ *
+ * xterm's clear() keeps the line the cursor sits on ("making the prompt line the
+ * new first line"), and it returns without doing anything at all when the cursor
+ * is already on the first line — so a one-line log looked untouched after Clear.
+ * Dropping the scrollback and then erasing the display leaves the OUTPUT log
+ * genuinely empty. Both go through the normal write path, so the terminal keeps
+ * its fit addon, its theme and its options (a full reset() would rebuild it).
  */
 function clear() {
-    if (terminal) terminal.clear();
-    else queued = []; // nothing shown yet: drop what was waiting
+    if (!terminal) { queued = []; return; }   // nothing shown yet: drop what was waiting
+    terminal.clear();
+    terminal.write('\x1b[2J\x1b[H\x1b[3J');
 }
 
 /**

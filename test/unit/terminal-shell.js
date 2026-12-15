@@ -154,6 +154,39 @@ check('buildEnv lets explicit extras win over the defaults', () => {
     assert.equal(env.TERM, 'xterm');
 });
 
+// ------------------------------------------------------- wiring (source level)
+
+const ROOT = path.join(__dirname, '..', '..');
+const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+
+check('a run brings the OUTPUT page forward instead of leaving it behind a shell tab', () => {
+    const build = read('src/renderer/app/build.js');
+    assert.ok(build.includes('showOutputPage();'), 'showOutputPage() is called');
+    // "Clear Terminal on Run" must clear the OUTPUT log, never the shell tab the
+    // user happens to be looking at.
+    assert.ok(build.includes('if (clearTerminal) clearOutputLog();'), 'run clears the output log');
+    assert.ok(build.includes('if (App.settings.execution.clearTerminal) clearOutputLog();'),
+        'build clears the output log');
+    assert.match(build, /function clearTerm\(\)[\s\S]{0,400}ShellTerminal\?\.clearActive/,
+        'the Clear button still clears whatever page is on screen');
+    assert.match(read('src/renderer/app/batch-tests.js'), /showOutputPage\(\)/,
+        'Run All Tests also shows the OUTPUT page');
+});
+
+check('clearing the OUTPUT log erases the display instead of trusting xterm clear()', () => {
+    // xterm's clear() keeps the cursor line and no-ops when the cursor is on the
+    // first line, so a one-line log looked untouched after Clear.
+    const manager = read('src/features/terminal/terminal-manager.js');
+    const clear = manager.match(/function clear\(\) \{[\s\S]*?\n\}/)[0];
+    assert.ok(clear.includes('terminal.clear()'), 'drops the scrollback');
+    assert.ok(clear.includes('x1b[2J'), 'erases the display');
+
+    const shell = read('src/features/terminal/shell-terminal.js');
+    assert.ok(shell.includes('x1b[2J'), 'shell tabs erase the display too');
+    assert.match(shell, /showOutput[\s\S]{0,200}activate\(OUTPUT_ID\)/, 'showOutput() activates OUTPUT');
+    assert.match(shell, /showOutput,\s*\n\s*closeSession/, 'showOutput() is exported');
+});
+
 // ------------------------------------------------------------- pty roundtrip
 
 async function ptyRoundTrip() {

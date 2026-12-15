@@ -100,8 +100,11 @@ async function buildActiveTab({ runAfter }) {
             // Compile only: not over the tab being looked at (the log is also where errors go).
             if (runAfter || !Dock.isShared('terminal')) Dock.show('terminal');
         }
+        // A build that will run must show its log; compile-only keeps the page you
+        // are on, since its errors also go to Problems.
+        if (runAfter) showOutputPage();
 
-        if (App.settings.execution.clearTerminal) clearTerm();
+        if (App.settings.execution.clearTerminal) clearOutputLog();
         clearProblems(tab.id);
         clearErrorDecorations();
         hasBuildProblems = false; // Reset before new build
@@ -261,9 +264,9 @@ async function runNow(clearTerminal) {
     if (App.settings.execution.showTerminalOnRun !== false) {
         Dock.show('terminal');
     }
+    showOutputPage();
 
-
-    if (clearTerminal) clearTerm();
+    if (clearTerminal) clearOutputLog();
 
     log('--- Running ---', 'system');
     setStatus('Running...', '');
@@ -578,9 +581,21 @@ function logProgram(data, isError = false) {
     TerminalManager.writeProgram(data, hexColor, colorEnabled);
 }
 
+// The TERMINAL panel has tabs now: the program's log always lands on the OUTPUT
+// page, so a run must not leave it sitting behind a shell tab. This only flips
+// the page, never opens the panel ("Show Terminal on Run" decides that).
+function showOutputPage() {
+    if (window.ShellTerminal?.showOutput) ShellTerminal.showOutput();
+}
+
+// "Clear Terminal on Run" means the program's log, whichever page is in front:
+// a run must never wipe the shell the user happens to be looking at.
+function clearOutputLog() {
+    if (window.TerminalManager) TerminalManager.clear();
+}
+
+// The Clear button: clear whatever page of the panel is on screen.
 function clearTerm() {
-    // Clears whatever page of the TERMINAL panel is on screen: the OUTPUT log
-    // or one of the shell tabs (shell-terminal.js owns both).
     if (window.ShellTerminal?.clearActive) ShellTerminal.clearActive();
     else if (window.TerminalManager) TerminalManager.clear();
 }
