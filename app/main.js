@@ -102,6 +102,12 @@ app.whenReady().then(async () => {
     console.log('[App] Sameko Dev C++ is ready!');
 });
 
+// Interactive shells are children of the main process: do not leave them
+// running (and holding their PTYs) after the window is gone.
+app.on('before-quit', () => {
+    try { require('./services/terminal/pty-service').disposeAll(); } catch (_) { }
+});
+
 app.on('will-quit', (event) => {
     // Require on demand to avoid blocking startup
     const discordRPC = require('./services/discord-rpc-service');

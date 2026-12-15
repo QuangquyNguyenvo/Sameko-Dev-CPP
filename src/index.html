@@ -40,6 +40,7 @@
     <link rel="stylesheet" href="styles/components/oj-submit.css">
     <link rel="stylesheet" href="styles/components/settings-languages.css">
     <link rel="stylesheet" href="styles/components/panel-layout.css">
+    <link rel="stylesheet" href="styles/components/shell-terminal.css">
     <link rel="stylesheet" href="styles/themes/theme-customizer.css">
     <link rel="stylesheet" href="vendor/monaco/editor.css">
     <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
@@ -806,6 +807,28 @@
                                 </select>
                             </div>
                             <div class="setting-row">
+                                <label>Shell Path <span class="tooltip"
+                                        title="The shell used for new Terminal tabs.&#10;Leave empty to use the system default (PowerShell on Windows, $SHELL on Linux/macOS).">?</span></label>
+                                <input type="text" id="set-terminalShellPath" placeholder="Leave empty for default" style="flex:1;min-width:220px;" />
+                            </div>
+                            <div class="setting-row">
+                                <label>Terminal Working Directory <span class="tooltip"
+                                        title="Where a new Terminal tab starts.&#10;File's folder: the folder of the file you are editing.&#10;Open folder: the Explorer folder.&#10;Home: your home directory.">?</span></label>
+                                <select id="set-terminalCwdMode">
+                                    <option value="file" selected>File's folder</option>
+                                    <option value="workspace">Open folder</option>
+                                    <option value="home">Home</option>
+                                </select>
+                            </div>
+                            <div class="setting-row">
+                                <label>Terminal Font Size <span class="tooltip"
+                                        title="Font size for the Terminal's shell tabs.&#10;The OUTPUT tab follows Panel Font Size.">?</span></label>
+                                <div class="setting-control">
+                                    <input type="range" id="set-terminalFontSize" min="8" max="30" value="13">
+                                    <span class="setting-value" id="val-terminalFontSize">13px</span>
+                                </div>
+                            </div>
+                            <div class="setting-row">
                                 <label>Panel Font Size <span class="tooltip"
                                         title="Font size for Input, Output, and Terminal panels">?</span></label>
                                 <div class="setting-control">
@@ -1495,15 +1518,28 @@
                         <svg class="ico" data-icon="broom" width="14" height="14"><use href="#i-broom"/></svg>
                     </button>
                 </div>
-                <!-- Output and input move together when the terminal is docked. -->
-                <div class="terminal-view" id="terminal-view">
-                    <div class="terminal-body" id="terminal"></div>
-                    <div class="terminal-input">
-                        <span class="prompt"></span>
-                        <textarea id="terminal-in" rows="1" placeholder="Input…" title="Ctrl+D: end of input" disabled></textarea>
-                        <button class="send-btn" id="btn-send" disabled title="Send">
-                            <svg class="ico" data-icon="paper-plane-right" data-weight="fill"><use href="#i-paper-plane-right-fill"/></svg>
-                        </button>
+                <!-- OUTPUT is the original program output; each other tab is a real shell. -->
+                <div class="terminal-tabs" id="terminal-tabs">
+                    <button class="terminal-tab active" type="button" data-page="output" title="Program output">
+                        <span class="terminal-tab-label">OUTPUT</span>
+                    </button>
+                    <button class="terminal-tab-add" id="btn-new-shell" type="button"
+                        title="New Terminal (Ctrl+Shift+`)">+</button>
+                    <button class="terminal-tab-clear" id="btn-terminal-clear" type="button" title="Clear Terminal">
+                        <svg class="ico" data-icon="broom" width="13" height="13"><use href="#i-broom"/></svg>
+                    </button>
+                </div>
+                <div class="terminal-pages" id="terminal-pages">
+                    <!-- Output and input move together when the terminal is docked. -->
+                    <div class="terminal-view terminal-page" id="terminal-view">
+                        <div class="terminal-body" id="terminal"></div>
+                        <div class="terminal-input">
+                            <span class="prompt"></span>
+                            <textarea id="terminal-in" rows="1" placeholder="Input…" title="Ctrl+D: end of input" disabled></textarea>
+                            <button class="send-btn" id="btn-send" disabled title="Send">
+                                <svg class="ico" data-icon="paper-plane-right" data-weight="fill"><use href="#i-paper-plane-right-fill"/></svg>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1685,6 +1721,7 @@
     <script src="renderer/app/stress-test.js"></script>
     <script src="renderer/app/oj-submit.js"></script>
     <script src="renderer/app/terminal-input.js"></script>
+    <script src="features/terminal/shell-terminal.js"></script>
     <script src="renderer/app/updates.js"></script>
     <script src="renderer/app/tab-menu.js"></script>
 </body>

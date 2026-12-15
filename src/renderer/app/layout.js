@@ -197,10 +197,11 @@ function refreshEditorLayout() {
 let pendingTerminalFit = 0;
 
 function fitTerminal() {
-    if (!window.TerminalManager || pendingTerminalFit) return;
+    if (pendingTerminalFit) return;
     pendingTerminalFit = requestAnimationFrame(() => {
         pendingTerminalFit = 0;
-        TerminalManager.fit();
+        if (window.TerminalManager) TerminalManager.fit();
+        if (window.ShellTerminal?.fitActive) ShellTerminal.fitActive();
     });
 }
 

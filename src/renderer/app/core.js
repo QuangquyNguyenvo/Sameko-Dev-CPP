@@ -822,6 +822,7 @@ function initCtrlWheelZoom() {
                 App.settings.execution.panelFontSize = newSize;
                 document.documentElement.style.setProperty('--panel-font-size', newSize + 'px');
                 if (window.TerminalManager) TerminalManager.setFontSize(newSize);
+                if (!App.settings.terminal?.fontSize && window.ShellTerminal?.setFontSize) ShellTerminal.setFontSize(newSize);
                 // Update settings slider if visible
                 const slider = document.getElementById('set-panelFontSize');
                 const valSpan = document.getElementById('val-panelFontSize');

@@ -139,6 +139,7 @@
 - 📑 **Tabs and split panes:** rename tabs, drag files in, and create C++, C, input, output, text or Markdown files from the tab bar.
 - ⌨️ **Vim Mode** (`:w`, `:q`, `:wq`), a cursor trail, scrolling past the last line and per-file indentation.
 - 📝 **Live Markdown preview** beside the editor. Toggle it with `Ctrl+Shift+V`.
+- 💻 **Integrated terminal** with real, PTY-backed shell tabs. The TERMINAL panel keeps the program's OUTPUT page and adds as many shells as you need.
 - 🧹 **AStyle formatting** for C and C++, with 13 styles and optional format on `Ctrl+S`.
 - ✂️ **Snippets and templates:** write your own, import them from files, and edit or hide the built-ins.
 - 💾 **Auto-save, session restore and local history** protect your work, and Sameko notices changes made outside the editor.
@@ -454,6 +455,7 @@ node scripts/listing-shots.js <folder>   # take app screenshots for the README a
 | `Ctrl + \`            | Split Editor                    |
 | `Ctrl + Shift + A`    | Auto Format (AStyle)            |
 | `Ctrl + Shift + V`    | Toggle Markdown preview         |
+| ``Ctrl + Shift + ` `` | New Terminal                    |
 | `Ctrl + Shift + P`    | Command Palette                 |
 
 On macOS, use `⌘` for shortcuts shown with `Ctrl`. Run All Tests uses `Control + Shift + F11`.

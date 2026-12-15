@@ -39,6 +39,52 @@ function loadXterm() {
     return xtermLoading;
 }
 
+/**
+ * A second, independent xterm for an interactive shell. The display-only
+ * terminal above stays a singleton; this returns a handle the caller owns.
+ * Call ensureXterm() first (a fresh window has no `Terminal` yet).
+ * @param {HTMLElement} containerEl
+ * @param {Object} [opts] { fontSize, theme, scrollback }
+ * @returns {{term: Object, fit: Function, dispose: Function}|null}
+ */
+function createInteractiveTerminal(containerEl, opts = {}) {
+    if (!containerEl || !window.Terminal) return null;
+
+    const term = new window.Terminal({
+        cursorBlink: true,
+        cursorStyle: 'bar',
+        disableStdin: false,            // keystrokes go to the PTY
+        fontSize: opts.fontSize || 13,
+        fontFamily: "'JetBrains Mono', Consolas, monospace",
+        lineHeight: 1.25,
+        fontWeightBold: '700',
+        theme: Object.assign({
+            background: '#1e2933',
+            foreground: '#e0f0ff',
+            cursor: '#e0f0ff'
+        }, opts.theme || {}),
+        scrollback: opts.scrollback || 5000,
+        convertEol: false               // PTY output already carries CRLF
+    });
+
+    let addon = null;
+    if (window.FitAddon) {
+        addon = new window.FitAddon.FitAddon();
+        term.loadAddon(addon);
+    }
+    term.open(containerEl);
+    const fit = () => {
+        if (addon) { try { addon.fit(); } catch (e) { /* hidden or zero-sized */ } }
+    };
+    fit();
+
+    return {
+        term,
+        fit,
+        dispose: () => { try { term.dispose(); } catch (e) { } }
+    };
+}
+
 function mountNow() {
     if (terminal || !mountTarget) return Promise.resolve(terminal);
     return loadXterm().then(() => {
@@ -357,7 +403,10 @@ function getLines() {
 const api = {
     initTerminal, write, writeLine, writeProgram, writeMessage,
     clear, fit, applyTheme, setFontSize, dispose, setProcessRunning, isRunning, getLines,
-    copySelection
+    copySelection,
+    // Shared with the interactive shell tabs (shell-terminal.js).
+    ensureXterm: loadXterm,
+    createInteractiveTerminal
 };
 
 if (typeof module !== 'undefined' && module.exports) {

@@ -579,7 +579,10 @@ function logProgram(data, isError = false) {
 }
 
 function clearTerm() {
-    if (window.TerminalManager) TerminalManager.clear();
+    // Clears whatever page of the TERMINAL panel is on screen: the OUTPUT log
+    // or one of the shell tabs (shell-terminal.js owns both).
+    if (window.ShellTerminal?.clearActive) ShellTerminal.clearActive();
+    else if (window.TerminalManager) TerminalManager.clear();
 }
 
 function setRunning(v) {

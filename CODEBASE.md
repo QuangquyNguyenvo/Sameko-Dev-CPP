@@ -63,6 +63,7 @@ and `window.open` are denied in `app/windows/main-window.js`.
 | `dialog-handlers.js`, `window-handlers.js` | System dialogs; minimize/maximize/close. |
 | `update-handlers.js`, `discord-handlers.js` | electron-updater, opening project pages; Discord Rich Presence. |
 | `state-handlers.js` | JSON documents under `userData/state/` (`state-read/write/delete`) and theme assets (`theme-asset-save`). |
+| `terminal-handlers.js` | Interactive terminal sessions: create/write/resize/kill/list of PTY-backed shells, plus `pty:data` / `pty:exit` events. |
 
 ### `app/services/` — business logic behind the handlers
 
@@ -83,6 +84,7 @@ and `window.open` are denied in `app/windows/main-window.js`.
 | `competitive/checker.js` | testlib checkers: copies the bundled `app/assets/testlib/testlib.h` (0.9.41, MIT) to a temp folder that `executor.js` and clangd add with `-idirafter`, and `runChecker()` (`checker in out ans`, exit code = verdict). |
 | `file-search.js`, `folder-watch.js` | Workspace search (one worker per window, a new search ends the one before), the file list of the Explorer's filter, and Explorer folder-change notifications. |
 | `formatter/astyle.js`, `formatter/styles.js` | AStyle wrapper; style presets. |
+| `terminal/pty-service.js`, `terminal/shell-config.js` | Interactive terminal sessions: one `@lydell/node-pty` process per shell tab (spawn, resize, write, kill, dispose on quit). `shell-config.js` holds the pure helpers (shell selection, working directory fallback, environment sanitising) and is unit-tested in plain Node. |
 | `auto-update-service.js`, `discord-rpc-service.js` | electron-updater; Discord RPC. |
 
 ### `app/shared/`
@@ -102,7 +104,8 @@ and `window.open` are denied in `app/windows/main-window.js`.
 ## 3. `preload.js`
 Exposes `window.electronAPI`: file ops, explorer, settings, build/run, debugger, window controls,
 main→renderer events, Competitive Companion, batch testing, judge utils, auto-update, formatting,
-syntax/clangd, local history, Discord RPC.
+syntax/clangd, local history, Discord RPC, and the interactive terminal (`shellCreate` / `shellWrite`
+/ `shellResize` / `shellKill` / `shellList` with `onShellData` / `onShellExit`).
 
 ## 4. Renderer — `src/`
 
@@ -123,7 +126,7 @@ syntax/clangd, local history, Discord RPC.
 2. `features/suggestions/` loads `cpp-suggestions.js`, `cpp-language-tools.js` and `function-prototypes.js`, then `features/snippets/snippet-editor.js` loads.
 3. `renderer/ui/` loads `theme-tokens.js`, `theme-manager.js`, `theme-manager-builtins.js`, `theme-marketplace.js`, `theme-customizer-view.js`, `theme-customizer.js`, `confirm-dialog.js`, `dock-model.js` and `motion.js`.
 4. `features/local-history/history-manager.js`, then `features/file-explorer/` loads `file-explorer.js`, `find-in-files.js`, `quick-open.js` and the parts `file-explorer-{tree,nav,menus,edit,approaches,contest,categories,category-ui}.js`.
-5. `features/terminal/terminal-manager.js`, `features/markdown/markdown-preview.js`, `features/debugger/debugger-ui.js`, then `renderer/keymaps.js` and the app scripts in §9.
+5. `features/terminal/terminal-manager.js`, `features/markdown/markdown-preview.js`, `features/debugger/debugger-ui.js`, then `renderer/keymaps.js` and the app scripts in §9. `features/terminal/shell-terminal.js` loads right after `renderer/app/terminal-input.js` (it needs its globals and the panel markup).
 
 | Feature | File | Global |
 |---|---|---|
@@ -134,6 +137,7 @@ syntax/clangd, local history, Discord RPC.
 | Explorer, categories, contest mode | `features/file-explorer/file-explorer.js` (state, persistence, directory loading, contest/approach metadata) + `file-explorer-tree.js` (render), `-menus.js` (notes, dialogs, delete/open, file icons), `-edit.js` (naming in place, opening folders and the folder menu, following the open file, file and folder menus), `-approaches.js`, `-contest.js`, `-categories.js`, `-category-ui.js`, `-nav.js` (the tree's listeners, keyboard, moving files, following the disk through `app/services/folder-watch.js`); each part is `Object.assign(FileExplorer, {…})` | `FileExplorer` |
 | Workspace search and opening files by name | `features/file-explorer/find-in-files.js`, `features/file-explorer/quick-open.js` | `FindInFiles`, `QuickOpen` |
 | Terminal output (xterm, display only; xterm.js is loaded with `loadScript` when the page is idle or on the first write, earlier writes are queued) | `features/terminal/terminal-manager.js` | `TerminalManager` |
+| Interactive terminal tabs (real PTY-backed shells beside the OUTPUT page; one xterm per session) | `features/terminal/shell-terminal.js` | `ShellTerminal` |
 | Markdown preview per editor | `features/markdown/markdown-preview.js` | `MarkdownPreview` |
 | Debugger panel, breakpoints, variables | `features/debugger/debugger-ui.js` | `Debugger` |
 | Run button's reaction to a build (menus and popups move with CSS alone, `--menu-in/out` in `components/popups.css`); nothing with reduced motion | `renderer/ui/motion.js` | `Motion` |
@@ -581,6 +585,7 @@ meanwhile cannot mix two files.
 | Tabs, settings, shortcuts, tests | the matching file in `src/renderer/app/` (see §9) |
 | Panel placement, presets, docking | `src/renderer/ui/dock-model.js` (data), `src/renderer/app/panel-layout.js` (`Dock`), `panel-drag.js`, `src/renderer/ui/layout-picker.js`; §8 "Panels" |
 | Explorer, terminal, debugger UI, checkpoints, completion | the loaded file under `src/features/` (see §4) |
+| Interactive terminal (real shell tabs) | `src/features/terminal/shell-terminal.js` + `src/styles/components/shell-terminal.css`, main side `app/services/terminal/`, `app/ipc/terminal-handlers.js`, `IPC.PTY` in `app/shared/constants.js` |
 | Theme colors / tokens / CSS | `theme-manager-builtins.js` (colors), `theme-manager.js` (logic) / `theme-tokens.js` / `src/styles/themes/*.css` |
 | Limits, flags, ports | `app/shared/constants.js` |
 

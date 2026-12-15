@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- **A real terminal** in the TERMINAL panel. The panel now has tabs: **OUTPUT** keeps the program's output and its stdin box exactly as before, and the **+** button (or ``Ctrl+Shift+` ``) opens as many real, PTY-backed shell tabs as you need. Commands run in a genuine pseudoterminal, so the shell gets line editing, Tab completion, ANSI colours and `Ctrl+C` like a normal console. A tab's × closes it, the clear button clears whichever page is on screen, and the shells follow the active theme.
+- **Settings › Execution › Shell Path / Terminal Working Directory / Terminal Font Size**: choose the shell (PowerShell, cmd, bash, zsh…), where a new terminal starts (the file's folder, the open folder, or home), and the font size of the shell tabs. The PTY comes from `@lydell/node-pty` 1.1.0, whose prebuilt binaries cover Windows (ConPTY), Linux and macOS, so nothing has to be compiled and the app keeps `npmRebuild: false`.
+
 ## [1.6.1] - 2026-12-08
 
 Code gets its theme's colours again, a flat Plain Dark theme, a Reduce Motion switch and fixes to word wrap, Settings and Competitive Companion imports.

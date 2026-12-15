@@ -1,0 +1,146 @@
+/* Interactive shell tabs in the TERMINAL panel (src/features/terminal/shell-terminal.js).
+   OUTPUT is the original program output; the rest are real PTY-backed shells. */
+
+.terminal-tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+    min-height: 30px;
+    padding: 3px 8px;
+    background: var(--bg-panel, rgba(239, 248, 254, 0.8));
+    border-bottom: 1px solid var(--border-glass-edge, rgba(255, 255, 255, 0.4));
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+}
+
+.terminal-tabs::-webkit-scrollbar { height: 4px; }
+.terminal-tabs::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--border-glass-edge, rgba(255, 255, 255, 0.4));
+}
+
+.terminal-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    max-width: 180px;
+    padding: 3px 8px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-secondary, #8aa0b4);
+    font: 600 11px/1.2 'Fredoka', sans-serif;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.terminal-tab:hover {
+    background: var(--bg-glass, rgba(255, 255, 255, 0.35));
+    color: var(--text-primary, #e0f0ff);
+}
+
+.terminal-tab.active {
+    background: var(--bg-glass-heavy, rgba(255, 255, 255, 0.6));
+    border-color: var(--border-glass-edge, rgba(255, 255, 255, 0.6));
+    color: var(--text-primary, #e0f0ff);
+}
+
+.terminal-tab.ended .terminal-tab-label { font-style: italic; opacity: 0.65; }
+
+.terminal-tab-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.terminal-tab-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    font: 700 13px/1 monospace;
+    opacity: 0.55;
+}
+
+.terminal-tab-close:hover {
+    background: var(--error, #ff6b6b);
+    color: white;
+    opacity: 1;
+}
+
+.terminal-tab-add,
+.terminal-tab-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary, #8aa0b4);
+    font: 700 15px/1 'Fredoka', sans-serif;
+    cursor: pointer;
+}
+
+.terminal-tab-add:hover,
+.terminal-tab-clear:hover {
+    background: var(--bg-glass-heavy, rgba(255, 255, 255, 0.6));
+    color: var(--text-primary, #e0f0ff);
+}
+
+.terminal-tab-clear { margin-left: auto; }
+.terminal-tab-clear svg { width: 13px; height: 13px; }
+
+.terminal-pages {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.terminal-page.page-off { display: none !important; }
+
+.shell-page {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: clip;
+}
+
+.shell-term {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0;
+    background: var(--terminal-bg, #1e2933);
+}
+
+/* Same treatment as #terminal: padding on .xterm, because the fit addon measures it. */
+.shell-term .xterm {
+    padding: 10px 2px 6px 14px;
+    height: 100%;
+}
+
+.shell-term .xterm,
+.shell-term .xterm .xterm-viewport,
+.shell-term .xterm .xterm-scrollable-element {
+    background-color: var(--terminal-bg, #1e2933) !important;
+}
+
+.shell-term .xterm .xterm-scrollable-element > .scrollbar.vertical {
+    width: 12px !important;
+}
+
+.shell-term .xterm .xterm-scrollable-element > .scrollbar.vertical > .slider {
+    left: 3px !important;
+    width: 6px !important;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--terminal-text, #e0f0ff) 22%, transparent) !important;
+}

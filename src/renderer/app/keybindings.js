@@ -63,6 +63,7 @@ const KEYBINDING_LABELS = {
     closeAllTabs: 'Close All Tabs',
     toggleSidebar: 'Toggle Sidebar',
     toggleTerminal: 'Toggle Terminal',
+    newTerminal: 'New Terminal',
     toggleAllPanels: 'Hide All Panels',
     toggleWordWrap: 'Toggle Word Wrap'
 };

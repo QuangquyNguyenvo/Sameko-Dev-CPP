@@ -412,6 +412,7 @@ function applySettings() {
     const panelFontSize = App.settings.execution.panelFontSize || 13;
     document.documentElement.style.setProperty('--panel-font-size', panelFontSize + 'px');
     if (window.TerminalManager) TerminalManager.setFontSize(panelFontSize);
+    if (!App.settings.terminal?.fontSize && window.ShellTerminal?.setFontSize) ShellTerminal.setFontSize(panelFontSize);
 
     if (App.settings.appearance.performanceMode) {
         document.body.classList.add('performance-mode');

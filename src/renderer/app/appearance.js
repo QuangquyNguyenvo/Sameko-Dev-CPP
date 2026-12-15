@@ -25,6 +25,7 @@ function applyTheme(themeName) {
 
     // Re-color the xterm terminal to match the new theme.
     if (typeof syncTerminalTheme === 'function') syncTerminalTheme();
+    if (window.ShellTerminal?.applyTheme) ShellTerminal.applyTheme();
 
     saveSplashPalette();
 }

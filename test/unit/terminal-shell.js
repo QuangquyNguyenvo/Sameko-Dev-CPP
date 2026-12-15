@@ -1,0 +1,214 @@
+#!/usr/bin/env node
+'use strict';
+
+/*
+ * The interactive terminal: shell selection, working directory fallback,
+ * environment sanitising, and one real PTY round trip through pty-service.
+ *   node test/unit/terminal-shell.js
+ */
+
+const assert = require('node:assert/strict');
+const os = require('node:os');
+const path = require('node:path');
+const fs = require('node:fs');
+const config = require('../../app/services/terminal/shell-config.js');
+
+let passed = 0;
+let failed = 0;
+function check(name, fn) {
+    try { fn(); passed++; console.log('  PASS  ' + name); }
+    catch (err) { failed++; console.log('  FAIL  ' + name + '\n        ' + String(err.message).replace(/\n/g, '\n        ')); }
+}
+function checkAsync(name, fn) {
+    return Promise.resolve()
+        .then(fn)
+        .then(() => { passed++; console.log('  PASS  ' + name); })
+        .catch(err => { failed++; console.log('  FAIL  ' + name + '\n        ' + String(err.message).replace(/\n/g, '\n        ')); });
+}
+
+// ---------------------------------------------------------------- clampSize
+
+check('clampSize keeps sane sizes and defaults the rest', () => {
+    assert.deepEqual(config.clampSize(100, 30), { cols: 100, rows: 30 });
+    assert.deepEqual(config.clampSize(5, 999), { cols: 20, rows: 200 });
+    assert.deepEqual(config.clampSize(undefined, null), { cols: 80, rows: 24 });
+    assert.deepEqual(config.clampSize('nope', 'nope'), { cols: 80, rows: 24 });
+    assert.deepEqual(config.clampSize(123.4, 30.2), { cols: 123, rows: 30 });
+});
+
+// -------------------------------------------------------------- resolveShell
+
+const never = () => null;
+const fakeWhich = map => name => map[name] || null;
+
+check('resolveShell honours a configured shell that resolves', () => {
+    const which = fakeWhich({ 'fish': '/usr/bin/fish' });
+    assert.equal(config.resolveShell({ configured: 'fish', which, exists: never }), '/usr/bin/fish');
+});
+
+check('resolveShell accepts an absolute configured shell that exists', () => {
+    assert.equal(config.resolveShell({
+        configured: '/opt/custom/sh',
+        which: never,
+        exists: p => p === '/opt/custom/sh'
+    }), '/opt/custom/sh');
+});
+
+check('resolveShell ignores an unknown configured shell instead of failing', () => {
+    const which = fakeWhich({ 'bash': '/bin/bash' });
+    assert.equal(config.resolveShell({ configured: 'no-such-shell', which, exists: never }), '/bin/bash');
+});
+
+check('resolveShell on Windows prefers PowerShell, then cmd, then ComSpec', () => {
+    const which = fakeWhich({ 'powershell.exe': 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe' });
+    assert.equal(config.resolveShell({ platform: 'win32', which, exists: never, env: {} }),
+        'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe');
+    assert.equal(config.resolveShell({ platform: 'win32', which: never, exists: never, env: { ComSpec: 'D:\\cmd.exe' } }),
+        'D:\\cmd.exe');
+});
+
+check('resolveShell on Unix prefers $SHELL, then the usual absolute shells', () => {
+    assert.equal(config.resolveShell({
+        platform: 'linux', which: never, env: { SHELL: '/bin/zsh' }, exists: p => p === '/bin/zsh'
+    }), '/bin/zsh');
+    assert.equal(config.resolveShell({
+        platform: 'linux', which: never, env: {}, exists: p => p === '/bin/bash'
+    }), '/bin/bash');
+    assert.equal(config.resolveShell({
+        platform: 'linux', which: fakeWhich({ sh: '/usr/local/bin/sh' }), env: {}, exists: never
+    }), '/usr/local/bin/sh');
+    assert.equal(config.resolveShell({ platform: 'linux', which: never, env: {}, exists: never }), '/bin/sh');
+});
+
+// --------------------------------------------------------------- shellArgs
+
+check('shellArgs keeps PowerShell quiet and leaves the others alone', () => {
+    assert.deepEqual(config.shellArgs('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', 'win32'), ['-NoLogo']);
+    assert.deepEqual(config.shellArgs('C:\\Windows\\System32\\cmd.exe', 'win32'), []);
+    assert.deepEqual(config.shellArgs('/bin/bash', 'linux'), []);
+});
+
+// --------------------------------------------------------------- resolveCwd
+
+check('resolveCwd uses the requested directory when it is one', () => {
+    const stat = p => ({ isDirectory: () => p === '/work/project' });
+    assert.equal(config.resolveCwd({ cwd: '/work/project', fallback: '/home/me', stat }), path.resolve('/work/project'));
+});
+
+check('resolveCwd falls back to home for a stale tab path', () => {
+    const stat = p => ({ isDirectory: () => p === '/home/me' });
+    assert.equal(config.resolveCwd({ cwd: '/gone/away', fallback: '/home/me', stat }), path.resolve('/home/me'));
+});
+
+check('resolveCwd never throws on a path that does not exist', () => {
+    const stat = () => { throw new Error('ENOENT'); };
+    assert.equal(typeof config.resolveCwd({ cwd: '/nope', fallback: '/also-nope', stat }), 'string');
+});
+
+check('resolveCwd works on a real directory', () => {
+    assert.equal(config.resolveCwd({ cwd: os.tmpdir() }), path.resolve(os.tmpdir()));
+});
+
+// ----------------------------------------------------------------- buildEnv
+
+check('buildEnv keeps the host env and drops credential-looking names', () => {
+    const env = config.buildEnv({
+        baseEnv: {
+            PATH: '/usr/bin',
+            HOME: '/home/me',
+            GITHUB_TOKEN: 'ghp_secret',
+            MY_API_KEY: 'sk-secret',
+            DB_PASSWORD: 'hunter2',
+            NPM_TOKEN: 'npm_secret',
+            LEGIT_NAME: 'ok'
+        }
+    });
+    assert.equal(env.HOME, '/home/me');
+    assert.equal(env.LEGIT_NAME, 'ok');
+    assert.equal(env.GITHUB_TOKEN, undefined);
+    assert.equal(env.MY_API_KEY, undefined);
+    assert.equal(env.DB_PASSWORD, undefined);
+    assert.equal(env.NPM_TOKEN, undefined);
+    assert.equal(env.TERM, 'xterm-256color');
+    assert.equal(env.COLORTERM, 'truecolor');
+});
+
+check('buildEnv keeps exactly one PATH and prepends extra dirs once', () => {
+    const env = config.buildEnv({
+        baseEnv: { Path: '/usr/lib', PATH: '/usr/lib' },
+        extraPath: ['/opt/tools', '/usr/local/bin']
+    });
+    const keys = Object.keys(env).filter(k => k.toUpperCase() === 'PATH');
+    assert.equal(keys.length, 1, 'one PATH key');
+    const parts = String(env[keys[0]]).split(path.delimiter);
+    assert.equal(parts[0], '/opt/tools');
+    assert.equal(parts[1], '/usr/local/bin');
+    assert.equal(parts.filter(p => p === '/opt/tools').length, 1, 'no duplicates');
+    assert.equal(parts[parts.length - 1], '/usr/lib');
+    // Whatever the host, entries are joined with its own delimiter.
+    assert.equal(env[keys[0]], ['/opt/tools', '/usr/local/bin', '/usr/lib'].join(path.delimiter));
+});
+
+check('buildEnv lets explicit extras win over the defaults', () => {
+    const env = config.buildEnv({ baseEnv: { PATH: '/usr/bin' }, extra: { TERM: 'xterm' } });
+    assert.equal(env.TERM, 'xterm');
+});
+
+// ------------------------------------------------------------- pty roundtrip
+
+async function ptyRoundTrip() {
+    let service;
+    try {
+        service = require('../../app/services/terminal/pty-service.js');
+    } catch (err) {
+        console.log('  SKIP  pty-service (not loadable: ' + err.message + ')');
+        return;
+    }
+
+    await checkAsync('pty-service spawns a shell and round-trips a command', () => new Promise((resolve, reject) => {
+        const created = service.create({ cols: 100, rows: 30, cwd: os.tmpdir() });
+        assert.ok(created && created.ok, 'create: ' + (created && created.error));
+        assert.ok(created.id, 'session id');
+        assert.equal(created.cwd, path.resolve(os.tmpdir()), 'cwd');
+
+        let out = '';
+        const timer = setTimeout(() => {
+            service.kill(created.id);
+            reject(new Error('no echo within 8s; got ' + JSON.stringify(out.slice(0, 200))));
+        }, 8000);
+
+        service.setSendToRendererCallback((channel, payload) => {
+            if (channel === 'pty:data') out += payload.data;
+        });
+        service.write(created.id, 'echo SAMEKO_PTY_UNIT_OK\r');
+        const watch = setInterval(() => {
+            if (!/SAMEKO_PTY_UNIT_OK/.test(out)) return;
+            clearInterval(watch);
+            clearTimeout(timer);
+            try {
+                assert.equal(service.resize(created.id, 120, 40), true);
+                const listed = service.list();
+                assert.equal(listed.length, 1);
+                assert.equal(listed[0].cols, 120);
+                assert.equal(service.kill(created.id), true);
+                assert.equal(service.kill(created.id), false, 'already gone');
+                resolve();
+            } catch (err) {
+                service.kill(created.id);
+                reject(err);
+            }
+        }, 60);
+    }));
+
+    await checkAsync('pty-service refuses a write for an unknown session', () => {
+        assert.equal(service.write('shell-9999', 'x'), false);
+        assert.equal(service.resize('shell-9999', 80, 24), false);
+        assert.equal(service.kill('shell-9999'), false);
+    });
+}
+
+(async () => {
+    await ptyRoundTrip();
+    console.log(passed + ' passed, ' + failed + ' failed');
+    process.exitCode = failed ? 1 : 0;
+})();

@@ -49,6 +49,7 @@ const SUITES = [
     { name: 'url scheme', group: 'unit', file: 'unit/url-scheme.js' },
     { name: 'theme assets', group: 'unit', file: 'unit/theme-assets.js' },
     { name: 'readme badges', group: 'unit', file: 'unit/badges.js' },
+    { name: 'terminal shell', group: 'unit', file: 'unit/terminal-shell.js', covers: ['app/services/terminal/', 'src/features/terminal/'] },
     { name: 'extension', group: 'unit', file: '../extension/test/run.js' },
     { name: 'extension adapters', group: 'unit', file: '../extension/test/adapter-fixtures.js' },
     // gui
