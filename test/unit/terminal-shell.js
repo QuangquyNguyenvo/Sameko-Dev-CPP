@@ -182,7 +182,9 @@ check('clearing the OUTPUT log erases the display instead of trusting xterm clea
     assert.ok(clear.includes('x1b[2J'), 'erases the display');
 
     const shell = read('src/features/terminal/shell-terminal.js');
-    assert.ok(shell.includes('x1b[2J'), 'shell tabs erase the display too');
+    // Shell tabs have no Clear at all: their screen is the shell's own, and
+    // wiping xterm under it (or sending Ctrl+L) is not the app's business.
+    assert.ok(!/x0c/.test(shell), 'a shell tab is never sent Ctrl+L');
     assert.match(shell, /showOutput[\s\S]{0,200}activate\(OUTPUT_ID\)/, 'showOutput() activates OUTPUT');
     assert.match(shell, /showOutput,\s*\n\s*closeSession/, 'showOutput() is exported');
 });

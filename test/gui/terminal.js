@@ -120,13 +120,16 @@ async function main() {
             assert.doesNotMatch(await shellText(second), /AAA_UNIQUE/, 'nor the other way round');
         });
 
-        await t.check('Clear on a terminal tab clears that tab', async () => {
+        await t.check('a terminal tab has no Clear: the button is dead and the tab keeps its output', async () => {
             const id = await newShell();
-            await sendToShell(id, 'echo TO_BE_CLEARED\r');
-            await shellHas(id, 'TO_BE_CLEARED');
-            await page.evaluate((id) => { ShellTerminal.activate(id); ShellTerminal.clearActive(); }, id);
+            await sendToShell(id, 'echo KEEPS_ITS_OUTPUT\r');
+            await shellHas(id, 'KEEPS_ITS_OUTPUT');
+            assert.equal(await page.evaluate(() =>
+                document.getElementById('btn-terminal-clear').disabled), true,
+                'the Clear button is disabled on a shell tab');
+            await page.evaluate(() => clearTerm());
             await page.waitForTimeout(300);
-            assert.doesNotMatch(await shellText(id), /TO_BE_CLEARED/, 'the tab is empty');
+            assert.match(await shellText(id), /KEEPS_ITS_OUTPUT/, 'the terminal kept its output');
         });
 
         await t.check('closing a terminal tab kills it and returns to OUTPUT', async () => {

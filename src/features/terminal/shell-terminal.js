@@ -221,6 +221,7 @@ const ShellTerminal = (() => {
             }
         }
 
+        syncClearButtons();
         fitActive();
         if (id !== OUTPUT_ID) {
             const s = sessions.get(id);
@@ -279,24 +280,26 @@ const ShellTerminal = (() => {
         if (activeId === id) activate(OUTPUT_ID);
     }
 
-    /** Clear whichever page is on screen. */
+    /**
+     * Clear the program's log on the OUTPUT page.
+     *
+     * Shell tabs have no Clear on purpose: a shell owns its screen and its
+     * scrollback, and wiping xterm under it left the two out of step. The Clear
+     * buttons are disabled while a shell tab is in front (see syncClearButtons),
+     * so this only ever runs for the OUTPUT page.
+     */
     function clearActive() {
-        if (activeId === OUTPUT_ID) {
-            if (window.TerminalManager) TerminalManager.clear();
-            return;
+        if (activeId !== OUTPUT_ID) return;
+        if (window.TerminalManager) TerminalManager.clear();
+    }
+
+    /** Clear only has anything to do on the OUTPUT page, so the buttons say so. */
+    function syncClearButtons() {
+        const canClear = activeId === OUTPUT_ID;
+        for (const buttonId of ['clear-term', 'btn-terminal-clear']) {
+            const button = $(buttonId);
+            if (button) button.disabled = !canClear;
         }
-        const s = sessions.get(activeId);
-        if (!s) return;
-        try {
-            // xterm's clear() keeps the cursor line (and does nothing at all when
-            // the cursor is on the first line), so erase the display ourselves.
-            // Ctrl+L then asks the shell to redraw its prompt at the top, leaving
-            // the tab the way typing `clear` in it would.
-            s.handle?.term.clear();
-            s.handle?.term.write('\x1b[2J\x1b[H');
-            if (s.alive) api()?.shellWrite?.(s.id, '\x0c');
-            s.handle?.term.focus();
-        } catch (_) { }
     }
 
     /**
@@ -367,6 +370,7 @@ const ShellTerminal = (() => {
 
         $('btn-new-shell')?.addEventListener('click', () => { newTerminal(); });
         $('btn-terminal-clear')?.addEventListener('click', clearActive);
+        syncClearButtons();
 
         tabsEl.addEventListener('click', (e) => {
             const target = e.target;

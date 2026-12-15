@@ -106,6 +106,8 @@ class Element {
     }
     /** Fire a handler the way the browser would, with a minimal event object. */
     emit(type, target = this) {
+        // A disabled control takes no clicks, as in a page.
+        if (this.disabled) return { type, target, defaultPrevented: false, stopped: false };
         const event = {
             type, target,
             preventDefault() { event.defaultPrevented = true; },
@@ -357,14 +359,20 @@ function makeRig({ shellCreate } = {}) {
         assert.deepEqual(rig.api.writes, [], 'nothing was sent to the shell');
     });
 
-    await check('Clear on a shell tab clears it and sends Ctrl+L, leaving OUTPUT alone', async () => {
+    await check('a shell tab has no Clear: the buttons go dead and nothing is wiped', async () => {
         const rig = makeRig();
         await rig.ShellTerminal.newTerminal();
         await rig.flush();
+        assert.equal(rig.panel.byId.get('clear-term').disabled, true, 'the panel Clear is disabled');
+        assert.equal(rig.panel.byId.get('btn-terminal-clear').disabled, true, 'the tab strip Clear is disabled');
         rig.ShellTerminal.clearActive();
         assert.equal(rig.TerminalManager.outputClears, 0, 'the OUTPUT log was not cleared');
-        assert.equal(rig.terms[0].clears, 1, 'the shell screen was cleared');
-        assert.deepEqual(rig.api.writes, [{ id: 'shell-1', data: '\x0c' }], 'Ctrl+L went to the shell');
+        assert.equal(rig.terms[0].clears, 0, 'the shell screen was left alone');
+        assert.deepEqual(rig.api.writes, [], 'nothing was sent to the shell');
+        rig.ShellTerminal.showOutput();
+        await rig.flush();
+        assert.equal(rig.panel.byId.get('clear-term').disabled, false, 'the panel Clear is back on OUTPUT');
+        assert.equal(rig.panel.byId.get('btn-terminal-clear').disabled, false, 'so is the tab strip Clear');
     });
 
     await check('a run brings OUTPUT forward even while a shell tab is in front', async () => {
@@ -422,14 +430,17 @@ function makeRig({ shellCreate } = {}) {
         assert.equal(rig.ShellTerminal.activeId, 'output');
     });
 
-    await check('the + button opens another terminal', async () => {
+    await check('the + button opens another terminal and Clear leaves it alone', async () => {
         const rig = makeRig();
         rig.panel.add.emit('click', rig.panel.add);
         await rig.flush();
         assert.equal(rig.ShellTerminal.sessionCount, 1);
+        rig.ShellTerminal.showOutput();
+        await rig.flush();
         rig.panel.clear.emit('click', rig.panel.clear);
         await rig.flush();
-        assert.equal(rig.ShellTerminal.sessionCount, 1, 'the clear button does not close anything');
+        assert.equal(rig.TerminalManager.outputClears, 1, 'Clear wiped the OUTPUT log');
+        assert.equal(rig.ShellTerminal.sessionCount, 1, 'and did not close the terminal');
     });
 
     await check('a failed pty start reports it and adds no tab', async () => {
