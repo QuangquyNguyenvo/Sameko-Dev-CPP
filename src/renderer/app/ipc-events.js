@@ -164,11 +164,26 @@ if (window.electronAPI) {
         const _exitTab = App.tabs.find(t => t.id === (run ? run.tabId : getPreferredTabId()));
         if (window.FileExplorer && _exitTab) window.FileExplorer.notifyBuildEvent(_exitTab.path, code === 0 ? 'run-exit-0' : 'run-exit-fail');
     };
+    // Output flow control (executor.run): main sends a run's next batch of output once xterm has
+    // processed everything sent before, so say when the terminal has caught up, and how much it
+    // took in since the last time.
+    let ackRunId;
+    let ackWrites = 0;
+    let ackChars = 0;
+    const outputWritten = (runId, chars) => {
+        if (runId !== ackRunId) return;
+        ackChars += chars;
+        if (--ackWrites > 0) return;
+        window.electronAPI.ackProcessOutput?.(runId, ackChars);
+        ackChars = 0;
+    };
     const receiveProcessOutput = (data, runId, isError) => {
         if (!matchesRun(runId)) return;
+        if (runId !== ackRunId) { ackRunId = runId; ackWrites = 0; ackChars = 0; }
+        ackWrites++;
         if (isError) captureRunStderr(data);
         else captureRunOutput(data);
-        logProgram(data, isError);
+        logProgram(data, isError, () => outputWritten(runId, data.length));
         const run = currentRun;
         if (runId === undefined || !run) return;
         run.outputChunks++;

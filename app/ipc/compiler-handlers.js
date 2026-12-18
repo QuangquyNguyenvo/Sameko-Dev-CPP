@@ -61,6 +61,11 @@ function registerHandlers() {
         return { success: true };
     });
 
+    // The terminal has drawn this much of the running program's output (flow control, executor.run)
+    ipcMain.on(IPC.COMPILER.OUTPUT_ACK, (event, runId, chars) => {
+        compiler.ackOutput(runId, chars);
+    });
+
     // Send input to the running process (terminal input box / INPUT panel)
     ipcMain.handle(IPC.COMPILER.SEND_INPUT, async (event, input) => {
         return compiler.sendInput(input);

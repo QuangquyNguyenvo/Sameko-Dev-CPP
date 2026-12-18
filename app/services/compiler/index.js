@@ -44,6 +44,7 @@ module.exports = {
     sendInputFile: executor.sendInputFile,
     inputFileInfo: executor.inputFileInfo,
     stopProcess: executor.stopProcess,
+    ackOutput: executor.ackOutput,
     isProcessRunning: executor.isProcessRunning,
     getRunningProcess: executor.getRunningProcess,
     setFileWatcherCallback: executor.setFileWatcherCallback,

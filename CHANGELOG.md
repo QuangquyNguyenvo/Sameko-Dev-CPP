@@ -11,6 +11,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **A real terminal** in the TERMINAL panel (#103, by @wudream813). The panel now has tabs: **OUTPUT** keeps the program's output and its stdin box exactly as before, and the **+** button (or ``Ctrl+Shift+` ``) opens as many real, PTY-backed shell tabs as you need. Commands run in a genuine pseudoterminal, so the shell gets line editing, Tab completion, ANSI colours and `Ctrl+C` like a normal console. A tab's × closes it, the clear button clears whichever page is on screen, and the shells follow the active theme.
 - **Settings › Execution › Shell Path / Terminal Working Directory / Terminal Font Size** (#103, by @wudream813): choose the shell (PowerShell, cmd, bash, zsh…), where a new terminal starts (the file's folder, the open folder, or home), and the font size of the shell tabs. The PTY comes from `@lydell/node-pty` 1.1.0, whose prebuilt binaries cover Windows (ConPTY), Linux and macOS, so nothing has to be compiled and the app keeps `npmRebuild: false`.
 
+### Fixed
+
+- **A program that floods its output no longer freezes the app** (#105, reported by @yxm114514): pressing Stop after a `while (true)` loop that printed millions of lines held the window for seconds while the Output card laid the text out. It now lays out only what is near the screen, and the scrollbar stays put while you scroll.
+- **Program output reaches the terminal as soon as it is printed**: output used to wait for a 30 ms timer, which fires every ~47 ms on Windows, so a game redrawing at 60 frames a second showed about 21 and every reply to typed input came ~35 ms late. It now goes out at once, and the terminal takes it as fast as it can draw it, instead of at a fixed 1 MB/s. A program that prints a few MB no longer waits for the terminal for seconds, so its Time is its own again: 4.4 MB went from 4.7 s to 0.4 s.
+
 ## [1.6.1] - 2026-12-08
 
 Code gets its theme's colours again, a flat Plain Dark theme, a Reduce Motion switch and fixes to word wrap, Settings and Competitive Companion imports.

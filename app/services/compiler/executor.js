@@ -26,6 +26,8 @@ let runningRunId;
 let activeCompilerProcess = null;
 
 let runningMemoryPollInterval = null;
+/** @type {((chars: number) => void)|null} - the running program's output flow control, fed by acks */
+let runningOutputAck = null;
 
 const MAX_BUILD_ARTIFACTS = 30;
 
@@ -1004,17 +1006,23 @@ async function run({ exePath, cwd, runId, initialInput }) {
         runningMemoryPollInterval = setInterval(pollMemory, IS_WIN ? 500 : 100);
     }
 
-    // Program output is batched and RATE-LIMITED with real flow control.
-    // A tight `while(1) cout<<...` loop produces tens of MB per second; pushing
-    // that to the renderer froze the whole window for ~25 s and made Stop
-    // unreachable. So: at most FLUSH_MAX_CHARS go out per tick, and once the
-    // backlog passes HIGH_WATER the pipes are paused, which blocks the child on
-    // write() until the terminal has caught up. Nothing is dropped, memory stays
-    // bounded, and normal programs (well under the budget) are unaffected.
-    const FLUSH_INTERVAL_MS = 30;
-    const FLUSH_MAX_CHARS = 32 * 1024;       // per tick  => ~1 MB/s to the terminal
-    const HIGH_WATER_CHARS = 128 * 1024;     // pause the pipes above this backlog
-    const LOW_WATER_CHARS = 32 * 1024;       // resume below this
+    // Program output reaches the terminal as fast as the terminal can draw it, and no faster.
+    // - No timer. The old 30 ms one fired every ~47 ms on Windows' 15.6 ms clock: a game redrawing
+    //   at 60 FPS showed ~21, and every reply to typed input came ~35 ms late.
+    // - One batch in flight at a time: output goes out on the next turn of the loop (setImmediate)
+    //   when xterm has processed everything sent before, which the renderer acknowledges
+    //   (process-output-ack). What arrives meanwhile waits here and goes out as one batch, so a
+    //   lone line or a game's frame is sent at once, and a flood becomes one message per round
+    //   trip instead of one per pipe read.
+    // - Past PAUSE_CHARS of backlog the pipes pause and the program blocks in write(): a
+    //   `while (1) cout << ...` flood runs at the speed xterm draws instead of freezing the window
+    //   (#105), and nothing is dropped. The old fixed 1 MB/s budget also slowed a program that
+    //   printed a few MB, and its Time grew to seconds.
+    const OUTPUT_BATCH = 256 * 1024;   // chars per message at most
+    const PAUSE_CHARS = 256 * 1024;    // backlog here that pauses the pipes
+    // A renderer that never acknowledges (reloaded, broken) must not stall the program forever:
+    // after this long without an ack the next batch goes out anyway.
+    const ACK_TIMEOUT_MS = 2000;
 
     // StringDecoder keeps a multi-byte UTF-8 character that straddles two
     // chunks intact (plain toString() turned it into two replacement chars).
@@ -1023,7 +1031,9 @@ async function run({ exePath, cwd, runId, initialInput }) {
 
     let pendingOut = '';
     let pendingErr = '';
-    let flushTimer = null;
+    let flushQueued = null;
+    let ackTimer = null;
+    let unacked = 0;          // chars sent that xterm has not processed yet
     let paused = false;
     let outputChunks = 0;
 
@@ -1038,42 +1048,63 @@ async function run({ exePath, cwd, runId, initialInput }) {
         }
     };
 
-    // Send up to `budget` chars (everything when budget is Infinity).
-    const flush = (budget = FLUSH_MAX_CHARS) => {
-        if (flushTimer) {
-            clearTimeout(flushTimer);
-            flushTimer = null;
-        }
+    const clearAckTimer = () => {
+        if (ackTimer) { clearTimeout(ackTimer); ackTimer = null; }
+    };
+
+    // Send the next batch once the last one is processed (everything at once when `all`: the
+    // program has exited).
+    const flush = (all = false) => {
+        if (flushQueued) { clearImmediate(flushQueued); flushQueued = null; }
         // Stopped (or replaced by a newer run): its backlog must not reach the
         // terminal of the next program.
         if (runningProcess !== child) {
             pendingOut = '';
             pendingErr = '';
+            clearAckTimer();
             return;
         }
+        if (!all && unacked > 0) {
+            if (!ackTimer) {
+                ackTimer = setTimeout(() => {
+                    ackTimer = null;
+                    unacked = 0;
+                    flush();
+                }, ACK_TIMEOUT_MS);
+            }
+            return;
+        }
+        let budget = all ? Infinity : OUTPUT_BATCH;
         if (pendingOut) {
             const part = pendingOut.length > budget ? pendingOut.slice(0, budget) : pendingOut;
             pendingOut = pendingOut.slice(part.length);
             budget -= part.length;
+            unacked += part.length;
             outputChunks++;
             sendToRenderer('process-output', part, runId);
         }
         if (pendingErr && budget > 0) {
             const part = pendingErr.length > budget ? pendingErr.slice(0, budget) : pendingErr;
             pendingErr = pendingErr.slice(part.length);
+            unacked += part.length;
             outputChunks++;
             sendToRenderer('process-error', part, runId);
         }
-        if (backlog() <= LOW_WATER_CHARS) setPaused(false);
-        if (backlog() > 0) scheduleFlush();
+        if (backlog() < PAUSE_CHARS) setPaused(false);
     };
 
     const scheduleFlush = () => {
-        if (backlog() >= HIGH_WATER_CHARS) setPaused(true);
-        if (!flushTimer) {
-            flushTimer = setTimeout(flush, FLUSH_INTERVAL_MS);
-        }
+        if (backlog() >= PAUSE_CHARS) setPaused(true);
+        if (!flushQueued) flushQueued = setImmediate(flush);
     };
+
+    const onOutputAck = (chars) => {
+        unacked = Math.max(0, unacked - chars);
+        if (unacked > 0) return;
+        clearAckTimer();
+        if (backlog() > 0) scheduleFlush();
+    };
+    runningOutputAck = onOutputAck;
 
     child.stdout.on('data', (data) => {
         pendingOut += outDecoder.write(data);
@@ -1093,8 +1124,10 @@ async function run({ exePath, cwd, runId, initialInput }) {
         pendingErr += errDecoder.end();
         // Emit whatever is left before signalling exit — unless the user
         // pressed Stop, in which case the backlog is discarded on purpose.
-        if (runningProcess === child) flush(Infinity);
-        if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+        if (runningProcess === child) flush(true);
+        if (flushQueued) { clearImmediate(flushQueued); flushQueued = null; }
+        clearAckTimer();
+        if (runningOutputAck === onOutputAck) runningOutputAck = null;
         pendingOut = '';
         pendingErr = '';
         // Only forget the process if it is still the current one — a newer
@@ -1253,6 +1286,7 @@ function stopProcess() {
     const runId = runningRunId;
     runningProcess = null;
     runningRunId = undefined;
+    runningOutputAck = null;
 
     if (runningMemoryPollInterval) {
         clearInterval(runningMemoryPollInterval);
@@ -1277,6 +1311,18 @@ function stopProcess() {
     return true;
 }
 
+/**
+ * The renderer's terminal has processed `chars` more of the running program's output (xterm's
+ * write callback). Once everything sent is processed, the next batch goes out (see run()). An ack
+ * for an earlier run is ignored.
+ * @param {string} runId
+ * @param {number} chars
+ */
+function ackOutput(runId, chars) {
+    if (!runningOutputAck || runId !== runningRunId || !(chars > 0)) return;
+    runningOutputAck(chars);
+}
+
 function isProcessRunning() {
     return runningProcess !== null;
 }
@@ -1294,6 +1340,7 @@ module.exports = {
     sendInputFile,
     inputFileInfo,
     stopProcess,
+    ackOutput,
     isProcessRunning,
     getRunningProcess,
     wasBuiltThisSession,

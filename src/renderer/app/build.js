@@ -566,8 +566,8 @@ function log(msg, type = '') {
 
 // Raw program output (stdout/stderr): written verbatim so the program controls
 // its own newlines and ANSI colors. stderr is tinted with the 'error' color.
-function logProgram(data, isError = false) {
-    if (!window.TerminalManager) return;
+function logProgram(data, isError = false, onWritten) {
+    if (!window.TerminalManager) { if (onWritten) onWritten(); return; }
 
     const colorScheme = App.settings?.terminal?.colorScheme || 'ansi-16';
     const colorEnabled = colorScheme !== 'disabled';
@@ -578,7 +578,7 @@ function logProgram(data, isError = false) {
         hexColor = messageColors.error || null;
     }
 
-    TerminalManager.writeProgram(data, hexColor, colorEnabled);
+    TerminalManager.writeProgram(data, hexColor, colorEnabled, onWritten);
 }
 
 // The TERMINAL panel has tabs now: the program's log always lands on the OUTPUT
@@ -900,6 +900,59 @@ async function renderInputFile(filePath) {
 // ============================================================================
 App.outputByTab = App.outputByTab || {};
 
+// At Stop, laying out a single multi-MB <pre> can block the renderer for seconds.
+// Give Chromium independent blocks to lay out as they scroll into view. Keep the
+// original text (including line endings) for selection, copying and judging.
+function renderRunText(body, text) {
+    if (text.length <= 8192) {
+        body.style.removeProperty('--output-limit');
+        body.textContent = text;
+        return;
+    }
+
+    const blocks = document.createDocumentFragment();
+    // A single wrapped line is cheap to lay out. Use fewer scroll ranges for it.
+    const blockSize = text.length > 65536 && !text.includes('\n') ? 32768 : 8192;
+    const lookback = 1024;
+    // The scroll range in Chromium tops out near 33 million CSS pixels.
+    // Divide the budget among the maximum possible number of blocks.
+    const maxBlocks = Math.ceil(text.length / (blockSize - lookback));
+    body.style.setProperty('--output-limit', Math.floor(30000000 / maxBlocks) + 'px');
+    let previousChunk, lines;
+    for (let start = 0; start < text.length;) {
+        let end = Math.min(start + blockSize, text.length);
+        if (end < text.length) {
+            // Prefer a line boundary. Search a bounded suffix even for one huge line.
+            const tail = text.slice(end - lookback, end);
+            const newline = tail.lastIndexOf('\n');
+            if (newline !== -1) end -= tail.length - newline - 1;
+            else if (text.codePointAt(end - 1) > 0xffff) end--;
+        }
+        const block = document.createElement('span');
+        const chunk = text.slice(start, end);
+        if (end === text.length) {
+            block.textContent = chunk; // the tail always uses its natural height
+        } else {
+            const content = document.createElement('span');
+            content.textContent = chunk;
+            block.appendChild(content);
+            // Repeated output often fills successive blocks with identical text.
+            if (chunk !== previousChunk) {
+                lines = chunk.endsWith('\n') ? 0 : 1;
+                if (chunk.includes('\n')) {
+                    for (let i = 0; i < chunk.length; i++) if (chunk.charCodeAt(i) === 10) lines++;
+                }
+                previousChunk = chunk;
+            }
+            block.style.setProperty('--output-lines', lines);
+            block.style.setProperty('--output-chars', chunk.length);
+        }
+        blocks.appendChild(block);
+        start = end;
+    }
+    body.replaceChildren(blocks);
+}
+
 /**
  * @param {{text: string, stderr?: string, state: 'running'|'done'|'stopped', verdict?: 'ac'|'wa', mismatches?: number}|null} out
  */
@@ -909,11 +962,11 @@ function renderOutputPanel(out) {
     if (!body || !verdict) return;
 
     const stderrText = out?.stderr || '';
-    document.getElementById('stderr-area').textContent = stderrText;
+    renderRunText(document.getElementById('stderr-area'), stderrText);
     document.getElementById('stderr-panel').classList.toggle('hidden', !stderrText);
 
-    const text = out ? out.text : '';
-    body.textContent = text;
+    const text = out?.text || '';
+    renderRunText(body, text);
     body.classList.toggle('empty', !text);
     body.dataset.placeholder = out && out.state === 'running' ? 'Running…'
         : out ? 'No output' : 'No output yet';
@@ -1041,13 +1094,34 @@ function captureRunStderr(data) {
     currentRun.stderr += String(data);
 }
 
+// A Windows program printing short lines can produce millions of CRLF matches.
+// Avoid building one replacement fragment per line at Stop. Preserve lone CRs.
+function normalizeRunNewlines(text) {
+    if (text.length < 65536) return text.replace(/\r\n/g, '\n');
+    if (!text.includes('\r\n')) return text;
+    const buffer = new Uint16Array(8192);
+    const parts = [];
+    let used = 0;
+    for (let i = 0; i < text.length; i++) {
+        const code = text.charCodeAt(i);
+        if (code === 13 && text.charCodeAt(i + 1) === 10) continue;
+        buffer[used++] = code;
+        if (used === buffer.length) {
+            parts.push(String.fromCharCode.apply(null, buffer));
+            used = 0;
+        }
+    }
+    parts.push(String.fromCharCode.apply(null, buffer.subarray(0, used)));
+    return parts.join('');
+}
+
 function runOutputText(run) {
-    return run ? run.text.replace(/\r\n/g, '\n') : '';
+    return run ? normalizeRunNewlines(run.text) : '';
 }
 
 function runStderrText(run) {
     if (!run) return '';
-    const text = run.stderr.replace(/\r\n/g, '\n');
+    const text = normalizeRunNewlines(run.stderr);
     return run.stderrTruncated ? text + '\n… (only the first 1 MB is shown)' : text;
 }
 

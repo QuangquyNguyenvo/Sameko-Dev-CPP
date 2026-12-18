@@ -286,9 +286,12 @@ The page's Content Security Policy blocks inline scripts and event-handler attri
   actually running.
 
 **Run** (`run()` → `run` IPC → `executor.run`)
-- `spawn` with piped stdio; stdout/stderr are sent as `process-output` / `process-error` at most
-  32 K chars per 30 ms tick, and the pipes are paused above a 128 K backlog (back-pressure: the
-  program blocks instead of flooding the renderer).
+- `spawn` with piped stdio; stdout/stderr are sent as `process-output` / `process-error` without a
+  timer, one batch (at most 256 K chars) in flight at a time: the next goes out once the renderer
+  reports with `process-output-ack` that xterm has processed the last (`writeProgram`'s callback,
+  acked in `ipc-events.js`). Output that arrives meanwhile is merged into that next batch, and the
+  pipes pause above a 256 K backlog (back-pressure: the program blocks instead of flooding the
+  renderer). With no ack for 2 s the next batch goes out anyway.
 - The native launcher (`compiler/run/run-launcher.js`) supports Windows, Linux and macOS.
   It writes wall time, CPU time and peak memory. Windows uses a kill-on-close job and measures
   peak commit. The POSIX launcher measures peak resident memory with `wait4`. Linux waits for

@@ -79,6 +79,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     testsDebugDir: (options) => ipcRenderer.invoke('tests-debug-dir', options),
     listLanguages: (typed) => ipcRenderer.invoke('languages-list', typed),
     stopProcess: () => ipcRenderer.invoke('stop-process'),
+    // Flow control: the terminal has processed this much of the run's output (no reply).
+    ackProcessOutput: (runId, chars) => ipcRenderer.send('process-output-ack', runId, chars),
     getCompilerStatus: () => ipcRenderer.invoke('get-compiler-status'),
     cleanPCHCache: (options) => ipcRenderer.invoke('clean-pch-cache', options),
 

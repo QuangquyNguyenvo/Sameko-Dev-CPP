@@ -963,6 +963,50 @@
     user-select: text;
 }
 
+/* Inline blocks keep copied text free of extra newlines at soft wraps. */
+.io-output > span,
+.io-output > span > span {
+    display: inline-block;
+    vertical-align: top;
+    width: 100%;
+}
+
+/* Measure the tail up front so jumping to the bottom reaches the last line. */
+.io-output > span:not(:last-child) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 256lh;
+}
+
+/* Give each lazy block a stable scroll range even after its text is laid out.
+ * The width in monospace columns adapts to panel resizing and font changes. */
+@supports (animation-timeline: view()) and (width: calc(1px * (1px / 1px))) {
+    .io-output:has(> span) {
+        container-type: inline-size;
+        scrollbar-gutter: stable;
+    }
+    .io-output > span:not(:last-child) {
+        --columns: max(1, round(down, 100cqw / 1ch, 1));
+        --rows: max(var(--output-lines), round(up, var(--output-chars) / var(--columns), 1));
+        --block-size: min(var(--output-limit), var(--rows) * 1lh);
+        height: var(--block-size);
+        overflow: clip;
+        view-timeline: --output-block;
+    }
+
+    /* While the block covers the viewport, align its first and last lines
+     * to the two ends of its scroll range, without a JS scroll handler. */
+    .io-output > span > span {
+        animation: output-block-scroll linear both;
+        animation-timeline: --output-block;
+        animation-range: contain;
+    }
+
+    @keyframes output-block-scroll {
+        from { transform: translateY(0); }
+        to { transform: translateY(calc(var(--block-size) - 100%)); }
+    }
+}
+
 .io-output.empty::before {
     content: attr(data-placeholder);
     color: var(--text-muted);

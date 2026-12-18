@@ -77,6 +77,156 @@ async function main() {
     const waitDone = () => page.waitForFunction(() => !App.isRunning && !isBuilding, null, { timeout: 30000 });
     const verdict = () => page.evaluate(() => document.getElementById('output-verdict').textContent.trim());
 
+    await check('Stop after a flood keeps the captured text and defers offscreen layout (#105)', async () => {
+        await page.evaluate(() => Dock.show('io'));
+        await runCode('#include <cstdio>\nint main() { for (;;) puts("A"); }');
+        try {
+            await page.waitForFunction(() => currentRun?.text.length >= 512 * 1024);
+            await page.locator('#btn-stop').click();
+            await page.waitForFunction(() => App.outputByTab[App.activeTabId]?.state === 'stopped');
+            const result = await page.evaluate(() => {
+                const el = document.getElementById('output-area');
+                const captured = currentRun.text.replace(/\r\n/g, '\n');
+                el.scrollTop = el.scrollHeight;
+                return {
+                    intact: el.textContent === captured,
+                    lazy: getComputedStyle(el.firstElementChild).contentVisibility === 'auto',
+                    bounded: [...el.children].every(block => block.textContent.length <= 8192),
+                    stopped: !App.isRunning
+                };
+            });
+            assert.deepEqual(result, { intact: true, lazy: true, bounded: true, stopped: true });
+            await page.waitForFunction(() => {
+                const el = document.getElementById('output-area');
+                return Math.abs(el.scrollHeight - el.scrollTop - el.clientHeight) <= 2;
+            }, null, { timeout: 3000 });
+        } finally {
+            await page.evaluate(() => App.isRunning && stop());
+        }
+    });
+
+    await check('large Output and Stderr preserve Unicode, literal markup and selection across blocks', async () => {
+        const intact = await page.evaluate(() => {
+            const raw = 'A'.repeat(8191) + '😀<b>\r\n' + 'B\rC\r\n'.repeat(15000) + 'end';
+            const text = raw.replace(/\r\n/g, '\n');
+            renderOutputPanel({ text: runOutputText({ text: raw }), stderr: runStderrText({ stderr: raw }), state: 'done' });
+            const el = document.getElementById('output-area');
+            const range = document.createRange();
+            range.setStart(el.firstChild.firstChild.firstChild, 8189);
+            range.setEnd(el.children[1].firstChild.firstChild, 5);
+            const selection = getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            const selected = selection.toString();
+            selection.removeAllRanges();
+            const ok = selected === 'AA😀<b>' && el.textContent === text
+                && document.getElementById('stderr-area').textContent === text && !el.querySelector('b');
+            renderOutputPanel({ text: 'short', state: 'done' });
+            return ok && !el.childElementCount && !document.getElementById('stderr-area').textContent;
+        });
+        assert.ok(intact);
+    });
+
+    await check('scrolling through unmeasured output keeps the scrollbar and block boundaries stable', async () => {
+        const result = await page.evaluate(async () => {
+            const el = document.getElementById('output-area');
+            const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+            // Both wrapped lines and dense blocks taller than the browser's scroll budget.
+            const text = ('A'.repeat(8192) + 'B\n'.repeat(4096)).repeat(256) + 'last';
+            renderOutputPanel({ text, state: 'done' });
+            await frame();
+            await frame();
+            const height = el.scrollHeight;
+            const dense = el.children[1];
+            const boundary = dense.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop;
+            const drift = [];
+            async function scrollToTarget(target) {
+                el.scrollTop = target;
+                const top = el.scrollTop;
+                await frame();
+                await frame();
+                await frame();
+                return [el.scrollHeight, el.scrollTop - top];
+            }
+            for (const target of [height * 0.6, height * 0.2, boundary - el.clientHeight / 2]) {
+                drift.push(await scrollToTarget(target));
+            }
+            const gap = dense.firstChild.getBoundingClientRect().bottom - dense.getBoundingClientRect().bottom;
+            drift.push(await scrollToTarget(height));
+            const bottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+            renderOutputPanel({ text: 'A'.repeat(1024 * 1024), state: 'stopped' });
+            const wrappedHeight = el.scrollHeight;
+            const wrapped = await scrollToTarget(wrappedHeight / 2);
+            renderOutputPanel(null);
+            return { height, drift, gap, bottom, wrappedHeight, wrapped };
+        });
+        assert.deepEqual(result.drift, Array(4).fill([result.height, 0]));
+        assert.deepEqual(result.wrapped, [result.wrappedHeight, 0]);
+        assert.ok(Math.abs(result.gap) <= 2, 'last line reaches the block boundary');
+        assert.ok(Math.abs(result.bottom) <= 2, 'the end remains reachable');
+    });
+
+    await check('a reply to typed input reaches the terminal at once, with no batching delay', async () => {
+        await runCode('#include <iostream>\n#include <string>\nint main() { std::string s; while (std::getline(std::cin, s)) std::cout << "E" << s << "\\n"; }\n');
+        try {
+            const times = await page.evaluate(async () => {
+                const orig = TerminalManager.writeProgram;
+                let waiting = null;
+                TerminalManager.writeProgram = function (data, ...rest) {
+                    if (waiting && String(data).includes(waiting.text)) { waiting.done(performance.now()); waiting = null; }
+                    return orig.call(this, data, ...rest);
+                };
+                const times = [];
+                try {
+                    for (let i = 0; i < 12; i++) {
+                        const t0 = performance.now();
+                        const t1 = await new Promise((done, fail) => {
+                            waiting = { text: 'Eping' + i, done };
+                            setTimeout(() => fail(new Error('no reply to ping' + i)), 5000);
+                            window.electronAPI.sendInput('ping' + i);
+                        });
+                        times.push(t1 - t0);
+                        await new Promise(r => setTimeout(r, 40));
+                    }
+                } finally {
+                    TerminalManager.writeProgram = orig;
+                }
+                return times.sort((a, b) => a - b);
+            });
+            // A 30 ms flush timer used to hold every reply 30-47 ms.
+            const median = times[times.length >> 1];
+            assert.ok(median < 20, `median reply took ${median.toFixed(1)} ms`);
+        } finally {
+            await page.evaluate(() => App.isRunning && stop());
+        }
+    });
+
+    await check('a few MB of output arrive complete and in order, and do not stretch the run time', async () => {
+        await page.evaluate(() => {
+            const orig = window.showRunStats;
+            window.testRunTime = null;
+            window.showRunStats = function (timeStr) {
+                window.showRunStats = orig;
+                window.testRunTime = timeStr;
+                return orig.apply(this, arguments);
+            };
+        });
+        await runCode('#include <cstdio>\n#include <string>\nint main() { std::string s; char b[16]; for (int i = 0; i < 400000; ++i) { snprintf(b, sizeof b, "%09d\\n", i); s += b; } fwrite(s.data(), 1, s.size(), stdout); }\n');
+        await waitDone();
+        const result = await page.evaluate(() => {
+            const lines = runOutputText(currentRun).split('\n');
+            const inOrder = lines.length === 400001 && lines.slice(0, 400000).every((line, i) => line === String(i).padStart(9, '0'));
+            const time = window.testRunTime || '';
+            const ms = time.endsWith('ms') ? parseFloat(time) : parseFloat(time) * 1000;
+            delete window.testRunTime;
+            return { inOrder, time, ms };
+        });
+        assert.ok(result.inOrder, 'every line captured, in order');
+        assert.match(await terminalWith(/000399999/), /000399999/, 'the terminal shows the last line');
+        // The old fixed 1 MB/s budget blocked this program in write() for 4-5 s, and its Time showed it.
+        assert.ok(result.ms < 3000, `Time ${result.time}`);
+    });
+
     await check('Output card: a crash after the right output is RE, not AC', async () => {
         await runCode('#include <cstdio>\nint main() { printf("42\\n"); return 1; }\n', '', '42');
         await waitDone();

@@ -214,9 +214,10 @@ function hexToRgbParts(hex) {
  * @param {string} rawData
  * @param {string|null} hexColor  tint color, or null for untinted stdout
  * @param {boolean} colorEnabled
+ * @param {Function} [onWritten]  called once xterm has processed the chunk (output flow control)
  */
-function writeProgram(rawData, hexColor, colorEnabled) {
-    if (!terminal && !mountTarget) return;
+function writeProgram(rawData, hexColor, colorEnabled, onWritten) {
+    if (!terminal && !mountTarget) { if (onWritten) onWritten(); return; }
     let text = String(rawData);
     const hasOwnAnsi = colorEnabled && text.includes('\x1b[');
 
@@ -227,7 +228,7 @@ function writeProgram(rawData, hexColor, colorEnabled) {
         if (rgb) text = `\x1b[38;2;${rgb}m${text}\x1b[0m`;
     }
 
-    withTerminal((t) => t.write(text)); // verbatim, no synthetic newline
+    withTerminal((t) => t.write(text, onWritten)); // verbatim, no synthetic newline
 }
 
 /**
