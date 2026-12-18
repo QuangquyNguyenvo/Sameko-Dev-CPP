@@ -56,7 +56,7 @@ check('resolveShell accepts an absolute configured shell that exists', () => {
 
 check('resolveShell ignores an unknown configured shell instead of failing', () => {
     const which = fakeWhich({ 'bash': '/bin/bash' });
-    assert.equal(config.resolveShell({ configured: 'no-such-shell', which, exists: never }), '/bin/bash');
+    assert.equal(config.resolveShell({ platform: 'linux', env: {}, configured: 'no-such-shell', which, exists: never }), '/bin/bash');
 });
 
 check('resolveShell on Windows prefers PowerShell, then cmd, then ComSpec', () => {
@@ -91,7 +91,7 @@ check('shellArgs keeps PowerShell quiet and leaves the others alone', () => {
 // --------------------------------------------------------------- resolveCwd
 
 check('resolveCwd uses the requested directory when it is one', () => {
-    const stat = p => ({ isDirectory: () => p === '/work/project' });
+    const stat = p => ({ isDirectory: () => p === path.resolve('/work/project') });
     assert.equal(config.resolveCwd({ cwd: '/work/project', fallback: '/home/me', stat }), path.resolve('/work/project'));
 });
 
