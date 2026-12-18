@@ -13,6 +13,7 @@ const STYLE_ARGS = {
     'google': [
         '--style=google',
         '--indent=spaces=4',
+        '--indent-switches',
         '--attach-namespaces',
         '--attach-classes',
         '--attach-inlines',
@@ -48,12 +49,14 @@ const STYLE_ARGS = {
         '--indent=spaces=4'
     ],
     'gnu': [
+        // GNU coding standards: 2-space steps, braces half-way in.
         '--style=gnu',
-        '--indent=spaces=4'
+        '--indent=spaces=2'
     ],
     'linux': [
+        // Linux kernel coding style: indent with 8-column tabs.
         '--style=linux',
-        '--indent=spaces=4'
+        '--indent=force-tab=8'
     ],
     'horstmann': [
         '--style=horstmann',
