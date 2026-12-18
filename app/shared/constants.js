@@ -136,6 +136,17 @@ const IPC = {
         SET_THEME: 'oj-set-theme',
     },
 
+    // Interactive terminal (PTY-backed shell sessions)
+    PTY: {
+        CREATE: 'pty:create',
+        WRITE: 'pty:write',
+        RESIZE: 'pty:resize',
+        KILL: 'pty:kill',
+        LIST: 'pty:list',
+        DATA: 'pty:data',
+        EXIT: 'pty:exit',
+    },
+
     // Renderer Events (Main -> Renderer)
     EVENTS: {
         FILE_OPENED: 'file-opened',

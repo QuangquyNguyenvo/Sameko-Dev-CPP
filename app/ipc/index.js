@@ -12,6 +12,7 @@ const historyHandlers = require('./history-handlers');
 const discordHandlers = require('./discord-handlers');
 const debugHandlers = require('./debug-handlers');
 const stateHandlers = require('./state-handlers');
+const terminalHandlers = require('./terminal-handlers');
 
 /** Point the handlers that talk to the window at this one (also a recreated window). */
 function bindWindow(mainWindow) {
@@ -20,6 +21,7 @@ function bindWindow(mainWindow) {
     dialogHandlers.setMainWindow(mainWindow);
     competitiveHandlers.setMainWindow(mainWindow);
     debugHandlers.setMainWindow(mainWindow);
+    terminalHandlers.setMainWindow(mainWindow);
 }
 
 function registerAllHandlers(mainWindow) {
@@ -41,6 +43,7 @@ function registerAllHandlers(mainWindow) {
     discordHandlers.registerHandlers();
     debugHandlers.registerHandlers();
     stateHandlers.registerHandlers();
+    terminalHandlers.registerHandlers();
 }
 
 module.exports = registerAllHandlers;

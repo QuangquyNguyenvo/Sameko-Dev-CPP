@@ -958,6 +958,21 @@ function openSettings() {
 
     document.getElementById('set-terminalColorScheme').value = App.settings.terminal?.colorScheme || 'ansi-16';
 
+    // Interactive terminal (shell tabs)
+    const shellPathInput = document.getElementById('set-terminalShellPath');
+    if (shellPathInput) shellPathInput.value = App.settings.terminal?.shellPath || '';
+    const cwdModeSelect = document.getElementById('set-terminalCwdMode');
+    if (cwdModeSelect) cwdModeSelect.value = ['file', 'workspace', 'home'].includes(App.settings.terminal?.cwdMode) ? App.settings.terminal.cwdMode : 'file';
+    const terminalFSSlider = document.getElementById('set-terminalFontSize');
+    const terminalFSVal = document.getElementById('val-terminalFontSize');
+    if (terminalFSSlider) {
+        terminalFSSlider.value = App.settings.terminal?.fontSize || App.settings.execution.panelFontSize || 13;
+        if (terminalFSVal) terminalFSVal.textContent = terminalFSSlider.value + 'px';
+        terminalFSSlider.oninput = () => {
+            if (terminalFSVal) terminalFSVal.textContent = terminalFSSlider.value + 'px';
+        };
+    }
+
     // Panel font size
     const panelFontSize = App.settings.execution.panelFontSize || 13;
     const panelFSSlider = document.getElementById('set-panelFontSize');
@@ -1142,6 +1157,15 @@ async function saveSettingsAndClose() {
 
         if (!App.settings.terminal) App.settings.terminal = {};
         App.settings.terminal.colorScheme = document.getElementById('set-terminalColorScheme').value;
+
+        // Interactive terminal (shell tabs)
+        const shellPathSave = document.getElementById('set-terminalShellPath');
+        if (shellPathSave) App.settings.terminal.shellPath = shellPathSave.value.trim();
+        const cwdModeSave = document.getElementById('set-terminalCwdMode');
+        if (cwdModeSave) App.settings.terminal.cwdMode = ['file', 'workspace', 'home'].includes(cwdModeSave.value) ? cwdModeSave.value : 'file';
+        const terminalFSSave = document.getElementById('set-terminalFontSize');
+        if (terminalFSSave) App.settings.terminal.fontSize = parseInt(terminalFSSave.value) || 13;
+        if (window.ShellTerminal?.applySettings) ShellTerminal.applySettings();
 
         // Panel font size
         const panelFSInput = document.getElementById('set-panelFontSize');

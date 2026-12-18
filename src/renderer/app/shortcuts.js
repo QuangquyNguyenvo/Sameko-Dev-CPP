@@ -78,6 +78,7 @@ const ACTION_HANDLERS = {
         Dock.toggle('terminal');
         if (Dock.isShown('terminal')) document.getElementById('terminal-in').focus();
     },
+    'newTerminal': () => { if (window.ShellTerminal) ShellTerminal.newTerminal(); },
     'toggleAllPanels': () => Dock.toggleAll(),
     'toggleWordWrap': () => toggleWordWrap(),
 };
@@ -85,7 +86,7 @@ const ACTION_HANDLERS = {
 // Shortcuts added after a user may already have given the same key to something else: they are
 // applied first, so the user's own binding keeps the key.
 const NEWER_SHORTCUTS = new Set(['openFolder', 'quickOpen', 'commandPalette', 'goToSymbol', 'renameSymbol',
-    'reopenClosedTab', 'closeAllTabs', 'toggleSidebar', 'toggleTerminal', 'toggleAllPanels', 'deleteLine', 'toggleWordWrap']);
+    'reopenClosedTab', 'closeAllTabs', 'toggleSidebar', 'toggleTerminal', 'newTerminal', 'toggleAllPanels', 'deleteLine', 'toggleWordWrap']);
 
 /**
  * Alt+Z: flips Settings › Editor › Word Wrap for code. A write-up (.md, .txt) wraps whatever that

@@ -232,6 +232,23 @@ contextBridge.exposeInMainWorld('electronAPI', {
     writeSameko: (folderPath, data) => ipcRenderer.invoke('write-sameko', { folderPath, data }),
     createContest: (opts) => ipcRenderer.invoke('create-contest', opts),
 
+    // Interactive terminal (PTY-backed shell sessions)
+    shellCreate: (request) => ipcRenderer.invoke('pty:create', request),
+    shellWrite: (id, data) => ipcRenderer.send('pty:write', { id, data }),
+    shellResize: (id, cols, rows) => ipcRenderer.send('pty:resize', { id, cols, rows }),
+    shellKill: (id) => ipcRenderer.invoke('pty:kill', id),
+    shellList: () => ipcRenderer.invoke('pty:list'),
+    onShellData: (callback) => {
+        const handler = (event, data) => callback(data);
+        ipcRenderer.on('pty:data', handler);
+        return () => ipcRenderer.removeListener('pty:data', handler);
+    },
+    onShellExit: (callback) => {
+        const handler = (event, data) => callback(data);
+        ipcRenderer.on('pty:exit', handler);
+        return () => ipcRenderer.removeListener('pty:exit', handler);
+    },
+
     // System info
     getSystemVersions: () => process.versions
 });

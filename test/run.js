@@ -49,6 +49,8 @@ const SUITES = [
     { name: 'url scheme', group: 'unit', file: 'unit/url-scheme.js' },
     { name: 'theme assets', group: 'unit', file: 'unit/theme-assets.js' },
     { name: 'readme badges', group: 'unit', file: 'unit/badges.js' },
+    { name: 'terminal shell', group: 'unit', file: 'unit/terminal-shell.js', covers: ['app/services/terminal/'] },
+    { name: 'terminal ui', group: 'unit', file: 'unit/terminal-ui.js', covers: ['src/features/terminal/'] },
     { name: 'extension', group: 'unit', file: '../extension/test/run.js' },
     { name: 'extension adapters', group: 'unit', file: '../extension/test/adapter-fixtures.js' },
     // gui
@@ -64,6 +66,8 @@ const SUITES = [
         covers: ['src/features/suggestions/cpp-', 'src/features/file-explorer/find-in-files.js', 'src/renderer/app/compile-hints.js', 'src/renderer/app/live-check.js', 'app/services/syntax/'] },
     { name: 'run fixes gui', group: 'gui', file: 'gui/run-fixes.js',
         covers: ['src/renderer/app/build.js', 'src/renderer/app/ipc-events.js', 'src/renderer/app/terminal-input.js', 'src/renderer/app/file-watch.js', 'app/services/compiler/'] },
+    { name: 'terminal gui', group: 'gui', file: 'gui/terminal.js',
+        covers: ['src/features/terminal/', 'src/renderer/app/build.js', 'src/styles/components/shell-terminal.css'] },
     { name: 'test row tools gui', group: 'gui', file: 'gui/test-row-tools.js', covers: ['src/renderer/app/test-row-tools.js', 'src/features/debugger/'] },
     { name: 'test manager gui', group: 'gui', file: 'gui/test-manager.js',
         covers: ['src/renderer/app/test-manager.js', 'src/renderer/app/batch-tests.js', 'app/services/competitive/batch-tester.js', 'app/shared/'] },
