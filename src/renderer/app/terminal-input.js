@@ -64,19 +64,8 @@ function initXtermTerminal() {
     TerminalManager.initTerminal('terminal', { fontSize });
     syncTerminalTheme();
 
-    // xterm keeps selection in its own buffer. Handle the usual copy shortcut
-    // before xterm's hidden helper textarea sees it, while leaving Ctrl+Shift+C
-    // and an unselected Ctrl+C untouched.
-    if (!document.body.dataset.termCopyInitialized) {
-        document.body.dataset.termCopyInitialized = 'true';
-        document.addEventListener('keydown', (e) => {
-            if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'c') return;
-            if (!e.target?.closest?.('#terminal')) return;
-            if (!window.TerminalManager?.copySelection?.()) return;
-            e.preventDefault();
-            e.stopPropagation();
-        }, true);
-    }
+    document.getElementById('terminal-view').addEventListener('keydown', handleOutputCtrlC, true);
+    document.querySelector('#terminal-tabs [data-page="output"]').addEventListener('keydown', handleOutputCtrlC, true);
 
     // Re-fit whenever the terminal container changes size (resizer drag, dock
     // toggle, window resize, panel show/hide). ResizeObserver coalesces these.
@@ -90,6 +79,27 @@ function initXtermTerminal() {
             requestAnimationFrame(() => TerminalManager.fit());
         });
         ro.observe(termEl);
+    }
+}
+
+// Capture on Output before xterm's helper textarea consumes the key. PTY
+// sessions have their own input handling and keep the shell's Ctrl+C.
+function handleOutputCtrlC(e) {
+    if (e.defaultPrevented || e.isComposing || e.shiftKey || e.altKey || !(e.ctrlKey || e.metaKey)) return;
+    if (e.code !== 'KeyC' && e.key.toLowerCase() !== 'c') return;
+
+    // Chromium owns native selections, even text selected in a <pre> while
+    // focus stays in the stdin box. xterm stores its selection separately.
+    if (e.target.id === 'terminal-in' && e.target.selectionStart !== e.target.selectionEnd) return;
+    if (window.getSelection()?.isCollapsed === false) return;
+    const copied = TerminalManager.copySelection();
+    if (!copied && (!e.ctrlKey || !App.isRunning)) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    if (!copied && !e.repeat) {
+        stop();
+        log('^C', 'system');
     }
 }
 
@@ -151,23 +161,6 @@ function initTerminalUX() {
         }, true);
 
         termInput.addEventListener('keydown', (e) => {
-
-            if (e.ctrlKey && e.key === 'c') {
-                // Keep Ctrl+C available for text selected in the output panels. The
-                // input box can retain focus after a selection is made in a <pre>,
-                // so stopping the process here would also cancel the browser's
-                // copy command before it reached that selection.
-                const selectedPageText = window.getSelection?.()?.toString() || '';
-                if (termInput.selectionStart === termInput.selectionEnd && !selectedPageText) {
-                    e.preventDefault();
-                    if (App.isRunning) {
-                        stop();
-                        log('^C', 'system');
-                    }
-                }
-                return;
-            }
-
 
             if (e.key === 'ArrowUp') {
                 if (termHistory.length > 0) {

@@ -261,6 +261,38 @@ async function main() {
 
     const SUM = '#include <iostream>\nint main() { long long x, s = 0; while (std::cin >> x) s += x; std::cout << "sum " << s << "\\n"; }\n';
 
+    await check('Ctrl+C copies the xterm selection, then interrupts an unselected Output', async () => {
+        await runCode('#include <cstdio>\nint main() { puts("COPY_MARKER"); fflush(stdout); getchar(); }');
+        try {
+            const row = page.locator('#terminal .xterm-rows > div').filter({ hasText: 'COPY_MARKER' }).first();
+            const box = await row.boundingBox({ timeout: 10000 });
+            // Keep the user's clipboard untouched.
+            await page.evaluate(() => {
+                Object.defineProperty(navigator, 'clipboard', {
+                    configurable: true, value: { writeText: async text => { window.testCopy = text; } }
+                });
+            });
+            const y = box.y + box.height / 2;
+            await page.mouse.move(box.x + 1, y);
+            await page.mouse.down();
+            await page.mouse.move(box.x + 160, y, { steps: 5 });
+            await page.mouse.up();
+            await page.keyboard.press('Control+c');
+            assert.equal(await page.evaluate(() => window.testCopy?.trim()), 'COPY_MARKER');
+            assert.ok(await page.evaluate(() => App.isRunning));
+            await page.mouse.click(box.x + 180, y);
+            await page.keyboard.press('Control+c');
+            await page.waitForFunction(() => !App.isRunning && currentRun.finished, null, { timeout: 3000 });
+            assert.match(await terminalWith(/\^C/), /\^C/);
+        } finally {
+            await page.evaluate(() => {
+                delete navigator.clipboard;
+                delete window.testCopy;
+                if (App.isRunning) return stop();
+            });
+        }
+    });
+
     await check('Input box sent, program still waiting: a hint names Ctrl+D, which then ends the input', async () => {
         await runCode(SUM, '1 2 3\n4');
         await page.waitForFunction(() => TerminalManager.getLines().some(l => /waiting for more input/.test(l.text)), null, { timeout: 10000 });
