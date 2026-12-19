@@ -910,7 +910,7 @@ body.split-column #resizer-split::after {
     border-radius: 10px;
     border: 2px solid var(--border, #c8e4f5);
     background: var(--btn-bg, #fff);
-    color: var(--text, #2a4a64);
+    color: var(--text-primary, #2a4a64);
     font-family: 'Nunito', sans-serif;
     font-size: 13px;
     font-weight: 600;

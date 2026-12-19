@@ -175,6 +175,26 @@ function partA(t) {
     });
 }
 
+async function partFormat(t) {
+    const { GdbSession } = require(path.join(ROOT, 'app/services/debugger/gdb-session'));
+    const { formatValue } = require(path.join(ROOT, 'app/services/debugger/lldb-session'));
+    const sent = [];
+    const session = new GdbSession({ exePath: 'x' });
+    session.send = (cmd) => { sent.push(cmd); return Promise.resolve({}); };
+    t.check('gdb accepts binary format', () => {
+        session.varSetFormat('v1', 'binary');
+        assert.ok(/-var-set-format .*v1.* binary$/.test(sent[0]), sent[0]);
+    });
+    t.check('gdb rejects unknown format', () => assert.throws(() => session.varSetFormat('v1', 'octal')));
+    t.check('lldb binary / hex formatting', () => {
+        assert.strictEqual(formatValue('10', 'binary'), '1010');
+        assert.strictEqual(formatValue('255', 'hexadecimal'), '0xff');
+        assert.strictEqual(formatValue('-1', 'binary'), '1'.repeat(64));
+        assert.strictEqual(formatValue('3.5', 'binary'), '3.5');
+        assert.strictEqual(formatValue('10', 'natural'), '10');
+    });
+}
+
 async function partLocals(t) {
     const { GdbSession } = require(path.join(ROOT, 'app/services/debugger/gdb-session'));
     const session = new GdbSession({ exePath: 'x' });
@@ -498,6 +518,7 @@ async function partD(t) {
     if (unit) {
         parts.push(run('Part A — mi-parser.js (unit)', partA));
         parts.push(run('Part A2 — locals (unit)', partLocals));
+        parts.push(run('Part A3 — value formats (unit)', partFormat));
     }
     if (e2e) {
         // Independent programs and gdb sessions: run them side by side.

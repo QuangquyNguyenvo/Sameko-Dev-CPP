@@ -49,7 +49,7 @@ async function main() {
         /** Open a terminal tab and wait for its session to exist. */
         const newShell = async () => {
             const before = await sessionCount();
-            await page.evaluate(() => ShellTerminal.newTerminal());
+            await page.keyboard.press('ControlOrMeta+Shift+Backquote');
             await page.waitForFunction(n => ShellTerminal.sessionCount > n, before, { timeout: 20000 });
             return activePage();
         };
@@ -107,6 +107,49 @@ async function main() {
             await shellHas(id, 'TYPED_MARKER');
         });
 
+        await t.check('Ctrl+Shift+` from the editor with Problems in front shows the new shell and types into it', async () => {
+            // Another tab of the bottom card in front, focus in the code: as after a failed build.
+            await page.evaluate(() => { Dock.show('problems'); getActiveEditor().focus(); });
+            assert.equal(await page.evaluate(() => Dock.isShown('terminal')), false, 'set-up: Problems in front');
+            const id = await newShell();
+            await page.waitForFunction(() => Dock.isShown('terminal') && !!document.activeElement?.closest('.shell-term'),
+                null, { timeout: 10000 });
+            await page.keyboard.type('echo FROM_EDITOR_MARKER', { delay: 15 });
+            await page.keyboard.press('Enter');
+            await shellHas(id, 'FROM_EDITOR_MARKER');
+        });
+
+        await t.check('Ctrl+` hides the terminal back to the code, and shows it again on the shell', async () => {
+            const id = await activePage();
+            await page.keyboard.press('ControlOrMeta+Backquote');
+            await page.waitForFunction(() => !Dock.isShown('terminal') && !!document.activeElement?.closest('.monaco-editor'),
+                null, { timeout: 5000 });
+            await page.keyboard.press('ControlOrMeta+Backquote');
+            await page.waitForFunction((id) => Dock.isShown('terminal') && ShellTerminal.activeId === id
+                && !!document.activeElement?.closest('.shell-term'), id, { timeout: 5000 });
+            // At most 8 shells are open at once and the checks below open more.
+            await page.evaluate((id) => ShellTerminal.closeSession(id), id);
+        });
+
+        await t.check('Ctrl+letter keys in a shell tab reach the shell, not app shortcuts', async () => {
+            const id = await newShell();
+            await page.evaluate((id) => ShellTerminal.activate(id), id);
+            await page.waitForFunction(() => !!document.activeElement?.closest('.shell-term'), null, { timeout: 10000 });
+            const tabs = await page.evaluate(() => App.tabs.length);
+            // Ctrl+P would open Quick Open, Ctrl+N a new file. (Not Ctrl+D: on an empty line it may end the shell.)
+            for (const key of ['ControlOrMeta+p', 'ControlOrMeta+n']) {
+                await page.keyboard.press(key);
+            }
+            await page.waitForTimeout(300);
+            assert.equal(await page.evaluate(() => App.tabs.length), tabs, 'Ctrl+N opened no file');
+            assert.equal(await page.evaluate(() =>
+                [...document.querySelectorAll('.quick-open')].some(el => !el.hidden)), false,
+                'Ctrl+P opened no Quick Open');
+            assert.ok(await page.evaluate(() => !!document.activeElement?.closest('.shell-term')),
+                'focus stayed in the shell');
+            await page.keyboard.press('ControlOrMeta+c'); // clear the line the keys left
+        });
+
         await t.check('two terminal tabs keep their own output', async () => {
             const first = await newShell();
             const second = await newShell();
@@ -125,19 +168,66 @@ async function main() {
             await sendToShell(id, 'echo KEEPS_ITS_OUTPUT\r');
             await shellHas(id, 'KEEPS_ITS_OUTPUT');
             assert.equal(await page.evaluate(() =>
-                document.getElementById('btn-terminal-clear').disabled), true,
+                document.getElementById('clear-term').disabled), true,
                 'the Clear button is disabled on a shell tab');
             await page.evaluate(() => clearTerm());
             await page.waitForTimeout(300);
             assert.match(await shellText(id), /KEEPS_ITS_OUTPUT/, 'the terminal kept its output');
         });
 
-        await t.check('closing a terminal tab kills it and returns to OUTPUT', async () => {
+        await t.check('Ctrl+Tab and Ctrl+Page keys cycle shells without switching files', async () => {
+            while (await sessionCount() < 3) await newShell();
+            const ids = await page.locator('#terminal-tabs .terminal-tab:not([data-page="output"])')
+                .evaluateAll(tabs => tabs.map(t => t.dataset.page));
+            const file = await page.evaluate(() => App.activeTabId);
+            await page.locator('#terminal-tabs [data-page="output"]').click();
+            for (const [key, expected] of [
+                ['Control+Tab', ids[0]], ['Control+Tab', ids[1]],
+                ['Control+Shift+Tab', ids[0]], ['Control+Shift+Tab', ids.at(-1)],
+                ['Control+Tab', ids[0]], ['ControlOrMeta+PageUp', ids.at(-1)],
+                ['ControlOrMeta+PageDown', ids[0]], ['ControlOrMeta+PageDown', ids[1]]
+            ]) {
+                await page.keyboard.press(key);
+                assert.equal(await activePage(), expected);
+                await page.waitForFunction(() => !!document.activeElement?.closest('.shell-term'));
+            }
+            assert.equal(await page.evaluate(() => App.activeTabId), file);
+        });
+
+        await t.check('Ctrl+W selects the next shell, then the previous, then OUTPUT', async () => {
+            while (await sessionCount() < 3) await newShell();
+            const ids = await page.locator('#terminal-tabs .terminal-tab:not([data-page="output"])')
+                .evaluateAll(tabs => tabs.map(t => t.dataset.page));
+            const files = () => page.evaluate(() => App.tabs.map(tab => tab.id));
+            const openFiles = await files();
+            const [middle] = ids.splice(-2, 1);
+            await page.evaluate(id => ShellTerminal.activate(id), middle);
+            await page.waitForFunction(() => !!document.activeElement?.closest('.shell-term'));
+            await page.keyboard.press('ControlOrMeta+w');
+            assert.equal(await activePage(), ids.at(-1));
+            await page.waitForFunction(() => !!document.activeElement?.closest('.shell-term'));
+            while (ids.length) {
+                await page.keyboard.press('ControlOrMeta+w');
+                ids.pop();
+                assert.equal(await activePage(), ids.at(-1) ?? 'output');
+                assert.equal(await sessionCount(), ids.length);
+            }
+            await page.keyboard.press('ControlOrMeta+w');
+            assert.deepEqual(await files(), openFiles);
+            assert.equal(await sessionCount(), 0);
+        });
+
+        await t.check('Ctrl+W in the editor leaves the selected shell open', async () => {
             const id = await newShell();
-            const before = await sessionCount();
-            await page.evaluate((id) => ShellTerminal.closeSession(id), id);
-            await page.waitForFunction(n => ShellTerminal.sessionCount < n, before, { timeout: 10000 });
-            assert.equal(await activePage(), 'output', 'OUTPUT is in front again');
+            await page.waitForFunction(() => !!document.activeElement?.closest('.shell-term'));
+            const file = await page.evaluate(() => {
+                newFile();
+                App.editor.focus();
+                return App.activeTabId;
+            });
+            await page.keyboard.press('ControlOrMeta+w');
+            await page.waitForFunction(id => !App.tabs.some(tab => tab.id === id), file, { timeout: 5000 });
+            assert.equal(await activePage(), id);
         });
 
         await t.check('the OUTPUT page is the one shown at startup', async () => {

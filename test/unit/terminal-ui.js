@@ -170,9 +170,7 @@ function buildPanel() {
     outputTab.appendChild(el('span', null, 'terminal-tab-label'));
     tabs.appendChild(outputTab);
     const add = el('button', 'btn-new-shell', 'terminal-tab-add');
-    const clear = el('button', 'btn-terminal-clear', 'terminal-tab-clear');
     tabs.appendChild(add);
-    tabs.appendChild(clear);
     section.appendChild(tabs);
 
     const pages = el('div', 'terminal-pages', 'terminal-pages');
@@ -181,7 +179,7 @@ function buildPanel() {
     pages.appendChild(outputPage);
     section.appendChild(pages);
 
-    return { byId, section, tabs, pages, outputPage, outputTab, add, clear };
+    return { byId, section, tabs, pages, outputPage, outputTab, add };
 }
 
 // ------------------------------------------------------------- the test rig
@@ -308,7 +306,7 @@ function makeRig({ shellCreate } = {}) {
         const tab = rig.panel.tabs.querySelectorAll('.terminal-tab')[1];
         assert.ok(tab, 'a tab was added');
         assert.ok(tab.classList.contains('active'), 'its tab is active');
-        assert.match(tab.textContent, /Shell/, 'the tab is labelled');
+        assert.match(tab.textContent, /Bash/, 'the tab is named after its shell');
     });
 
     await check('keystrokes reach the right session and nobody else', async () => {
@@ -364,7 +362,6 @@ function makeRig({ shellCreate } = {}) {
         await rig.ShellTerminal.newTerminal();
         await rig.flush();
         assert.equal(rig.panel.byId.get('clear-term').disabled, true, 'the panel Clear is disabled');
-        assert.equal(rig.panel.byId.get('btn-terminal-clear').disabled, true, 'the tab strip Clear is disabled');
         rig.ShellTerminal.clearActive();
         assert.equal(rig.TerminalManager.outputClears, 0, 'the OUTPUT log was not cleared');
         assert.equal(rig.terms[0].clears, 0, 'the shell screen was left alone');
@@ -372,7 +369,6 @@ function makeRig({ shellCreate } = {}) {
         rig.ShellTerminal.showOutput();
         await rig.flush();
         assert.equal(rig.panel.byId.get('clear-term').disabled, false, 'the panel Clear is back on OUTPUT');
-        assert.equal(rig.panel.byId.get('btn-terminal-clear').disabled, false, 'so is the tab strip Clear');
     });
 
     await check('a run brings OUTPUT forward even while a shell tab is in front', async () => {
@@ -437,7 +433,7 @@ function makeRig({ shellCreate } = {}) {
         assert.equal(rig.ShellTerminal.sessionCount, 1);
         rig.ShellTerminal.showOutput();
         await rig.flush();
-        rig.panel.clear.emit('click', rig.panel.clear);
+        rig.ShellTerminal.clearActive();     // what the panel's Clear button runs on OUTPUT
         await rig.flush();
         assert.equal(rig.TerminalManager.outputClears, 1, 'Clear wiped the OUTPUT log');
         assert.equal(rig.ShellTerminal.sessionCount, 1, 'and did not close the terminal');

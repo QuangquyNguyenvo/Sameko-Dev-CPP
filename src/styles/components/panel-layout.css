@@ -446,6 +446,26 @@ body.dock-dragging * {
     border-top-color: color-mix(in srgb, var(--border) 60%, transparent);
 }
 
+/* Editor-tab layouts share the same rounded panels, including detached toolbars. */
+body[data-dock-tabs="editor"] {
+    & .content-wrapper { padding: 0 var(--island-gap) var(--island-gap); }
+
+    & .app-container > .header-bar {
+        margin: var(--island-gap);
+        border-radius: var(--island-radius);
+    }
+
+    & .app-container > :is(.icon-toolbar, .status-bar) {
+        margin: 0 var(--island-gap) var(--island-gap);
+        border-radius: var(--island-radius);
+    }
+
+    & .dock-rail { width: 52px; padding: 6px 0; gap: 6px; }
+    & .dock-rail .toggle-btn { width: 38px; height: 38px; border-radius: 14px; }
+    & .dock-rail .toggle-btn > .ico { width: 22px; height: 22px; }
+    & #file-tabs .tabs-container { gap: 4px; }
+}
+
 /* ---- Title bar: with the file tabs on the editor the header is one bar ---- */
 .header-right { display: contents; }
 

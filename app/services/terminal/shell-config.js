@@ -50,17 +50,21 @@ function resolveShell(options = {}) {
         configured = ''
     } = options;
 
+    // platform.which() adds the platform's ".exe" itself, so it is given bare names:
+    // "powershell.exe" would be looked up as "powershell.exe.exe" and never found.
+    const lookup = name => which(String(name).replace(/\.exe$/i, ''));
+
     const wanted = String(configured || '').trim();
     if (wanted) {
-        const byName = which(wanted);
+        const byName = lookup(wanted);
         if (byName) return byName;
         if (path.isAbsolute(wanted) && exists(wanted)) return wanted;
         // An unknown configured shell is ignored rather than failing to start.
     }
 
     if (platform === 'win32') {
-        for (const name of ['powershell.exe', 'pwsh.exe', 'cmd.exe']) {
-            const found = which(name);
+        for (const name of ['powershell', 'pwsh', 'cmd']) {
+            const found = lookup(name);
             if (found) return found;
         }
         return env.ComSpec || env.COMSPEC || 'C:\\Windows\\System32\\cmd.exe';

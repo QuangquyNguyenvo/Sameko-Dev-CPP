@@ -758,7 +758,7 @@
 }
 
 [data-theme-variant="dark"] .explorer-drag-ghost {
-    background: var(--bg-secondary, #2a2f3a);
+    background: var(--bg-panel, #2a2f3a);
     border-color: var(--accent, #88c9ea);
     color: var(--text-primary, #e0e0e0);
 }

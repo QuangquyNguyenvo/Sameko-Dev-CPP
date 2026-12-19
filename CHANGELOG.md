@@ -8,16 +8,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **A real terminal** in the TERMINAL panel (#103, by @wudream813). The panel now has tabs: **OUTPUT** keeps the program's output and its stdin box exactly as before, and the **+** button (or ``Ctrl+Shift+` ``) opens as many real, PTY-backed shell tabs as you need. Commands run in a genuine pseudoterminal, so the shell gets line editing, Tab completion, ANSI colours and `Ctrl+C` like a normal console. A tab's × closes it, the clear button clears whichever page is on screen, and the shells follow the active theme.
+- **A real terminal** in the TERMINAL panel (#103, by @wudream813). The panel now has tabs: **OUTPUT** keeps the program's output and its stdin box exactly as before, and the **+** button (or ``Ctrl+Shift+` ``) opens as many real, PTY-backed shell tabs as you need. Commands run in a genuine pseudoterminal, so the shell gets line editing, Tab completion, ANSI colours and `Ctrl+C` like a normal console. `Ctrl`+letter keys belong to the shell there (`Ctrl+D`, `Ctrl+P`, `Ctrl+K`…), `Ctrl+C` and right-click copy a selection, and a long paste arrives whole. A tab's × closes it, the clear button clears whichever page is on screen, and the shells follow the active theme.
 - **Settings › Execution › Shell Path / Terminal Working Directory / Terminal Font Size** (#103, by @wudream813): choose the shell (PowerShell, cmd, bash, zsh…), where a new terminal starts (the file's folder, the open folder, or home), and the font size of the shell tabs. The PTY comes from `@lydell/node-pty` 1.1.0, whose prebuilt binaries cover Windows (ConPTY), Linux and macOS, so nothing has to be compiled and the app keeps `npmRebuild: false`.
+- **Binary view in the debugger**: double-click a number in Watch or Variables to cycle decimal, hex (`0x5`) and binary (`0b101`) — handy for bitmasks. The row keeps that form as you step.
+- **More compile-error explanations**: the hint under a failed build now also covers a missing header (including `bits/stdc++.h` on non-GCC compilers), array subscripts on non-arrays, too many or too few arguments, non-constant array sizes, unknown type names, operators used with the wrong types, `.` on a non-class value, and stray copy-pasted characters.
+
+### Changed
+
+- **Libraries**: Electron 45.8.2, Monaco 0.58, DOMPurify 3.5.1, marked 18.4.2, electron-updater 6.8.11; electron-builder 26.18 for packaging.
 
 ### Fixed
 
 - **A program that floods its output no longer freezes the app** (#105, reported by @yxm114514): pressing Stop after a `while (true)` loop that printed millions of lines held the window for seconds while the Output card laid the text out. It now lays out only what is near the screen, and the scrollbar stays put while you scroll.
 - **Program output reaches the terminal as soon as it is printed**: output used to wait for a 30 ms timer, which fires every ~47 ms on Windows, so a game redrawing at 60 frames a second showed about 21 and every reply to typed input came ~35 ms late. It now goes out at once, and the terminal takes it as fast as it can draw it, instead of at a fixed 1 MB/s. A program that prints a few MB no longer waits for the terminal for seconds, so its Time is its own again: 4.4 MB went from 4.7 s to 0.4 s.
-- **Ctrl+C on the Output page**: it copies the text selected in the output, and with nothing selected it stops the running program, as in a console. It used to stop the program only while the input box had the focus. Shell tabs keep the shell's own Ctrl+C.
+- **Ctrl+C on the Output page**: it copies the text selected in the output, and with nothing selected it stops the running program, as in a console. It used to stop the program only while the input box had the focus. Shell tabs work the same way.
+- **Enter after a finished `#include` line starts a new line**: once clangd was warm, typing `#include <bits/stdc++.h>` and pressing Enter could leave the cursor on the same line, because clangd's late suggestion `stdc++.h>` matched what was typed and Enter took it. Enter now takes a suggestion only when it changes the text.
 - **Google format style indents `case` labels** (#104, reported by @JuggyBob): Format Document now puts `case` one level inside `switch`, as Google's C++ style guide does. They used to stay flush with `switch`.
 - **GNU and Linux format styles follow their real standards**: GNU indents by 2 spaces, as the GNU coding standards do, instead of 4, which pushed code inside `if` and `while` 8 columns in. Linux indents with tabs, as the Linux kernel style does, instead of 4 spaces.
+
+### Security
+
+- **Electron 45.8.2** (was 44.9.3): a newer Chromium 156 with its security fixes, and Node.js 24.24.0, which carries the December 2026 Node.js security release (17 CVEs, 4 high).
+- **DOMPurify 3.5.1**, also the copy inside Monaco (3.4.17 let template expressions through `SAFE_FOR_TEMPLATES`).
+- **An update that fails a check is no longer installed**: the updater treated a signature error as a finished download.
+- **The updater's semver** is 7.8.6 (a crafted version range could hang it) and **Discord Rich Presence's ws** is 7.5.16 (a flood of pings could exhaust memory).
 
 ## [1.6.1] - 2026-12-08
 

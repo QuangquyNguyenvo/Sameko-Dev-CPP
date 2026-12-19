@@ -33,6 +33,17 @@ const CompileHints = (() => {
         [/undefined (?:reference to|symbol:)\s*['‘\x60"]?(?:_?(?:WinMain|wWinMain)(?:@\d+)?|main)(?=['’'"\s(]|$)/i,
             'The linker cannot find the program entry point. Check that the files being built include an int main() definition.'],
         [/was not declared in this scope/i, 'Check the spelling and make sure the name is declared before use and visible in this scope.'],
+        [/bits\/stdc\+\+\.h(?:['’]? file not found|: No such file)/i,
+            'This header exists only in GCC. On this compiler, include the standard headers you need instead, such as <iostream>, <vector> and <algorithm>.'],
+        [/(?:: No such file or directory|['’] file not found)/i,
+            'The header file cannot be found. Check its name and spelling, and that the file is in the include path or next to your source.'],
+        [/^invalid types .+ for array subscript/i, 'You are using [] on something that is not an array, or the index is not an integer. Check the variable type and the index.'],
+        [/^too (?:many|few) arguments to function/i, 'The call passes a different number of arguments than the function declares. Compare it with the function declaration.'],
+        [/^(?:variable-sized object|storage size of .+ isn['’]t constant)/i, 'An array size must be a compile-time constant here. Use a const value, or std::vector for a size read at run time.'],
+        [/does not name a type/i, 'The compiler does not know this name as a type. Check the spelling, the #include and that it is declared above this line.'],
+        [/^(?:invalid operands of types|no match for ['‘]operator)/i, 'This operator cannot be used with these two types. Check the types on both sides, such as mixing a string with a number.'],
+        [/^request for member .+ non-class type/i, 'You used . or -> on something that is not a struct or class, such as an int or a pointer. Check the variable type.'],
+        [/^stray ['‘]/i, 'There is a character the compiler cannot read, often from copy-pasting. Delete it and type the character again.'],
         [/^expected .+ before\b/i, 'The compiler reached this token while expecting something else. Check the punctuation and brackets just before it.']
     ];
 

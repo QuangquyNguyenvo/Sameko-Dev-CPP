@@ -1138,7 +1138,7 @@
                                 <p style="opacity: 0.7; margin: 5px 0 20px;">Fast, Modern & Beautiful</p>
 
                                 <div
-                                    style="background: var(--bg-secondary); padding: 20px; border-radius: 8px; max-width: 400px; margin: 0 auto; text-align: left;">
+                                    style="background: var(--bg-panel); padding: 20px; border-radius: 8px; max-width: 400px; margin: 0 auto; text-align: left;">
                                     <div class="setting-row">
                                         <label>Version</label>
                                         <span class="setting-value" id="about-version">1.3.1</span>
@@ -1168,7 +1168,7 @@
                                             <svg class="ico" data-icon="arrows-clockwise" width="16" height="16" style="margin-right: 6px;"><use href="#i-arrows-clockwise"/></svg>
                                             Check for Updates
                                             <span class="badge-dot" id="badge-update-btn"
-                                                style="display:none; position:absolute; top:-4px; right:-4px; background:var(--error); width:10px; height:10px; border-radius:50%; border:2px solid var(--bg-secondary);"></span>
+                                                style="display:none; position:absolute; top:-4px; right:-4px; background:var(--error); width:10px; height:10px; border-radius:50%; border:2px solid var(--bg-panel);"></span>
                                         </button>
                                         <button id="btn-github" class="action-btn"
                                             style="width: auto; padding: 8px 16px;">
@@ -1521,12 +1521,12 @@
                 <!-- OUTPUT is the original program output; each other tab is a real shell. -->
                 <div class="terminal-tabs" id="terminal-tabs">
                     <button class="terminal-tab active" type="button" data-page="output" title="Program output">
-                        <span class="terminal-tab-label">OUTPUT</span>
+                        <svg class="ico terminal-tab-icon" width="13" height="13" aria-hidden="true"><use href="#i-list"/></svg>
+                        <span class="terminal-tab-label">Output</span>
                     </button>
                     <button class="terminal-tab-add" id="btn-new-shell" type="button"
-                        title="New Terminal (Ctrl+Shift+`)">+</button>
-                    <button class="terminal-tab-clear" id="btn-terminal-clear" type="button" title="Clear Terminal">
-                        <svg class="ico" data-icon="broom" width="13" height="13"><use href="#i-broom"/></svg>
+                        title="New Terminal (Ctrl+Shift+`)">
+                        <svg class="ico" data-icon="plus" width="13" height="13" aria-hidden="true"><use href="#i-plus"/></svg>
                     </button>
                 </div>
                 <div class="terminal-pages" id="terminal-pages">
@@ -1693,6 +1693,7 @@
     <!-- The app itself, in load order (formerly one renderer/app.js). -->
     <script src="renderer/keymaps.js"></script>
     <script src="renderer/app/core.js"></script>
+    <script src="renderer/app/cursor-trail.js"></script>
     <script src="renderer/app/split.js"></script>
     <script src="renderer/app/editor-drop.js"></script>
     <script src="renderer/app/settings.js"></script>

@@ -51,6 +51,7 @@ const SUITES = [
     { name: 'readme badges', group: 'unit', file: 'unit/badges.js' },
     { name: 'terminal shell', group: 'unit', file: 'unit/terminal-shell.js', covers: ['app/services/terminal/'] },
     { name: 'terminal ui', group: 'unit', file: 'unit/terminal-ui.js', covers: ['src/features/terminal/'] },
+    { name: 'renderer globals', group: 'unit', file: 'unit/renderer-globals.js', covers: ['src/'] },
     { name: 'extension', group: 'unit', file: '../extension/test/run.js' },
     { name: 'extension adapters', group: 'unit', file: '../extension/test/adapter-fixtures.js' },
     // gui

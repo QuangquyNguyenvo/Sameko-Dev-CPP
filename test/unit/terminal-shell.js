@@ -59,8 +59,14 @@ check('resolveShell ignores an unknown configured shell instead of failing', () 
     assert.equal(config.resolveShell({ platform: 'linux', env: {}, configured: 'no-such-shell', which, exists: never }), '/bin/bash');
 });
 
+check('resolveShell looks shells up without .exe, as platform.which() adds it', () => {
+    const which = fakeWhich({ 'pwsh': 'C:\\Program Files\\PowerShell\\7\\pwsh.exe' });
+    assert.equal(config.resolveShell({ platform: 'win32', configured: 'pwsh.exe', which, exists: never, env: {} }),
+        'C:\\Program Files\\PowerShell\\7\\pwsh.exe');
+});
+
 check('resolveShell on Windows prefers PowerShell, then cmd, then ComSpec', () => {
-    const which = fakeWhich({ 'powershell.exe': 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe' });
+    const which = fakeWhich({ 'powershell':'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe' });
     assert.equal(config.resolveShell({ platform: 'win32', which, exists: never, env: {} }),
         'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe');
     assert.equal(config.resolveShell({ platform: 'win32', which: never, exists: never, env: { ComSpec: 'D:\\cmd.exe' } }),
@@ -239,6 +245,24 @@ async function ptyRoundTrip() {
         assert.equal(service.write('shell-9999', 'x'), false);
         assert.equal(service.resize('shell-9999', 80, 24), false);
         assert.equal(service.kill('shell-9999'), false);
+    });
+
+    await checkAsync('pty-service takes a paste larger than 64 KB in pieces', async () => {
+        const created = service.create({ cols: 80, rows: 24, cwd: os.tmpdir() });
+        assert.ok(created && created.ok, 'create: ' + (created && created.error));
+        // Killing the shell while its input pipe still drains fails that write with EOF. The app's
+        // main process logs such errors; this bare test process would die of it instead.
+        const ignoreEof = (err) => { if (err?.code !== 'EOF') throw err; };
+        process.on('uncaughtException', ignoreEof);
+        try {
+            // Not followed by Enter: the shell only holds it on its input line.
+            assert.equal(service.write(created.id, 'x'.repeat(100 * 1024)), true);
+            assert.equal(service.write(created.id, '😀'.repeat(20000)), true, 'an emoji on a chunk edge');
+            await new Promise(r => setTimeout(r, 1500));
+        } finally {
+            service.kill(created.id);
+            setTimeout(() => process.off('uncaughtException', ignoreEof), 2000);
+        }
     });
 }
 

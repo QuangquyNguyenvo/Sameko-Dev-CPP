@@ -521,7 +521,7 @@
 }
 
 .session-restore-btn.secondary {
-    border: 1px solid var(--border-color, var(--bg-ocean-medium));
+    border: 1px solid var(--border, var(--bg-ocean-medium));
     background: transparent;
     color: var(--text-secondary);
 }

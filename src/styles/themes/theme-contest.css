@@ -33,7 +33,7 @@
 
 .cp-contest-collapse:hover {
     opacity: 1;
-    background: var(--bg-hover, rgba(0, 0, 0, 0.05));
+    background: var(--bg-button-hover, rgba(0, 0, 0, 0.05));
 }
 
 .cp-contest-name {
@@ -472,7 +472,7 @@
 
 /* Dark theme CP styles */
 [data-theme-variant="dark"] .cp-contest-header {
-    background: var(--bg-primary, rgba(20, 25, 35, 0.9));
+    background: var(--bg-panel, rgba(20, 25, 35, 0.9));
     border-color: var(--border, rgba(255, 255, 255, 0.1));
 }
 
@@ -489,7 +489,7 @@
 }
 
 [data-theme-variant="dark"] .cp-wizard-field select {
-    background: var(--bg-secondary, #2a2f3a);
+    background: var(--bg-input, #2a2f3a);
     border-color: var(--border, rgba(255, 255, 255, 0.15));
     color: var(--text-primary, #e0e0e0);
 }

@@ -209,29 +209,11 @@ class AutoUpdateService {
         this.updater.on('error', (err) => {
             log.error('[AutoUpdate] Error:', shortUpdateError(err));
 
-            // Check if error is related to signature verification
-            const errorMsg = err.message || err.toString();
-            if (errorMsg.includes('not signed by the application owner') || 
-                errorMsg.includes('not digitally signed') ||
-                errorMsg.includes('publisherNames')) {
-                log.warn('[AutoUpdate] Signature verification error - treating as successful download for unsigned build');
-                
-                // For unsigned builds, treat signature error as successful download
-                // The file is already downloaded, just not verified
-                this.updateDownloaded = true;
-                
-                this.sendStatusToRenderer('update-downloaded', {
-                    version: this.updateInfo?.version || 'Unknown',
-                    releaseNotes: this.updateInfo?.releaseNotes || '',
-                    releaseDate: this.updateInfo?.releaseDate || '',
-                    unsigned: true
-                });
-            } else {
-                // For other errors, send error status
-                this.sendStatusToRenderer('update-error', {
-                    message: err.message
-                });
-            }
+            // A failed check is an error, never a finished download: installing a file that did not
+            // pass verification would run whatever was served.
+            this.sendStatusToRenderer('update-error', {
+                message: err.message
+            });
         });
 
         // Download progress

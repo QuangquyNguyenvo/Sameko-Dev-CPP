@@ -201,32 +201,213 @@ function syncMinimapSwitch() {
     row.title = perf ? 'Performance Mode turns the minimap off' : '';
 }
 
+// ----------------------------------------------------------------------------
+// The Settings form, one table per page. Every control that maps onto one settings value is a
+// row: openSettings() fills the form from App.settings (loadFormFields) and Save reads it back
+// (readFormFields), in the order of the rows. A new plain setting is one row here, plus its
+// control in index.html, its default in DEFAULT_SETTINGS and its translations.
+//   id        the control's element id; none for a value no single control holds
+//   path      where it lives in App.settings ('editor.fontSize'); Save creates a missing section
+//   kind      'check' for a checkbox; the default is a text box or select (.value)
+//   optional  the page may lack this control (older markup): skip the row
+//   load      settings value -> what the control shows; omitted: shown as it is
+//             (a checkbox takes any value as true/false); null: openSettings fills it by hand
+//   save      the control (null without id) -> settings value; omitted: .checked or .value
+// ----------------------------------------------------------------------------
+const settingsAt = (path) => path.split('.').reduce((o, k) => o?.[k], App.settings);
+
+function setSettingsAt(path, value) {
+    const keys = path.split('.');
+    const last = keys.pop();
+    keys.reduce((o, k) => (o[k] ??= {}), App.settings)[last] = value;
+}
+
+function loadFormFields(fields) {
+    for (const f of fields) {
+        if (f.load === null) continue;
+        const el = document.getElementById(f.id);
+        if (!el && f.optional) continue;
+        const value = f.load ? f.load(settingsAt(f.path)) : settingsAt(f.path);
+        if (f.kind === 'check') el.checked = value;
+        else el.value = value;
+    }
+}
+
+function readFormFields(fields) {
+    for (const f of fields) {
+        const el = f.id ? document.getElementById(f.id) : null;
+        if (f.id && !el && f.optional) continue;
+        setSettingsAt(f.path, f.save ? f.save(el) : f.kind === 'check' ? el.checked : el.value);
+    }
+}
+
+const NOT_FALSE = (v) => v !== false;   // on unless saved as off
+const IS_TRUE = (v) => v === true;      // off unless saved as on
+const asInt = (el) => parseInt(el.value);
+const compareModeOf = (v) => ['lines', 'nocase'].includes(v) ? v : 'tokens';
+const terminalCwdModeOf = (v) => ['file', 'workspace', 'home'].includes(v) ? v : 'file';
+
+/** Validate and clamp autoSaveDelay. */
+function clampAutoSaveDelay(el) {
+    let delay = parseInt(el.value);
+    if (isNaN(delay) || delay < 1) delay = 3;
+    if (delay > 300) delay = 300;
+    return delay;
+}
+
+function memoryLimitOf(el) {
+    const memoryLimitMB = parseInt(el.value, 10);
+    return Number.isFinite(memoryLimitMB) && memoryLimitMB >= 0 ? memoryLimitMB : 256;
+}
+
+const EDITOR_FORM_FIELDS = [
+    { id: 'set-fontSize', path: 'editor.fontSize', load: null, save: asInt },   // with its "px" label
+    { path: 'editor.fontFamily', load: null, save: () => normalizeFontFamilyInput(getSelectedFontFamily()) },   // select + custom box
+    { id: 'set-tabSize', path: 'editor.tabSize', save: asInt },
+    { id: 'set-indentWithTabs', path: 'editor.indentWithTabs', kind: 'check' },
+    { id: 'set-scrollBeyondLastLine', path: 'editor.scrollBeyondLastLine', kind: 'check' },
+    { id: 'set-vimMode', path: 'editor.vimMode', kind: 'check' },
+    { id: 'set-minimap', path: 'editor.minimap', kind: 'check' },
+    { id: 'set-wordWrap', path: 'editor.wordWrap', kind: 'check' },
+    { id: 'set-cursorStyle', path: 'editor.cursorStyle', load: (v) => CURSOR_STYLES.includes(v) ? v : 'line' },
+    { id: 'set-cursorBlinking', path: 'editor.cursorBlinking', load: (v) => CURSOR_BLINKING.includes(v) ? v : 'smooth' },
+    { id: 'set-cursorSmoothCaret', path: 'editor.cursorSmoothCaret', kind: 'check' },
+    { id: 'set-startupBehavior', path: 'startup.behavior', load: (v) => v || DEFAULT_SETTINGS.startup.behavior },
+    { id: 'set-editorColorScheme', path: 'editor.colorScheme', load: (v) => v || 'auto' },
+    { id: 'set-autoSave', path: 'editor.autoSave', kind: 'check' },
+    { id: 'set-autoSaveDelay', path: 'editor.autoSaveDelay', load: null, save: clampAutoSaveDelay },   // loadEditorPage greys it out with the switch
+    { id: 'set-formatStyle', path: 'editor.formatStyle', load: (v) => FORMAT_STYLE_NAMES[v] ? v : 'google' },
+    { id: 'set-formatOnSave', path: 'editor.formatOnSave', kind: 'check' },
+    { id: 'set-liveCheck', path: 'editor.liveCheck', kind: 'check' },
+    { id: 'set-liveCheckDelay', path: 'editor.liveCheckDelay', load: (v) => v || 1000, save: (el) => parseInt(el.value) || 1000 },
+    { id: 'set-intellisense', path: 'editor.intellisense', kind: 'check', load: NOT_FALSE },
+    { id: 'set-argumentPlaceholders', path: 'editor.argumentPlaceholders', kind: 'check', load: IS_TRUE },
+    { id: 'set-keywords', path: 'editor.keywords', kind: 'check', load: NOT_FALSE },
+    { id: 'set-snippets-enabled', path: 'editor.snippets', kind: 'check', load: NOT_FALSE }
+];
+
+const COMPILER_FORM_FIELDS = [
+    { id: 'set-cppStandard', path: 'compiler.cppStandard' },
+    { id: 'set-optimization', path: 'compiler.optimization' },
+    { id: 'set-warnings', path: 'compiler.warnings', kind: 'check' },
+    { id: 'set-useLLD', path: 'compiler.useLLD', kind: 'check', optional: true, load: NOT_FALSE },
+    { id: 'set-singleFileMode', path: 'compiler.singleFileMode', kind: 'check', optional: true, load: NOT_FALSE },
+    { id: 'set-largeStack', path: 'compiler.largeStack', kind: 'check', optional: true, load: NOT_FALSE },
+    { id: 'set-extraFlags', path: 'compiler.extraFlags', optional: true, load: (v) => v || '', save: (el) => el.value.trim() },
+    { path: 'languages', load: null, save: () => readLanguageInputs(true) }   // Other Languages: loadCompilerPage renders the list
+];
+
+const EXECUTION_FORM_FIELDS = [
+    { id: 'set-timeLimitEnabled', path: 'execution.timeLimitEnabled', kind: 'check' },
+    { id: 'set-timeLimitSeconds', path: 'execution.timeLimitSeconds', save: asInt },
+    { id: 'set-memoryLimitMB', path: 'execution.memoryLimitMB', load: (v) => v ?? 256, save: memoryLimitOf },
+    { id: 'set-compareMode', path: 'execution.compareMode', load: compareModeOf, save: (el) => compareModeOf(el.value) },
+    { id: 'set-clearTerminal', path: 'execution.clearTerminal', kind: 'check' },
+    { id: 'set-showTerminalOnRun', path: 'execution.showTerminalOnRun', kind: 'check', load: NOT_FALSE },
+    { id: 'set-autoSendInput', path: 'execution.autoSendInput', kind: 'check' },
+    { id: 'set-useExternalTerminal', path: 'execution.useExternalTerminal', kind: 'check' },
+    { id: 'set-realtimeOutput', path: 'execution.realtimeOutput', kind: 'check', optional: true, load: NOT_FALSE }
+];
+
+const TERMINAL_FORM_FIELDS = [
+    { id: 'set-terminalColorScheme', path: 'terminal.colorScheme', load: (v) => v || 'ansi-16' },
+    // Interactive terminal (shell tabs)
+    { id: 'set-terminalShellPath', path: 'terminal.shellPath', optional: true, load: (v) => v || '', save: (el) => el.value.trim() },
+    { id: 'set-terminalCwdMode', path: 'terminal.cwdMode', optional: true, load: terminalCwdModeOf, save: (el) => terminalCwdModeOf(el.value) },
+    { id: 'set-terminalFontSize', path: 'terminal.fontSize', optional: true, load: null, save: (el) => parseInt(el.value) || 13 }   // with its "px" label
+];
+
+// Panel font size. Saved after ShellTerminal.applySettings(), which falls back to it.
+const PANEL_FONT_FORM_FIELD = { id: 'set-panelFontSize', path: 'execution.panelFontSize', optional: true, load: null, save: (el) => parseInt(el.value) || 13 };
+
+const APPEARANCE_FORM_FIELDS = [
+    { id: 'set-theme', path: 'appearance.theme' },   // its options come from populateThemeDropdowns()
+    { id: 'set-performanceMode', path: 'appearance.performanceMode', kind: 'check' },
+    { id: 'set-cursorTrail', path: 'appearance.cursorTrail', kind: 'check', load: NOT_FALSE },
+    { id: 'set-reduceMotion', path: 'appearance.reduceMotion', kind: 'check' },
+    { id: 'set-animatedBackground', path: 'appearance.animatedBackground', kind: 'check', load: NOT_FALSE },
+    { id: 'set-uiScale', path: 'appearance.uiScale', load: (v) => String(v ?? 'auto'), save: (el) => el.value === 'auto' ? 'auto' : Number(el.value) },
+    { id: 'set-language', path: 'appearance.language', load: null },   // options and value: loadAppearancePage
+    // Background settings (optional - may not exist if Background section removed)
+    { id: 'set-bgOpacity', path: 'appearance.bgOpacity', optional: true, load: null, save: (el) => parseInt(el.value) }
+];
+
+const TEMPLATE_FORM_FIELDS = [
+    { id: 'set-template', path: 'template.code', load: null },     // the C++ and C texts: setTemplateText in loadTemplatePage
+    { id: 'set-template-c', path: 'template.cCode', load: null },
+    { id: 'set-head-comment', path: 'template.headComment', load: (v) => v || '' },
+    { path: 'template.others', load: null, save: () => changedOtherTemplates() }
+];
+
+const UPDATES_FORM_FIELDS = [
+    { id: 'set-updatesPrerelease', path: 'updates.prerelease', kind: 'check', optional: true, load: IS_TRUE }
+];
+
+/** The "12px" text beside a slider. */
+function showRangeValue(labelId, value, unit) {
+    const label = document.getElementById(labelId);
+    if (label) label.textContent = value + unit;
+}
+
+/** Keeps the text beside a slider current while it is dragged. */
+function bindRangeLabel(slider, labelId, unit) {
+    slider.oninput = () => showRangeValue(labelId, slider.value, unit);
+}
+
+/** The auto-save delay box follows the Auto Save switch. */
+function applyAutoSaveState(delayInput, enabled) {
+    delayInput.disabled = !enabled;
+    delayInput.style.opacity = enabled ? '1' : '0.5';
+}
+
+/** Sets a button's click handler; optional: the page may lack the button. */
+function bindClick(id, handler, optional = false) {
+    const el = document.getElementById(id);
+    if (!el && optional) return;
+    el.onclick = handler;
+}
+
 function initSettings() {
-    document.getElementById('btn-settings').onclick = openSettings;
+    wireSettingsDialog();
+    wireHeaderUpdateButton();
+    initSettingsSearch();
+    bindClick('btn-detect-languages', () => renderLanguageSettings(readLanguageInputs()), true);
+    wireSettingsTabs();
+    wireEditorControls();
+    wireAppearanceControls();
+    wireSettingsFooter();
+    wireClearPchButton();
+    wireTemplateControls();
+
+    // Keybindings reset button
+    bindClick('btn-keybindings-reset', resetKeybindings, true);
+
+    // Initialize About & Updates
+    initAbout();
+}
+
+function wireSettingsDialog() {
+    bindClick('btn-settings', openSettings);
     document.getElementById('set-performanceMode')?.addEventListener('change', syncMinimapSwitch);
-    document.getElementById('settings-close').onclick = closeSettings;
+    bindClick('settings-close', closeSettings);
     document.getElementById('settings-overlay').onclick = e => {
         if (e.target.id === 'settings-overlay') closeSettings();
     };
+}
 
-    // Header restart/update button
-    const headerUpdateBtn = document.getElementById('btn-restart-update');
-    if (headerUpdateBtn) {
-        headerUpdateBtn.onclick = () => {
-            if (isPortableVersion) {
-                if (pendingUpdateVersion) openPortableUpdate(pendingUpdateVersion);
-            } else if (updateDownloaded && window.electronAPI?.quitAndInstall) {
-                // Installer: Restart to install
-                window.electronAPI.quitAndInstall();
-            }
-        };
-    }
+/** Header restart/update button */
+function wireHeaderUpdateButton() {
+    bindClick('btn-restart-update', () => {
+        if (isPortableVersion) {
+            if (pendingUpdateVersion) openPortableUpdate(pendingUpdateVersion);
+        } else if (updateDownloaded && window.electronAPI?.quitAndInstall) {
+            // Installer: Restart to install
+            window.electronAPI.quitAndInstall();
+        }
+    }, true);
+}
 
-    initSettingsSearch();
-    const detectLanguages = document.getElementById('btn-detect-languages');
-    if (detectLanguages) detectLanguages.onclick = () => renderLanguageSettings(readLanguageInputs());
-
-    // Tab switching
+function wireSettingsTabs() {
     document.querySelectorAll('.settings-tab').forEach(tab => {
         tab.onclick = () => {
             clearSettingsSearch();
@@ -254,22 +435,10 @@ function initSettings() {
             }
         };
     });
+}
 
-    // Appearance: open customizer for current theme
-    const customizeBtn = document.getElementById('btn-open-customizer');
-    if (customizeBtn) {
-        customizeBtn.onclick = () => {
-            const currentThemeId = document.getElementById('set-theme')?.value || App.settings?.appearance?.theme;
-            if (typeof ThemeCustomizer !== 'undefined') {
-                ThemeCustomizer.open(currentThemeId || null);
-            }
-        };
-    }
-
-    const fontSizeSlider = document.getElementById('set-fontSize');
-    fontSizeSlider.oninput = () => {
-        document.getElementById('val-fontSize').textContent = fontSizeSlider.value + 'px';
-    };
+function wireEditorControls() {
+    bindRangeLabel(document.getElementById('set-fontSize'), 'val-fontSize', 'px');
 
     const fontFamilySelect = document.getElementById('set-fontFamily');
     const fontFamilyCustom = document.getElementById('set-fontFamilyCustom');
@@ -287,14 +456,26 @@ function initSettings() {
         };
     }
 
+    // AutoSave Checkbox Toggle
+    const autoSaveSwitch = document.getElementById('set-autoSave');
+    const autoSaveInput = document.getElementById('set-autoSaveDelay');
+    if (autoSaveSwitch && autoSaveInput) {
+        autoSaveSwitch.onchange = () => applyAutoSaveState(autoSaveInput, autoSaveSwitch.checked);
+    }
+}
+
+function wireAppearanceControls() {
+    // Appearance: open customizer for current theme
+    bindClick('btn-open-customizer', () => {
+        const currentThemeId = document.getElementById('set-theme')?.value || App.settings?.appearance?.theme;
+        if (typeof ThemeCustomizer !== 'undefined') {
+            ThemeCustomizer.open(currentThemeId || null);
+        }
+    }, true);
+
     // Live Background Opacity (optional - may not exist if Background section removed)
     const bgOpacitySlider = document.getElementById('set-bgOpacity');
-    if (bgOpacitySlider) {
-        bgOpacitySlider.oninput = () => {
-            const val = bgOpacitySlider.value;
-            document.getElementById('val-bgOpacity').textContent = val + '%';
-        };
-    }
+    if (bgOpacitySlider) bindRangeLabel(bgOpacitySlider, 'val-bgOpacity', '%');
 
     // Live Theme Update
     document.getElementById('set-theme').onchange = () => {
@@ -341,33 +522,24 @@ function initSettings() {
         };
     }
 
-    // AutoSave Checkbox Toggle
-    const autoSaveSwitch = document.getElementById('set-autoSave');
-    const autoSaveInput = document.getElementById('set-autoSaveDelay');
-    if (autoSaveSwitch && autoSaveInput) {
-        autoSaveSwitch.onchange = () => {
-            autoSaveInput.disabled = !autoSaveSwitch.checked;
-            autoSaveInput.style.opacity = autoSaveSwitch.checked ? '1' : '0.5';
-        };
-    }
-
     // Reset background button (optional - may not exist if Background section removed)
-    const resetBgBtn = document.getElementById('btn-reset-bg');
-    if (resetBgBtn) {
-        resetBgBtn.onclick = () => {
-            const bgUrlInput = document.getElementById('set-bgUrl');
-            if (bgUrlInput) bgUrlInput.value = '';
-        };
-    }
+    bindClick('btn-reset-bg', () => {
+        const bgUrlInput = document.getElementById('set-bgUrl');
+        if (bgUrlInput) bgUrlInput.value = '';
+    }, true);
+}
 
-    document.getElementById('btn-save-settings').onclick = saveSettingsAndClose;
-    document.getElementById('btn-reset-settings').onclick = resetSettings;
+function wireSettingsFooter() {
+    bindClick('btn-save-settings', saveSettingsAndClose);
+    bindClick('btn-reset-settings', resetSettings);
     // Export / Import the whole setup to a file (ui/settings-profile.js, loaded on first use).
     const profile = () => loadScript('renderer/ui/settings-profile.js').then(() => SettingsProfile);
-    document.getElementById('btn-export-settings').onclick = () => profile().then(p => p.exportToFile());
-    document.getElementById('btn-import-settings').onclick = () => profile().then(p => p.importFromFile());
+    bindClick('btn-export-settings', () => profile().then(p => p.exportToFile()));
+    bindClick('btn-import-settings', () => profile().then(p => p.importFromFile()));
+}
 
-    // Clear PCH Cache button
+/** Clear PCH Cache button */
+function wireClearPchButton() {
     const clearPchBtn = document.getElementById('btn-clear-pch');
     if (clearPchBtn) {
         clearPchBtn.onclick = async () => {
@@ -397,18 +569,14 @@ function initSettings() {
             }
         };
     }
+}
 
+function wireTemplateControls() {
     // Template reset button
-    const templateResetBtn = document.getElementById('btn-template-reset');
-    if (templateResetBtn) {
-        templateResetBtn.onclick = resetTemplate;
-    }
+    bindClick('btn-template-reset', resetTemplate, true);
 
     // Template add from file button
-    const importTemplateFromFileBtn = document.getElementById('btn-import-template-from-file');
-    if (importTemplateFromFileBtn) {
-        importTemplateFromFileBtn.onclick = importTemplateFromFile;
-    }
+    bindClick('btn-import-template-from-file', importTemplateFromFile, true);
     document.querySelectorAll('#panel-template .template-lang[data-lang]').forEach((b) => {
         b.onclick = () => switchTemplateLang(b.dataset.lang);
     });
@@ -416,16 +584,6 @@ function initSettings() {
     if (otherTemplate) otherTemplate.onchange = () => { if (otherTemplate.value) switchTemplateLang(otherTemplate.value); };
 
     // Template Monaco editor will be initialized when settings panel opens
-
-
-    // Keybindings reset button
-    const keybindingsResetBtn = document.getElementById('btn-keybindings-reset');
-    if (keybindingsResetBtn) {
-        keybindingsResetBtn.onclick = resetKeybindings;
-    }
-
-    // Initialize About & Updates
-    initAbout();
 }
 
 // ============================================================================
@@ -896,105 +1054,52 @@ function syncLanguagePicker() {
     });
 }
 
-function openSettings() {
-    // Populate theme dropdowns dynamically from ThemeManager first
-    populateThemeDropdowns();
-
-    clearSettingsSearch();
+function loadEditorPage() {
     document.getElementById('set-fontSize').value = App.settings.editor.fontSize;
-    document.getElementById('val-fontSize').textContent = App.settings.editor.fontSize + 'px';
+    showRangeValue('val-fontSize', App.settings.editor.fontSize, 'px');
     setFontFamilyInputs(App.settings.editor.fontFamily);
-    document.getElementById('set-tabSize').value = App.settings.editor.tabSize;
-    document.getElementById('set-indentWithTabs').checked = !!App.settings.editor.indentWithTabs;
-    document.getElementById('set-scrollBeyondLastLine').checked = !!App.settings.editor.scrollBeyondLastLine;
+    loadFormFields(EDITOR_FORM_FIELDS);
     const vimSwitch = document.getElementById('set-vimMode');
-    vimSwitch.checked = !!App.settings.editor.vimMode;
     vimSwitch.onchange = () => setKeymap(vimSwitch.checked ? 'vim' : App.settings.keymap);   // the same choice as Keybindings › Vim
-    document.getElementById('set-minimap').checked = App.settings.editor.minimap;
-    document.getElementById('set-wordWrap').checked = App.settings.editor.wordWrap;
-    document.getElementById('set-cursorStyle').value = CURSOR_STYLES.includes(App.settings.editor.cursorStyle) ? App.settings.editor.cursorStyle : 'line';
-    document.getElementById('set-cursorBlinking').value = CURSOR_BLINKING.includes(App.settings.editor.cursorBlinking) ? App.settings.editor.cursorBlinking : 'smooth';
-    document.getElementById('set-cursorSmoothCaret').checked = !!App.settings.editor.cursorSmoothCaret;
-    document.getElementById('set-startupBehavior').value = App.settings.startup?.behavior || DEFAULT_SETTINGS.startup.behavior;
-    const autoSaveEnabled = App.settings.editor.autoSave || false;
-    document.getElementById('set-autoSave').checked = autoSaveEnabled;
     const autoSaveDelayInput = document.getElementById('set-autoSaveDelay');
     autoSaveDelayInput.value = App.settings.editor.autoSaveDelay || 3;
-    autoSaveDelayInput.disabled = !autoSaveEnabled;
-    autoSaveDelayInput.style.opacity = autoSaveEnabled ? '1' : '0.5';
-    document.getElementById('set-formatStyle').value = FORMAT_STYLE_NAMES[App.settings.editor.formatStyle] ? App.settings.editor.formatStyle : 'google';
-    document.getElementById('set-formatOnSave').checked = !!App.settings.editor.formatOnSave;
-    document.getElementById('set-liveCheck').checked = App.settings.editor.liveCheck || false;
-    document.getElementById('set-liveCheckDelay').value = App.settings.editor.liveCheckDelay || 1000;
-    document.getElementById('set-intellisense').checked = App.settings.editor.intellisense !== false;
-    document.getElementById('set-argumentPlaceholders').checked = App.settings.editor.argumentPlaceholders === true;
-    document.getElementById('set-keywords').checked = App.settings.editor.keywords !== false;
-    document.getElementById('set-snippets-enabled').checked = App.settings.editor.snippets !== false;
+    applyAutoSaveState(autoSaveDelayInput, App.settings.editor.autoSave || false);
+}
 
-    document.getElementById('set-cppStandard').value = App.settings.compiler.cppStandard;
-    document.getElementById('set-optimization').value = App.settings.compiler.optimization;
-    document.getElementById('set-warnings').checked = App.settings.compiler.warnings;
+function loadCompilerPage() {
+    loadFormFields(COMPILER_FORM_FIELDS);
     const lldToggle = document.getElementById('set-useLLD');
-    if (lldToggle) lldToggle.checked = App.settings.compiler.useLLD !== false;
     if (lldToggle && IS_MAC_UI) lldToggle.closest('.setting-row').style.display = 'none';
-    const singleFileToggle = document.getElementById('set-singleFileMode');
-    if (singleFileToggle) singleFileToggle.checked = App.settings.compiler.singleFileMode !== false;
-    const largeStackToggle = document.getElementById('set-largeStack');
-    if (largeStackToggle) largeStackToggle.checked = App.settings.compiler.largeStack !== false;
-    const extraFlagsInput = document.getElementById('set-extraFlags');
-    if (extraFlagsInput) extraFlagsInput.value = App.settings.compiler.extraFlags || '';
     renderLanguageSettings();
+}
 
-    document.getElementById('set-timeLimitEnabled').checked = App.settings.execution.timeLimitEnabled;
-    document.getElementById('set-timeLimitSeconds').value = App.settings.execution.timeLimitSeconds;
-    document.getElementById('set-memoryLimitMB').value = App.settings.execution.memoryLimitMB ?? 256;
-    document.getElementById('set-compareMode').value = ['lines', 'nocase'].includes(App.settings.execution.compareMode) ? App.settings.execution.compareMode : 'tokens';
-    document.getElementById('set-clearTerminal').checked = App.settings.execution.clearTerminal;
-    document.getElementById('set-showTerminalOnRun').checked = App.settings.execution.showTerminalOnRun !== false;
-    document.getElementById('set-autoSendInput').checked = App.settings.execution.autoSendInput;
-    document.getElementById('set-useExternalTerminal').checked = App.settings.execution.useExternalTerminal || false;
-    const setRealtimeOutput = document.getElementById('set-realtimeOutput');
-    if (setRealtimeOutput) setRealtimeOutput.checked = App.settings.execution.realtimeOutput !== false;
-
-    document.getElementById('set-terminalColorScheme').value = App.settings.terminal?.colorScheme || 'ansi-16';
-
-    // Interactive terminal (shell tabs)
-    const shellPathInput = document.getElementById('set-terminalShellPath');
-    if (shellPathInput) shellPathInput.value = App.settings.terminal?.shellPath || '';
-    const cwdModeSelect = document.getElementById('set-terminalCwdMode');
-    if (cwdModeSelect) cwdModeSelect.value = ['file', 'workspace', 'home'].includes(App.settings.terminal?.cwdMode) ? App.settings.terminal.cwdMode : 'file';
-    const terminalFSSlider = document.getElementById('set-terminalFontSize');
-    const terminalFSVal = document.getElementById('val-terminalFontSize');
-    if (terminalFSSlider) {
-        terminalFSSlider.value = App.settings.terminal?.fontSize || App.settings.execution.panelFontSize || 13;
-        if (terminalFSVal) terminalFSVal.textContent = terminalFSSlider.value + 'px';
-        terminalFSSlider.oninput = () => {
-            if (terminalFSVal) terminalFSVal.textContent = terminalFSSlider.value + 'px';
-        };
-    }
+function loadExecutionPage() {
+    loadFormFields(EXECUTION_FORM_FIELDS);
 
     // Panel font size
     const panelFontSize = App.settings.execution.panelFontSize || 13;
     const panelFSSlider = document.getElementById('set-panelFontSize');
-    const panelFSVal = document.getElementById('val-panelFontSize');
     if (panelFSSlider) {
         panelFSSlider.value = panelFontSize;
-        if (panelFSVal) panelFSVal.textContent = panelFontSize + 'px';
-        panelFSSlider.oninput = () => {
-            if (panelFSVal) panelFSVal.textContent = panelFSSlider.value + 'px';
-        };
+        showRangeValue('val-panelFontSize', panelFontSize, 'px');
+        bindRangeLabel(panelFSSlider, 'val-panelFontSize', 'px');
     }
+}
 
+function loadTerminalPage() {
+    loadFormFields(TERMINAL_FORM_FIELDS);
+    const terminalFSSlider = document.getElementById('set-terminalFontSize');
+    if (terminalFSSlider) {
+        terminalFSSlider.value = App.settings.terminal?.fontSize || App.settings.execution.panelFontSize || 13;
+        showRangeValue('val-terminalFontSize', terminalFSSlider.value, 'px');
+        bindRangeLabel(terminalFSSlider, 'val-terminalFontSize', 'px');
+    }
+}
+
+function loadAppearancePage() {
     // Set theme values after dropdown is populated
-    document.getElementById('set-theme').value = App.settings.appearance.theme;
-    document.getElementById('set-editorColorScheme').value = App.settings.editor.colorScheme || 'auto';
-    document.getElementById('set-performanceMode').checked = App.settings.appearance.performanceMode || false;
+    loadFormFields(APPEARANCE_FORM_FIELDS);
     syncMinimapSwitch();
-    document.getElementById('set-cursorTrail').checked = App.settings.appearance.cursorTrail !== false;
-    document.getElementById('set-reduceMotion').checked = !!App.settings.appearance.reduceMotion;
-
-    document.getElementById('set-animatedBackground').checked = App.settings.appearance.animatedBackground !== false;
-    document.getElementById('set-uiScale').value = String(App.settings.appearance.uiScale ?? 'auto');
     const langSelect = document.getElementById('set-language');
     langSelect.replaceChildren(...I18n.LANGUAGES.map(({ code, name }) => new Option(name, code)));
     langSelect.value = I18n.resolve(App.settings.appearance.language);
@@ -1002,9 +1107,8 @@ function openSettings() {
 
     // Background settings (optional - may not exist if Background section removed)
     const bgOpacitySlider = document.getElementById('set-bgOpacity');
-    const bgOpacityVal = document.getElementById('val-bgOpacity');
     if (bgOpacitySlider) bgOpacitySlider.value = App.settings.appearance.bgOpacity || 50;
-    if (bgOpacityVal) bgOpacityVal.textContent = (App.settings.appearance.bgOpacity || 50) + '%';
+    showRangeValue('val-bgOpacity', App.settings.appearance.bgOpacity || 50, '%');
 
     // Load per-theme setting
     const currentTheme = App.settings.appearance.theme;
@@ -1013,32 +1117,49 @@ function openSettings() {
     const bgUrlInput = document.getElementById('set-bgUrl');
     if (bgUrlInput) bgUrlInput.value = ThemeManager.getBackgroundOverrides(currentTheme)?.appBackground
         ?? themeSpecific.bgUrl ?? ThemeManager.themes.get(currentTheme)?.colors?.appBackground ?? '';
+}
 
+function loadTemplatePage() {
     // Template - sync to hidden textarea and update Monaco editor
     // The mini editor is created only when its tab is visible.
     setTemplateText('cpp', App.settings.template?.code ?? DEFAULT_SETTINGS.template.code);
     setTemplateText('c', App.settings.template?.cCode ?? DEFAULT_SETTINGS.template.cCode);
-    document.getElementById('set-head-comment').value = App.settings.template?.headComment || '';
+    loadFormFields(TEMPLATE_FORM_FIELDS);
     for (const lang of Object.keys(OTHER_TEMPLATE_LANGS)) {
         setTemplateText(lang, App.settings.template?.others?.[lang] ?? templateDefault(lang));
     }
     const newFileType = document.getElementById('set-new-file-type');
     if (newFileType) newFileType.value = App.settings.template?.newFileType || 'cpp';
+}
 
-
-    clearKeybindingFilter();
-    renderKeybindings();
+function loadUpdatesAndDiscordPage() {
+    loadFormFields(UPDATES_FORM_FIELDS);
 
     // Discord settings
-    const prereleaseEl = document.getElementById('set-updatesPrerelease');
-    if (prereleaseEl) prereleaseEl.checked = App.settings.updates?.prerelease === true;
-
     const discordEnabledEl = document.getElementById('set-discordEnabled');
     if (discordEnabledEl) {
         discordEnabledEl.checked = App.settings.discord?.enabled !== false;
         discordEnabledEl.onchange = updateDiscordPreview;
         updateDiscordPreview();
     }
+}
+
+function openSettings() {
+    // Populate theme dropdowns dynamically from ThemeManager first
+    populateThemeDropdowns();
+
+    clearSettingsSearch();
+    loadEditorPage();
+    loadCompilerPage();
+    loadExecutionPage();
+    loadTerminalPage();
+    loadAppearancePage();
+    loadTemplatePage();
+
+    clearKeybindingFilter();
+    renderKeybindings();
+
+    loadUpdatesAndDiscordPage();
 
     // Update theme preview to match current theme
     updateThemePreview();
@@ -1095,127 +1216,45 @@ function handleSettingsEscape(e) {
     closeSettings();
 }
 
+/** Discord RPC toggle: saved, and the presence started or stopped when it changed. */
+function readDiscordSetting() {
+    const discordEnabledEl = document.getElementById('set-discordEnabled');
+    if (discordEnabledEl) {
+        const newEnabled = discordEnabledEl.checked;
+        const wasEnabled = App.settings.discord?.enabled !== false;
+        if (!App.settings.discord) App.settings.discord = {};
+        App.settings.discord.enabled = newEnabled;
+        if (newEnabled !== wasEnabled) {
+            _discordAppliedEnabled = newEnabled; // keep guard in sync
+            if (newEnabled) {
+                window.electronAPI?.discordEnable?.();
+            } else {
+                window.electronAPI?.discordDisable?.();
+            }
+        }
+    }
+}
+
+/** The Settings form into App.settings, page by page (the rows are in the tables above). */
+function readSettingsForm() {
+    readFormFields(EDITOR_FORM_FIELDS);
+    readFormFields(COMPILER_FORM_FIELDS);
+    readFormFields(EXECUTION_FORM_FIELDS);
+    if (typeof fillCheckerSelects === 'function') fillCheckerSelects();   // "Default: …" follows it
+    readFormFields(TERMINAL_FORM_FIELDS);
+    if (window.ShellTerminal?.applySettings) ShellTerminal.applySettings();
+    readFormFields([PANEL_FONT_FORM_FIELD]);
+    readFormFields(APPEARANCE_FORM_FIELDS);
+    readFormFields(TEMPLATE_FORM_FIELDS);
+    App.settings.template.newFileType = document.getElementById('set-new-file-type')?.value || 'cpp';
+    readFormFields(UPDATES_FORM_FIELDS);
+    readDiscordSetting();
+}
+
 async function saveSettingsAndClose() {
     const previousSettings = JSON.parse(JSON.stringify(App.settings));
     try {
-        App.settings.editor.fontSize = parseInt(document.getElementById('set-fontSize').value);
-        App.settings.editor.fontFamily = normalizeFontFamilyInput(getSelectedFontFamily());
-        App.settings.editor.tabSize = parseInt(document.getElementById('set-tabSize').value);
-        App.settings.editor.indentWithTabs = document.getElementById('set-indentWithTabs').checked;
-        App.settings.editor.scrollBeyondLastLine = document.getElementById('set-scrollBeyondLastLine').checked;
-        App.settings.editor.vimMode = document.getElementById('set-vimMode').checked;
-        App.settings.editor.minimap = document.getElementById('set-minimap').checked;
-        App.settings.editor.wordWrap = document.getElementById('set-wordWrap').checked;
-        App.settings.editor.cursorStyle = document.getElementById('set-cursorStyle').value;
-        App.settings.editor.cursorBlinking = document.getElementById('set-cursorBlinking').value;
-        App.settings.editor.cursorSmoothCaret = document.getElementById('set-cursorSmoothCaret').checked;
-        if (!App.settings.startup) App.settings.startup = {};
-        App.settings.startup.behavior = document.getElementById('set-startupBehavior').value;
-        App.settings.editor.colorScheme = document.getElementById('set-editorColorScheme').value;
-        App.settings.editor.autoSave = document.getElementById('set-autoSave').checked;
-
-        // Validate and clamp autoSaveDelay
-        let delay = parseInt(document.getElementById('set-autoSaveDelay').value);
-        if (isNaN(delay) || delay < 1) delay = 3;
-        if (delay > 300) delay = 300;
-        App.settings.editor.autoSaveDelay = delay;
-
-        App.settings.editor.formatStyle = document.getElementById('set-formatStyle').value;
-        App.settings.editor.formatOnSave = document.getElementById('set-formatOnSave').checked;
-        App.settings.editor.liveCheck = document.getElementById('set-liveCheck').checked;
-        App.settings.editor.liveCheckDelay = parseInt(document.getElementById('set-liveCheckDelay').value) || 1000;
-        App.settings.editor.intellisense = document.getElementById('set-intellisense').checked;
-        App.settings.editor.argumentPlaceholders = document.getElementById('set-argumentPlaceholders').checked;
-        App.settings.editor.keywords = document.getElementById('set-keywords').checked;
-        App.settings.editor.snippets = document.getElementById('set-snippets-enabled').checked;
-
-        App.settings.compiler.cppStandard = document.getElementById('set-cppStandard').value;
-        App.settings.compiler.optimization = document.getElementById('set-optimization').value;
-        App.settings.compiler.warnings = document.getElementById('set-warnings').checked;
-        const lldToggle = document.getElementById('set-useLLD');
-        if (lldToggle) App.settings.compiler.useLLD = lldToggle.checked;
-        const singleFileToggle = document.getElementById('set-singleFileMode');
-        if (singleFileToggle) App.settings.compiler.singleFileMode = singleFileToggle.checked;
-        const largeStackToggle = document.getElementById('set-largeStack');
-        if (largeStackToggle) App.settings.compiler.largeStack = largeStackToggle.checked;
-        const extraFlagsInput = document.getElementById('set-extraFlags');
-        if (extraFlagsInput) App.settings.compiler.extraFlags = extraFlagsInput.value.trim();
-        App.settings.languages = readLanguageInputs(true);
-
-        App.settings.execution.timeLimitEnabled = document.getElementById('set-timeLimitEnabled').checked;
-        App.settings.execution.timeLimitSeconds = parseInt(document.getElementById('set-timeLimitSeconds').value);
-        const memoryLimitMB = parseInt(document.getElementById('set-memoryLimitMB').value, 10);
-        App.settings.execution.memoryLimitMB = Number.isFinite(memoryLimitMB) && memoryLimitMB >= 0 ? memoryLimitMB : 256;
-        App.settings.execution.compareMode = ['lines', 'nocase'].includes(document.getElementById('set-compareMode').value) ? document.getElementById('set-compareMode').value : 'tokens';
-        if (typeof fillCheckerSelects === 'function') fillCheckerSelects();   // "Default: …" follows it
-        App.settings.execution.clearTerminal = document.getElementById('set-clearTerminal').checked;
-        App.settings.execution.showTerminalOnRun = document.getElementById('set-showTerminalOnRun').checked;
-        App.settings.execution.autoSendInput = document.getElementById('set-autoSendInput').checked;
-        App.settings.execution.useExternalTerminal = document.getElementById('set-useExternalTerminal').checked;
-        const realtimeOutputToggle = document.getElementById('set-realtimeOutput');
-        if (realtimeOutputToggle) App.settings.execution.realtimeOutput = realtimeOutputToggle.checked;
-
-        if (!App.settings.terminal) App.settings.terminal = {};
-        App.settings.terminal.colorScheme = document.getElementById('set-terminalColorScheme').value;
-
-        // Interactive terminal (shell tabs)
-        const shellPathSave = document.getElementById('set-terminalShellPath');
-        if (shellPathSave) App.settings.terminal.shellPath = shellPathSave.value.trim();
-        const cwdModeSave = document.getElementById('set-terminalCwdMode');
-        if (cwdModeSave) App.settings.terminal.cwdMode = ['file', 'workspace', 'home'].includes(cwdModeSave.value) ? cwdModeSave.value : 'file';
-        const terminalFSSave = document.getElementById('set-terminalFontSize');
-        if (terminalFSSave) App.settings.terminal.fontSize = parseInt(terminalFSSave.value) || 13;
-        if (window.ShellTerminal?.applySettings) ShellTerminal.applySettings();
-
-        // Panel font size
-        const panelFSInput = document.getElementById('set-panelFontSize');
-        if (panelFSInput) App.settings.execution.panelFontSize = parseInt(panelFSInput.value) || 13;
-
-        App.settings.appearance.theme = document.getElementById('set-theme').value;
-        App.settings.appearance.performanceMode = document.getElementById('set-performanceMode').checked;
-        App.settings.appearance.cursorTrail = document.getElementById('set-cursorTrail').checked;
-        App.settings.appearance.reduceMotion = document.getElementById('set-reduceMotion').checked;
-
-        App.settings.appearance.animatedBackground = document.getElementById('set-animatedBackground').checked;
-        const uiScale = document.getElementById('set-uiScale').value;
-        App.settings.appearance.uiScale = uiScale === 'auto' ? 'auto' : Number(uiScale);
-        App.settings.appearance.language = document.getElementById('set-language').value;
-
-        // Background settings (optional - may not exist if Background section removed)
-        const bgOpacityEl = document.getElementById('set-bgOpacity');
-        if (bgOpacityEl) {
-            App.settings.appearance.bgOpacity = parseInt(bgOpacityEl.value);
-        }
-
-        if (!App.settings.template) App.settings.template = {};
-        App.settings.template.code = document.getElementById('set-template').value;
-        App.settings.template.cCode = document.getElementById('set-template-c').value;
-        App.settings.template.headComment = document.getElementById('set-head-comment').value;
-        App.settings.template.others = changedOtherTemplates();
-        App.settings.template.newFileType = document.getElementById('set-new-file-type')?.value || 'cpp';
-
-        const prereleaseEl = document.getElementById('set-updatesPrerelease');
-        if (prereleaseEl) {
-            if (!App.settings.updates) App.settings.updates = {};
-            App.settings.updates.prerelease = prereleaseEl.checked;
-        }
-
-        // Discord RPC toggle
-        const discordEnabledEl = document.getElementById('set-discordEnabled');
-        if (discordEnabledEl) {
-            const newEnabled = discordEnabledEl.checked;
-            const wasEnabled = App.settings.discord?.enabled !== false;
-            if (!App.settings.discord) App.settings.discord = {};
-            App.settings.discord.enabled = newEnabled;
-            if (newEnabled !== wasEnabled) {
-                _discordAppliedEnabled = newEnabled; // keep guard in sync
-                if (newEnabled) {
-                    window.electronAPI?.discordEnable?.();
-                } else {
-                    window.electronAPI?.discordDisable?.();
-                }
-            }
-        }
+        readSettingsForm();
 
         const saved = await saveSettings();
         if (saved?.success === false) throw new Error(saved.error || 'Could not save settings.');
@@ -1354,6 +1393,8 @@ async function autoSavePendingFiles() {
 
 async function autoSaveTab(tab) {
     if (!tab || !tab.path || !tab.modified) return;
+    // The file changed on disk and Reload/Ignore is still on screen: saving now would overwrite it.
+    if (typeof externalChangeBlocksBuild === 'function' && externalChangeBlocksBuild(tab.path)) return;
 
     // The tab's own model, whichever pane (if any) shows it.
     const readText = () => (tab.model && !tab.model.isDisposed() ? tab.model.getValue() : (tab.content || ''));

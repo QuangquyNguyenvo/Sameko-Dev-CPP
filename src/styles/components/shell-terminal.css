@@ -1,102 +1,141 @@
 /* Interactive shell tabs in the TERMINAL panel (src/features/terminal/shell-terminal.js).
-   OUTPUT is the original program output; the rest are real PTY-backed shells. */
+   OUTPUT is the original program output; the rest are real PTY-backed shells.
+   The dock tabs above are underlined; these are one level down, so they are pills:
+   the two rows never read as the same kind of tab. */
 
 .terminal-tabs {
+    --tt-muted: var(--text-secondary, #8aa0b4);
+    --tt-line: color-mix(in srgb, var(--text-secondary, #8aa0b4) 18%, transparent);
     display: flex;
     align-items: center;
     gap: 4px;
     flex: none;
-    min-height: 30px;
-    padding: 3px 8px;
-    background: var(--bg-panel, rgba(239, 248, 254, 0.8));
-    border-bottom: 1px solid var(--border-glass-edge, rgba(255, 255, 255, 0.4));
+    height: 38px;
+    padding: 0 10px;
+    background: transparent;
+    border-bottom: 1px solid var(--tt-line);
     overflow-x: auto;
     overflow-y: hidden;
-    scrollbar-width: thin;
+    scrollbar-width: none;
 }
 
-.terminal-tabs::-webkit-scrollbar { height: 4px; }
-.terminal-tabs::-webkit-scrollbar-thumb {
-    border-radius: 999px;
-    background: var(--border-glass-edge, rgba(255, 255, 255, 0.4));
-}
+.terminal-tabs::-webkit-scrollbar { display: none; }
 
 .terminal-tab {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
     flex: none;
-    max-width: 180px;
-    padding: 3px 8px;
-    border: 1px solid transparent;
+    max-width: 200px;
+    height: 27px;
+    padding: 0 6px 0 10px;
+    border: 0;
     border-radius: 7px;
     background: transparent;
-    color: var(--text-secondary, #8aa0b4);
-    font: 600 11px/1.2 'Fredoka', sans-serif;
+    color: var(--tt-muted);
+    font: 600 13px/18px 'Nunito', 'Segoe UI', sans-serif;
     cursor: pointer;
     white-space: nowrap;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+/* Separate program output from the shell sessions. */
+.terminal-tab[data-page="output"] {
+    position: relative;
+    padding-right: 10px;
+    margin-right: 12px;
+}
+
+.terminal-tab[data-page="output"]::after {
+    content: '';
+    position: absolute;
+    right: -9px;
+    width: 1px;
+    height: 16px;
+    background: var(--tt-line);
+    pointer-events: none;
 }
 
 .terminal-tab:hover {
-    background: var(--bg-glass, rgba(255, 255, 255, 0.35));
+    background: color-mix(in srgb, var(--text-secondary, #8aa0b4) 12%, transparent);
     color: var(--text-primary, #e0f0ff);
 }
 
 .terminal-tab.active {
-    background: var(--bg-glass-heavy, rgba(255, 255, 255, 0.6));
-    border-color: var(--border-glass-edge, rgba(255, 255, 255, 0.6));
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
     color: var(--text-primary, #e0f0ff);
 }
 
-.terminal-tab.ended .terminal-tab-label { font-style: italic; opacity: 0.65; }
+.terminal-tab:focus-visible {
+    outline: 2px solid var(--accent, #88c9ea);
+    outline-offset: 1px;
+}
+
+.terminal-tab-icon {
+    flex: none;
+    width: 15px;
+    height: 15px;
+    opacity: 0.8;
+}
+
+.terminal-tab.active .terminal-tab-icon { color: var(--accent, #88c9ea); opacity: 1; }
+
+.terminal-tab.ended .terminal-tab-label { font-style: italic; opacity: 0.6; }
 
 .terminal-tab-label {
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
+/* Always there, so every tab is as wide as it looks and the close is easy to find;
+   quiet until the tab is in front or under the mouse. */
 .terminal-tab-close {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex: none;
-    width: 14px;
-    height: 14px;
-    border-radius: 4px;
-    font: 700 13px/1 monospace;
-    opacity: 0.55;
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    color: currentColor;
+    opacity: 0.4;
+    transition: opacity 0.15s ease, background-color 0.15s ease;
 }
+
+.terminal-tab-close svg { width: 11px; height: 11px; }
+
+.terminal-tab:hover .terminal-tab-close,
+.terminal-tab.active .terminal-tab-close { opacity: 0.8; }
 
 .terminal-tab-close:hover {
-    background: var(--error, #ff6b6b);
-    color: white;
-    opacity: 1;
+    background: color-mix(in srgb, var(--text-secondary, #8aa0b4) 24%, transparent);
+    opacity: 1 !important;
 }
 
-.terminal-tab-add,
-.terminal-tab-clear {
+.terminal-tab-add {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex: none;
-    width: 22px;
-    height: 22px;
+    width: 26px;
+    height: 26px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 7px;
     background: transparent;
-    color: var(--text-secondary, #8aa0b4);
-    font: 700 15px/1 'Fredoka', sans-serif;
+    color: var(--tt-muted);
     cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease;
 }
 
-.terminal-tab-add:hover,
-.terminal-tab-clear:hover {
-    background: var(--bg-glass-heavy, rgba(255, 255, 255, 0.6));
+.terminal-tab-add svg { width: 16px; height: 16px; }
+
+.terminal-tab-add:hover {
+    background: color-mix(in srgb, var(--text-secondary, #8aa0b4) 12%, transparent);
     color: var(--text-primary, #e0f0ff);
 }
 
-.terminal-tab-clear { margin-left: auto; }
-.terminal-tab-clear svg { width: 13px; height: 13px; }
+.terminal-tab-add:focus-visible { outline: 2px solid var(--accent, #88c9ea); outline-offset: 1px; }
 
 .terminal-pages {
     display: flex;
@@ -143,4 +182,10 @@
     width: 6px !important;
     border-radius: 999px;
     background: color-mix(in srgb, var(--terminal-text, #e0f0ff) 22%, transparent) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .terminal-tab,
+    .terminal-tab-close,
+    .terminal-tab-add { transition: none; }
 }

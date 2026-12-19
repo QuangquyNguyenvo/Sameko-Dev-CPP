@@ -3,7 +3,7 @@
 A map of where things live; it answers "which file do I open?". Contribution guidelines are in
 `CONTRIBUTING.md`.
 
-**Sameko Dev C++** is a C++ IDE built on Electron 44 + Monaco Editor. It includes clangd
+**Sameko Dev C++** is a C++ IDE built on Electron 45 + Monaco Editor. It includes clangd
 IntelliSense, competitive-programming judging, AStyle formatting, local history, Discord Rich
 Presence and update checks. Windows is the primary target and ships MinGW GCC (`Sameko-GCC/`).
 Linux and Apple Silicon macOS (beta) use system toolchains. Debugging uses GDB on Windows and
@@ -84,8 +84,8 @@ and `window.open` are denied in `app/windows/main-window.js`.
 | `competitive/checker.js` | testlib checkers: copies the bundled `app/assets/testlib/testlib.h` (0.9.41, MIT) to a temp folder that `executor.js` and clangd add with `-idirafter`, and `runChecker()` (`checker in out ans`, exit code = verdict). |
 | `file-search.js`, `folder-watch.js` | Workspace search (one worker per window, a new search ends the one before), the file list of the Explorer's filter, and Explorer folder-change notifications. |
 | `formatter/astyle.js`, `formatter/styles.js` | AStyle wrapper; style presets. |
-| `terminal/pty-service.js`, `terminal/shell-config.js` | Interactive terminal sessions: one `@lydell/node-pty` process per shell tab (spawn, resize, write, kill, dispose on quit). `shell-config.js` holds the pure helpers (shell selection, working directory fallback, environment sanitising) and is unit-tested in plain Node. |
-| `auto-update-service.js`, `discord-rpc-service.js` | electron-updater; Discord RPC. |
+| `terminal/pty-service.js`, `terminal/shell-config.js` | Interactive terminal sessions: one `@lydell/node-pty` process per shell tab (spawn, resize, write, kill, dispose on quit). `write` sends a paste in 16 KB pieces (up to 8 MB); a failure is `{ ok:false, error, template, args }` so the renderer can translate it. `shell-config.js` holds the pure helpers (shell selection, working directory fallback, environment sanitising) and is unit-tested in plain Node. |
+| `auto-update-service.js`, `discord-rpc-service.js` | electron-updater (unsigned builds: `verifyUpdateCodeSignature` is off, and any updater error, a signature one included, is an `update-error`, never a finished download); Discord RPC. |
 
 ### `app/shared/`
 
@@ -137,7 +137,7 @@ syntax/clangd, local history, Discord RPC, and the interactive terminal (`shellC
 | Explorer, categories, contest mode | `features/file-explorer/file-explorer.js` (state, persistence, directory loading, contest/approach metadata) + `file-explorer-tree.js` (render), `-menus.js` (notes, dialogs, delete/open, file icons), `-edit.js` (naming in place, opening folders and the folder menu, following the open file, file and folder menus), `-approaches.js`, `-contest.js`, `-categories.js`, `-category-ui.js`, `-nav.js` (the tree's listeners, keyboard, moving files, following the disk through `app/services/folder-watch.js`); each part is `Object.assign(FileExplorer, {…})` | `FileExplorer` |
 | Workspace search and opening files by name | `features/file-explorer/find-in-files.js`, `features/file-explorer/quick-open.js` | `FindInFiles`, `QuickOpen` |
 | Terminal output (xterm, display only; xterm.js is loaded with `loadScript` when the page is idle or on the first write, earlier writes are queued) | `features/terminal/terminal-manager.js` | `TerminalManager` |
-| Interactive terminal tabs (real PTY-backed shells beside the OUTPUT page; one xterm per session) | `features/terminal/shell-terminal.js` | `ShellTerminal` |
+| Interactive terminal tabs (real PTY-backed shells beside the OUTPUT page; one xterm per session). Ctrl+C and right-click copy a selection; without one Ctrl+C goes to the shell and right-click pastes | `features/terminal/shell-terminal.js` | `ShellTerminal` |
 | Markdown preview per editor | `features/markdown/markdown-preview.js` | `MarkdownPreview` |
 | Debugger panel, breakpoints, variables | `features/debugger/debugger-ui.js` | `Debugger` |
 | Run button's reaction to a build (menus and popups move with CSS alone, `--menu-in/out` in `components/popups.css`); nothing with reduced motion | `renderer/ui/motion.js` | `Motion` |
@@ -284,6 +284,10 @@ The page's Content Security Policy blocks inline scripts and event-handler attri
 - With single-file mode off, `#include "x.h"` also compiles a sibling `x.cpp`.
 - `compile()` stops a still-running program first; `process-stopped` is only emitted when one was
   actually running.
+- `compile()` is a short list of named steps, each a function in `executor.js`: `cancelActiveWork`,
+  `resolveSourceFile`, `writeSourceIfChanged`, `buildOtherLanguage`, `outputPathFor`, `findProjectSources`,
+  `resolveFlags`, `buildCompilerCommand`, the cache check (`cachedBuildResult`), `releaseOutputFile`,
+  `applyPCH`, `runCompiler`. Change a step in its own function.
 
 **Run** (`run()` → `run` IPC → `executor.run`)
 - `spawn` with piped stdio; stdout/stderr are sent as `process-output` / `process-error` without a
@@ -338,6 +342,13 @@ The page's Content Security Policy blocks inline scripts and event-handler attri
   the source, later requests on that revision only send positions. A newer completion cancels the
   previous one for that document. Changed text is sent to clangd via `didOpen` or `didChange`, and
   `clangd-close-document` sends `didClose` when a tab closes.
+- `provideCppCompletions` picks the context at the cursor (string or comment, snippets only,
+  after `<`, then clangd or the built-in list) and each context is its own function
+  (`headerSuggestions`, `directiveSuggestions`, `keywordSuggestions`, `clangdCompletions`…);
+  hover is `provideClangdHover`. Until clangd has parsed the file's headers its first answer is the
+  words of the file; an open suggestion list is not asked again (known, test/gui/app.js waits for it).
+  Enter takes a suggestion only when it changes the text (`acceptSuggestionOnEnter: 'smart'`): clangd's
+  late `stdc++.h>` once the `>` was typed by hand used to swallow the Enter.
   Flags (standard, MinGW target, include paths, `-Wall -Wextra`, extra flags) are sent as
   `fallbackFlags` in the LSP `initialize` request; clangd is restarted when Settings change them
   or `editor.argumentPlaceholders` (off adds `--function-arg-placeholders=0`).
@@ -355,6 +366,9 @@ The page's Content Security Policy blocks inline scripts and event-handler attri
   as it can in ~0.1 s. With GDB, the UI creates the
   variable objects of the frame in one batched call (`debug:varCreateMany`) and patches values with
   `-var-update` on later stops in the same frame.
+- Double-clicking a number in Watch or Variables cycles decimal → hex → binary: gdb's
+  `-var-set-format` (which accepts `binary`); `lldb-session.js` formats the value itself (`formatValue`).
+  Both give binary as bare digits; `shownValue()` in `debugger-ui.js` shows `0b101` for every update of that row.
 
 **Opening files**
 - Dropping OS files onto the app opens tabs through `initFileDrop()` / `openFileFromPath()`;
@@ -405,6 +419,11 @@ The page's Content Security Policy blocks inline scripts and event-handler attri
   Run All Tests uses a separate Ctrl+Shift+F11 handler in `terminal-input.js`.
 
 **Batch tests** (`runAllTests` → `run-test` IPC → `batch-tester.runTest`)
+- `runAllTests` is a list of steps (`takeRunAllSnapshot`, `prepareRunAll`, `warmUpRunAll`,
+  `runCountedTests`, `recheckTimeSensitiveTests`, `reportRunAllResults`, `publishRunAllResults`) that
+  share one `run` object holding everything about that Run All; only `runAllTests` changes
+  `isBatchTesting` / `batchTestResults`. In main, `judgeTest` runs one test the same way: the file-I/O
+  folder, `executeTest` / `runTestProcess` with one `state` object, `settleTest`, then `decideVerdict`.
 - A warm-up run discards stdout before IPC. A repeated Run All can skip it for the same recently
   warmed C/C++ build. Interactive tests skip warm-up. The counted tests run on a pool of up to 4 workers
   (`settings.execution.parallelTests`, default on); a test that timed out or used more than 60% of
@@ -516,7 +535,7 @@ The page's Content Security Policy blocks inline scripts and event-handler attri
 |---|---|
 | (zip build) | `userData` is `data\` next to the exe (`app/core/portable.js`, before anything reads it); first start copies settings, snippets and state from %APPDATA%, theme backgrounds follow once the window has loaded. `samekodev://` stays with an installed copy. No uninstaller next to the exe = zip build: updates are only announced, with a download link |
 | Settings, window bounds | `userData/settings.json` via `app/shared/settings-store.js` (+ `settings.json.bak`); `windowBounds` belongs to main. Read through `settingsFromSaved()` (settings.js), which an imported file goes through too: every key the renderer keeps must be listed there, or the next save drops it |
-| Export / Import of the whole setup | one JSON file (`format: sameko-dev-cpp-settings`, `version: 1`) from `src/renderer/ui/settings-profile.js`: settings without `windowBounds`, `languages` and `oj.verified`, the custom themes and builtin backgrounds with media embedded as data: URLs or left out |
+| Export / Import of the whole setup | one JSON file (`format: sameko-dev-cpp-settings`, `version: 1`) from `src/renderer/ui/settings-profile.js`: settings without `windowBounds`, `languages`, `oj.verified` and `terminal.shellPath` (a program on this machine: an import keeps the current one), the custom themes and builtin backgrounds with media embedded as data: URLs or left out |
 | Checkpoints of saved files | `userData/local-history/<sha256(path)>/<timestamp>.snapshot`, pruned by age ("Delete After") |
 | Session (open tabs, unsaved text, each tab's test cases) | `userData/state/session.json`, every 30 s and 5 s after an edit; unchanged data is recognised without serializing it (`sessionSnapshot`) |
 | Checkpoints of untitled tabs | `userData/state/untitled-<key>.json`, removed when the tab closes (stale ones swept after 14 days) |
@@ -534,15 +553,16 @@ call functions from any file after startup. At load time, dependencies must alre
 
 | File | Contents |
 |---|---|
-| `core.js` | Defaults (`DEFAULT_SETTINGS`), the global `App` state, startup (`DOMContentLoaded`), tab models, Monaco setup, `createEditor` |
+| `core.js` | Defaults (`DEFAULT_SETTINGS`), the global `App` state, startup (`DOMContentLoaded`), tab models, Monaco setup (`initMonaco`: `registerCppTokenizer`, `initThemesForMonaco`, `registerEditorLanguageProviders`…), `createEditor` (`editorCreateOptions`, `trackTabEdits`, `addControlStatementIndent`, `addEditorActions`…) |
+| `cursor-trail.js` | The Neovide-style cursor trail (Settings › Editor), a canvas over the focused editor: `enableNeovideCursorTrail(editor)`, called from `createEditor` |
 | `split.js` | Split editor with side-by-side or stacked panes (`App.splitDirection`), `assignPanes`, `placeTab`, `closeSplit({ keep })` and the divider. Closing a pane's tab or dragging the divider over a pane ends the split. |
 | `editor-drop.js` | Dragging tabs, Explorer rows and system files through `EditorDrop` (editor drop zones) and `TabStripDrop` |
-| `settings.js` | Settings load/save, the Settings dialog and auto-save |
+| `settings.js` | Settings load/save, the Settings dialog and auto-save. A plain control is one row in a `*_FORM_FIELDS` table (`{ id, path, kind, load?, save? }`), read by `loadFormFields` / `readFormFields`: a new setting is that row, its control in `index.html`, its default in `DEFAULT_SETTINGS` and its translations |
 | `keybindings.js` | Keyboard profiles and their editor, `activeKeymap`, `setKeymap` |
 | `session.js` | Session checkpoints, save and restore, including split direction and size |
 | `live-check.js` | Live check, problem summary in the status bar, `applySettings` |
 | `appearance.js` | `applyTheme`, `applyBackgroundSettings` |
-| `shortcuts.js` | `ACTION_HANDLERS`, dispatch of active keybindings, `formatCode` |
+| `shortcuts.js` | `ACTION_HANDLERS`, dispatch of active keybindings, `formatCode`. Inside a shell tab Ctrl+letter (except the Close Tab key) and Ctrl+Shift+V are left to the shell |
 | `vim-mode.js` | Loads `vendor/monaco/vim.js`, attaches monaco-vim per editor, and manages its status bar and app commands (`defineVimExCommands`, `defineVimKeys`). `fixVimBundle` applies compatibility fixes. Settings lists `Keymaps.VIM_COMMANDS`. |
 | `layout.js` | `updateUI`, header buttons, I/O controls, `refreshEditorLayout`, `fitTerminal`, `trackPanelDrag`, Discord presence |
 | `icon-toolbar.js` | `IconToolbar` for layouts with icon buttons (`SETS`, `ITEMS`). It builds on demand, `place()` puts it in the header or the row below, and `refresh()` dims unavailable actions. |

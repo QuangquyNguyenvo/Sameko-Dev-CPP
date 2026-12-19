@@ -42,7 +42,7 @@ check('profiles only name known actions, and no two of them share a key', () => 
 });
 
 check('keys are written as the key handler builds them', () => {
-    const combo = /^(Ctrl\+)?(Shift\+)?(Alt\+)?([A-Z0-9]|F\d{1,2}|Up|Down|Left|Right|Tab|Enter|Insert|[,./\\`=>-])$/;
+    const combo = /^(Ctrl\+)?(Shift\+)?(Alt\+)?([A-Z0-9]|F\d{1,2}|Up|Down|Left|Right|Tab|PageUp|PageDown|Enter|Insert|[,./\\`=>-])$/;
     for (const id of ids) {
         for (const [action, keys] of Object.entries(K.keysOf(id))) {
             if (!keys) continue;

@@ -148,7 +148,20 @@ async function main() {
         ['cannot convert ‘int*’ to ‘int’', /^The value/],
         ['lvalue required as left operand of assignment', /^This operation/],
         ['‘cout’ was not declared in this scope', /<iostream>/],
-        ['‘vector’ is not a member of ‘std’', /<vector>/]
+        ['‘vector’ is not a member of ‘std’', /<vector>/],
+        ["bits/stdc++.h: No such file or directory", /only in GCC/],
+        ["'bits/stdc++.h' file not found", /only in GCC/],
+        ['foo.h: No such file or directory', /header file cannot be found/],
+        ["invalid types ‘int[int]’ for array subscript", /\[\] on something/],
+        ["too many arguments to function ‘int f(int)’", /different number of arguments/],
+        ["too few arguments to function ‘int f(int)’", /different number of arguments/],
+        ['variable-sized object may not be initialized', /compile-time constant/],
+        ["storage size of ‘a’ isn’t constant", /compile-time constant/],
+        ['‘Foo’ does not name a type', /does not know this name as a type/],
+        ["invalid operands of types ‘const char [3]’ and ‘int’ to binary ‘operator+’", /operator cannot be used/],
+        ["no match for ‘operator<<’ (operand types are ‘std::ostream’ and ‘Foo’)", /operator cannot be used/],
+        ["request for member ‘size’ in ‘x’, which is of non-class type ‘int’", /not a struct or class/],
+        ["stray ‘\\200’ in program", /cannot read/]
     ];
     for (const [message, pattern] of examples) {
         const output = ['D:\\a.cpp:2:1: warning: unused', 'D:\\a.cpp:3:2: error: ' + message, 'D:\\a.cpp:3:2: error: more'].join('\r\n');

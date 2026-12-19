@@ -76,10 +76,6 @@
 }
 
 /* The checker itself failed (testlib "FAIL", a crash, or stuck): not the solution's verdict. */
-.test-result-item.status-FAIL {
-    border-left-color: var(--text-muted);
-}
-
 .test-result-status.FAIL {
     background: var(--text-muted);
     color: var(--btn-primary-text, white);

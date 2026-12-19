@@ -41,9 +41,19 @@ const ACTION_HANDLERS = {
     'newFile': () => newFile(),
     'openFile': () => openFile(),
     'newTab': () => newFile(),
-    'closeTab': () => { const id = getPreferredTabId(); if (id) closeTab(id); },
-    'nextTab': () => cycleTab(1),
-    'prevTab': () => cycleTab(-1),
+    'closeTab': () => {
+        if (terminalHasFocus()) {
+            if (window.ShellTerminal && ShellTerminal.activeId !== 'output') {
+                ShellTerminal.closeSession(ShellTerminal.activeId);
+                focusTerminalTab();
+            }
+            return;
+        }
+        const id = getPreferredTabId();
+        if (id) closeTab(id);
+    },
+    'nextTab': () => cycleFocusedTab(1),
+    'prevTab': () => cycleFocusedTab(-1),
     'toggleProblems': () => Dock.toggleGroup('problems'),
     'settings': () => openSettings(),
     'toggleSplit': () => toggleSplit(),
@@ -75,10 +85,21 @@ const ACTION_HANDLERS = {
     'closeAllTabs': () => closeAllTabs(),
     'toggleSidebar': () => { if (window.FileExplorer) window.FileExplorer.toggle(); },
     'toggleTerminal': () => {
+        const hadFocus = terminalHasFocus();
         Dock.toggle('terminal');
-        if (Dock.isShown('terminal')) document.getElementById('terminal-in').focus();
+        if (!Dock.isShown('terminal')) {
+            // Keys typed next go to the code, not to a page that is no longer on screen.
+            if (hadFocus) getActiveEditor()?.focus();
+            return;
+        }
+        // A shell tab takes the keys at once; the Output page's input box is disabled until a program runs.
+        const shellId = window.ShellTerminal?.activeId;
+        if (shellId && shellId !== 'output') ShellTerminal.activate(shellId);
+        else document.getElementById('terminal-in').focus();
     },
     'newTerminal': () => { if (window.ShellTerminal) ShellTerminal.newTerminal(); },
+    'nextTerminal': () => cycleTerminal(1),
+    'prevTerminal': () => cycleTerminal(-1),
     'toggleAllPanels': () => Dock.toggleAll(),
     'toggleWordWrap': () => toggleWordWrap(),
 };
@@ -86,7 +107,8 @@ const ACTION_HANDLERS = {
 // Shortcuts added after a user may already have given the same key to something else: they are
 // applied first, so the user's own binding keeps the key.
 const NEWER_SHORTCUTS = new Set(['openFolder', 'quickOpen', 'commandPalette', 'goToSymbol', 'renameSymbol',
-    'reopenClosedTab', 'closeAllTabs', 'toggleSidebar', 'toggleTerminal', 'newTerminal', 'toggleAllPanels', 'deleteLine', 'toggleWordWrap']);
+    'reopenClosedTab', 'closeAllTabs', 'toggleSidebar', 'toggleTerminal', 'newTerminal', 'nextTerminal', 'prevTerminal',
+    'toggleAllPanels', 'deleteLine', 'toggleWordWrap']);
 
 /**
  * Alt+Z: flips Settings › Editor › Word Wrap for code. A write-up (.md, .txt) wraps whatever that
@@ -116,7 +138,27 @@ function focusedEditorAction(id) {
     editor.getAction(id)?.run();
 }
 
-/** Ctrl+Tab / Ctrl+Shift+Tab: the next or previous tab in the tab bar, wrapping around. */
+function terminalHasFocus() {
+    return !!document.activeElement?.closest('#terminal-pages, #terminal-tabs');
+}
+
+// Keep focus in the strip until xterm takes it on the next frame.
+function focusTerminalTab() {
+    document.querySelector('#terminal-tabs .terminal-tab.active')?.focus();
+}
+
+function cycleFocusedTab(step) {
+    if (!terminalHasFocus()) return cycleTab(step);
+    cycleTerminal(step);
+}
+
+function cycleTerminal(step) {
+    if (!window.ShellTerminal?.sessionCount) return;
+    ShellTerminal.cycleSession(step);
+    focusTerminalTab();
+}
+
+/** Select the next or previous editor tab, wrapping around. */
 function cycleTab(step) {
     if (App.tabs.length < 2) return;
     const right = App.activeEditor === 2 && App.isSplit && !!App.splitTabId;
@@ -168,6 +210,8 @@ function normalizeKeyCombo(e) {
     // Vietnamese IME or a non-Latin layout can report e.key as "Process" or
     // another character, and Ctrl+W / Ctrl+T then matched nothing.
     if ((primary || e.altKey) && /^(Key[A-Z]|Digit[0-9])$/.test(e.code)) key = e.code.slice(-1);
+    // Shift turns Backquote into "~". Shift is already part of the combo.
+    if (primary && e.code === 'Backquote') key = '`';
     if (key === ' ') key = 'Space';
     else if (key.length === 1) key = key.toUpperCase();
     else if (key.startsWith('Arrow')) key = key.replace('Arrow', '');
@@ -186,7 +230,10 @@ function updateShortcutMap() {
     const ordered = [...entries.filter(([action]) => NEWER_SHORTCUTS.has(action)),
         ...entries.filter(([action]) => !NEWER_SHORTCUTS.has(action))];
     for (const [action, combo] of ordered) {
-        if (combo) (Keymaps.DEBUG_ONLY.includes(action) ? debugShortcutMap : currentShortcutMap).set(combo, action);
+        if (!combo) continue;
+        // Older versions recorded the shifted character in Settings.
+        const binding = combo.replace(/^Ctrl\+Shift\+(Alt\+)?~$/, 'Ctrl+Shift+$1`');
+        (Keymaps.DEBUG_ONLY.includes(action) ? debugShortcutMap : currentShortcutMap).set(binding, action);
     }
 
     updateMenuShortcutLabels();
@@ -255,6 +302,15 @@ function initShortcuts() {
         // of Settings and then a search in Settings are closed first (settings.js).
         if (e.key === 'Escape') handleSettingsEscape(e);
 
+        // In a shell tab, Ctrl+letter belongs to the shell (Ctrl+D is EOF, Ctrl+P/N history, Ctrl+K
+        // kill-line) and Ctrl+Shift+V pastes. Ctrl+W still closes the tab; F-keys, Ctrl+Shift+letter,
+        // Ctrl+`, Ctrl+Tab and zoom keep their app meaning. On macOS Cmd is the app's and Ctrl the shell's already.
+        if (!IS_MAC_UI && e.target.closest?.('.shell-term')) {
+            ctrlKPressed = false;
+            const combo = normalizeKeyCombo(e);
+            if (combo && /^Ctrl\+([A-Z]|Shift\+V)$/.test(combo) && currentShortcutMap.get(combo) !== 'closeTab') return;
+        }
+
         // Second key of a Ctrl+K chord. Ctrl may be held or released (Ctrl+K Ctrl+O, Ctrl+K O).
         // In the editor an unknown second key belongs to Monaco's own chords (Ctrl+K Ctrl+C...).
         if (ctrlKPressed && !['Control', 'Meta', 'Shift', 'Alt'].includes(e.key)) {
@@ -309,6 +365,8 @@ function initShortcuts() {
         if (!combo) return;
 
         const actionName = (window.Debugger?.isActive() && debugShortcutMap.get(combo)) || currentShortcutMap.get(combo);
+        // Leave PageUp/PageDown to Monaco and other controls outside Terminal.
+        if ((actionName === 'nextTerminal' || actionName === 'prevTerminal') && !terminalHasFocus()) return;
         if (actionName && ACTION_HANDLERS[actionName]) {
             e.preventDefault(); // Stop default browser action (e.g. Ctrl+P, Ctrl+S)
             // Capture phase + stopPropagation: the app's table wins over Monaco's

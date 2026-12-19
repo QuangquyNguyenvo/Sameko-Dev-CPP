@@ -95,6 +95,12 @@ const ShellTerminal = (() => {
 
     // -------------------------------------------------------------- actions
 
+    /** English text with {0}… filled in, translated when I18n is loaded. */
+    function tr(template, ...args) {
+        if (typeof I18n !== 'undefined' && I18n.t) return I18n.t(template, ...args);
+        return template.replace(/\{(\d+)\}/g, (m, i) => String(args[i]));
+    }
+
     function notify(message) {
         try {
             if (typeof showToast === 'function') { showToast(message, 'error'); return; }
@@ -119,24 +125,60 @@ const ShellTerminal = (() => {
         });
     }
 
-    function buildTab(info) {
+    /** A sprite icon (`#i-<name>`), or null where there is no SVG DOM (unit tests). */
+    function icon(name, className) {
+        if (typeof document.createElementNS !== 'function') return null;
+        const NS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('class', `ico ${className}`);
+        svg.setAttribute('width', '13');
+        svg.setAttribute('height', '13');
+        svg.setAttribute('aria-hidden', 'true');
+        const use = document.createElementNS(NS, 'use');
+        use.setAttribute('href', `#i-${name}`);
+        svg.appendChild(use);
+        return svg;
+    }
+
+    // How people write these shells' names; anything else gets a capital first letter.
+    const SHELL_NAMES = {
+        powershell: 'PowerShell', pwsh: 'PowerShell', cmd: 'Command Prompt',
+        bash: 'Bash', zsh: 'Zsh', fish: 'Fish', sh: 'sh', nu: 'Nushell', wsl: 'WSL'
+    };
+
+    /** "PowerShell", "Command Prompt", "Bash"…, numbered when the same shell is open twice. */
+    function tabName(shell) {
+        const exe = String(shell || '').split(/[\\/]/).pop().replace(/\.exe$/i, '').toLowerCase();
+        const base = SHELL_NAMES[exe] || (exe ? exe[0].toUpperCase() + exe.slice(1) : 'Shell');
+        const taken = new Set([...sessions.values()].map(s => s.name));
+        if (!taken.has(base)) return base;
+        let n = 2;
+        while (taken.has(`${base} ${n}`)) n++;
+        return `${base} ${n}`;
+    }
+
+    function buildTab(info, name) {
         const tabsEl = $('terminal-tabs');
         const tab = document.createElement('button');
         tab.type = 'button';
         tab.className = 'terminal-tab';
         tab.dataset.page = info.id;
         tab.title = info.shell ? `${info.shell}\n${info.cwd || ''}` : '';
+        ++seq;
 
         const label = document.createElement('span');
         label.className = 'terminal-tab-label';
-        const n = ++seq;
-        label.textContent = (typeof I18n !== 'undefined' && I18n.t) ? I18n.t('Shell {0}', n) : `Shell ${n}`;
+        label.setAttribute?.('translate', 'no');
+        label.textContent = name;
 
         const close = document.createElement('span');
         close.className = 'terminal-tab-close';
-        close.textContent = '×';
         close.title = (typeof I18n !== 'undefined' && I18n.t) ? I18n.t('Close Terminal') : 'Close Terminal';
+        const x = icon('x', 'terminal-tab-close-icon');
+        if (x) close.appendChild(x); else close.textContent = '×';
 
+        const glyph = icon('terminal-window-duo', 'terminal-tab-icon');
+        if (glyph) tab.appendChild(glyph);
         tab.append(label, close);
         const addBtn = $('btn-new-shell');
         tabsEl.insertBefore(tab, addBtn && addBtn.parentNode === tabsEl ? addBtn : null);
@@ -165,8 +207,9 @@ const ShellTerminal = (() => {
             return null;
         }
 
+        const name = tabName(info.shell);
         const s = {
-            id: info.id, page, mount, handle, tab: buildTab(info),
+            id: info.id, page, mount, handle, name, tab: buildTab(info, name),
             alive: true, seq
         };
         sessions.set(info.id, s);
@@ -174,23 +217,32 @@ const ShellTerminal = (() => {
         // Keystrokes, including Ctrl+C, Ctrl+D and bracketed paste, reach the shell.
         handle.term.onData(data => api()?.shellWrite?.(info.id, data));
 
-        // Ctrl+Shift+C copies the selection; an unselected Ctrl+C stays with the shell.
+        // Copy the selection and clear it, so the next Ctrl+C interrupts again.
+        const copySelection = () => {
+            const text = handle.term.getSelection?.();
+            if (!text) return false;
+            try {
+                if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text);
+            } catch (_) { }
+            handle.term.clearSelection?.();
+            return true;
+        };
+
+        // Ctrl+C with a selection copies, as in Windows Terminal and on the Output page; without one
+        // it stays with the shell. Ctrl+Shift+C only ever copies.
         mount.addEventListener('keydown', (e) => {
-            if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'c') {
-                const text = handle.term.getSelection?.();
-                if (text) {
-                    try {
-                        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text);
-                    } catch (_) { }
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.code === 'KeyC' || e.key.toLowerCase() === 'c')) {
+                if ((e.shiftKey || handle.term.hasSelection?.()) && copySelection()) {
                     e.preventDefault();
                     e.stopPropagation();
                 }
             }
         }, true);
 
-        // Right-click pastes the clipboard, like a real console.
+        // Right-click copies a selection, and otherwise pastes the clipboard, like a real console.
         mount.addEventListener('contextmenu', async (e) => {
             e.preventDefault();
+            if (copySelection()) return;
             if (!s.alive) return;
             try {
                 const text = await navigator.clipboard.readText();
@@ -225,26 +277,38 @@ const ShellTerminal = (() => {
         fitActive();
         if (id !== OUTPUT_ID) {
             const s = sessions.get(id);
-            if (s) requestAnimationFrame(() => { try { s.handle.term.focus(); } catch (_) { } });
+            if (s) requestAnimationFrame(() => {
+                if (activeId !== id) return;
+                try { s.handle.term.focus(); } catch (_) { }
+            });
         }
+    }
+
+    function cycleSession(step) {
+        const ids = [...sessions.keys()];
+        if (!ids.length) return;
+        const index = ids.indexOf(activeId);
+        // From Output, enter the shell list at the first or last session.
+        const next = index < 0 ? (step > 0 ? 0 : ids.length - 1)
+            : (index + step + ids.length) % ids.length;
+        activate(ids[next]);
     }
 
     /** Open a new real terminal as one more tab. */
     async function newTerminal() {
         if (!api()?.shellCreate) return;
         if (sessions.size >= MAX_SESSIONS) {
-            notify((typeof I18n !== 'undefined' && I18n.t)
-                ? I18n.t('At most {0} terminals can be open at once.', MAX_SESSIONS)
-                : `At most ${MAX_SESSIONS} terminals can be open at once.`);
+            notify(tr('At most {0} terminals can be open at once.', MAX_SESSIONS));
             return;
         }
 
-        if (window.Dock?.show) Dock.show('terminal');
+        // `Dock` is a top-level const in panel-layout.js: a global, but not a property of window.
+        if (typeof Dock !== 'undefined') Dock.show('terminal');
 
         try {
             await window.TerminalManager.ensureXterm();
         } catch (err) {
-            notify('Could not load xterm.js: ' + (err?.message || err));
+            notify(tr('Could not load xterm.js: {0}', err?.message || err));
             return;
         }
 
@@ -256,14 +320,14 @@ const ShellTerminal = (() => {
             rows: 24
         });
         if (!info || !info.ok) {
-            notify(info?.error || 'Could not start a terminal.');
+            notify(info?.template ? tr(info.template, ...(info.args || [])) : (info?.error || tr('Could not start a terminal.')));
             return;
         }
 
         const s = addSession(info);
         if (!s) {
             try { api().shellKill(info.id); } catch (_) { }
-            notify('Could not create the terminal view.');
+            notify(tr('Could not create the terminal view.'));
             return;
         }
         activate(info.id);
@@ -272,12 +336,15 @@ const ShellTerminal = (() => {
     function closeSession(id) {
         const s = sessions.get(id);
         if (!s) return;
+        // Sessions are inserted in tab order. Prefer the right neighbour, then the left.
+        const ids = [...sessions.keys()];
+        const index = ids.indexOf(id);
         sessions.delete(id);
         try { api()?.shellKill?.(id); } catch (_) { }
         try { s.handle?.dispose(); } catch (_) { }
         s.page.remove();
         s.tab.remove();
-        if (activeId === id) activate(OUTPUT_ID);
+        if (activeId === id) activate(ids[index + 1] ?? ids[index - 1] ?? OUTPUT_ID);
     }
 
     /**
@@ -293,13 +360,10 @@ const ShellTerminal = (() => {
         if (window.TerminalManager) TerminalManager.clear();
     }
 
-    /** Clear only has anything to do on the OUTPUT page, so the buttons say so. */
+    /** Clear only has anything to do on the OUTPUT page, so the button says so. */
     function syncClearButtons() {
-        const canClear = activeId === OUTPUT_ID;
-        for (const buttonId of ['clear-term', 'btn-terminal-clear']) {
-            const button = $(buttonId);
-            if (button) button.disabled = !canClear;
-        }
+        const button = $('clear-term');
+        if (button) button.disabled = activeId !== OUTPUT_ID;
     }
 
     /**
@@ -369,7 +433,6 @@ const ShellTerminal = (() => {
         readSettings();
 
         $('btn-new-shell')?.addEventListener('click', () => { newTerminal(); });
-        $('btn-terminal-clear')?.addEventListener('click', clearActive);
         syncClearButtons();
 
         tabsEl.addEventListener('click', (e) => {
@@ -424,6 +487,7 @@ const ShellTerminal = (() => {
         init,
         newTerminal,
         activate,
+        cycleSession,
         showOutput,
         closeSession,
         clearActive,

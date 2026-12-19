@@ -43,6 +43,8 @@ const SettingsProfile = (() => {
         const settings = clone(App.settings);
         delete settings.windowBounds;
         delete settings.languages;
+        // A shell path is a program on this machine: it neither travels nor comes in from a file.
+        if (isObject(settings.terminal)) delete settings.terminal.shellPath;
         if (isObject(settings.oj)) delete settings.oj.verified;
         if (isObject(settings.appearance)) {
             // Where older versions kept a background; the themes' own backgrounds are exported below.
@@ -106,6 +108,7 @@ const SettingsProfile = (() => {
         const previous = App.settings;
         const next = settingsFromSaved(data.settings);
         next.languages = clone(previous.languages || {});
+        next.terminal = { ...(next.terminal || {}), shellPath: previous.terminal?.shellPath || '' };
         next.oj.verified = !!previous.oj?.verified;
         if (!ThemeManager.themes.has(next.appearance.theme)) next.appearance.theme = DEFAULT_SETTINGS.appearance.theme;
         const scheme = next.editor.colorScheme;

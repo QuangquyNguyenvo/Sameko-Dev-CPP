@@ -89,11 +89,12 @@ function toFrame(f, level) {
 }
 
 function formatValue(value, fmt) {
-    if (fmt !== 'hexadecimal') return value;
+    if (fmt !== 'hexadecimal' && fmt !== 'binary') return value;
     const text = String(value).trim();
     if (!/^-?\d+$/.test(text)) return value;
     const n = BigInt(text);
-    return '0x' + (n < 0n ? BigInt.asUintN(64, n) : n).toString(16);
+    const u = n < 0n ? BigInt.asUintN(64, n) : n;
+    return fmt === 'binary' ? u.toString(2) : '0x' + u.toString(16);
 }
 
 class LldbSession extends EventEmitter {
@@ -747,7 +748,7 @@ class LldbSession extends EventEmitter {
     async varSetFormat(name, fmt) {
         const v = this.vars.get(name);
         if (!v) throw new Error('Unknown variable');
-        v.fmt = fmt === 'hexadecimal' ? 'hexadecimal' : 'natural';
+        v.fmt = fmt === 'hexadecimal' || fmt === 'binary' ? fmt : 'natural';
         return { value: formatValue(v.value, v.fmt), format: fmt };
     }
 }
@@ -766,4 +767,4 @@ LldbSession.prototype._cleanupTempFiles = function cleanupTempFiles() {
     this._stderrFile = null;
 };
 
-module.exports = { LldbSession, findLldbDap };
+module.exports = { LldbSession, findLldbDap, formatValue };

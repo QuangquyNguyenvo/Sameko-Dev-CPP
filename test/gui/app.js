@@ -220,6 +220,55 @@ async function main() {
         assert.deepEqual(labels, [true, true]);
     });
 
+    await check('clangd lists the members after `v.` on a vector', async () => {
+        const labels = await page.evaluate(async () => {
+            newFile();
+            App.editor.getModel().setValue('#include <vector>\nint main() {\n    std::vector<int> v;\n    v.');
+            App.editor.setPosition({ lineNumber: 4, column: 7 });
+            App.editor.focus();
+            // Until clangd has read <vector> it answers with the words of the file. An open list is
+            // not asked again, so close it and ask anew until the members arrive (up to ~45 s).
+            let rows = [];
+            for (let attempt = 0; attempt < 15; attempt++) {
+                App.editor.trigger('test', 'hideSuggestWidget', {});
+                App.editor.trigger('test', 'editor.action.triggerSuggest', {});
+                for (let i = 0; i < 30; i++) {
+                    await new Promise(r => setTimeout(r, 100));
+                    rows = [...document.querySelectorAll('.suggest-widget.visible .monaco-list-row .label-name')]
+                        .map(r => r.textContent.trim());
+                    if (rows.some(r => r.startsWith('back('))) break;
+                }
+                if (rows.some(r => r.startsWith('back('))) break;
+            }
+            App.editor.trigger('test', 'hideSuggestWidget', {});
+            return rows;
+        });
+        assert.ok(labels.some(l => l.startsWith('back(')), 'members of std::vector: ' + JSON.stringify(labels.slice(0, 5)));
+    });
+
+    await check('Enter after a fully typed #include starts a new line; on a partial name it takes the suggestion', async () => {
+        // clangd (warm from the check above) answers `stdc++.h>` late, once the `>` is typed by hand.
+        // With acceptSuggestionOnEnter 'on' that identical suggestion swallowed the Enter.
+        const reset = () => page.evaluate(() => { const e = App.editor; e.setValue(''); e.focus(); });
+        const texts = [];
+        for (const pause of [0, 1500, 0]) {
+            await reset();
+            await page.keyboard.type('#include <bits/stdc++.h>', { delay: 5 });
+            await page.waitForTimeout(pause);
+            await page.keyboard.press('Enter');
+            await page.waitForTimeout(300);
+            texts.push(await page.evaluate(() => App.editor.getValue().replace(/\r\n/g, '\n')));
+        }
+        assert.deepEqual(texts, Array(3).fill('#include <bits/stdc++.h>\n'));
+        await reset();
+        await page.keyboard.type('#include <vecto', { delay: 30 });
+        await page.waitForFunction(() => [...document.querySelectorAll('.suggest-widget.visible .monaco-list-row')]
+            .some(r => /vector/.test(r.getAttribute('aria-label'))), null, { timeout: 20000 });
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => /#include <vector>?/.test(App.editor.getValue()), null, { timeout: 5000 });
+        assert.match(await page.evaluate(() => App.editor.getValue()), /^#include <vector>?$/, 'Enter took the suggestion');
+    });
+
     await check('with IntelliSense off nothing pops up while typing; Tab and Ctrl+Space still give snippets', async () => {
         const saved = await page.evaluate(() => ({ ...App.settings.editor }));
         const start = (name) => page.evaluate((name) => {

@@ -63,6 +63,8 @@ const Keymaps = (() => {
         toggleSidebar: 'Ctrl+B',
         toggleTerminal: 'Ctrl+`',
         newTerminal: 'Ctrl+Shift+`',
+        nextTerminal: 'Ctrl+PageDown',
+        prevTerminal: 'Ctrl+PageUp',
         toggleAllPanels: 'Ctrl+Shift+F12',
         toggleWordWrap: 'Alt+Z'
     };
@@ -214,7 +216,7 @@ const Keymaps = (() => {
         'Files and tabs': ['newFile', 'openFile', 'openFolder', 'quickOpen', 'save', 'saveAs', 'newTab', 'closeTab', 'closeAllTabs', 'reopenClosedTab', 'nextTab', 'prevTab'],
         'Editing': ['formatCode', 'commentLine', 'deleteLine', 'moveLineUp', 'moveLineDown', 'copyLineUp', 'copyLineDown', 'selectNextOccurrence', 'selectAllOccurrences', 'renameSymbol', 'quickFix'],
         'Navigation': ['goToDefinition', 'findAllReferences', 'goToSymbol', 'findInFiles', 'commandPalette'],
-        'Window': ['toggleExplorer', 'toggleSidebar', 'toggleProblems', 'toggleTerminal', 'newTerminal', 'toggleAllPanels', 'toggleSplit', 'toggleWordWrap', 'markdownPreview', 'settings', 'uiZoomIn', 'uiZoomOut', 'uiZoomReset']
+        'Window': ['toggleExplorer', 'toggleSidebar', 'toggleProblems', 'toggleTerminal', 'newTerminal', 'nextTerminal', 'prevTerminal', 'toggleAllPanels', 'toggleSplit', 'toggleWordWrap', 'markdownPreview', 'settings', 'uiZoomIn', 'uiZoomOut', 'uiZoomReset']
     };
 
     /** A profile's own keys, complete. 'vim' is the profile of Vim Mode. */

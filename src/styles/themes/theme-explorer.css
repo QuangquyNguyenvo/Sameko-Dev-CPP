@@ -123,7 +123,7 @@
     padding: 0 4px;
     border: 1px solid var(--accent);
     border-radius: 3px;
-    background: var(--bg-secondary);
+    background: var(--bg-input);
     color: var(--text-primary);
     font: inherit;
     outline: none;
@@ -152,7 +152,7 @@
     box-sizing: border-box;
     border: 1px solid var(--border);
     border-radius: 10px;
-    background: var(--bg-secondary);
+    background: var(--bg-panel);
     box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
     color: var(--text-primary);
 }
@@ -235,7 +235,7 @@
     flex-shrink: 0;
     border-radius: 6px;
     color: var(--text-muted);
-    font-family: var(--font-mono, monospace);
+    font-family: 'JetBrains Mono', monospace;
     font-size: 11.5px;
     font-weight: 700;
     transition: background-color 0.15s ease, color 0.15s ease;
@@ -363,7 +363,7 @@
     border: none;
     background: transparent;
     color: var(--text-secondary);
-    font-family: var(--font-mono, monospace);
+    font-family: 'JetBrains Mono', monospace;
     font-size: 12px;
     text-align: left;
     cursor: pointer;
@@ -913,7 +913,7 @@
 
 /* Dark theme submenu */
 [data-theme-variant="dark"] .context-submenu {
-    background: var(--bg-secondary, #2a2f3a);
+    background: var(--bg-panel, #2a2f3a);
     border-color: var(--border, rgba(255, 255, 255, 0.1));
 }
 
@@ -1067,7 +1067,7 @@
 
 /* Dark theme note dialog */
 [data-theme-variant="dark"] .note-dialog {
-    background: var(--bg-secondary, #2a2f3a);
+    background: var(--bg-panel, #2a2f3a);
     border-color: var(--border, rgba(255, 255, 255, 0.1));
 }
 
@@ -1076,7 +1076,7 @@
 }
 
 [data-theme-variant="dark"] .note-dialog-input {
-    background: var(--bg-primary, #1e1e1e);
+    background: var(--bg-input, #1e1e1e);
     border-color: var(--border, rgba(255, 255, 255, 0.1));
     color: var(--text-primary, #e0e0e0);
 }
@@ -1261,7 +1261,7 @@
 }
 
 [data-theme-variant="dark"] .input-dialog-field {
-    background: var(--bg-secondary, #2a2f3a);
+    background: var(--bg-input, #2a2f3a);
     border-color: var(--border, rgba(255, 255, 255, 0.15));
 }
 
@@ -1291,7 +1291,7 @@
 }
 
 [data-theme-variant="dark"] .explorer-note-icon:hover::after {
-    background: var(--bg-secondary, #2a2f3a);
+    background: var(--bg-panel, #2a2f3a);
     border-color: var(--border, rgba(255, 255, 255, 0.15));
 }
 

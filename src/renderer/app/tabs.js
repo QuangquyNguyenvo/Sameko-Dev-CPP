@@ -161,6 +161,7 @@ async function closeTab(id, { quiet = false } = {}) {
 
     const tab = App.tabs[idx];
 
+    let stopRun = false;
     // Only the tab the program was started from: closing another file asked to stop it, and did.
     if (App.isRunning && !quiet && (!currentRun || currentRun.tabId === id)) {
         const confirmed = await showConfirmDialog({
@@ -170,7 +171,7 @@ async function closeTab(id, { quiet = false } = {}) {
             danger: true
         });
         if (!confirmed) return;
-        stop();
+        stopRun = true;
     }
 
     if (tab.modified && !quiet) {
@@ -182,6 +183,8 @@ async function closeTab(id, { quiet = false } = {}) {
         });
         if (!confirmed) return;
     }
+    // Stopped only once the tab really closes: Cancel on the unsaved-changes question keeps it running.
+    if (stopRun && App.isRunning) stop();
 
 
     if (tab.path) stopFileWatch(tab.path);
@@ -708,6 +711,10 @@ async function saveAs(tabIdOverride = null) {
         markTabSaved(tab, text);
         setStatus(`Saved ${tab.name}`, 'success');
         scheduleSessionSave();
+    } else if (!r.canceled) {
+        const reason = r.error || 'unknown error';
+        setStatus(`Save failed: ${reason}`, 'error');
+        log(`Could not save ${tab.name}: ${reason}`, 'error');
     }
 }
 

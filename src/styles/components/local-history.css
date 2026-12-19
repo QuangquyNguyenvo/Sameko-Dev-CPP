@@ -92,7 +92,7 @@
 }
 
 .local-history-close:hover {
-    background: var(--bg-hover, #e8f4fc);
+    background: var(--bg-button-hover, #e8f4fc);
     border-color: var(--error, #ff8fab);
     color: var(--error, #ff8fab);
 }
@@ -197,7 +197,7 @@
 }
 
 .btn-history-view:hover {
-    background: var(--bg-hover, #e8f4fc);
+    background: var(--bg-button-hover, #e8f4fc);
     border-color: var(--accent, #5a9fc8);
     transform: translateY(-1px);
 }
@@ -322,7 +322,7 @@
 }
 
 .btn-close-preview:hover {
-    background: var(--bg-hover, #e8f4fc);
+    background: var(--bg-button-hover, #e8f4fc);
     border-color: var(--error, #ff8fab);
     color: var(--error, #ff8fab);
 }

@@ -64,6 +64,8 @@ const KEYBINDING_LABELS = {
     toggleSidebar: 'Toggle Sidebar',
     toggleTerminal: 'Toggle Terminal',
     newTerminal: 'New Terminal',
+    nextTerminal: 'Next Terminal',
+    prevTerminal: 'Previous Terminal',
     toggleAllPanels: 'Hide All Panels',
     toggleWordWrap: 'Toggle Word Wrap'
 };
@@ -320,20 +322,8 @@ function captureKeybinding(e) {
         return;
     }
 
-    const parts = [];
-    if (primaryModifier(e) || (IS_MAC_UI && e.ctrlKey && e.key === 'Tab')) parts.push('Ctrl');
-    if (e.shiftKey) parts.push('Shift');
-    if (e.altKey) parts.push('Alt');
-
-    let keyName = e.key;
-    if (keyName === ' ') keyName = 'Space';
-    else if (keyName.length === 1) keyName = keyName.toUpperCase();
-    else if (keyName.startsWith('Arrow')) keyName = keyName.replace('Arrow', '');
-
-    // Don't add modifier keys alone
-    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
-    parts.push(keyName);
-    finishEditingKeybinding(parts.join('+'));
+    const combo = normalizeKeyCombo(e);
+    if (combo) finishEditingKeybinding(combo);
 }
 
 function finishEditingKeybinding(combo) {

@@ -58,6 +58,44 @@ async function openTestGraph(page, profile) {
     });
 }
 
+async function openTests(page, profile) {
+    const file = path.join(profile, 'sum.cpp');
+    fs.writeFileSync(file, '#include <iostream>\nint main() {\n    long long a, b;\n    std::cin >> a >> b;\n    std::cout << a + b;\n}\n');
+    await page.evaluate(async filePath => {
+        await openFileFromPath(filePath);
+        const t = (input, output) => ({ input, output });
+        ccProblem = { name: 'A + B', tests: [t('1 2\n', '3\n'), t('5 7\n', '12\n'), t('-4 4\n', '0\n'),
+            t('1000000000 1000000000\n', '2000000000\n'), t('3 3\n', '6\n'), t('9 9\n', '18\n')] };
+        ccTestIndex = 1;
+        const r = (testIndex, status, executionTime, details) =>
+            ({ testIndex, status, executionTime, peakMemoryKB: 3200, details, actualOutput: '' });
+        batchTestResults = [r(0, 'AC', 12), r(1, 'WA', 9, 'Line 1: expected 12, got 13'), r(2, 'AC', 8),
+            r(3, 'TLE', 2000, 'Time limit exceeded'), r(4, 'RE', 15, 'Exit code 3221225477')];
+        updateTestNavUI();
+        showTestsTab();
+        renderTestResults();
+    }, file);
+    await page.locator('.test-result-item[data-index="5"]').waitFor();
+    await page.waitForTimeout(400);
+}
+
+async function openTerminal(page, profile) {
+    const file = path.join(profile, 'hello.cpp');
+    fs.writeFileSync(file, '#include <iostream>\nint main() {\n    std::cout << "Hello" << std::endl;\n}\n');
+    await page.evaluate(async filePath => {
+        await openFileFromPath(filePath);
+        Dock.show('terminal');
+        await TerminalManager.ensureXterm();
+        log('--- Running ---', 'system');
+        logProgram('Hello\n');
+        log('Process exited with code 0 (0.02s)', 'success');
+        await ShellTerminal.newTerminal();
+        await ShellTerminal.newTerminal();
+    }, file);
+    await page.waitForFunction(() => ShellTerminal.getLines().some(l => l.text.trim()));
+    await page.waitForTimeout(800);
+}
+
 async function screenshot(page, scenario) {
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await page.locator('video[src]').evaluateAll(async videos => {
@@ -89,14 +127,14 @@ async function main() {
     });
     const [scenario] = positionals;
     if (values.help || !scenario) {
-        console.log(`Usage: npm run dev:preview -- <theme-customizer|test-graph> [options]
+        console.log(`Usage: npm run dev:preview -- <theme-customizer|test-graph|terminal|tests> [options]
   --theme <id>   Builtin theme (default: kawaii-dark)
   --screenshot  Capture a 1440 × 900 PNG to a temp file and close the preview
 Without --screenshot the app stays open for interaction. Preview uses a temporary profile.`);
         return;
     }
-    if (positionals.length !== 1 || !['theme-customizer', 'test-graph'].includes(scenario)) {
-        throw new Error('Choose theme-customizer or test-graph. Run npm run dev:preview -- --help for usage.');
+    if (positionals.length !== 1 || !['theme-customizer', 'test-graph', 'terminal', 'tests'].includes(scenario)) {
+        throw new Error('Choose theme-customizer, test-graph, terminal or tests. Run npm run dev:preview -- --help for usage.');
     }
 
     const { ROOT, launchApp } = require('../test/helpers/app');
@@ -115,6 +153,8 @@ Without --screenshot the app stays open for interaction. Preview uses a temporar
         }
         if (values.screenshot) await page.setViewportSize(SIZE);
         if (scenario === 'theme-customizer') await openThemeCustomizer(page, theme);
+        else if (scenario === 'terminal') await openTerminal(page, profile);
+        else if (scenario === 'tests') await openTests(page, profile);
         else await openTestGraph(page, profile);
         if (pageErrors.length) throw new Error(pageErrors.join('\n'));
 

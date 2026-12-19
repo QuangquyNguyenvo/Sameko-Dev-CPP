@@ -786,7 +786,7 @@
             + card('Values', rows([
                 [tile(ICONS.eye), 'Show the value', '', chips('Hover')],
                 [tile(ICONS.pencil), 'Change the value', '', chips('Alt', 'Click')],
-                [tile(ICONS.hash), 'Hex / decimal', '', chips('Double-click')],
+                [tile(ICONS.hash), 'Decimal / hex / binary', '', chips('Double-click')],
                 [tile(ICONS.watchpoint), 'Stop when a value changes', 'The button beside a watch']
             ]))
             + card('More', rows([
@@ -2134,7 +2134,7 @@
             }
             if (scope === 'true' || scope === true) node.arrayUnavailable = false;
             if (c.value !== undefined && node.valEl) {
-                node.valEl.textContent = c.value;
+                node.valEl.textContent = shownValue(node, c.value);
                 node.valEl.classList.add('changed');
             }
             const ncc = c.new_num_children != null ? parseInt(c.new_num_children, 10) : null;
@@ -2344,10 +2344,19 @@
         node.arrayRow = row;
     }
 
-    /** Double-click a value to toggle hexadecimal / decimal display (gdb -var-set-format). */
+    /**
+     * A value as shown in its row. gdb and lldb give binary as bare digits ("101"), which reads as a
+     * decimal number, so a row in binary shows it as "0b101", on the double-click and on every later stop.
+     */
+    function shownValue(node, value) {
+        const text = String(value);
+        return node.fmt === 'bin' && /^-?[01]+$/.test(text) ? text.replace(/^(-?)/, '$10b') : text;
+    }
+
+    /** Double-click a value to cycle decimal / hexadecimal / binary display (gdb -var-set-format). */
     function attachFormatToggle(node) {
         if (!node.valEl) return;
-        node.valEl.title = node.expandable || node.noEdit ? 'Double-click: toggle hex / dec' : 'Double-click: toggle hex / dec. Alt+click: change value';
+        node.valEl.title = node.expandable || node.noEdit ? 'Double-click: cycle dec / hex / bin' : 'Double-click: cycle dec / hex / bin. Alt+click: change value';
         node.valEl.addEventListener('click', (ev) => {
             if (!ev.altKey || node.expandable || node.noEdit || state !== 'stopped' || isReplaying()) return;
             ev.preventDefault();
@@ -2358,12 +2367,15 @@
             if (node.valEl.querySelector('input')) return;
             ev.preventDefault(); ev.stopPropagation();
             if (state !== 'stopped') return;
-            const next = node.fmt === 'hex' ? 'decimal' : 'hexadecimal';
+            const cur = String(node.valEl.textContent || '').trim();
+            // dec -> hex -> bin -> dec; a value that is not an integer never reaches binary.
+            let next = node.fmt === 'hex' ? 'binary' : node.fmt === 'bin' ? 'decimal' : 'hexadecimal';
+            if (next === 'binary' && !/^-?(0x[0-9a-f]+|\d+)(\s|$)/i.test(cur)) next = 'decimal';
             try {
                 const r = await api().debugVarSetFormat(node.name, next);
                 if (r && r.ok && r.value != null) {
-                    node.valEl.textContent = r.value;
-                    node.fmt = (next === 'hexadecimal') ? 'hex' : 'dec';
+                    node.fmt = next === 'hexadecimal' ? 'hex' : next === 'binary' ? 'bin' : 'dec';
+                    node.valEl.textContent = shownValue(node, r.value);
                 }
             } catch (_) { }
         });

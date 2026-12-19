@@ -568,171 +568,19 @@ function syncEditorToActiveTab() {
     }
 }
 
+/**
+ * Load the Monaco bundle once, then set up, in this order: the C++ tokenizer, the themes, the
+ * main editor (App.editor), the saved theme, pane focus, Ctrl+wheel zoom and the C++ language
+ * providers. onReady runs when the editor is usable; onLoadError when the bundle failed to load.
+ */
 function initMonaco(onReady, onLoadError) {
     // The Monaco bundle (scripts/build-monaco.js) sets window.monaco when it runs.
-    loadScript('vendor/monaco/editor.js', { module: true }).then(async function () {
+    loadScript('vendor/monaco/editor.js', { module: true }).then(async function setUpMonaco() {
+        registerCppTokenizer(monaco);
+        await initThemesForMonaco();
 
-        // Register enhanced C++ tokenizer with escape sequence highlighting
-        monaco.languages.setMonarchTokensProvider('cpp', {
-            defaultToken: '',
-            tokenPostfix: '.cpp',
-            keywords: [
-                'abstract', 'alignas', 'alignof', 'and', 'and_eq', 'asm',
-                'bitand', 'bitor', 'break', 'case', 'catch', 'class',
-                'co_await', 'co_return',
-                'co_yield', 'compl', 'concept', 'const', 'const_cast', 'consteval',
-                'constexpr', 'constinit', 'continue', 'decltype', 'default', 'delete',
-                'do', 'dynamic_cast', 'else', 'enum', 'explicit', 'export',
-                'extern', 'false', 'final', 'for', 'friend', 'goto', 'if',
-                'import', 'inline', 'module', 'mutable', 'namespace',
-                'new', 'noexcept', 'not', 'not_eq', 'nullptr', 'operator', 'or',
-                'or_eq', 'override', 'private', 'protected', 'public', 'register',
-                'reinterpret_cast', 'requires', 'return', 'signed', 'sizeof',
-                'static', 'static_assert', 'static_cast', 'struct', 'switch',
-                'template', 'this', 'thread_local', 'throw', 'true', 'try', 'typedef',
-                'typeid', 'typename', 'union', 'unsigned', 'using', 'virtual',
-                'volatile', 'while', 'xor', 'xor_eq'
-            ],
-            typeKeywords: [
-                'auto', 'bool', 'char', 'char8_t', 'char16_t', 'char32_t',
-                'double', 'float', 'int', 'long', 'short',
-                'void', 'wchar_t',
-                'size_t', 'ptrdiff_t', 'int8_t', 'int16_t', 'int32_t', 'int64_t',
-                'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t',
-                '__int128', '__int128_t', '__uint128_t'
-            ],
-            builtins: [
-                'cout', 'cin', 'endl', 'cerr', 'clog',
-                'printf', 'scanf', 'puts', 'getchar', 'putchar',
-                'malloc', 'calloc', 'realloc', 'free',
-                'memset', 'memcpy', 'memmove', 'memcmp',
-                'strlen', 'strcmp', 'strcpy', 'strcat',
-                'sort', 'reverse', 'swap', 'min', 'max',
-                'abs', 'pow', 'sqrt', 'log', 'ceil', 'floor',
-                'gcd', 'lcm', 'lower_bound', 'upper_bound',
-                'next_permutation', 'prev_permutation',
-                'accumulate', 'count', 'find', 'fill',
-                'push_back', 'pop_back', 'push_front', 'pop_front',
-                'begin', 'end', 'size', 'empty', 'clear',
-                'insert', 'erase', 'front', 'back',
-                'first', 'second', 'make_pair', 'make_tuple',
-                'stoi', 'stol', 'stoll', 'stof', 'stod',
-                'to_string', 'getline', 'substr'
-            ],
-            // A '/' that starts a comment is not an operator (`i++// note`).
-            symbols: /(?:[=><!~?:&|+\-*\^%]|\/(?![\/*]))+/,
-            escapes: /\\(?:[abfnrtv\\"'0?]|x[0-9A-Fa-f]{1,4}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|[0-7]{1,3})/,
-            tokenizer: {
-                root: [
-                    // Preprocessor: #include <header> with highlighted path
-                    [/(^\s*#\s*include\s*)(<)([^>]*)(>)/, ['keyword', 'keyword', 'string.include', 'keyword']],
-                    // Preprocessor: #include "header" (string part handled by string rules below)
-                    [/^\s*#\s*include/, 'keyword'],
-                    // Preprocessor directives
-                    [/^\s*#\s*\w+/, 'keyword'],
-                    // Raw strings R"(...)" / R"x(...)x" (may span lines), and encoding prefixes
-                    [/(?:u8|[uUL])?R"([^()\\\s"]{0,16})\(/, { token: 'string', next: '@raw.$1' }],
-                    [/(?:u8|[uUL])(?=["'])/, 'string'],
-                    // Identifiers and keywords
-                    [/[a-zA-Z_]\w*(?=\s*\()/, {
-                        cases: {
-                            '@keywords': 'keyword',
-                            '@typeKeywords': 'type',
-                            '@builtins': 'function',
-                            '@default': 'function'
-                        }
-                    }],
-                    [/[a-zA-Z_]\w*/, {
-                        cases: {
-                            '@keywords': 'keyword',
-                            '@typeKeywords': 'type',
-                            '@builtins': 'variable.predefined',
-                            '@default': 'identifier'
-                        }
-                    }],
-                    // Whitespace
-                    { include: '@whitespace' },
-                    // Delimiters and operators
-                    [/[{}()\[\]]/, '@brackets'],
-                    [/[<>](?!@symbols)/, '@brackets'],
-                    // One operator at a time, longest first: a greedy run of symbols left
-                    // `x=-1` and `a==-b` uncolored.
-                    [/<=>|<<=|>>=|\.\.\.|->|::|&&|\|\||\+\+|--|[<>=!]=|[+\-*\/%&|^]=|<<|>>|[=<>!~?:&|+\-*\/^%]/, 'operator'],
-                    // Numbers
-                    // Floats: 1.5, .5, 1., 1e5, 2.5e-3f; ' is a C++14 digit separator (1'000'000)
-                    [/(?:\d(?:'?\d)*\.(?:\d(?:'?\d)*)?|\.\d(?:'?\d)*)(?:[eE][\-+]?\d+)?[fFlL]?/, 'number.float'],
-                    [/\d(?:'?\d)*[eE][\-+]?\d+[fFlL]?/, 'number.float'],
-                    [/0[xX][0-9a-fA-F](?:'?[0-9a-fA-F])*[uUlLzZ]*/, 'number.hex'],
-                    [/0[bB][01](?:'?[01])*[uUlLzZ]*/, 'number.binary'],
-                    [/0[0-7](?:'?[0-7])*[uUlLzZ]*/, 'number.octal'],
-                    [/\d(?:'?\d)*[uUlLzZ]*/, 'number'],
-                    // Delimiter
-                    [/[;,.]/, 'delimiter'],
-                    // Strings with escape sequences
-                    [/"([^"\\]|\\.)*$/, 'string.invalid'], // non-terminated string
-                    [/"/, 'string', '@string_double'],
-                    // Characters with escape sequences; an unclosed one ends with its line
-                    [/'([^'\\]|\\.)*$/, 'string.invalid'],
-                    [/'[^\\']'/, 'string'],
-                    [/'/, 'string', '@string_single'],
-                ],
-                whitespace: [
-                    [/[ \t\r\n]+/, ''],
-                    [/\/\*/, 'comment', '@comment'],
-                    [/\/\/.*$/, 'comment'],
-                ],
-                comment: [
-                    [/[^\/*]+/, 'comment'],
-                    [/\*\//, 'comment', '@pop'],
-                    [/[\/*]/, 'comment']
-                ],
-                string_double: [
-                    [/@escapes/, 'string.escape'],
-                    [/\\./, 'string.escape.invalid'],
-                    [/[^\\"]+/, 'string'],
-                    [/"/, 'string', '@pop']
-                ],
-                string_single: [
-                    [/@escapes/, 'string.escape'],
-                    [/\\./, 'string.escape.invalid'],
-                    [/[^\\']+/, 'string'],
-                    [/'/, 'string', '@pop']
-                ],
-                // Ends only at `)delim"` with the delimiter it was opened with ($S2).
-                raw: [
-                    [/\)([^()\\\s"]{0,16})"/, { cases: { '$1==$S2': { token: 'string', next: '@pop' }, '@default': 'string' } }],
-                    [/[^)]+/, 'string'],
-                    [/\)/, 'string']
-                ]
-            }
-        });
-
-        // ThemeManager started loading at page load; themes registered before Monaco
-        // existed still need their Monaco definitions.
-        if (typeof ThemeManager !== 'undefined') {
-            try {
-                await ThemeManager.init();
-            } catch (e) {
-                console.error('[ThemeManager] Init failed:', e);
-            }
-            ThemeManager.defineMonacoThemes();
-        }
-
-        // Move background images an older version stored inline in
-        // localStorage out to files (frees the storage quota).
-        if (typeof ThemeManager !== 'undefined' && ThemeManager.migrateStoredAssets) {
-            ThemeManager.migrateStoredAssets().catch(() => { });
-        }
-
-        // Initialize ThemeMarketplace
-        if (typeof ThemeMarketplace !== 'undefined') {
-            try {
-                await ThemeMarketplace.init();
-            } catch (e) {
-                console.error('[ThemeMarketplace] Init failed:', e);
-            }
-        }
-
+        // Global state the rest of the app checks: App.editor is the main pane, App.ready says
+        // Monaco is up.
         App.editor = createEditor('editor-container');
         remeasureEditorFontsWhenLoaded();
         App.ready = true;
@@ -744,49 +592,228 @@ function initMonaco(onReady, onLoadError) {
         // restore, or the user opened a file during the deferred load), show it.
         syncEditorToActiveTab();
 
-        // Phase 08 §2.1 — additively fold legacy Settings "Background URL"
-        // (perTheme[id].bgUrl) into the canonical `theme-bg-<id>` store before the
-        // first theme apply. Copy-only: never deletes, so both UIs keep working.
-        if (typeof ThemeManager !== 'undefined'
-            && typeof ThemeManager._migratePerThemeBackgrounds === 'function') {
-            try { await ThemeManager._migratePerThemeBackgrounds(); }
-            catch (e) { console.warn('[ThemeManager] bg migration failed:', e); }
-        }
-
-        // Apply saved theme
-        if (typeof applyTheme === 'function') {
-            applyTheme(App.settings.appearance.theme);
-        } else if (typeof ThemeManager !== 'undefined') {
-            try {
-                ThemeManager.setTheme(App.settings.appearance.theme);
-            } catch (e) {
-                console.error('[ThemeManager] setTheme failed:', e);
-            }
-        }
-
-
-        document.getElementById('editor-container').addEventListener('mousedown', () => {
-            // Rebuilding every tab on each click in the editor was pure waste;
-            // the tab strip only changes when focus moves between panes.
-            if (App.activeEditor === 1) return;
-            focusEditorPane(1);
-        });
-
-
+        await migrateLegacyThemeBackgrounds();
+        applySavedTheme(App.settings.appearance.theme);
+        focusMainPaneOnMouseDown(document.getElementById('editor-container'));
         initCtrlWheelZoom();
-
-
-        if (typeof registerCppIntellisense === 'function') {
-            registerCppIntellisense(monaco);
-        }
-        CppLanguageTools.register(monaco);
-        if (typeof registerSnippetCompletions === 'function') registerSnippetCompletions(monaco);
+        registerEditorLanguageProviders(monaco);
 
         if (typeof onReady === 'function') onReady();
     }, (err) => {
         console.error('[Monaco] failed to load the editor:', err);
         if (typeof onLoadError === 'function') onLoadError(err);
     }).catch((err) => console.error('[Monaco] editor setup failed:', err));
+}
+
+/** Register the enhanced C++ tokenizer, with escape sequence highlighting. */
+function registerCppTokenizer(monaco) {
+    monaco.languages.setMonarchTokensProvider('cpp', {
+        defaultToken: '',
+        tokenPostfix: '.cpp',
+        keywords: [
+            'abstract', 'alignas', 'alignof', 'and', 'and_eq', 'asm',
+            'bitand', 'bitor', 'break', 'case', 'catch', 'class',
+            'co_await', 'co_return',
+            'co_yield', 'compl', 'concept', 'const', 'const_cast', 'consteval',
+            'constexpr', 'constinit', 'continue', 'decltype', 'default', 'delete',
+            'do', 'dynamic_cast', 'else', 'enum', 'explicit', 'export',
+            'extern', 'false', 'final', 'for', 'friend', 'goto', 'if',
+            'import', 'inline', 'module', 'mutable', 'namespace',
+            'new', 'noexcept', 'not', 'not_eq', 'nullptr', 'operator', 'or',
+            'or_eq', 'override', 'private', 'protected', 'public', 'register',
+            'reinterpret_cast', 'requires', 'return', 'signed', 'sizeof',
+            'static', 'static_assert', 'static_cast', 'struct', 'switch',
+            'template', 'this', 'thread_local', 'throw', 'true', 'try', 'typedef',
+            'typeid', 'typename', 'union', 'unsigned', 'using', 'virtual',
+            'volatile', 'while', 'xor', 'xor_eq'
+        ],
+        typeKeywords: [
+            'auto', 'bool', 'char', 'char8_t', 'char16_t', 'char32_t',
+            'double', 'float', 'int', 'long', 'short',
+            'void', 'wchar_t',
+            'size_t', 'ptrdiff_t', 'int8_t', 'int16_t', 'int32_t', 'int64_t',
+            'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t',
+            '__int128', '__int128_t', '__uint128_t'
+        ],
+        builtins: [
+            'cout', 'cin', 'endl', 'cerr', 'clog',
+            'printf', 'scanf', 'puts', 'getchar', 'putchar',
+            'malloc', 'calloc', 'realloc', 'free',
+            'memset', 'memcpy', 'memmove', 'memcmp',
+            'strlen', 'strcmp', 'strcpy', 'strcat',
+            'sort', 'reverse', 'swap', 'min', 'max',
+            'abs', 'pow', 'sqrt', 'log', 'ceil', 'floor',
+            'gcd', 'lcm', 'lower_bound', 'upper_bound',
+            'next_permutation', 'prev_permutation',
+            'accumulate', 'count', 'find', 'fill',
+            'push_back', 'pop_back', 'push_front', 'pop_front',
+            'begin', 'end', 'size', 'empty', 'clear',
+            'insert', 'erase', 'front', 'back',
+            'first', 'second', 'make_pair', 'make_tuple',
+            'stoi', 'stol', 'stoll', 'stof', 'stod',
+            'to_string', 'getline', 'substr'
+        ],
+        // A '/' that starts a comment is not an operator (`i++// note`).
+        symbols: /(?:[=><!~?:&|+\-*\^%]|\/(?![\/*]))+/,
+        escapes: /\\(?:[abfnrtv\\"'0?]|x[0-9A-Fa-f]{1,4}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|[0-7]{1,3})/,
+        tokenizer: {
+            root: [
+                // Preprocessor: #include <header> with highlighted path
+                [/(^\s*#\s*include\s*)(<)([^>]*)(>)/, ['keyword', 'keyword', 'string.include', 'keyword']],
+                // Preprocessor: #include "header" (string part handled by string rules below)
+                [/^\s*#\s*include/, 'keyword'],
+                // Preprocessor directives
+                [/^\s*#\s*\w+/, 'keyword'],
+                // Raw strings R"(...)" / R"x(...)x" (may span lines), and encoding prefixes
+                [/(?:u8|[uUL])?R"([^()\\\s"]{0,16})\(/, { token: 'string', next: '@raw.$1' }],
+                [/(?:u8|[uUL])(?=["'])/, 'string'],
+                // Identifiers and keywords
+                [/[a-zA-Z_]\w*(?=\s*\()/, {
+                    cases: {
+                        '@keywords': 'keyword',
+                        '@typeKeywords': 'type',
+                        '@builtins': 'function',
+                        '@default': 'function'
+                    }
+                }],
+                [/[a-zA-Z_]\w*/, {
+                    cases: {
+                        '@keywords': 'keyword',
+                        '@typeKeywords': 'type',
+                        '@builtins': 'variable.predefined',
+                        '@default': 'identifier'
+                    }
+                }],
+                // Whitespace
+                { include: '@whitespace' },
+                // Delimiters and operators
+                [/[{}()\[\]]/, '@brackets'],
+                [/[<>](?!@symbols)/, '@brackets'],
+                // One operator at a time, longest first: a greedy run of symbols left
+                // `x=-1` and `a==-b` uncolored.
+                [/<=>|<<=|>>=|\.\.\.|->|::|&&|\|\||\+\+|--|[<>=!]=|[+\-*\/%&|^]=|<<|>>|[=<>!~?:&|+\-*\/^%]/, 'operator'],
+                // Numbers
+                // Floats: 1.5, .5, 1., 1e5, 2.5e-3f; ' is a C++14 digit separator (1'000'000)
+                [/(?:\d(?:'?\d)*\.(?:\d(?:'?\d)*)?|\.\d(?:'?\d)*)(?:[eE][\-+]?\d+)?[fFlL]?/, 'number.float'],
+                [/\d(?:'?\d)*[eE][\-+]?\d+[fFlL]?/, 'number.float'],
+                [/0[xX][0-9a-fA-F](?:'?[0-9a-fA-F])*[uUlLzZ]*/, 'number.hex'],
+                [/0[bB][01](?:'?[01])*[uUlLzZ]*/, 'number.binary'],
+                [/0[0-7](?:'?[0-7])*[uUlLzZ]*/, 'number.octal'],
+                [/\d(?:'?\d)*[uUlLzZ]*/, 'number'],
+                // Delimiter
+                [/[;,.]/, 'delimiter'],
+                // Strings with escape sequences
+                [/"([^"\\]|\\.)*$/, 'string.invalid'], // non-terminated string
+                [/"/, 'string', '@string_double'],
+                // Characters with escape sequences; an unclosed one ends with its line
+                [/'([^'\\]|\\.)*$/, 'string.invalid'],
+                [/'[^\\']'/, 'string'],
+                [/'/, 'string', '@string_single'],
+            ],
+            whitespace: [
+                [/[ \t\r\n]+/, ''],
+                [/\/\*/, 'comment', '@comment'],
+                [/\/\/.*$/, 'comment'],
+            ],
+            comment: [
+                [/[^\/*]+/, 'comment'],
+                [/\*\//, 'comment', '@pop'],
+                [/[\/*]/, 'comment']
+            ],
+            string_double: [
+                [/@escapes/, 'string.escape'],
+                [/\\./, 'string.escape.invalid'],
+                [/[^\\"]+/, 'string'],
+                [/"/, 'string', '@pop']
+            ],
+            string_single: [
+                [/@escapes/, 'string.escape'],
+                [/\\./, 'string.escape.invalid'],
+                [/[^\\']+/, 'string'],
+                [/'/, 'string', '@pop']
+            ],
+            // Ends only at `)delim"` with the delimiter it was opened with ($S2).
+            raw: [
+                [/\)([^()\\\s"]{0,16})"/, { cases: { '$1==$S2': { token: 'string', next: '@pop' }, '@default': 'string' } }],
+                [/[^)]+/, 'string'],
+                [/\)/, 'string']
+            ]
+        }
+    });
+}
+
+/** Theme Manager and Theme Marketplace, before the first editor is created. */
+async function initThemesForMonaco() {
+    // ThemeManager started loading at page load; themes registered before Monaco
+    // existed still need their Monaco definitions.
+    if (typeof ThemeManager !== 'undefined') {
+        try {
+            await ThemeManager.init();
+        } catch (e) {
+            console.error('[ThemeManager] Init failed:', e);
+        }
+        ThemeManager.defineMonacoThemes();
+    }
+
+    // Move background images an older version stored inline in
+    // localStorage out to files (frees the storage quota).
+    if (typeof ThemeManager !== 'undefined' && ThemeManager.migrateStoredAssets) {
+        ThemeManager.migrateStoredAssets().catch(() => { });
+    }
+
+    // Initialize ThemeMarketplace
+    if (typeof ThemeMarketplace !== 'undefined') {
+        try {
+            await ThemeMarketplace.init();
+        } catch (e) {
+            console.error('[ThemeMarketplace] Init failed:', e);
+        }
+    }
+}
+
+/**
+ * Phase 08 §2.1 — additively fold legacy Settings "Background URL"
+ * (perTheme[id].bgUrl) into the canonical `theme-bg-<id>` store before the
+ * first theme apply. Copy-only: never deletes, so both UIs keep working.
+ */
+async function migrateLegacyThemeBackgrounds() {
+    if (typeof ThemeManager !== 'undefined'
+        && typeof ThemeManager._migratePerThemeBackgrounds === 'function') {
+        try { await ThemeManager._migratePerThemeBackgrounds(); }
+        catch (e) { console.warn('[ThemeManager] bg migration failed:', e); }
+    }
+}
+
+/** Apply saved theme */
+function applySavedTheme(themeId) {
+    if (typeof applyTheme === 'function') {
+        applyTheme(themeId);
+    } else if (typeof ThemeManager !== 'undefined') {
+        try {
+            ThemeManager.setTheme(themeId);
+        } catch (e) {
+            console.error('[ThemeManager] setTheme failed:', e);
+        }
+    }
+}
+
+/** A click in the main editor makes pane 1 the focused pane. */
+function focusMainPaneOnMouseDown(container) {
+    container.addEventListener('mousedown', () => {
+        // Rebuilding every tab on each click in the editor was pure waste;
+        // the tab strip only changes when focus moves between panes.
+        if (App.activeEditor === 1) return;
+        focusEditorPane(1);
+    });
+}
+
+/** IntelliSense, the C++ language tools (clangd) and snippet completions. */
+function registerEditorLanguageProviders(monaco) {
+    if (typeof registerCppIntellisense === 'function') {
+        registerCppIntellisense(monaco);
+    }
+    CppLanguageTools.register(monaco);
+    if (typeof registerSnippetCompletions === 'function') registerSnippetCompletions(monaco);
 }
 
 function initCtrlWheelZoom() {
@@ -1007,29 +1034,68 @@ function remeasureEditorFontsWhenLoaded() {
     document.fonts.load(`${App.settings.editor.fontSize || 14}px ${family}`).then(remeasure, () => { });
 }
 
+/**
+ * Make one code editor in the element with id `containerId` (the main pane, or the split pane
+ * from split.js) and wire it to the app. Returns the editor; the caller stores it in App.
+ * The listeners are registered in this order on purpose: Monaco calls them in that order.
+ */
 function createEditor(containerId) {
-    const editor = monaco.editor.create(document.getElementById(containerId), {
+    const editor = monaco.editor.create(document.getElementById(containerId), editorCreateOptions(App.settings));
+
+    showCursorPositionInStatus(editor);
+    followIndentStatus(editor);
+    trackTabEdits(editor);
+    addControlStatementIndent(editor);
+
+    // No editor.addCommand() shortcuts here on purpose. Monaco swallowed those
+    // keys before the app's shortcut table (initShortcuts) could see them, so
+    // inside the editor F10/F11 always meant Run/Build even mid-debug (instead
+    // of Step Over/Into), Shift+F5 stopped the wrong thing, and keybindings
+    // changed in Settings had no effect. initShortcuts() now listens in the
+    // capture phase and is the single place that maps keys to actions.
+
+    // Monaco disposes a model it created itself as soon as another one is
+    // attached, which would leave the editor with NO model once the last tab
+    // closes. Give it an explicit placeholder model that we own instead.
+    showEmptyModel(editor);
+
+    // Prevent accidental drops into editor (from dragging panels/UI elements)
+    blockInternalUiDrops(document.getElementById(containerId));
+
+    if (window.MarkdownPreview) MarkdownPreview.attach(editor);
+
+    enableNeovideCursorTrail(editor);
+    applyVimMode(editor);
+
+    addEditorActions(editor);
+
+    return editor;
+}
+
+/** The options every code editor is created with, from Settings. */
+function editorCreateOptions(settings) {
+    return {
         overflowWidgetsDomNode: editorPopupLayer(),
         fixedOverflowWidgets: true,
         value: '',
         language: 'cpp',
-        theme: App.settings.appearance.theme || 'kawaii-dark',
-        fontSize: App.settings.editor.fontSize,
-        fontFamily: App.settings.editor.fontFamily,
+        theme: settings.appearance.theme || 'kawaii-dark',
+        fontSize: settings.editor.fontSize,
+        fontFamily: settings.editor.fontFamily,
         fontLigatures: true,
-        wordWrap: App.settings.editor.wordWrap ? 'on' : 'off',
+        wordWrap: settings.editor.wordWrap ? 'on' : 'off',
         multiCursorModifier: resolveMultiCursorModifier(),
-        scrollBeyondLastLine: !!App.settings.editor.scrollBeyondLastLine,
+        scrollBeyondLastLine: !!settings.editor.scrollBeyondLastLine,
         automaticLayout: true,
         // Model options: Monaco's model service applies these to every model and detects each
         // file's own indentation (tabs or N spaces) when it is created; these are the fallback.
-        tabSize: App.settings.editor.tabSize,
-        insertSpaces: !App.settings.editor.indentWithTabs,
+        tabSize: settings.editor.tabSize,
+        insertSpaces: !settings.editor.indentWithTabs,
         detectIndentation: true,
         emptySelectionClipboard: false,
         ...cursorOptions(),
         smoothScrolling: false,
-        bracketPairColorization: { enabled: !App.settings.appearance.performanceMode },
+        bracketPairColorization: { enabled: !settings.appearance.performanceMode },
         // Monaco defaults this to false, which silently collapses the glyph margin
         // to 0px — every `glyphMarginClassName` decoration (debugger breakpoint
         // dots, the paused-line arrow, compiler error glyphs) was being drawn into
@@ -1058,191 +1124,196 @@ function createEditor(containerId) {
         },
 
         minimap: {
-            enabled: App.settings.editor.minimap && !App.settings.appearance.performanceMode,
+            enabled: settings.editor.minimap && !settings.appearance.performanceMode,
             showSlider: 'always',
-            renderCharacters: !App.settings.appearance.performanceMode,
+            renderCharacters: !settings.appearance.performanceMode,
             scale: 1
         },
 
         ...suggestionOptions(),
-        acceptSuggestionOnEnter: 'on',
+        // 'smart': Enter takes a suggestion only when it changes the text. clangd's late answer for
+        // `#include <bits/stdc++.h` is `stdc++.h>`; with 'on', typing the `>` yourself and pressing
+        // Enter "accepted" the identical text and the new line was lost.
+        acceptSuggestionOnEnter: 'smart',
         snippetSuggestions: 'top',
         suggestSelection: 'first',
         suggestFontSize: 13.5,
         suggestLineHeight: 26
-    });
+    };
+}
 
+/** Status bar "Ln X, Col Y", and the cursor line in Discord presence. */
+function showCursorPositionInStatus(editor) {
     editor.onDidChangeCursorPosition(e => {
         document.getElementById('cursor-pos').textContent = `Ln ${e.position.lineNumber}, Col ${e.position.column}`;
         scheduleDiscordCursorUpdate(e.position.lineNumber, e.position.column);
     });
+}
 
-    // Status bar "Spaces: 4" / "Tab Size: 4" follows the focused editor's model.
+/** Status bar "Spaces: 4" / "Tab Size: 4" follows the focused editor's model. */
+function followIndentStatus(editor) {
     editor.onDidChangeModelOptions(() => updateIndentStatus());
     editor.onDidChangeModel(() => updateIndentStatus());
     editor.onDidFocusEditorText(() => updateIndentStatus());
+}
 
-    editor.onDidChangeModelContent(() => {
-        const model = editor.getModel();
-        // With the same tab open in both panes they share a model and both
-        // editors report the change: the left editor handles it once.
-        if (editor === App.editor2 && App.editor && App.editor.getModel() === model) return;
-        const tab = getTabForModel(model);
-        if (tab) {
-            // tab.content reads the model on demand (bindTabContent). A length
-            // check settles most keystrokes; equal lengths compare the text.
-            const original = tab.original;
-            const modified = typeof original !== 'string'
-                || model.getValueLength() !== original.length
-                || model.getValue() !== original;
-            if (tab.modified !== modified) {
-                tab.modified = modified;
-                renderTabs();
-            }
-            if (!App.isSettingValue && tab.path && window.FileExplorer?.notifyBuildEvent) {
-                window.FileExplorer.notifyBuildEvent(tab.path, 'edit');
-            }
-            if (!tab.path && typeof LocalHistory !== 'undefined') {
-                LocalHistory.scheduleUntitledBackup(tab);
-            }
+/** Edits in this editor mark its tab modified and schedule save, backup and live check. */
+function trackTabEdits(editor) {
+    editor.onDidChangeModelContent(() => handleEditorContentChange(editor));
+}
+
+function handleEditorContentChange(editor) {
+    const model = editor.getModel();
+    // With the same tab open in both panes they share a model and both
+    // editors report the change: the left editor handles it once.
+    if (editor === App.editor2 && App.editor && App.editor.getModel() === model) return;
+    const tab = getTabForModel(model);
+    if (tab) {
+        // tab.content reads the model on demand (bindTabContent). A length
+        // check settles most keystrokes; equal lengths compare the text.
+        const original = tab.original;
+        const modified = typeof original !== 'string'
+            || model.getValueLength() !== original.length
+            || model.getValue() !== original;
+        if (tab.modified !== modified) {
+            tab.modified = modified;
+            renderTabs();
         }
-        clearErrorDecorations(model);
-
-        if (tab) scheduleAutoSave(tab);
-        scheduleSessionSave();
-
-
-        scheduleLiveCheck();
-    });
-
-
-    // Auto-indentation after control statements
-    editor.onKeyDown((e) => {
-        if (e.keyCode === monaco.KeyCode.Enter && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-            const position = editor.getPosition();
-            const model = editor.getModel();
-            if (!model) return;
-
-            const lineNumber = position.lineNumber;
-            const lineContent = model.getLineContent(lineNumber).trim();
-            const fullLine = model.getLineContent(lineNumber);
-            const currentIndent = fullLine.match(/^\s*/)[0];
-
-            // Skip custom handling if line already ends with a brace - let Monaco handle it
-            if (/[{}]\s*$/.test(lineContent)) return;
-
-            // Also skip if cursor is not at end of line (user is editing mid-line)
-            const lineMaxCol = model.getLineMaxColumn(lineNumber);
-            if (position.column < lineMaxCol) return;
-
-            // Case 1: Check if current line ends with statement after control structure (dedent)
-            // If line ends with ; and previous line was a control statement without {}, dedent
-            if (lineNumber > 1 && /;\s*$/.test(lineContent)) {
-                const prevLine = model.getLineContent(lineNumber - 1).trim();
-                const isPrevControlStatement = (
-                    /^\s*(if|while|for|switch)\s*\([^)]*\)\s*$/.test(prevLine) ||
-                    /^\s*(else|do)\s*$/.test(prevLine)
-                );
-
-                if (isPrevControlStatement) {
-                    // Dedent: go back to previous line's indent level
-                    e.preventDefault();
-                    const prevFullLine = model.getLineContent(lineNumber - 1);
-                    const prevIndent = prevFullLine.match(/^\s*/)[0];
-
-                    editor.executeEdits('auto-dedent', [{
-                        range: new monaco.Range(lineNumber, lineMaxCol, lineNumber, lineMaxCol),
-                        text: '\n' + prevIndent
-                    }]);
-
-                    editor.setPosition({
-                        lineNumber: lineNumber + 1,
-                        column: prevIndent.length + 1
-                    });
-                    return;
-                }
-            }
-
-            // Case 2: Check if line ends with control statement pattern (indent)
-            // Match: if/while/for/else followed by condition, or do/else/case/default with :
-            const shouldIndent = (
-                // if (condition), while (condition), for (condition)
-                /^\s*(if|while|for|switch)\s*\([^)]*\)\s*$/.test(lineContent) ||
-                // else, do
-                /^\s*(else|do)\s*$/.test(lineContent) ||
-                // case value:, default:
-                /^\s*(case\s+.+|default)\s*:\s*$/.test(lineContent)
-            );
-
-            if (shouldIndent) {
-                e.preventDefault();
-
-                // One indent level in the model's own unit (the editors use
-                // insertSpaces, so a hard tab here mixed tabs into space indents).
-                const { insertSpaces, indentSize, tabSize } = model.getOptions();
-                const unit = insertSpaces ? ' '.repeat(indentSize || tabSize || 4) : '\t';
-
-                // Insert newline + current indent + one more level
-                const newIndent = currentIndent + unit;
-
-                editor.executeEdits('auto-indent', [{
-                    range: new monaco.Range(lineNumber, lineMaxCol, lineNumber, lineMaxCol),
-                    text: '\n' + newIndent
-                }]);
-
-                // Set cursor position
-                editor.setPosition({
-                    lineNumber: lineNumber + 1,
-                    column: newIndent.length + 1
-                });
-            }
+        if (!App.isSettingValue && tab.path && window.FileExplorer?.notifyBuildEvent) {
+            window.FileExplorer.notifyBuildEvent(tab.path, 'edit');
         }
-    });
+        if (!tab.path && typeof LocalHistory !== 'undefined') {
+            LocalHistory.scheduleUntitledBackup(tab);
+        }
+    }
+    clearErrorDecorations(model);
 
-    // No editor.addCommand() shortcuts here on purpose. Monaco swallowed those
-    // keys before the app's shortcut table (initShortcuts) could see them, so
-    // inside the editor F10/F11 always meant Run/Build even mid-debug (instead
-    // of Step Over/Into), Shift+F5 stopped the wrong thing, and keybindings
-    // changed in Settings had no effect. initShortcuts() now listens in the
-    // capture phase and is the single place that maps keys to actions.
+    if (tab) scheduleAutoSave(tab);
+    scheduleSessionSave();
 
-    // Monaco disposes a model it created itself as soon as another one is
-    // attached, which would leave the editor with NO model once the last tab
-    // closes. Give it an explicit placeholder model that we own instead.
-    showEmptyModel(editor);
 
-    // Prevent accidental drops into editor (from dragging panels/UI elements)
-    const editorContainer = document.getElementById(containerId);
-    if (editorContainer) {
-        editorContainer.addEventListener('dragover', (e) => {
-            // Block internal UI drags (panels, tabs)
-            if (e.dataTransfer.types.includes('application/x-sameko-panel') ||
-                e.dataTransfer.types.includes('application/x-sameko-tab')) {
-                e.preventDefault();
-                e.stopPropagation();
-                e.dataTransfer.effectAllowed = 'none';
-                e.dataTransfer.dropEffect = 'none';
-            }
-            // Allow file drops and external text
-        }, true);
+    scheduleLiveCheck();
+}
 
-        editorContainer.addEventListener('drop', (e) => {
-            // Block internal UI drops
-            if (e.dataTransfer.types.includes('application/x-sameko-panel') ||
-                e.dataTransfer.types.includes('application/x-sameko-tab')) {
-                e.preventDefault();
-                e.stopPropagation();
-                return false;
-            }
-            // Allow file and external text drops to proceed
-        }, true);
+/** Auto-indentation after control statements (Enter after `if (…)`, `else`, `case x:`…). */
+function addControlStatementIndent(editor) {
+    editor.onKeyDown((e) => indentAfterControlStatement(editor, e));
+}
+
+function indentAfterControlStatement(editor, e) {
+    if (e.keyCode !== monaco.KeyCode.Enter || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const position = editor.getPosition();
+    const model = editor.getModel();
+    if (!model) return;
+
+    const lineNumber = position.lineNumber;
+    const lineContent = model.getLineContent(lineNumber).trim();
+    const fullLine = model.getLineContent(lineNumber);
+    const currentIndent = fullLine.match(/^\s*/)[0];
+
+    // Skip custom handling if line already ends with a brace - let Monaco handle it
+    if (/[{}]\s*$/.test(lineContent)) return;
+
+    // Also skip if cursor is not at end of line (user is editing mid-line)
+    const lineMaxCol = model.getLineMaxColumn(lineNumber);
+    if (position.column < lineMaxCol) return;
+
+    // Case 1: Check if current line ends with statement after control structure (dedent)
+    // If line ends with ; and previous line was a control statement without {}, dedent
+    if (lineNumber > 1 && /;\s*$/.test(lineContent)) {
+        const prevLine = model.getLineContent(lineNumber - 1).trim();
+        const isPrevControlStatement = (
+            /^\s*(if|while|for|switch)\s*\([^)]*\)\s*$/.test(prevLine) ||
+            /^\s*(else|do)\s*$/.test(prevLine)
+        );
+
+        if (isPrevControlStatement) {
+            // Dedent: go back to previous line's indent level
+            e.preventDefault();
+            const prevFullLine = model.getLineContent(lineNumber - 1);
+            const prevIndent = prevFullLine.match(/^\s*/)[0];
+
+            editor.executeEdits('auto-dedent', [{
+                range: new monaco.Range(lineNumber, lineMaxCol, lineNumber, lineMaxCol),
+                text: '\n' + prevIndent
+            }]);
+
+            editor.setPosition({
+                lineNumber: lineNumber + 1,
+                column: prevIndent.length + 1
+            });
+            return;
+        }
     }
 
-    if (window.MarkdownPreview) MarkdownPreview.attach(editor);
+    // Case 2: Check if line ends with control statement pattern (indent)
+    // Match: if/while/for/else followed by condition, or do/else/case/default with :
+    const shouldIndent = (
+        // if (condition), while (condition), for (condition)
+        /^\s*(if|while|for|switch)\s*\([^)]*\)\s*$/.test(lineContent) ||
+        // else, do
+        /^\s*(else|do)\s*$/.test(lineContent) ||
+        // case value:, default:
+        /^\s*(case\s+.+|default)\s*:\s*$/.test(lineContent)
+    );
 
-    enableNeovideCursorTrail(editor);
-    applyVimMode(editor);
+    if (shouldIndent) {
+        e.preventDefault();
 
+        // One indent level in the model's own unit (the editors use
+        // insertSpaces, so a hard tab here mixed tabs into space indents).
+        const { insertSpaces, indentSize, tabSize } = model.getOptions();
+        const unit = insertSpaces ? ' '.repeat(indentSize || tabSize || 4) : '\t';
+
+        // Insert newline + current indent + one more level
+        const newIndent = currentIndent + unit;
+
+        editor.executeEdits('auto-indent', [{
+            range: new monaco.Range(lineNumber, lineMaxCol, lineNumber, lineMaxCol),
+            text: '\n' + newIndent
+        }]);
+
+        // Set cursor position
+        editor.setPosition({
+            lineNumber: lineNumber + 1,
+            column: newIndent.length + 1
+        });
+    }
+}
+
+/** A panel or tab dragged by the app's own UI (not a file or external text). */
+function isInternalUiDrag(e) {
+    return e.dataTransfer.types.includes('application/x-sameko-panel') ||
+        e.dataTransfer.types.includes('application/x-sameko-tab');
+}
+
+/** Keep panels and tabs dragged around the UI from dropping into the editor; files and text still drop. */
+function blockInternalUiDrops(editorContainer) {
+    if (!editorContainer) return;
+    editorContainer.addEventListener('dragover', (e) => {
+        // Block internal UI drags (panels, tabs)
+        if (isInternalUiDrag(e)) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.dataTransfer.effectAllowed = 'none';
+            e.dataTransfer.dropEffect = 'none';
+        }
+        // Allow file drops and external text
+    }, true);
+
+    editorContainer.addEventListener('drop', (e) => {
+        // Block internal UI drops
+        if (isInternalUiDrag(e)) {
+            e.preventDefault();
+            e.stopPropagation();
+            return false;
+        }
+        // Allow file and external text drops to proceed
+    }, true);
+}
+
+/** Editor actions shown in the right-click menu and/or the Command Palette. */
+function addEditorActions(editor) {
     // Right-click menu and Command Palette (#78). Monaco shows actions for every model;
     // addFunctionPrototypes() checks that the tab is C/C++.
     editor.addAction({
@@ -1259,396 +1330,4 @@ function createEditor(containerId) {
         label: I18n.t('Toggle Word Wrap'),
         run: () => toggleWordWrap(),
     });
-
-    return editor;
-}
-
-
-/**
- * Neovide-like elastic damped spring cursor trail. A canvas draws a polygon between the four
- * corners of the editor cursor; each corner follows on a damped spring. The trail is created
- * once; each editor's cursor moves wake the animation, which stops again when the cursor settles.
- */
-let _cursorTrail = null;
-function enableNeovideCursorTrail(editor) {
-    if (!_cursorTrail) _cursorTrail = createCursorTrail();
-    editor.onDidChangeCursorPosition(_cursorTrail.cursorMoved);
-    editor.onDidScrollChange(_cursorTrail.viewMoved);
-    editor.onDidLayoutChange(_cursorTrail.viewMoved);
-    // Learn where the cursor is on focus, so the first jump after it (Vim's :w prompt, another
-    // panel) has a trail instead of starting there.
-    editor.onDidFocusEditorText(_cursorTrail.viewMoved);
-}
-
-function createCursorTrail() {
-    // The canvas sits inside the focused editor's .overflow-guard, so the editor clips it and
-    // Monaco's widgets (find 35, parameter hints 39, suggest 40) and the app's dialogs stay above.
-    const canvas = document.createElement('canvas');
-    canvas.id = 'sameko-cursor-canvas';
-    Object.assign(canvas.style, {
-        pointerEvents: 'none',
-        position: 'absolute',
-        top: '0',
-        left: '0',
-        zIndex: '30'
-    });
-    const context = canvas.getContext('2d');
-    // Seconds the slowest (trailing) corner takes to catch up with the cursor.
-    const TRAIL_LENGTH = 0.1;
-    let canvasWidth = 0;
-    let canvasHeight = 0;
-    let canvasRatio = 0;
-
-    // Moves the canvas into `guard` and sizes its backing store at device pixels, so the trail
-    // is not blurry on scaled displays.
-    function fitCanvas(guard) {
-        if (canvas.parentNode !== guard) guard.appendChild(canvas);
-        const ratio = window.devicePixelRatio || 1;
-        const width = guard.clientWidth;
-        const height = guard.clientHeight;
-        if (width === canvasWidth && height === canvasHeight && ratio === canvasRatio) return;
-        canvasWidth = width;
-        canvasHeight = height;
-        canvasRatio = ratio;
-        canvas.width = Math.round(width * ratio);
-        canvas.height = Math.round(height * ratio);
-        canvas.style.width = width + 'px';
-        canvas.style.height = height + 'px';
-        context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    }
-
-    class DampedSpring {
-        constructor(animationLength) {
-            this.position = 0;
-            this.velocity = 0;
-            this.animationLength = animationLength;
-        }
-
-        /**
-         * Update the spring simulation over delta time.
-         * @param {number} deltaTime - Time step in seconds.
-         * @returns {boolean} True if the spring is still active.
-         */
-        update(deltaTime) {
-            if (this.animationLength <= deltaTime || Math.abs(this.position) < 0.001) {
-                this.reset();
-                return false;
-            }
-            const omega = 4.0 / this.animationLength;
-            const currentPosition = this.position;
-            const initialSlope = this.position * omega + this.velocity;
-            const decayFactor = Math.exp(-omega * deltaTime);
-
-            this.position = (currentPosition + initialSlope * deltaTime) * decayFactor;
-            this.velocity = decayFactor * (
-                -currentPosition * omega - initialSlope * deltaTime * omega + initialSlope
-            );
-            return Math.abs(this.position) >= 0.01;
-        }
-
-        reset() {
-            this.position = 0;
-            this.velocity = 0;
-        }
-    }
-
-    const relativeCornerPositions = [
-        { x: -0.5, y: -0.5 },
-        { x: 0.5, y: -0.5 },
-        { x: 0.5, y: 0.5 },
-        { x: -0.5, y: 0.5 }
-    ];
-
-    class CursorCorner {
-        constructor(relativePosition) {
-            this.relativePosition = relativePosition;
-            this.currentPosition = { x: 0, y: 0 };
-            this.previousDestination = { x: -1e5, y: -1e5 };
-            this.springX = new DampedSpring(TRAIL_LENGTH);
-            this.springY = new DampedSpring(TRAIL_LENGTH);
-        }
-
-        getDestination(centerX, centerY, width, height) {
-            return {
-                x: centerX + this.relativePosition.x * width,
-                y: centerY + this.relativePosition.y * height
-            };
-        }
-
-        jump(centerX, centerY, width, height, rank) {
-            const destination = this.getDestination(centerX, centerY, width, height);
-            const jumpVelocityX = (destination.x - this.previousDestination.x) / (width || 1);
-            const jumpVelocityY = (destination.y - this.previousDestination.y) / (height || 1);
-            const travelLength = Math.hypot(jumpVelocityX, jumpVelocityY);
-            const travelDirection = travelLength
-                ? { x: jumpVelocityX / travelLength, y: jumpVelocityY / travelLength }
-                : { x: 0, y: 0 };
-
-            const cornerLength = Math.hypot(this.relativePosition.x, this.relativePosition.y);
-            const cornerDirection = {
-                x: this.relativePosition.x / cornerLength,
-                y: this.relativePosition.y / cornerLength
-            };
-            const alignment = travelDirection.x * cornerDirection.x + travelDirection.y * cornerDirection.y;
-
-            // Leading corners move faster than trailing corners.
-            const trailFactors = [1.0, 0.9, 0.5, 0.3];
-            let animationDuration = TRAIL_LENGTH * (trailFactors[rank] || 1);
-
-            // Snap leading edges immediately to maintain structural stability.
-            if (alignment > 0.5) animationDuration = 0.02;
-
-            this.springX.animationLength = animationDuration;
-            this.springY.animationLength = animationDuration;
-
-            if (animationDuration > TRAIL_LENGTH * 0.6) {
-                this.springX.reset();
-                this.springY.reset();
-            }
-        }
-
-        update(centerX, centerY, width, height, deltaTime) {
-            const destination = this.getDestination(centerX, centerY, width, height);
-            if (destination.x !== this.previousDestination.x || destination.y !== this.previousDestination.y) {
-                this.springX.position = destination.x - this.currentPosition.x;
-                this.springY.position = destination.y - this.currentPosition.y;
-                this.previousDestination = { ...destination };
-            }
-            this.springX.update(deltaTime);
-            this.springY.update(deltaTime);
-            this.currentPosition.x = destination.x - this.springX.position;
-            this.currentPosition.y = destination.y - this.springY.position;
-
-            return Math.abs(this.springX.position) > 0.5 || Math.abs(this.springY.position) > 0.5;
-        }
-    }
-
-    const corners = relativeCornerPositions.map(
-        relativePosition => new CursorCorner(relativePosition)
-    );
-    let lastTime = 0;
-    let previousCenterX = null;
-    let previousCenterY = null;
-    let hiddenCursor = null;   // the Monaco cursor hidden while the trail draws over it
-    let running = false;
-    // The pending frame of the loop: stop() cancels it, so a stop from outside the loop (a
-    // scroll, viewMoved) ends it at once and a later wake() never runs two loops side by side.
-    let frameId = 0;
-    let idleFrames = 0;
-    let lastCursorMove = -Infinity;
-
-    // Monaco moves its cursor element in its own animation frame, which can run after ours, so
-    // the loop stays alive for a few frames after the last movement before it stops.
-    const IDLE_FRAMES_BEFORE_STOP = 4;
-    // A scroll this soon after a cursor move is the editor revealing the cursor (Ctrl+End,
-    // typing past the bottom): part of that move, so it keeps its trail.
-    const REVEAL_WINDOW_MS = 100;
-
-    function showHiddenCursor() {
-        if (hiddenCursor) hiddenCursor.style.opacity = '';
-        hiddenCursor = null;
-    }
-
-    function clearTrail(resetPosition = false) {
-        if (canvas.style.opacity !== '0') {
-            context.clearRect(0, 0, canvasWidth, canvasHeight);
-        }
-        canvas.style.opacity = '0';
-        showHiddenCursor();
-        corners.forEach(corner => {
-            corner.springX.reset();
-            corner.springY.reset();
-        });
-        if (resetPosition) {
-            previousCenterX = null;
-            previousCenterY = null;
-        }
-    }
-
-    function stop(resetPosition) {
-        clearTrail(resetPosition);
-        running = false;
-        cancelAnimationFrame(frameId);
-    }
-
-    function trailDisabled() {
-        return App.settings?.appearance?.cursorTrail === false || !!App.settings?.appearance?.reduceMotion;
-    }
-
-    function cursorMoved() {
-        lastCursorMove = performance.now();
-        // Monaco draws the moved cursor in its next frame, so the element still shows where the
-        // cursor was: if the trail lost track of it (blur, Vim's : prompt), start from there.
-        if (previousCenterX === null && !trailDisabled()) {
-            const cursor = findPrimaryCursor();
-            if (cursor) seedAt(cursor.getBoundingClientRect());
-        }
-        wake();
-    }
-
-    // Not filtered on visibility: Monaco's "blink" style (Vim's insert mode) hides the cursor
-    // with visibility: hidden every other half second, and it still has its place.
-    function findPrimaryCursor() {
-        for (const cursor of document.querySelectorAll('.monaco-editor.focused .cursors-layer .cursor')) {
-            const style = getComputedStyle(cursor);
-            if (style.display !== 'none' && !style.transform.includes('-10000px')) return cursor;
-        }
-        return null;
-    }
-
-    function seedAt(rect) {
-        const centerX = rect.left + rect.width / 2;
-        const centerY = rect.top + rect.height / 2;
-        corners.forEach(corner => {
-            const destination = corner.getDestination(centerX, centerY, rect.width, rect.height);
-            corner.currentPosition = destination;
-            corner.previousDestination = destination;
-            corner.springX.reset();
-            corner.springY.reset();
-        });
-        previousCenterX = centerX;
-        previousCenterY = centerY;
-    }
-
-    // Scrolling or resizing moves the cursor on screen but not in the text: there is no trail to
-    // draw, so the loop stops (it read the layout every frame of a scroll, #87) and the next cursor
-    // move starts again from where the cursor is then (cursorMoved).
-    function viewMoved() {
-        if (performance.now() - lastCursorMove < REVEAL_WINDOW_MS) return;
-        if (running) stop(true);
-        else {
-            previousCenterX = null;
-            previousCenterY = null;
-        }
-    }
-
-    // Starts the loop on editor activity; it stops itself once the cursor settles, so an idle
-    // editor costs no per-frame layout reads.
-    function wake() {
-        idleFrames = 0;
-        if (running || trailDisabled()) return;
-        running = true;
-        lastTime = performance.now();
-        frameId = requestAnimationFrame(animate);
-    }
-
-    function animate() {
-        if (trailDisabled()) {
-            stop(true);
-            return;
-        }
-
-        const currentTime = performance.now();
-        const deltaTime = Math.min((currentTime - lastTime) / 1000, 1 / 30);
-        lastTime = currentTime;
-
-        const primaryCursor = findPrimaryCursor();
-        const cursorRect = primaryCursor && primaryCursor.getBoundingClientRect();
-        const guard = primaryCursor && primaryCursor.closest('.overflow-guard');
-        if (!cursorRect || !guard || cursorRect.width === 0 || cursorRect.height === 0) {
-            stop(true);
-            return;
-        }
-        if (hiddenCursor && hiddenCursor !== primaryCursor) showHiddenCursor();
-        fitCanvas(guard);
-        const guardRect = guard.getBoundingClientRect();
-
-        const centerX = cursorRect.left + cursorRect.width / 2;
-        const centerY = cursorRect.top + cursorRect.height / 2;
-
-        // Seed corner state after a reset; otherwise, rank corners by movement direction.
-        if (previousCenterX === null) {
-            seedAt(cursorRect);
-        } else if (centerX !== previousCenterX || centerY !== previousCenterY) {
-            const ranks = corners.map((corner, index) => {
-                const destination = corner.getDestination(
-                    centerX,
-                    centerY,
-                    cursorRect.width,
-                    cursorRect.height
-                );
-                const velocityX = destination.x - corner.previousDestination.x;
-                const velocityY = destination.y - corner.previousDestination.y;
-                const velocityLength = Math.hypot(velocityX, velocityY);
-                const direction = velocityLength
-                    ? { x: velocityX / velocityLength, y: velocityY / velocityLength }
-                    : { x: 0, y: 0 };
-                const cornerLength = Math.hypot(
-                    corner.relativePosition.x,
-                    corner.relativePosition.y
-                );
-                const alignment = direction.x * (corner.relativePosition.x / cornerLength)
-                    + direction.y * (corner.relativePosition.y / cornerLength);
-                return { index, alignment };
-            })
-                .sort((a, b) => a.alignment - b.alignment)
-                .map((item, cornerRank) => ({ index: item.index, rank: cornerRank }))
-                .reduce((accumulator, current) => {
-                    accumulator[current.index] = current.rank;
-                    return accumulator;
-                }, []);
-
-            corners.forEach((corner, index) => {
-                corner.jump(
-                    centerX,
-                    centerY,
-                    cursorRect.width,
-                    cursorRect.height,
-                    ranks[index]
-                );
-            });
-        }
-        previousCenterX = centerX;
-        previousCenterY = centerY;
-
-        let isMoving = false;
-        corners.forEach(corner => {
-            if (
-                corner.update(
-                    centerX,
-                    centerY,
-                    cursorRect.width,
-                    cursorRect.height,
-                    deltaTime
-                )
-            ) {
-                isMoving = true;
-            }
-        });
-
-        if (isMoving) {
-            idleFrames = 0;
-            // Corners are in viewport coordinates; the canvas starts at the guard's corner.
-            context.clearRect(0, 0, canvasWidth, canvasHeight);
-            context.beginPath();
-            context.moveTo(
-                corners[0].currentPosition.x - guardRect.left,
-                corners[0].currentPosition.y - guardRect.top
-            );
-            for (let cornerIndex = 1; cornerIndex < 4; cornerIndex++) {
-                context.lineTo(
-                    corners[cornerIndex].currentPosition.x - guardRect.left,
-                    corners[cornerIndex].currentPosition.y - guardRect.top
-                );
-            }
-            context.closePath();
-
-            context.fillStyle = getComputedStyle(primaryCursor).backgroundColor || '#eb6b9d';
-            context.fill();
-
-            canvas.style.opacity = '1';
-            primaryCursor.style.opacity = '0';
-            hiddenCursor = primaryCursor;
-        } else {
-            canvas.style.opacity = '0';
-            showHiddenCursor();
-            if (++idleFrames >= IDLE_FRAMES_BEFORE_STOP) {
-                running = false;
-                return;
-            }
-        }
-        frameId = requestAnimationFrame(animate);
-    }
-
-    return { cursorMoved, viewMoved };
 }

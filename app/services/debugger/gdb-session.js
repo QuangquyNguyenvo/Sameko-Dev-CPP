@@ -522,7 +522,7 @@ class GdbSession extends EventEmitter {
     varUpdate() { return this.send('-var-update --all-values *'); }
     varSetFormat(name, fmt) {
         const format = String(fmt);
-        if (!['natural', 'decimal', 'hexadecimal'].includes(format)) throw new Error('Invalid variable format');
+        if (!['natural', 'decimal', 'hexadecimal', 'binary'].includes(format)) throw new Error('Invalid variable format');
         return this.send(`-var-set-format ${variableName(name)} ${format}`);
     }
 

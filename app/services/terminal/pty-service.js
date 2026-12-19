@@ -46,14 +46,14 @@ function setSendToRendererCallback(cb) {
 
 function create(request = {}) {
     if (sessions.size >= MAX_SESSIONS) {
-        return { ok: false, error: `At most ${MAX_SESSIONS} terminals can be open at once.` };
+        return failure('At most {0} terminals can be open at once.', MAX_SESSIONS);
     }
 
     let backend;
     try {
         backend = impl();
     } catch (err) {
-        return { ok: false, error: `The terminal backend is unavailable: ${err.message}` };
+        return failure('The terminal backend is unavailable: {0}', err.message);
     }
 
     const shell = config.resolveShell({
@@ -77,7 +77,7 @@ function create(request = {}) {
             env
         });
     } catch (err) {
-        return { ok: false, error: `Could not start ${shell}: ${err.message}` };
+        return failure('Could not start {0}: {1}', shell, err.message);
     }
 
     const id = `shell-${nextId++}`;
@@ -95,10 +95,30 @@ function create(request = {}) {
     return { ok: true, id, shell, cwd, cols: size.cols, rows: size.rows };
 }
 
+/** An error as English text plus its template and values, so the renderer can translate it. */
+function failure(template, ...args) {
+    const error = template.replace(/\{(\d+)\}/g, (m, i) => String(args[i]));
+    return { ok: false, error, template, args };
+}
+
+const WRITE_CHUNK = 16384;
+const MAX_WRITE = 8 * 1024 * 1024;
+
 function write(id, data) {
     const session = sessions.get(id);
-    if (!session || !session.alive || typeof data !== 'string' || data.length > 65536) return false;
-    try { session.proc.write(data); return true; } catch (_) { return false; }
+    if (!session || !session.alive || typeof data !== 'string' || data.length > MAX_WRITE) return false;
+    // A pasted test can be large: ConPTY and a pty's input queue take it in pieces.
+    try {
+        for (let i = 0; i < data.length;) {
+            let end = Math.min(i + WRITE_CHUNK, data.length);
+            // Never cut an emoji (a surrogate pair) in two.
+            const last = data.charCodeAt(end - 1);
+            if (end < data.length && last >= 0xD800 && last <= 0xDBFF) end--;
+            session.proc.write(data.slice(i, end));
+            i = end;
+        }
+        return true;
+    } catch (_) { return false; }
 }
 
 function resize(id, cols, rows) {

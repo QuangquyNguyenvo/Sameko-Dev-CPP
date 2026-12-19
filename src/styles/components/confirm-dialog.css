@@ -55,7 +55,7 @@
 }
 
 .confirm-dialog-icon svg {
-    color: var(--accent-color, #88c9ea);
+    color: var(--accent, #88c9ea);
     opacity: 0.8;
 }
 
@@ -101,13 +101,13 @@
 }
 
 .confirm-dialog-cancel:hover {
-    background: var(--bg-hover, rgba(136, 201, 234, 0.1));
-    border-color: var(--accent-color, #88c9ea);
+    background: var(--bg-button-hover, rgba(136, 201, 234, 0.1));
+    border-color: var(--accent, #88c9ea);
 }
 
 .confirm-dialog-confirm {
-    background: var(--accent-color, #88c9ea);
-    color: white;
+    background: var(--btn-primary-bg, #88c9ea);
+    color: var(--btn-primary-text, #fff);
     border: 1px solid transparent;
 }
 

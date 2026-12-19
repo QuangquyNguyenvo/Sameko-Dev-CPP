@@ -226,11 +226,6 @@
         color: var(--test-fail);
     }
 
-    :root .test-result-item.item-ac {
-        background: rgba(45, 138, 45, 0.08);
-        border-left: 3px solid var(--test-pass);
-    }
-
     :root .run-all-btn {
         color: var(--text-primary);
     }
@@ -248,14 +243,14 @@
 }
 
 [data-theme-variant="dark"] .dock-tab.active {
-    background: var(--bg-primary);
-    border-bottom-color: var(--bg-primary);
+    background: var(--bg-panel);
+    border-bottom-color: var(--bg-panel);
     color: var(--text-primary);
 }
 
 /* Docked terminal view - dark themes */
 [data-theme-variant="dark"] .problems-panel .terminal-body {
-    background: var(--bg-secondary, #1e1e1e);
+    background: var(--bg-panel-problems, var(--bg-panel));
     color: var(--text-primary);
 }
 
