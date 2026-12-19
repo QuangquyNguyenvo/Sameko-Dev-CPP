@@ -60,6 +60,9 @@ function create(request = {}) {
         configured: request.shellPath,
         which: platform.which
     });
+    if (!shell) {
+        return failure('PowerShell was not found. Install PowerShell 7 (pwsh.exe) or Windows PowerShell (powershell.exe), or set the shell path in Settings.');
+    }
     const cwd = config.resolveCwd({ cwd: request.cwd, fallback: os.homedir() });
     const size = config.clampSize(request.cols, request.rows);
 

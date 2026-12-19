@@ -85,7 +85,8 @@ const DEFAULT_SETTINGS = {
         behavior: 'restore-previous-session'
     },
     terminal: {
-        colorScheme: 'ansi-16'
+        colorScheme: 'ansi-16',
+        cwdMode: 'workspace'
     },
     panels: {
         saved: []   // layouts the user named: [{ name, layout }]; `layout` (dock-model.js) is added once there is one

@@ -28,13 +28,16 @@ const EXE_SUFFIX = IS_WIN ? '.exe' : '';
 const NULL_DEVICE = IS_WIN ? 'NUL' : '/dev/null';
 
 /**
- * Gắn đuôi executable đúng nền tảng cho 1 tên binary.
+ * Gắn đuôi executable đúng nền tảng cho 1 tên binary. Tên đã có `.exe` trên
+ * Windows được giữ nguyên (vd `powershell.exe`), để `which()` không tìm nhầm
+ * `powershell.exe.exe`.
  * binName('g++')    -> 'g++.exe'    (win) | 'g++'    (linux/mac)
  * binName('ld.lld') -> 'ld.lld.exe' (win) | 'ld.lld' (linux/mac)
  * @param {string} base
  * @returns {string}
  */
 function binName(base) {
+    if (IS_WIN && /\.exe$/i.test(base)) return base;
     return base + EXE_SUFFIX;
 }
 

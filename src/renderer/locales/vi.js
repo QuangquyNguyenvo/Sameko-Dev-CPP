@@ -1819,4 +1819,5 @@
     'Leave empty for default': 'Để trống để dùng mặc định',
     'The terminal backend is unavailable: {0}': 'Không dùng được backend terminal: {0}',
     'Could not start {0}: {1}': 'Không khởi động được {0}: {1}',
+    'PowerShell was not found. Install PowerShell 7 (pwsh.exe) or Windows PowerShell (powershell.exe), or set the shell path in Settings.': 'Không tìm thấy PowerShell. Hãy cài PowerShell 7 (pwsh.exe) hoặc Windows PowerShell (powershell.exe), hoặc đặt đường dẫn shell trong Cài đặt.',
 });

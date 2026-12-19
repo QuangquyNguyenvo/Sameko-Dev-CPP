@@ -33,13 +33,16 @@ function clampSize(cols, rows) {
 
 /**
  * Choose the shell. A configured path wins if it resolves; otherwise use the
- * platform default. `which` / `exists` are injected so this stays testable.
+ * platform default. On Windows the default is PowerShell: `pwsh.exe`
+ * (PowerShell 7+) when installed, else `powershell.exe`. Returns null on
+ * Windows when neither is available so the caller can report it clearly.
+ * `which` / `exists` are injected so this stays testable.
  *
  * @param {Object} [options]
  * @param {string} [options.configured] shell path from Settings
  * @param {Function} [options.which] lookup by name (app/shared/platform.which)
  * @param {Function} [options.exists] fs.existsSync by default
- * @returns {string} shell executable
+ * @returns {string|null} shell executable
  */
 function resolveShell(options = {}) {
     const {
@@ -63,11 +66,11 @@ function resolveShell(options = {}) {
     }
 
     if (platform === 'win32') {
-        for (const name of ['powershell', 'pwsh', 'cmd']) {
+        for (const name of ['pwsh', 'powershell']) {
             const found = lookup(name);
             if (found) return found;
         }
-        return env.ComSpec || env.COMSPEC || 'C:\\Windows\\System32\\cmd.exe';
+        return null;
     }
 
     for (const candidate of [env.SHELL, '/bin/bash', '/bin/zsh', '/bin/sh']) {

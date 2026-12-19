@@ -65,12 +65,32 @@ check('resolveShell looks shells up without .exe, as platform.which() adds it', 
         'C:\\Program Files\\PowerShell\\7\\pwsh.exe');
 });
 
-check('resolveShell on Windows prefers PowerShell, then cmd, then ComSpec', () => {
-    const which = fakeWhich({ 'powershell':'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe' });
-    assert.equal(config.resolveShell({ platform: 'win32', which, exists: never, env: {} }),
-        'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe');
-    assert.equal(config.resolveShell({ platform: 'win32', which: never, exists: never, env: { ComSpec: 'D:\\cmd.exe' } }),
-        'D:\\cmd.exe');
+check('resolveShell on Windows prefers pwsh.exe, then powershell.exe', () => {
+    const pwsh = 'C:\\Program Files\\PowerShell\\7\\pwsh.exe';
+    const legacy = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+    assert.equal(config.resolveShell({
+        platform: 'win32',
+        which: fakeWhich({ pwsh, powershell: legacy }),
+        exists: never, env: {}
+    }), pwsh);
+    assert.equal(config.resolveShell({
+        platform: 'win32',
+        which: fakeWhich({ powershell: legacy }),
+        exists: never, env: {}
+    }), legacy);
+});
+
+check('resolveShell returns null on Windows when no PowerShell is installed', () => {
+    assert.equal(config.resolveShell({
+        platform: 'win32', which: never, exists: never, env: { ComSpec: 'D:\\cmd.exe' }
+    }), null);
+});
+
+check('resolveShell ignores an unknown configured shell on Windows too', () => {
+    const pwsh = 'C:\\Program Files\\PowerShell\\7\\pwsh.exe';
+    assert.equal(config.resolveShell({
+        platform: 'win32', configured: 'no-such-shell', which: fakeWhich({ pwsh }), exists: never, env: {}
+    }), pwsh);
 });
 
 check('resolveShell on Unix prefers $SHELL, then the usual absolute shells', () => {
@@ -90,6 +110,7 @@ check('resolveShell on Unix prefers $SHELL, then the usual absolute shells', () 
 
 check('shellArgs keeps PowerShell quiet and leaves the others alone', () => {
     assert.deepEqual(config.shellArgs('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', 'win32'), ['-NoLogo']);
+    assert.deepEqual(config.shellArgs('C:\\Program Files\\PowerShell\\7\\pwsh.exe', 'win32'), ['-NoLogo']);
     assert.deepEqual(config.shellArgs('C:\\Windows\\System32\\cmd.exe', 'win32'), []);
     assert.deepEqual(config.shellArgs('/bin/bash', 'linux'), []);
 });
@@ -264,6 +285,21 @@ async function ptyRoundTrip() {
             setTimeout(() => process.off('uncaughtException', ignoreEof), 2000);
         }
     });
+
+    if (process.platform === 'win32') {
+        await checkAsync('pty-service reports a clear error when PowerShell is missing', () => {
+            const platform = require('../../app/shared/platform.js');
+            const originalWhich = platform.which;
+            platform.which = () => null;
+            try {
+                const result = service.create({ cwd: os.tmpdir() });
+                assert.equal(result.ok, false, 'no session was created');
+                assert.match(result.error, /PowerShell was not found/i, 'the reason names PowerShell');
+            } finally {
+                platform.which = originalWhich;
+            }
+        });
+    }
 }
 
 (async () => {
