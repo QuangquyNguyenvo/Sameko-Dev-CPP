@@ -1,6 +1,6 @@
 'use strict';
 
-// Node's own V8 code cache for the main-process modules (Electron 44 ships Node 24);
+// Node's own V8 code cache for the main-process modules (Electron 45 ships Node 24);
 // it replaces the v8-compile-cache package. Cache dir: <os temp>/node-compile-cache.
 try { require('module').enableCompileCache?.(); } catch (_) { /* no cache: slower start only */ }
 
