@@ -19,7 +19,7 @@ const ShellTerminal = (() => {
     let initialized = false;
     let fontSize = 13;
     let shellPath = '';
-    let cwdMode = 'file';
+    let cwdMode = 'workspace';
     let scrollback = 5000;
     let resizeObserver = null;
     let fitFrame = 0;
@@ -74,7 +74,7 @@ const ShellTerminal = (() => {
     function readSettings() {
         const terminal = App?.settings?.terminal || {};
         shellPath = typeof terminal.shellPath === 'string' ? terminal.shellPath.trim() : '';
-        cwdMode = ['file', 'workspace', 'home'].includes(terminal.cwdMode) ? terminal.cwdMode : 'file';
+        cwdMode = ['file', 'workspace', 'home'].includes(terminal.cwdMode) ? terminal.cwdMode : 'workspace';
         fontSize = Number(terminal.fontSize) || App?.settings?.execution?.panelFontSize || 13;
         scrollback = Number(terminal.scrollback) || 5000;
     }

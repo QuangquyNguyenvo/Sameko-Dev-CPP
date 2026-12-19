@@ -245,7 +245,7 @@ const NOT_FALSE = (v) => v !== false;   // on unless saved as off
 const IS_TRUE = (v) => v === true;      // off unless saved as on
 const asInt = (el) => parseInt(el.value);
 const compareModeOf = (v) => ['lines', 'nocase'].includes(v) ? v : 'tokens';
-const terminalCwdModeOf = (v) => ['file', 'workspace', 'home'].includes(v) ? v : 'file';
+const terminalCwdModeOf = (v) => ['file', 'workspace', 'home'].includes(v) ? v : 'workspace';
 
 /** Validate and clamp autoSaveDelay. */
 function clampAutoSaveDelay(el) {

@@ -1847,4 +1847,5 @@
     'Leave empty for default': '留空则使用默认值',
     'The terminal backend is unavailable: {0}': '终端后端不可用：{0}',
     'Could not start {0}: {1}': '无法启动 {0}：{1}',
+    'PowerShell was not found. Install PowerShell 7 (pwsh.exe) or Windows PowerShell (powershell.exe), or set the shell path in Settings.': '未找到 PowerShell。请安装 PowerShell 7 (pwsh.exe) 或 Windows PowerShell (powershell.exe)，或在设置中设置 shell 路径。',
 });

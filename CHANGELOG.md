@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Windows terminals now open PowerShell**: the default shell lookup asked for `powershell.exe.exe`, so new tabs silently started `cmd.exe`. A new tab now uses PowerShell 7 (`pwsh.exe`) when installed, otherwise Windows PowerShell (`powershell.exe`), and shows a clear error if neither is installed. New tabs start in the open project folder by default.
 - **A program that floods its output no longer freezes the app** (#105, reported by @yxm114514): pressing Stop after a `while (true)` loop that printed millions of lines held the window for seconds while the Output card laid the text out. It now lays out only what is near the screen, and the scrollbar stays put while you scroll.
 - **Program output reaches the terminal as soon as it is printed**: output used to wait for a 30 ms timer, which fires every ~47 ms on Windows, so a game redrawing at 60 frames a second showed about 21 and every reply to typed input came ~35 ms late. It now goes out at once, and the terminal takes it as fast as it can draw it, instead of at a fixed 1 MB/s. A program that prints a few MB no longer waits for the terminal for seconds, so its Time is its own again: 4.4 MB went from 4.7 s to 0.4 s.
 - **Ctrl+C on the Output page**: it copies the text selected in the output, and with nothing selected it stops the running program, as in a console. It used to stop the program only while the input box had the focus. Shell tabs work the same way.

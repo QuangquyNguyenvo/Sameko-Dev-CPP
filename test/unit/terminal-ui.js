@@ -508,7 +508,7 @@ function makeRig({ shellCreate } = {}) {
         rig.App.activeTabId = 't1';
         await rig.ShellTerminal.newTerminal();
         await rig.flush();
-        assert.equal(rig.api.created[0].request.cwd, '/projects/contest', "the file's folder");
+        assert.equal(rig.api.created[0].request.cwd, '/workspace', 'the open project folder');
 
         rig.App.tabs = [];
         rig.App.settings.terminal.cwdMode = 'home';
