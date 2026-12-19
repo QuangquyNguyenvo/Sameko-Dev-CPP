@@ -283,41 +283,15 @@ function storeTestResults(tab, problem, results) {
     return false;
 }
 
+/**
+ * Run All: build the judge variant, run every enabled test, report the verdicts.
+ * Everything one Run All owns lives in its `run` object (see takeRunAllSnapshot);
+ * each step below reads and writes only that object, plus the global/DOM effects
+ * it names. Only this function touches isBatchTesting and the run button.
+ */
 async function runAllTests() {
-    if (!ccProblem || !ccProblem.tests || ccProblem.tests.length === 0) {
-        log('No test cases to run. Get test cases from OJ first!', 'warning');
-        return;
-    }
-
-    if (isBatchTesting) {
-        log('Tests are already running...', 'warning');
-        return;
-    }
-
-    if (blockedByDebugSession('Running tests')) return;
-
-    // Everything a run depends on is taken now: the user may switch tabs while
-    // g++ is busy, and the program must be judged with its own tests.
-    const tab = App.tabs.find(t => t.id === getPreferredTabId());
-    if (!tab) {
-        log('No file is currently open!', 'error');
-        return;
-    }
-    if (!isBuildableTab(tab)) {
-        log(notBuildableMessage(tab), 'warning');
-        return;
-    }
-    const changedOnDisk = externalChangeBlocksBuild(tab.path);
-    if (changedOnDisk) { log(changedOnDisk, 'warning'); return; }
-    const problem = ccProblem;
-    const tests = problem.tests.slice();
-    // Positions of the tests that are turned on; results keep each test's own number.
-    const order = tests.map((_, i) => i).filter(i => !tests[i].disabled);
-    if (!order.length) {
-        log('Every test is turned off. Tick one in the TESTS list.', 'warning');
-        return;
-    }
-    const content = tabSourceText(tab);
+    const run = takeRunAllSnapshot();
+    if (!run) return;
 
     const runAllBtn = document.getElementById('btn-run-all-tests');
     if (runAllBtn) {
@@ -327,212 +301,17 @@ async function runAllTests() {
     isBatchTesting = true;
     batchTestResults = [];
 
-    // The results show in TESTS; the log in the terminal, if that is a card of its own.
-    showTestsTab();
-    if (!Dock.isShared('terminal') && App.settings.execution.showTerminalOnRun !== false) Dock.show('terminal');
-    showOutputPage();   // the log goes to the OUTPUT page, not to a shell tab
-
+    showRunAllOutput();
     log('=== Run All Tests ===', 'system');
     setStatus('Compiling...', '');
 
     try {
-        const compileFlags = buildCompileFlags({ judge: true });
-
-        const compileResult = await window.electronAPI.compile({
-            filePath: tab.path,
-            untitledId: tab.path ? '' : tab.id,
-            untitledExt: tab.path ? '' : fileExtension(tab.name),
-            content: content,
-            flags: compileFlags,
-            singleFileMode: App.settings.compiler.singleFileMode !== false,
-            useLLD: App.settings.compiler.useLLD !== false,
-            // Judged like an online judge: buffered output (the realtime shim makes a million lines ~20x slower).
-            realtimeOutput: false,
-            variant: 'judge'
-        });
-
-        if (!compileResult.success) {
-            log('Compile Error!', 'error');
-            log(compileResult.error, 'error');
-            setStatus('Compile Error', 'error');
-            return;
-        }
-
-        App.exePath = compileResult.outputPath;
-        tab.exePath = compileResult.outputPath;
-        log(compileResult.cached ? 'Source unchanged: reused the last build' : `Compiled in ${compileResult.time}ms`, 'success');
-
-        // The problem's checker (checker.js): a testlib program is compiled now.
-        const judging = await prepareChecker(problem);
-        if (judging.error) {
-            log(`${judging.error.title}!`, 'error');
-            if (judging.error.detail) log(judging.error.detail, 'error');
-            setStatus(judging.error.title, 'error');
-            return;
-        }
-        const judge = { ...judgeOptions(problem), ...judging };
-
-        // Input and output files, or a testlib interactor (test-manager.js).
-        const runOptions = await problemRunOptions(problem, content);
-        if (runOptions.error) {
-            log(`${runOptions.error.title}!`, 'error');
-            if (runOptions.error.detail) log(runOptions.error.detail, 'error');
-            setStatus(runOptions.error.title, 'error');
-            return;
-        }
-        if (runOptions.fileIO) {
-            log(I18n.t('Judging through files: {0}', [runOptions.fileIO.input, runOptions.fileIO.output].filter(Boolean).join(' → ')), 'info');
-        }
-
-        const timeLimit = problem.timeLimit || (App.settings.execution.timeLimitSeconds * 1000) || 3000;
-
-
-        const totalTests = order.length;
-        let passedCount = 0;
-
-        const lastSlash = tab.path ? Math.max(tab.path.lastIndexOf('/'), tab.path.lastIndexOf('\\')) : -1;
-        const sourceDir = lastSlash !== -1 ? tab.path.substring(0, lastSlash) : null;
-
-        // Warm-up run (not counted) to reduce first-test cold-start skew on Windows.
-        // This improves consistency of displayed timings between test cases. Once this exact
-        // C/C++ artifact was warmed recently, skip the duplicate process launch. Interactors
-        // retain their existing no-warm-up behavior.
-        const canReuseWarmup = totalTests > 0
-            && !runOptions.interactor
-            && hasRecentBatchWarmBuild(tab, compileResult.buildId);
-        if (totalTests > 0 && !runOptions.interactor && !canReuseWarmup) {
-            try {
-                setStatus('Warming up...', '');
-                const warmupTest = tests[order[0]] || { input: '' };
-                const warmupResult = await window.electronAPI.runTest({
-                    exePath: tab.exePath,
-                    ...testRunArgs(warmupTest),
-                    expectedOutput: null,
-                    expectedPath: undefined,
-                    timeLimit: timeLimit,
-                    ...judgeOptions(problem),
-                    ...runOptions,
-                    cwd: sourceDir,
-                    outputMode: 'discard'
-                });
-                if (warmupResult?.status === 'AC' || warmupResult?.status === 'RAN') {
-                    rememberBatchWarmBuild(tab, compileResult.buildId);
-                }
-            } catch (_) {
-                // Ignore warm-up failures and continue with actual judged runs.
-            }
-        }
-
-        // Run the tests on a small pool of workers instead of one after the
-        // other. Each test is its own process and measures its own time, so
-        // running a few side by side changes the total, not the per-test
-        // numbers — as long as the pool stays well below the core count.
-        const exePath = tab.exePath;
-        const poolSize = App.settings.execution.parallelTests === false
-            ? 1
-            : Math.max(1, Math.min(4, totalTests, Math.floor((navigator.hardwareConcurrency || 2) / 2)));
-        const results = new Array(totalTests);
-        const runId = newTestRunId();
-        let nextIndex = 0;
-        let finished = 0;
-        const worker = async () => {
-            while (nextIndex < totalTests) {
-                const position = nextIndex++;
-                const i = order[position];
-                const test = tests[i];
-                const result = await window.electronAPI.runTest({
-                    exePath,
-                    ...testRunArgs(test),
-                    timeLimit: timeLimit,
-                    ...judge,
-                    ...runOptions,
-                    cwd: sourceDir,
-                    runId,
-                    store: true,
-                    ...batchTestTransportOptions(i)
-                });
-                results[position] = tagTestResult(result, i);
-                finished++;
-                setStatus(`Testing ${finished}/${totalTests}...`, '');
-            }
-        };
-        setStatus(`Testing 0/${totalTests}...`, '');
-        await Promise.all(Array.from({ length: poolSize }, worker));
-
-        // Tests sharing the machine run a little slower (memory-heavy ones by
-        // up to ~35%). So a verdict that hinges on time is never taken from a
-        // crowded run: anything that timed out or came close to the limit is
-        // run again on its own and that result is the one reported.
-        if (poolSize > 1) {
-            for (let position = 0; position < totalTests; position++) {
-                const i = order[position];
-                const first = results[position];
-                if (first.status !== 'TLE' && !(first.executionTime > timeLimit * 0.6)) continue;
-                setStatus(`Re-checking test ${i + 1} alone...`, '');
-                const again = await window.electronAPI.runTest({
-                    exePath,
-                    ...testRunArgs(tests[i]),
-                    timeLimit: timeLimit,
-                    ...judge,
-                    ...runOptions,
-                    cwd: sourceDir,
-                    runId,
-                    store: true,
-                    ...batchTestTransportOptions(i)
-                });
-                results[position] = tagTestResult(again, i);
-            }
-        }
-
-        // Report in test order, whatever order they finished in.
-        const finalResults = [];
-        let ranCount = 0;
-        for (let position = 0; position < totalTests; position++) {
-            const i = order[position];
-            const result = results[position];
-            finalResults.push(result);
-
-            if (result.status === 'AC') {
-                passedCount++;
-                log(`  Test ${i + 1}: AC (${result.executionTime}ms)`, 'success');
-            } else if (result.status === 'RAN') {
-                ranCount++;
-                log(`  Test ${i + 1}: RAN (${result.executionTime}ms), no expected output`, 'info');
-            } else {
-                log(`  Test ${i + 1}: ${result.status} (${result.executionTime}ms)`,
-                    result.status === 'WA' ? 'error' : 'warning');
-
-                if (result.debug) {
-                    const dbg = result.debug;
-                    const dbgLine = [
-                        `pid=${dbg.pid ?? 'n/a'}`,
-                        `exit=${dbg.exitCode ?? 'n/a'}`,
-                        `signal=${dbg.signal ?? 'none'}`,
-                        `timeout=${dbg.timeoutKilled ? 'yes' : 'no'}`,
-                        `in#${dbg.inputHash || 'n/a'}`,
-                        `exp#${dbg.expectedNormHash || dbg.expectedHash || 'n/a'}`,
-                        `act#${dbg.actualNormHash || dbg.actualHash || 'n/a'}`,
-                    ].join(' | ');
-                    log(`    debug: ${dbgLine}`, 'info');
-                }
-            }
-        }
-
-
-        const allPassed = passedCount === totalTests;
-        const notJudged = ranCount ? `, ${ranCount} not judged (no expected output)` : '';
-        log(`\n=== ${tab.name}: ${passedCount}/${totalTests} AC${notJudged} ===`, allPassed ? 'success' : 'warning');
-        setStatus(`${passedCount}/${totalTests} AC`, allPassed ? 'success' : '');
-
-        // Update UI
-        if (storeTestResults(tab, problem, finalResults)) {
-            renderTestResults();
-            if (typeof showTestsTab === 'function') showTestsTab();
-        }
-
-        // Sync status with explorer
-        syncProblemStatusWithExplorer(tab, problem, finalResults);
-
+        if (!await prepareRunAll(run)) return;
+        await warmUpRunAll(run);
+        await runCountedTests(run);
+        await recheckTimeSensitiveTests(run);
+        const finalResults = reportRunAllResults(run);
+        publishRunAllResults(run, finalResults);
     } catch (e) {
         log(`Error running tests: ${e.message}`, 'error');
         setStatus('Test Error', 'error');
@@ -540,6 +319,299 @@ async function runAllTests() {
         isBatchTesting = false;
         runAllBtn?.classList.remove('running');
     }
+}
+
+/**
+ * Checks that a Run All can start and takes everything it depends on now: the user
+ * may switch tabs while g++ is busy, and the program must be judged with its own tests.
+ * @returns {object|null} the state of this one run, or null (already logged) when it cannot start.
+ *   Filled in by later steps: buildId, judge, runOptions, timeLimit, totalTests, sourceDir
+ *   (prepareRunAll); exePath, poolSize, runId, results, nextIndex, finished (runCountedTests);
+ *   passedCount, ranCount (reportRunAllResults).
+ */
+function takeRunAllSnapshot() {
+    if (!ccProblem || !ccProblem.tests || ccProblem.tests.length === 0) {
+        log('No test cases to run. Get test cases from OJ first!', 'warning');
+        return null;
+    }
+
+    if (isBatchTesting) {
+        log('Tests are already running...', 'warning');
+        return null;
+    }
+
+    if (blockedByDebugSession('Running tests')) return null;
+
+    const tab = App.tabs.find(t => t.id === getPreferredTabId());
+    if (!tab) {
+        log('No file is currently open!', 'error');
+        return null;
+    }
+    if (!isBuildableTab(tab)) {
+        log(notBuildableMessage(tab), 'warning');
+        return null;
+    }
+    const changedOnDisk = externalChangeBlocksBuild(tab.path);
+    if (changedOnDisk) { log(changedOnDisk, 'warning'); return null; }
+    const problem = ccProblem;
+    const tests = problem.tests.slice();
+    // Positions of the tests that are turned on; results keep each test's own number.
+    const order = tests.map((_, i) => i).filter(i => !tests[i].disabled);
+    if (!order.length) {
+        log('Every test is turned off. Tick one in the TESTS list.', 'warning');
+        return null;
+    }
+    const content = tabSourceText(tab);
+    return { tab, problem, tests, order, content };
+}
+
+/** The results show in TESTS; the log in the terminal, if that is a card of its own. */
+function showRunAllOutput() {
+    showTestsTab();
+    if (!Dock.isShared('terminal') && App.settings.execution.showTerminalOnRun !== false) Dock.show('terminal');
+    showOutputPage();   // the log goes to the OUTPUT page, not to a shell tab
+}
+
+/**
+ * Compiles the program, prepares the checker and the run options, and fills in
+ * what every test run shares. Sets App.exePath and run.tab.exePath on success.
+ * @returns {Promise<boolean>} false (already logged) when the run must stop here.
+ */
+async function prepareRunAll(run) {
+    const compileResult = await compileForRunAll(run.tab, run.content);
+    if (!compileResult) return false;
+    run.buildId = compileResult.buildId;
+
+    // The problem's checker (checker.js): a testlib program is compiled now.
+    const judging = await prepareChecker(run.problem);
+    if (judging.error) {
+        reportRunAllSetupError(judging.error);
+        return false;
+    }
+    run.judge = { ...judgeOptions(run.problem), ...judging };
+
+    // Input and output files, or a testlib interactor (test-manager.js).
+    const runOptions = await problemRunOptions(run.problem, run.content);
+    if (runOptions.error) {
+        reportRunAllSetupError(runOptions.error);
+        return false;
+    }
+    if (runOptions.fileIO) {
+        log(I18n.t('Judging through files: {0}', [runOptions.fileIO.input, runOptions.fileIO.output].filter(Boolean).join(' → ')), 'info');
+    }
+    run.runOptions = runOptions;
+
+    run.timeLimit = run.problem.timeLimit || (App.settings.execution.timeLimitSeconds * 1000) || 3000;
+    run.totalTests = run.order.length;
+    run.sourceDir = sourceDirOf(run.tab.path);
+    return true;
+}
+
+/**
+ * Builds the `-judge` variant of the tab's program.
+ * @returns {Promise<object|null>} the compile result, or null (already logged) on a compile error
+ */
+async function compileForRunAll(tab, content) {
+    const compileFlags = buildCompileFlags({ judge: true });
+
+    const compileResult = await window.electronAPI.compile({
+        filePath: tab.path,
+        untitledId: tab.path ? '' : tab.id,
+        untitledExt: tab.path ? '' : fileExtension(tab.name),
+        content: content,
+        flags: compileFlags,
+        singleFileMode: App.settings.compiler.singleFileMode !== false,
+        useLLD: App.settings.compiler.useLLD !== false,
+        // Judged like an online judge: buffered output (the realtime shim makes a million lines ~20x slower).
+        realtimeOutput: false,
+        variant: 'judge'
+    });
+
+    if (!compileResult.success) {
+        log('Compile Error!', 'error');
+        log(compileResult.error, 'error');
+        setStatus('Compile Error', 'error');
+        return null;
+    }
+
+    App.exePath = compileResult.outputPath;
+    tab.exePath = compileResult.outputPath;
+    log(compileResult.cached ? 'Source unchanged: reused the last build' : `Compiled in ${compileResult.time}ms`, 'success');
+    return compileResult;
+}
+
+/** A checker or run-options failure ({ title, detail }), as the log and the status bar show it. */
+function reportRunAllSetupError(error) {
+    log(`${error.title}!`, 'error');
+    if (error.detail) log(error.detail, 'error');
+    setStatus(error.title, 'error');
+}
+
+/** The folder of a saved source file (tests run there), or null for an untitled tab. */
+function sourceDirOf(path) {
+    const lastSlash = path ? Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) : -1;
+    return lastSlash !== -1 ? path.substring(0, lastSlash) : null;
+}
+
+/**
+ * Warm-up run (not counted) to reduce first-test cold-start skew on Windows.
+ * This improves consistency of displayed timings between test cases. Once this exact
+ * C/C++ artifact was warmed recently, skip the duplicate process launch. Interactors
+ * retain their existing no-warm-up behavior.
+ */
+async function warmUpRunAll(run) {
+    const { tab, totalTests, runOptions } = run;
+    const canReuseWarmup = totalTests > 0
+        && !runOptions.interactor
+        && hasRecentBatchWarmBuild(tab, run.buildId);
+    if (!(totalTests > 0 && !runOptions.interactor && !canReuseWarmup)) return;
+    try {
+        setStatus('Warming up...', '');
+        const warmupTest = run.tests[run.order[0]] || { input: '' };
+        const warmupResult = await window.electronAPI.runTest({
+            exePath: tab.exePath,
+            ...testRunArgs(warmupTest),
+            expectedOutput: null,
+            expectedPath: undefined,
+            timeLimit: run.timeLimit,
+            ...judgeOptions(run.problem),
+            ...runOptions,
+            cwd: run.sourceDir,
+            outputMode: 'discard'
+        });
+        if (warmupResult?.status === 'AC' || warmupResult?.status === 'RAN') {
+            rememberBatchWarmBuild(tab, run.buildId);
+        }
+    } catch (_) {
+        // Ignore warm-up failures and continue with actual judged runs.
+    }
+}
+
+/**
+ * Runs the tests on a small pool of workers instead of one after the
+ * other. Each test is its own process and measures its own time, so
+ * running a few side by side changes the total, not the per-test
+ * numbers — as long as the pool stays well below the core count.
+ * Fills run.results in `order` positions, whatever order they finish in.
+ * Not async: it returns Promise.all itself, so a failing test reaches runAllTests' catch
+ * as soon as it did when this code was inline (the other workers keep running).
+ */
+function runCountedTests(run) {
+    run.exePath = run.tab.exePath;
+    run.poolSize = App.settings.execution.parallelTests === false
+        ? 1
+        : Math.max(1, Math.min(4, run.totalTests, Math.floor((navigator.hardwareConcurrency || 2) / 2)));
+    run.results = new Array(run.totalTests);
+    run.runId = newTestRunId();
+    run.nextIndex = 0;
+    run.finished = 0;
+    setStatus(`Testing 0/${run.totalTests}...`, '');
+    return Promise.all(Array.from({ length: run.poolSize }, () => runTestsWorker(run)));
+}
+
+/** One pool worker: takes the next untaken position until none is left. */
+async function runTestsWorker(run) {
+    while (run.nextIndex < run.totalTests) {
+        const position = run.nextIndex++;
+        const i = run.order[position];
+        const result = await window.electronAPI.runTest(countedTestRequest(run, i));
+        run.results[position] = tagTestResult(result, i);
+        run.finished++;
+        setStatus(`Testing ${run.finished}/${run.totalTests}...`, '');
+    }
+}
+
+/** The runTest payload for counted test i (its index in run.tests). */
+function countedTestRequest(run, i) {
+    return {
+        exePath: run.exePath,
+        ...testRunArgs(run.tests[i]),
+        timeLimit: run.timeLimit,
+        ...run.judge,
+        ...run.runOptions,
+        cwd: run.sourceDir,
+        runId: run.runId,
+        store: true,
+        ...batchTestTransportOptions(i)
+    };
+}
+
+/**
+ * Tests sharing the machine run a little slower (memory-heavy ones by
+ * up to ~35%). So a verdict that hinges on time is never taken from a
+ * crowded run: anything that timed out or came close to the limit is
+ * run again on its own and that result is the one reported.
+ */
+async function recheckTimeSensitiveTests(run) {
+    if (!(run.poolSize > 1)) return;
+    for (let position = 0; position < run.totalTests; position++) {
+        const i = run.order[position];
+        const first = run.results[position];
+        if (first.status !== 'TLE' && !(first.executionTime > run.timeLimit * 0.6)) continue;
+        setStatus(`Re-checking test ${i + 1} alone...`, '');
+        const again = await window.electronAPI.runTest(countedTestRequest(run, i));
+        run.results[position] = tagTestResult(again, i);
+    }
+}
+
+/**
+ * Logs each verdict in test order, whatever order they finished in, then the summary.
+ * Sets run.passedCount and run.ranCount.
+ * @returns {object[]} the results in test order
+ */
+function reportRunAllResults(run) {
+    const finalResults = [];
+    run.passedCount = 0;
+    run.ranCount = 0;
+    for (let position = 0; position < run.totalTests; position++) {
+        const i = run.order[position];
+        const result = run.results[position];
+        finalResults.push(result);
+
+        if (result.status === 'AC') {
+            run.passedCount++;
+            log(`  Test ${i + 1}: AC (${result.executionTime}ms)`, 'success');
+        } else if (result.status === 'RAN') {
+            run.ranCount++;
+            log(`  Test ${i + 1}: RAN (${result.executionTime}ms), no expected output`, 'info');
+        } else {
+            log(`  Test ${i + 1}: ${result.status} (${result.executionTime}ms)`,
+                result.status === 'WA' ? 'error' : 'warning');
+            if (result.debug) log(`    debug: ${formatBatchDebugLine(result.debug)}`, 'info');
+        }
+    }
+
+    const { passedCount, ranCount, totalTests } = run;
+    const allPassed = passedCount === totalTests;
+    const notJudged = ranCount ? `, ${ranCount} not judged (no expected output)` : '';
+    log(`\n=== ${run.tab.name}: ${passedCount}/${totalTests} AC${notJudged} ===`, allPassed ? 'success' : 'warning');
+    setStatus(`${passedCount}/${totalTests} AC`, allPassed ? 'success' : '');
+    return finalResults;
+}
+
+/** The one-line summary of a result's `debug` hashes (settings.execution.batchDebug). */
+function formatBatchDebugLine(dbg) {
+    return [
+        `pid=${dbg.pid ?? 'n/a'}`,
+        `exit=${dbg.exitCode ?? 'n/a'}`,
+        `signal=${dbg.signal ?? 'none'}`,
+        `timeout=${dbg.timeoutKilled ? 'yes' : 'no'}`,
+        `in#${dbg.inputHash || 'n/a'}`,
+        `exp#${dbg.expectedNormHash || dbg.expectedHash || 'n/a'}`,
+        `act#${dbg.actualNormHash || dbg.actualHash || 'n/a'}`,
+    ].join(' | ');
+}
+
+/** Hands the results to the tested tab (storeTestResults), the TESTS list and the explorer. */
+function publishRunAllResults(run, finalResults) {
+    // Update UI
+    if (storeTestResults(run.tab, run.problem, finalResults)) {
+        renderTestResults();
+        if (typeof showTestsTab === 'function') showTestsTab();
+    }
+
+    // Sync status with explorer
+    syncProblemStatusWithExplorer(run.tab, run.problem, finalResults);
 }
 
 async function runSingleTestByIndex(testIndex) {

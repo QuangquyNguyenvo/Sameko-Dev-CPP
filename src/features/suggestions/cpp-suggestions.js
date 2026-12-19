@@ -176,37 +176,47 @@ window.registerCppIntellisense = function (monaco) {
     // ========================================================================
     // 2. LOGIC PROVIDER (fallback when clangd is unavailable, e.g. unsaved files)
     // ========================================================================
-    // statementOK: the cursor is where a statement may start (see statementStart below).
+    // Each function below builds the list for one cursor context; createProposals picks one.
+    // statementOK: the cursor is where a statement may start (see statementMayStart below).
     const createProposals = (range, languageId, textUntilPosition, statementOK) => {
-        const suggestions = [];
         const insideInclude = /#include\s*[<"]\s*$/.test(textUntilPosition);
         const atPreprocessor = /#\s*$/.test(textUntilPosition);
         const afterDot = /\.\s*$/.test(textUntilPosition);
 
-        if (insideInclude) {
-            let hList = [...HEADERS.c];
-            if (languageId === 'cpp') hList = [...hList, ...HEADERS.cpp];
-            hList.forEach(h => suggestions.push({
-                label: h, kind: monaco.languages.CompletionItemKind.File, insertText: h, range: range
-            }));
-            return { suggestions };
-        }
-
-        if (atPreprocessor) {
-            ['include', 'define', 'ifdef', 'ifndef', 'endif', 'pragma'].forEach(d => {
-                suggestions.push({
-                    label: d, kind: monaco.languages.CompletionItemKind.Keyword, insertText: d, range: range
-                });
-            });
-            return { suggestions };
-        }
+        if (insideInclude) return { suggestions: headerSuggestions(range, languageId) };
+        if (atPreprocessor) return { suggestions: directiveSuggestions(range) };
 
         // Member access is handled exclusively by clangd. Without it we offer
         // nothing here to avoid polluting the list with keywords/snippets.
-        if (afterDot) {
-            return { suggestions };
-        }
+        if (afterDot) return { suggestions: [] };
 
+        return {
+            suggestions: [
+                ...snippetSuggestions(range, languageId, textUntilPosition, statementOK),
+                ...keywordSuggestions(range, languageId)
+            ]
+        };
+    };
+
+    /** `#include <|` / `#include "|`: the known headers (C ones, plus C++ ones in a C++ file). */
+    function headerSuggestions(range, languageId) {
+        let hList = [...HEADERS.c];
+        if (languageId === 'cpp') hList = [...hList, ...HEADERS.cpp];
+        return hList.map(h => ({
+            label: h, kind: monaco.languages.CompletionItemKind.File, insertText: h, range: range
+        }));
+    }
+
+    /** `#|`: preprocessor directives. */
+    function directiveSuggestions(range) {
+        return ['include', 'define', 'ifdef', 'ifndef', 'endif', 'pragma'].map(d => ({
+            label: d, kind: monaco.languages.CompletionItemKind.Keyword, insertText: d, range: range
+        }));
+    }
+
+    /** Built-in snippets, then the user's snippets, for code that is not member access. */
+    function snippetSuggestions(range, languageId, textUntilPosition, statementOK) {
+        const suggestions = [];
         // Expression snippets (`all`, `sz`) fit anywhere in code, `sort(all|)` included;
         // statement snippets only where a statement may start.
         // A built-in is skipped when the user hid it, or when a user snippet has the
@@ -242,7 +252,12 @@ window.registerCppIntellisense = function (monaco) {
                 documentation: s.name || 'Custom Snippet', range: range
             });
         });
+        return suggestions;
+    }
 
+    /** Keywords, then (C++ only) the std names and the usual CP aliases. */
+    function keywordSuggestions(range, languageId) {
+        const suggestions = [];
         const cppKeywords = [
             'int', 'long', 'void', 'char', 'bool', 'return', 'break', 'continue', 'struct', 'const',
             'auto', 'double', 'float', 'unsigned', 'class', 'namespace', 'using', 'template',
@@ -266,8 +281,8 @@ window.registerCppIntellisense = function (monaco) {
             });
         }
 
-        return { suggestions };
-    };
+        return suggestions;
+    }
 
     // LSP numbers its CompletionItemKinds from 1 in another order than Monaco
     // (LSP 6 Variable is Monaco 6 Struct), so clangd kinds are mapped by name.
@@ -299,304 +314,398 @@ window.registerCppIntellisense = function (monaco) {
     // ========================================================================
     // 3. REGISTRATION (COMPLETION & HOVER)
     // ========================================================================
-    const registerFeatures = (lang) => {
+    // provideCompletionItems is provideCppCompletions, a dispatcher over the functions
+    // below. Each one reads its inputs from its arguments and returns a completion list;
+    // the only shared state written is clangdDocumentStates (rememberClangdRevision).
+
+    function noSuggestions() {
+        return { suggestions: [] };
+    }
+
+    function isSnippet(s) {
+        return s.kind === monaco.languages.CompletionItemKind.Snippet;
+    }
+
+    /** The word range and line text up to the cursor that every completion context reads. */
+    function completionCursor(model, position) {
+        const word = model.getWordUntilPosition(position);
+        const range = { startLineNumber: position.lineNumber, endLineNumber: position.lineNumber, startColumn: word.startColumn, endColumn: word.endColumn };
+        const textUntilPosition = model.getValueInRange({ startLineNumber: position.lineNumber, startColumn: 1, endLineNumber: position.lineNumber, endColumn: position.column });
+        const afterDot = /\.\s*$/.test(textUntilPosition);
+        return { word, range, textUntilPosition, afterDot };
+    }
+
+    // Typing inside "text", 'c' or a // comment is not code: suggesting
+    // there only turns words into snippets (e.g. "hello" -> a whole
+    // Hello World program). #include "..." paths still get headers.
+    function isInsideLiteralOrComment(textUntilPosition) {
+        return !/^\s*#\s*include\b/.test(textUntilPosition) && insideLiteralOrComment(textUntilPosition);
+    }
+
+    // Statement snippets (`cout << … << "\n";`, `for`, `cp`) only where a statement
+    // may start: nothing but whitespace or ; { } before the word, outside
+    // parentheses, and no code after the cursor (closing brackets and ; are fine).
+    function statementMayStart(model, position, cursor) {
+        const textAfter = model.getLineContent(position.lineNumber).slice(position.column - 1);
+        const lead = cursor.textUntilPosition.slice(0, cursor.word.startColumn - 1);
+        return !/[^\s)\]};]/.test(textAfter)
+            && /(^|[;{}])\s*$/.test(lead) && !/\([^)]*$/.test(lead);
+    }
+
+    // Intellisense switched off: snippets are a separate switch, so they survive on
+    // their own. Everything else here — clangd, keywords, headers — is what
+    // "Intellisense" means.
+    function snippetOnlyCompletions(lang, cursor, statementOK) {
+        if (!snippetsEnabled()) return noSuggestions();
+        const snippetsOnly = createProposals(cursor.range, lang, cursor.textUntilPosition, statementOK)
+            .suggestions.filter(isSnippet);
+        return { suggestions: snippetsOnly };
+    }
+
+    /** `<<`, `>>`, or a `<` that does not open an #include path (`vector<|`): nothing to offer. */
+    function isAfterAngleBracket(textUntilPosition) {
+        if (/[<>]{2}\s*$/.test(textUntilPosition)) return true;
+        return /<\s*$/.test(textUntilPosition) && !/#include\s*<\s*$/.test(textUntilPosition);
+    }
+
+    /** The revision clangd acknowledged for this exact model version and file, or null. */
+    function knownClangdRevision(model, modelVersion, filePath) {
+        const cached = clangdDocumentStates.get(model);
+        return cached && cached.modelVersion === modelVersion &&
+            cached.filePath === filePath && Number.isInteger(cached.mainRevision) && modelVersion != null
+            ? cached.mainRevision : null;
+    }
+
+    /**
+     * Ask clangd for completions at (line, character). Resolves to { res } with clangd's
+     * answer, or to null when it must be dropped: the model changed or closed, the request
+     * was cancelled, or clangd lost the document again after a resend.
+     */
+    async function fetchClangdCompletions(model, filePath, modelVersion, cancellationToken, content, line, character, knownRevision) {
+        let res = await window.electronAPI.getClangdCompletions(filePath, content, line, character, knownRevision);
+        if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) {
+            return null;
+        }
+        if (res?.cancelled) {
+            return null;
+        }
+        if (knownRevision !== null && res?.miss) {
+            // The main-process token was invalidated by an edit,
+            // reload, or clangd restart. Refresh the source once.
+            content = model.getValue();
+            res = await window.electronAPI.getClangdCompletions(filePath, content, line, character, null);
+            if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) {
+                return null;
+            }
+            if (res?.cancelled || res?.miss) {
+                return null;
+            }
+        }
+        return { res };
+    }
+
+    /** Store (or forget) the revision clangd acknowledged in its completion answer. */
+    function rememberClangdRevision(model, modelVersion, filePath, knownRevision, res) {
+        if (modelVersion != null && Number.isInteger(res?.revision)) {
+            clangdDocumentStates.set(model, { modelVersion, filePath, mainRevision: res.revision });
+        } else if (knownRevision !== null) {
+            // A legacy raw response cannot acknowledge the token;
+            // force a full-source request next time.
+            clangdDocumentStates.delete(model);
+        }
+    }
+
+    // LSP CompletionItemKind: Method=2, Function=3, Field=5,
+    // Variable=6, Property=10, Value=11, Keyword=14, etc.
+    // For member-access (after a `.`) clangd sometimes leaks
+    // file-scope items (`main`, globals) when the receiver's
+    // type is unresolved. Keep only the kind that legitimately
+    // belong on an object: Method, Field, Property, Value.
+    // Outside member-access, keep Function/Variable so users
+    // can still complete identifiers (cout, local vars).
+    function memberAccessItems(clangdItems, afterDot) {
+        const memberKinds = afterDot
+            ? new Set([2 /*Method*/, 5 /*Field*/, 10 /*Property*/, 11 /*Value*/])
+            : null;
+        const filtered = memberKinds
+            ? clangdItems.filter((it) => memberKinds.has(it.kind))
+            : clangdItems;
+        // If filtering wiped everything, fall back to the raw list
+        // so the user still sees something rather than an empty
+        // popup — clangd's type-resolution problems will be more
+        // visible this way.
+        return filtered.length > 0 ? filtered : clangdItems;
+    }
+
+    function lspDocumentation(documentation) {
+        let doc = undefined;
+        if (documentation) {
+            if (typeof documentation === 'string') {
+                doc = documentation;
+            } else if (typeof documentation === 'object' && documentation.value) {
+                doc = documentation.value;
+            }
+        }
+        return doc;
+    }
+
+    // For member-access (e.g. `v.|`), prefer clangd's
+    // textEdit.range which is already correct. When the
+    // user has typed a partial word after the dot (e.g.
+    // `v.b|`), fall back to the current word range so the
+    // partial prefix is replaced.
+    function clangdItemEdit(item, range) {
+        // Prefer the LSP textEdit.range that clangd
+        // computed. Fall back to the current word
+        // range (which handles both plain words and
+        // partial words after a `.` like `v.b|`).
+        let itemRange = range;
+        let insertText = item.label;
+        if (item.textEdit && item.textEdit.newText) {
+            insertText = item.textEdit.newText;
+            if (item.textEdit.range) {
+                itemRange = {
+                    startLineNumber: item.textEdit.range.start.line + 1,
+                    endLineNumber: item.textEdit.range.end.line + 1,
+                    startColumn: item.textEdit.range.start.character + 1,
+                    endColumn: item.textEdit.range.end.character + 1
+                };
+            }
+        } else if (item.insertText) {
+            insertText = item.insertText;
+        }
+        return { itemRange, insertText };
+    }
+
+    function lspAdditionalEdits(additionalTextEdits) {
+        return additionalTextEdits ? additionalTextEdits.map(edit => ({
+            range: new monaco.Range(
+                edit.range.start.line + 1,
+                edit.range.start.character + 1,
+                edit.range.end.line + 1,
+                edit.range.end.character + 1
+            ),
+            text: edit.newText
+        })) : undefined;
+    }
+
+    /** One clangd (LSP) completion item as a Monaco suggestion. */
+    function toMonacoCompletion(item, range) {
+        const doc = lspDocumentation(item.documentation);
+        const { itemRange, insertText } = clangdItemEdit(item, range);
+        return {
+            label: item.label,
+            // clangd filters on the typed word ("else"), not the label
+            // (" else {statements}"). Filtering on the label kept the list
+            // open after `else {`, so Enter inserted the snippet.
+            filterText: item.filterText || undefined,
+            kind: lspKindToMonaco(item.kind),
+            detail: item.detail,
+            documentation: doc,
+            insertText: insertText,
+            insertTextRules: item.insertTextFormat === 2 ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet : undefined,
+            range: itemRange,
+            sortText: item.sortText || (item.label || '').trim() || item.label,
+            additionalTextEdits: lspAdditionalEdits(item.additionalTextEdits)
+        };
+    }
+
+    /** The built-in/user snippets of the fallback list, sorted below clangd's items. */
+    function bottomSortedSnippets(baseProposals) {
+        return baseProposals.suggestions
+            .filter(s => s.kind === monaco.languages.CompletionItemKind.Snippet)
+            .map(s => ({
+                ...s,
+                sortText: 'zzz_' + (s.label.label || s.label)
+            }));
+    }
+
+    /** clangd's answer as a completion list, or null when clangd returned no items. */
+    function clangdCompletionList(res, cursor, statementOK, baseProposals) {
+        const clangdItems = Array.isArray(res) ? res : (res && res.items) || [];
+        const clangdIncomplete = !Array.isArray(res) && !!(res && res.isIncomplete);
+        if (!(clangdItems && clangdItems.length > 0)) return null;
+        const itemsForMapping = memberAccessItems(clangdItems, cursor.afterDot);
+        const mappedClangdItems = itemsForMapping.map(item => toMonacoCompletion(item, cursor.range));
+
+        // Merge Clangd suggestions at front with custom snippets from base proposals (sorted at the bottom)
+        const customSnippets = bottomSortedSnippets(baseProposals);
+        return {
+            // clangd's snippets are statement patterns (`for (…) {…}`).
+            suggestions: [...(statementOK ? mappedClangdItems : mappedClangdItems.filter(s => !isSnippet(s))), ...customSnippets],
+            // Ask clangd again as the word grows: its list is capped.
+            incomplete: clangdIncomplete
+        };
+    }
+
+    /**
+     * clangd's completion list, an empty list when its answer must be dropped, or null
+     * when clangd is silent or failed and the built-in list should be shown instead.
+     */
+    async function clangdCompletions(model, position, cursor, statementOK, baseProposals, filePath, modelVersion, cancellationToken) {
+        const knownRevision = knownClangdRevision(model, modelVersion, filePath);
+        let content;
+        if (knownRevision === null) content = model.getValue();
+        const line = position.lineNumber - 1;
+        const character = position.column - 1;
+        try {
+            const answer = await fetchClangdCompletions(model, filePath, modelVersion, cancellationToken, content, line, character, knownRevision);
+            if (!answer) return noSuggestions();
+            rememberClangdRevision(model, modelVersion, filePath, knownRevision, answer.res);
+            return clangdCompletionList(answer.res, cursor, statementOK, baseProposals);
+        } catch (err) {
+            console.error('[Clangd] completions error:', err);
+            if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) {
+                return noSuggestions();
+            }
+            return null;
+        }
+    }
+
+    /** The completion provider: picks the context at the cursor and returns its list. */
+    async function provideCppCompletions(lang, model, position, cancellationToken) {
+        if (!model || (typeof model.isDisposed === 'function' && model.isDisposed()) ||
+            (cancellationToken && cancellationToken.isCancellationRequested)) {
+            return noSuggestions();
+        }
+        const cursor = completionCursor(model, position);
+        if (isInsideLiteralOrComment(cursor.textUntilPosition)) return noSuggestions();
+        const statementOK = statementMayStart(model, position, cursor);
+
+        if (!intellisenseEnabled()) return snippetOnlyCompletions(lang, cursor, statementOK);
+        if (isAfterAngleBracket(cursor.textUntilPosition)) return noSuggestions();
+
+        const baseProposals = createProposals(cursor.range, lang, cursor.textUntilPosition, statementOK);
+        const filePath = clangdFileId(model);
+        const modelVersion = clangdModelVersion(model);
+        if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) {
+            return noSuggestions();
+        }
+
+        // Call clangd if available. We ALWAYS have a stable file
+        // identifier (see clangdFileId) so clangd is never skipped just
+        // because the tab lookup missed — that fragility is what used to
+        // silently drop us to the dumb fallback.
+        if (window.electronAPI && window.electronAPI.getClangdCompletions) {
+            const clangdList = await clangdCompletions(model, position, cursor, statementOK, baseProposals, filePath, modelVersion, cancellationToken);
+            if (clangdList) return clangdList;
+        }
+
+        // clangd unavailable or silent: built-in snippets, keywords and headers.
+        return baseProposals;
+    }
+
+    function lspHoverContent(c) {
+        if (!c) return null;
+        if (typeof c === 'string') {
+            return { value: c };
+        }
+        if (typeof c === 'object' && typeof c.value === 'string') {
+            if (c.kind === 'markdown' || !c.language) {
+                return { value: c.value };
+            } else {
+                return { value: `\`\`\`${c.language}\n${c.value}\n\`\`\`` };
+            }
+        }
+        return null;
+    }
+
+    function formatHoverContents(contents) {
+        const formattedContents = [];
+        if (Array.isArray(contents)) {
+            contents.forEach(c => {
+                const mapped = lspHoverContent(c);
+                if (mapped) formattedContents.push(mapped);
+            });
+        } else {
+            const mapped = lspHoverContent(contents);
+            if (mapped) formattedContents.push(mapped);
+        }
+        return formattedContents;
+    }
+
+    /** clangd's hover range, else the word under the cursor, else undefined. */
+    function hoverRange(clangdHover, position, word) {
+        let range = undefined;
+        if (clangdHover.range) {
+            const startLine = clangdHover.range.start.line + 1;
+            const startCol = clangdHover.range.start.character + 1;
+            const endLine = clangdHover.range.end.line + 1;
+            const endCol = clangdHover.range.end.character + 1;
+            range = new monaco.Range(startLine, startCol, endLine, endCol);
+        } else if (word) {
+            range = new monaco.Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn);
+        }
+        return range;
+    }
+
+    /** clangd's hover answer as a Monaco hover, or null when it has nothing to show. */
+    function toMonacoHover(clangdHover, position, word) {
+        if (!(clangdHover && clangdHover.contents)) return null;
+        const formattedContents = formatHoverContents(clangdHover.contents);
+        if (!(formattedContents.length > 0)) return null;
+        return {
+            range: hoverRange(clangdHover, position, word),
+            contents: formattedContents
+        };
+    }
+
+    /** The hover provider (clangd only). */
+    async function provideClangdHover(model, position, cancellationToken) {
+        // Quick-info tooltips are clangd's other half; a user who turned
+        // Intellisense off does not expect them either. The debugger
+        // registers its own hover provider for evaluating variables while
+        // stopped, and that one is unaffected.
+        if (!intellisenseEnabled()) return null;
+        if (!model || (typeof model.isDisposed === 'function' && model.isDisposed())) return null;
+
+        const filePath = clangdFileId(model);
+        const modelVersion = clangdModelVersion(model);
+        if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) return null;
+        const word = model.getWordAtPosition(position);
+
+        if (!(window.electronAPI && window.electronAPI.getClangdHover)) return null;
+        const line = position.lineNumber - 1;
+        const character = position.column - 1;
+        const cached = clangdDocumentStates.get(model);
+        const revision = cached && cached.modelVersion === modelVersion && cached.filePath === filePath
+            ? cached.mainRevision : null;
+        const requestHover = (knownRevision) => window.electronAPI.getClangdHover(
+            filePath, knownRevision === null ? model.getValue() : undefined, line, character, knownRevision
+        );
+
+        try {
+            let response = await requestHover(revision);
+            if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) return null;
+
+            if (revision !== null && response?.miss) {
+                // clangd no longer has the acknowledged document. Resend it once.
+                response = await requestHover(null);
+                if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) return null;
+            }
+
+            if (modelVersion !== null && Number.isInteger(response?.revision)) {
+                clangdDocumentStates.set(model, { modelVersion, filePath, mainRevision: response.revision });
+            } else {
+                clangdDocumentStates.delete(model);
+            }
+            return toMonacoHover(response?.hover ?? response, position, word);
+        } catch (err) {
+            console.error('[Clangd] hover error:', err);
+        }
+        return null;
+    }
+
+    function registerFeatures(lang) {
         monaco.languages.registerCompletionItemProvider(lang, {
             triggerCharacters: ['<', '/', '"', '#', '.'],
-            provideCompletionItems: async (model, position, context, cancellationToken) => {
-                if (!model || (typeof model.isDisposed === 'function' && model.isDisposed()) ||
-                    (cancellationToken && cancellationToken.isCancellationRequested)) {
-                    return { suggestions: [] };
-                }
-                const word = model.getWordUntilPosition(position);
-                const range = { startLineNumber: position.lineNumber, endLineNumber: position.lineNumber, startColumn: word.startColumn, endColumn: word.endColumn };
-                const textUntilPosition = model.getValueInRange({ startLineNumber: position.lineNumber, startColumn: 1, endLineNumber: position.lineNumber, endColumn: position.column });
-                const afterDot = /\.\s*$/.test(textUntilPosition);
-
-                // Typing inside "text", 'c' or a // comment is not code: suggesting
-                // there only turns words into snippets (e.g. "hello" -> a whole
-                // Hello World program). #include "..." paths still get headers.
-                if (!/^\s*#\s*include\b/.test(textUntilPosition) && insideLiteralOrComment(textUntilPosition)) {
-                    return { suggestions: [] };
-                }
-                // Statement snippets (`cout << … << "\n";`, `for`, `cp`) only where a statement
-                // may start: nothing but whitespace or ; { } before the word, outside
-                // parentheses, and no code after the cursor (closing brackets and ; are fine).
-                const textAfter = model.getLineContent(position.lineNumber).slice(position.column - 1);
-                const lead = textUntilPosition.slice(0, word.startColumn - 1);
-                const statementOK = !/[^\s)\]};]/.test(textAfter)
-                    && /(^|[;{}])\s*$/.test(lead) && !/\([^)]*$/.test(lead);
-                const isSnippet = s => s.kind === monaco.languages.CompletionItemKind.Snippet;
-
-                if (!intellisenseEnabled()) {
-                    // Snippets are a separate switch, so they survive on their own.
-                    // Everything else here — clangd, keywords, headers — is what
-                    // "Intellisense" means.
-                    if (!snippetsEnabled()) return { suggestions: [] };
-                    const snippetsOnly = createProposals(range, lang, textUntilPosition, statementOK)
-                        .suggestions.filter(isSnippet);
-                    return { suggestions: snippetsOnly };
-                }
-
-                if (/[<>]{2}\s*$/.test(textUntilPosition)) {
-                    return { suggestions: [] };
-                }
-
-                if (/<\s*$/.test(textUntilPosition) && !/#include\s*<\s*$/.test(textUntilPosition)) {
-                    return { suggestions: [] };
-                }
-
-                let baseProposals = createProposals(range, lang, textUntilPosition, statementOK);
-                const filePath = clangdFileId(model);
-                const modelVersion = clangdModelVersion(model);
-                if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) {
-                    return { suggestions: [] };
-                }
-
-                // For member-access (e.g. `v.|`), prefer clangd's
-                // textEdit.range which is already correct. When the
-                // user has typed a partial word after the dot (e.g.
-                // `v.b|`), fall back to the current word range so the
-                // partial prefix is replaced.
-
-                // Call clangd if available. We ALWAYS have a stable file
-                // identifier (see clangdFileId) so clangd is never skipped just
-                // because the tab lookup missed — that fragility is what used to
-                // silently drop us to the dumb fallback.
-                if (window.electronAPI && window.electronAPI.getClangdCompletions) {
-                    {
-                        const cached = clangdDocumentStates.get(model);
-                        const knownRevision = cached && cached.modelVersion === modelVersion &&
-                            cached.filePath === filePath && Number.isInteger(cached.mainRevision) && modelVersion != null
-                            ? cached.mainRevision : null;
-                        let content;
-                        if (knownRevision === null) content = model.getValue();
-                        const line = position.lineNumber - 1;
-                        const character = position.column - 1;
-                        try {
-                            let res = await window.electronAPI.getClangdCompletions(filePath, content, line, character, knownRevision);
-                            if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) {
-                                return { suggestions: [] };
-                            }
-                            if (res?.cancelled) {
-                                return { suggestions: [] };
-                            }
-                            if (knownRevision !== null && res?.miss) {
-                                // The main-process token was invalidated by an edit,
-                                // reload, or clangd restart. Refresh the source once.
-                                content = model.getValue();
-                                res = await window.electronAPI.getClangdCompletions(filePath, content, line, character, null);
-                                if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) {
-                                    return { suggestions: [] };
-                                }
-                                if (res?.cancelled || res?.miss) {
-                                    return { suggestions: [] };
-                                }
-                            }
-                            if (modelVersion != null && Number.isInteger(res?.revision)) {
-                                clangdDocumentStates.set(model, { modelVersion, filePath, mainRevision: res.revision });
-                            } else if (knownRevision !== null) {
-                                // A legacy raw response cannot acknowledge the token;
-                                // force a full-source request next time.
-                                clangdDocumentStates.delete(model);
-                            }
-                            const clangdItems = Array.isArray(res) ? res : (res && res.items) || [];
-                            const clangdIncomplete = !Array.isArray(res) && !!(res && res.isIncomplete);
-                            if (clangdItems && clangdItems.length > 0) {
-                                // LSP CompletionItemKind: Method=2, Function=3, Field=5,
-                                // Variable=6, Property=10, Value=11, Keyword=14, etc.
-                                // For member-access (after a `.`) clangd sometimes leaks
-                                // file-scope items (`main`, globals) when the receiver's
-                                // type is unresolved. Keep only the kind that legitimately
-                                // belong on an object: Method, Field, Property, Value.
-                                // Outside member-access, keep Function/Variable so users
-                                // can still complete identifiers (cout, local vars).
-                                const memberKinds = afterDot
-                                    ? new Set([2 /*Method*/, 5 /*Field*/, 10 /*Property*/, 11 /*Value*/])
-                                    : null;
-                                const filtered = memberKinds
-                                    ? clangdItems.filter((it) => memberKinds.has(it.kind))
-                                    : clangdItems;
-                                // If filtering wiped everything, fall back to the raw list
-                                // so the user still sees something rather than an empty
-                                // popup — clangd's type-resolution problems will be more
-                                // visible this way.
-                                const itemsForMapping = filtered.length > 0 ? filtered : clangdItems;
-                                const mappedClangdItems = itemsForMapping.map(item => {
-                                    let doc = undefined;
-                                    if (item.documentation) {
-                                        if (typeof item.documentation === 'string') {
-                                            doc = item.documentation;
-                                        } else if (typeof item.documentation === 'object' && item.documentation.value) {
-                                            doc = item.documentation.value;
-                                        }
-                                    }
-
-                                    // Prefer the LSP textEdit.range that clangd
-                                    // computed. Fall back to the current word
-                                    // range (which handles both plain words and
-                                    // partial words after a `.` like `v.b|`).
-                                    let itemRange = range;
-                                    let insertText = item.label;
-                                    if (item.textEdit && item.textEdit.newText) {
-                                        insertText = item.textEdit.newText;
-                                        if (item.textEdit.range) {
-                                            itemRange = {
-                                                startLineNumber: item.textEdit.range.start.line + 1,
-                                                endLineNumber: item.textEdit.range.end.line + 1,
-                                                startColumn: item.textEdit.range.start.character + 1,
-                                                endColumn: item.textEdit.range.end.character + 1
-                                            };
-                                        }
-                                    } else if (item.insertText) {
-                                        insertText = item.insertText;
-                                    }
-
-                                    return {
-                                        label: item.label,
-                                        // clangd filters on the typed word ("else"), not the label
-                                        // (" else {statements}"). Filtering on the label kept the list
-                                        // open after `else {`, so Enter inserted the snippet.
-                                        filterText: item.filterText || undefined,
-                                        kind: lspKindToMonaco(item.kind),
-                                        detail: item.detail,
-                                        documentation: doc,
-                                        insertText: insertText,
-                                        insertTextRules: item.insertTextFormat === 2 ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet : undefined,
-                                        range: itemRange,
-                                        sortText: item.sortText || (item.label || '').trim() || item.label,
-                                        additionalTextEdits: item.additionalTextEdits ? item.additionalTextEdits.map(edit => ({
-                                            range: new monaco.Range(
-                                                edit.range.start.line + 1,
-                                                edit.range.start.character + 1,
-                                                edit.range.end.line + 1,
-                                                edit.range.end.character + 1
-                                            ),
-                                            text: edit.newText
-                                        })) : undefined
-                                    };
-                                });
-
-                                // Merge Clangd suggestions at front with custom snippets from base proposals (sorted at the bottom)
-                                const customSnippets = baseProposals.suggestions
-                                    .filter(s => s.kind === monaco.languages.CompletionItemKind.Snippet)
-                                    .map(s => ({
-                                        ...s,
-                                        sortText: 'zzz_' + (s.label.label || s.label)
-                                    }));
-                                return {
-                                    // clangd's snippets are statement patterns (`for (…) {…}`).
-                                    suggestions: [...(statementOK ? mappedClangdItems : mappedClangdItems.filter(s => !isSnippet(s))), ...customSnippets],
-                                    // Ask clangd again as the word grows: its list is capped.
-                                    incomplete: clangdIncomplete
-                                };
-                            }
-                        } catch (err) {
-                            console.error('[Clangd] completions error:', err);
-                            if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) {
-                                return { suggestions: [] };
-                            }
-                        }
-                        }
-                    }
-
-                // clangd unavailable or silent: built-in snippets, keywords and headers.
-                return baseProposals;
-            }
+            provideCompletionItems: (model, position, context, cancellationToken) =>
+                provideCppCompletions(lang, model, position, cancellationToken)
         });
 
         // Hover (clangd only)
         monaco.languages.registerHoverProvider(lang, {
-            provideHover: async (model, position, cancellationToken) => {
-                // Quick-info tooltips are clangd's other half; a user who turned
-                // Intellisense off does not expect them either. The debugger
-                // registers its own hover provider for evaluating variables while
-                // stopped, and that one is unaffected.
-                if (!intellisenseEnabled()) return null;
-                if (!model || (typeof model.isDisposed === 'function' && model.isDisposed())) return null;
-
-                const filePath = clangdFileId(model);
-                const modelVersion = clangdModelVersion(model);
-                if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) return null;
-                const word = model.getWordAtPosition(position);
-
-                if (window.electronAPI && window.electronAPI.getClangdHover) {
-                    const line = position.lineNumber - 1;
-                    const character = position.column - 1;
-                    const cached = clangdDocumentStates.get(model);
-                    const revision = cached && cached.modelVersion === modelVersion && cached.filePath === filePath
-                        ? cached.mainRevision : null;
-                    const requestHover = (knownRevision) => window.electronAPI.getClangdHover(
-                        filePath, knownRevision === null ? model.getValue() : undefined, line, character, knownRevision
-                    );
-
-                    try {
-                        let response = await requestHover(revision);
-                        if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) return null;
-
-                        if (revision !== null && response?.miss) {
-                            // clangd no longer has the acknowledged document. Resend it once.
-                            response = await requestHover(null);
-                            if (!isCurrentClangdModel(model, modelVersion, filePath, cancellationToken)) return null;
-                        }
-
-                        if (modelVersion !== null && Number.isInteger(response?.revision)) {
-                            clangdDocumentStates.set(model, { modelVersion, filePath, mainRevision: response.revision });
-                        } else {
-                            clangdDocumentStates.delete(model);
-                        }
-                        const clangdHover = response?.hover ?? response;
-                        if (clangdHover && clangdHover.contents) {
-                            let formattedContents = [];
-                            const mapLspContentToMonaco = (c) => {
-                                if (!c) return null;
-                                if (typeof c === 'string') {
-                                    return { value: c };
-                                }
-                                if (typeof c === 'object' && typeof c.value === 'string') {
-                                    if (c.kind === 'markdown' || !c.language) {
-                                        return { value: c.value };
-                                    } else {
-                                        return { value: `\`\`\`${c.language}\n${c.value}\n\`\`\`` };
-                                    }
-                                }
-                                return null;
-                            };
-
-                            if (Array.isArray(clangdHover.contents)) {
-                                clangdHover.contents.forEach(c => {
-                                    const mapped = mapLspContentToMonaco(c);
-                                    if (mapped) formattedContents.push(mapped);
-                                });
-                            } else {
-                                const mapped = mapLspContentToMonaco(clangdHover.contents);
-                                if (mapped) formattedContents.push(mapped);
-                            }
-
-                            if (formattedContents.length > 0) {
-                                let range = undefined;
-                                if (clangdHover.range) {
-                                    const startLine = clangdHover.range.start.line + 1;
-                                    const startCol = clangdHover.range.start.character + 1;
-                                    const endLine = clangdHover.range.end.line + 1;
-                                    const endCol = clangdHover.range.end.character + 1;
-                                    range = new monaco.Range(startLine, startCol, endLine, endCol);
-                                } else if (word) {
-                                    range = new monaco.Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn);
-                                }
-
-                                return {
-                                    range: range,
-                                    contents: formattedContents
-                                };
-                            }
-                        }
-                    } catch (err) {
-                        console.error('[Clangd] hover error:', err);
-                    }
-                }
-
-                return null;
-            }
+            provideHover: (model, position, cancellationToken) => provideClangdHover(model, position, cancellationToken)
         });
     }
 

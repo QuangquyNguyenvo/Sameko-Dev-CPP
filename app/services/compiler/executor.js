@@ -239,28 +239,11 @@ function sendToRenderer(channel, ...args) {
 }
 
 /**
- * Compile C++ source code
- * 
- * @param {Object} options
- * @param {string|null} options.filePath - Source file path (null for unsaved)
- * @param {string} options.content - Source code content
- * @param {string} [options.flags] - Compiler flags
- * @param {string} [options.variant] - Use a separate artifact for judge, debug-test, checks or profile.
- * @returns {Promise<import('../../shared/types').CompileResult>}
+ * Stop whatever the previous request left running: a compiler, another language's
+ * build, the running program (releasing executable locks) and a live syntax check.
+ * @returns {Promise<void>}
  */
-async function compile({ filePath, content, flags, useLLD, noBuildCache = false, singleFileMode = false, realtimeOutput = true, untitledId = '', untitledExt = '', variant = '' }) {
-    const startTime = Date.now();
-
-    const flagsCheck = validateCompilerFlags(flags);
-    if (!flagsCheck.valid) {
-        return {
-            success: false,
-            error: `${flagsCheck.error}. Check your Additional Compile Flags in Settings > Compiler.`,
-            outputPath: null,
-            time: Date.now() - startTime
-        };
-    }
-
+async function cancelActiveWork() {
     if (activeCompilerProcess) {
         try {
             activeCompilerProcess.kill();
@@ -279,8 +262,14 @@ async function compile({ filePath, content, flags, useLLD, noBuildCache = false,
         const syntax = require('../syntax');
         syntax.cancelSyntaxCheck();
     } catch (e) { }
+}
 
-    // Use temp file if no filePath provided (unsaved file)
+/**
+ * The file to compile: `filePath`, or a temp file if no filePath provided (unsaved file).
+ * @returns {{ actualFilePath: string, usingTempFile: boolean }} usingTempFile is true only
+ *   for an untitled C++ tab.
+ */
+function resolveSourceFile({ filePath, content, untitledId, untitledExt }) {
     let actualFilePath = filePath;
     let usingTempFile = false;
 
@@ -305,8 +294,11 @@ async function compile({ filePath, content, flags, useLLD, noBuildCache = false,
             usingTempFile = true;
         }
     }
+    return { actualFilePath, usingTempFile };
+}
 
-    // OPTIMIZATION: Only write file if different
+/** OPTIMIZATION: Only write file if different */
+function writeSourceIfChanged(actualFilePath, content) {
     let needsWrite = true;
     try {
         if (fs.existsSync(actualFilePath)) {
@@ -323,17 +315,23 @@ async function compile({ filePath, content, flags, useLLD, noBuildCache = false,
             updateFileWatcherMtimeCallback(actualFilePath);
         }
     }
+}
 
-    // Python, Java, Kotlin, Rust, Go, Pascal, JavaScript: their own compiler, found on the machine
-    // (languages.js). An untitled tab is one of them when its name says so (untitledExt), else C++.
-    const language = usingTempFile ? null : languages.languageOfFile(actualFilePath);
-    if (language) {
-        const built = await languages.build(language, { src: actualFilePath, content, startTime });
-        if (built.success && built.outputPath && !languages.isRunFile(built.outputPath)) builtThisSession.add(built.outputPath);
-        return built;
-    }
+/**
+ * Python, Java, Kotlin, Rust, Go, Pascal, JavaScript: their own compiler, found on the machine
+ * (languages.js).
+ */
+async function buildOtherLanguage(language, actualFilePath, content, startTime) {
+    const built = await languages.build(language, { src: actualFilePath, content, startTime });
+    if (built.success && built.outputPath && !languages.isRunFile(built.outputPath)) builtThisSession.add(built.outputPath);
+    return built;
+}
 
-    const dir = path.dirname(actualFilePath);
+/**
+ * Where the executable goes, creating the builds folder.
+ * @returns {{ buildsDir: string, outputPath: string }}
+ */
+function outputPathFor(actualFilePath, usingTempFile, variant) {
     const baseName = path.basename(actualFilePath, path.extname(actualFilePath));
 
     // Use system temp directory for compiler output.
@@ -350,48 +348,73 @@ async function compile({ filePath, content, flags, useLLD, noBuildCache = false,
         : '-' + crypto.createHash('sha1').update(IS_LINUX ? path.resolve(actualFilePath) : path.resolve(actualFilePath).toLowerCase()).digest('hex').slice(0, 8);
     const variantTag = ['judge', 'debug-test', 'checks', 'profile'].includes(variant) ? '-' + variant : '';
     const outputPath = path.join(buildsDir, baseName + outputTag + variantTag + EXE_SUFFIX);
+    return { buildsDir, outputPath };
+}
 
-    // ===== MULTI-FILE PROJECT SUPPORT (fast lookup) =====
+/**
+ * ===== MULTI-FILE PROJECT SUPPORT (fast lookup) =====
+ * `#include "x.h"` also compiles a sibling x.cpp/.c/.cc/.cxx.
+ * @returns {{ sourceFiles: string[], linkedFiles: string[] }}
+ */
+function findProjectSources(actualFilePath, dir, content, usingTempFile, singleFileMode) {
     let sourceFiles = [actualFilePath];
     let linkedFiles = [];
 
     if (!usingTempFile && !singleFileMode) {
         try {
             if (content.includes('#include "')) {
-                const includeRegex = /#include\s*"([^"]+)"/g;
-                let match;
-                const includedHeaders = new Set();
-                while ((match = includeRegex.exec(content)) !== null) {
-                    const headerBase = path.basename(match[1], path.extname(match[1])).toLowerCase();
-                    if (headerBase) includedHeaders.add(headerBase);
-                }
-
+                const includedHeaders = includedHeaderBases(content);
                 if (includedHeaders.size > 0) {
                     const currentBase = path.basename(actualFilePath).toLowerCase();
-                    const sourceExts = ['.cpp', '.c', '.cc', '.cxx'];
                     const seen = new Set();
-
                     for (const base of includedHeaders) {
-                        for (const ext of sourceExts) {
-                            const candidate = path.join(dir, base + ext);
-                            const candidateName = (base + ext).toLowerCase();
-                            if (candidateName === currentBase) continue;
-                            if (seen.has(candidateName)) continue;
-
-                            if (fs.existsSync(candidate)) {
-                                sourceFiles.push(candidate);
-                                linkedFiles.push(path.basename(candidate));
-                                seen.add(candidateName);
-                                break;
-                            }
+                        const candidate = siblingSourceFor(base, dir, currentBase, seen);
+                        if (candidate) {
+                            sourceFiles.push(candidate);
+                            linkedFiles.push(path.basename(candidate));
                         }
                     }
                 }
             }
         } catch (e) { }
     }
+    return { sourceFiles, linkedFiles };
+}
 
-    // Resolve flags FIRST so PCH uses the same flags as compilation
+/** Lowercased base names (no extension) of every `#include "..."` in the source. */
+function includedHeaderBases(content) {
+    const includeRegex = /#include\s*"([^"]+)"/g;
+    let match;
+    const includedHeaders = new Set();
+    while ((match = includeRegex.exec(content)) !== null) {
+        const headerBase = path.basename(match[1], path.extname(match[1])).toLowerCase();
+        if (headerBase) includedHeaders.add(headerBase);
+    }
+    return includedHeaders;
+}
+
+/** The first existing `<base>.{cpp,c,cc,cxx}` in `dir`, other than the current file; recorded in `seen`. */
+function siblingSourceFor(base, dir, currentBase, seen) {
+    const sourceExts = ['.cpp', '.c', '.cc', '.cxx'];
+    for (const ext of sourceExts) {
+        const candidate = path.join(dir, base + ext);
+        const candidateName = (base + ext).toLowerCase();
+        if (candidateName === currentBase) continue;
+        if (seen.has(candidateName)) continue;
+
+        if (fs.existsSync(candidate)) {
+            seen.add(candidateName);
+            return candidate;
+        }
+    }
+    return null;
+}
+
+/**
+ * Resolve flags FIRST so PCH uses the same flags as compilation: drop -mwindows from a
+ * console program and add the default standard when none is given.
+ */
+function resolveFlags(flags, content) {
     let resolvedFlags = flags;
     if (flags) {
         const sanitized = sanitizeUserFlags(flags, content);
@@ -413,12 +436,23 @@ async function compile({ filePath, content, flags, useLLD, noBuildCache = false,
     } else {
         resolvedFlags = '-std=c++17 -O0 -w';
     }
+    return resolvedFlags;
+}
 
+/** The realtime-output shim object, built on POSIX when missing. */
+async function resolveUnbufferObject(realtimeOutput) {
     let unbufferObj = getUnbufferObjectPath();
     if (!unbufferObj && !IS_WIN && realtimeOutput !== false) {
         unbufferObj = await require('./build-support/unbuffer-shim').ensureUnbufferObject(getDetectedCompiler() || 'g++');
     }
+    return unbufferObj;
+}
 
+/**
+ * The compiler and its argument list (everything but PCH).
+ * @returns {{ args: string[], compilerExe: string, compilerInfo: Object }}
+ */
+function buildCompilerCommand({ sourceFiles, outputPath, dir, unbufferObj, realtimeOutput, resolvedFlags, content, useLLD }) {
     // `#include "testlib.h"` (checkers, generators): the bundled copy, after every other
     // include folder so a testlib.h next to the source wins (competitive/checker.js). Before
     // '-pipe': flags after it are the user's, and buildCacheKey treats those as uncacheable.
@@ -460,34 +494,34 @@ async function compile({ filePath, content, flags, useLLD, noBuildCache = false,
     if (hasOptimization) {
         args.push('-s');
     }
+    return { args, compilerExe, compilerInfo };
+}
 
-    // Nothing that decides the output changed since the last good build of this
-    // file: reuse the executable instead of spending ~0.7 s on an identical one.
-    const cacheKey = noBuildCache ? null : buildCacheKey(compilerExe, args, content, dir, unbufferObj ? [unbufferObj] : []);
-    const cached = cacheKey && reusableBuild(outputPath, cacheKey);
-    if (cached) {
-        console.log(`[Compile] Unchanged, reusing ${outputPath}`);
-        builtThisSession.add(outputPath);
-        return {
-            success: true,
-            cached: true,
-            message: 'Compilation successful!',
-            outputPath,
-            warnings: cached.warnings,
-            compiler: compilerInfo.name,
-            linker: (useLLD !== false && compilerInfo.hasLLD) ? 'LLD' : null,
-            time: Date.now() - startTime,
-            linkedFiles,
-            ...(cached.buildId ? { buildId: cached.buildId } : {})
-        };
-    }
-    buildCache.delete(outputPath);
+/** The `linker` field of a successful result. */
+function linkerName(useLLD, compilerInfo) {
+    return (useLLD !== false && compilerInfo.hasLLD) ? 'LLD' : null;
+}
 
-    // Prune only when a real build is needed. Cached builds should not pay the
-    // synchronous directory scan/stat cost on every compile request.
-    cleanupOldBuildArtifacts(buildsDir);
+/** The result for a build reused from the cache. */
+function cachedBuildResult({ cached, outputPath, compilerInfo, useLLD, startTime, linkedFiles }) {
+    console.log(`[Compile] Unchanged, reusing ${outputPath}`);
+    builtThisSession.add(outputPath);
+    return {
+        success: true,
+        cached: true,
+        message: 'Compilation successful!',
+        outputPath,
+        warnings: cached.warnings,
+        compiler: compilerInfo.name,
+        linker: linkerName(useLLD, compilerInfo),
+        time: Date.now() - startTime,
+        linkedFiles,
+        ...(cached.buildId ? { buildId: cached.buildId } : {})
+    };
+}
 
-    // Release file lock on target output executable if it exists
+/** Release file lock on target output executable if it exists */
+async function releaseOutputFile(outputPath) {
     if (fs.existsSync(outputPath)) {
         try {
             fs.unlinkSync(outputPath);
@@ -503,8 +537,10 @@ async function compile({ filePath, content, flags, useLLD, noBuildCache = false,
             }
         }
     }
+}
 
-    // PCH optimization - use resolvedFlags so PCH matches actual compilation
+/** PCH optimization - use resolvedFlags so PCH matches actual compilation */
+async function applyPCH(args, resolvedFlags, content, noBuildCache) {
     const pch = (!noBuildCache && content.includes('bits/stdc++.h'))
         ? await ensurePCH(resolvedFlags, (msg) => sendToRenderer('system-message', msg))
         : { ready: false };
@@ -514,9 +550,52 @@ async function compile({ filePath, content, flags, useLLD, noBuildCache = false,
         args.push('-include', 'stdc++.h');
         console.log(`[Compile] Using PCH from: ${pch.pchSubDir}`);
     }
+}
 
-    console.log(`[Compile] Command: ${compilerExe} ${args.join(' ')}`);
+/** The result for a compiler that exited with `code` != 0, after logging stderr to compile_error.log. */
+function compileFailureResult({ code, stderr, compilerExe, compileTime, linkedFiles }) {
+    // Log error for debugging
+    try {
+        fs.writeFileSync(path.join(getWritableBasePath(), 'compile_error.log'), stderr);
+    } catch (e) { }
 
+    // Apple Clang answers to "g++" on macOS but ships no <bits/stdc++.h> (#58).
+    if (IS_MAC && compilerExe === '/usr/bin/g++' && /bits\/stdc\+\+\.h'? file not found/.test(stderr)) {
+        stderr += '\nApple Clang (/usr/bin/g++) has no <bits/stdc++.h>. Run "brew install gcc" in Terminal: '
+            + 'Sameko switches to Homebrew GCC by itself once it is installed.\n';
+    }
+
+    return {
+        success: false,
+        error: stderr || `Compilation failed with code ${code}`,
+        outputPath: null,
+        time: compileTime,
+        linkedFiles: linkedFiles
+    };
+}
+
+/** The result for a compiler that could not start. */
+function compilerStartErrorResult(err, compilerExe) {
+    let errorMessage = err.message;
+    if (err.code === 'ENOENT') {
+        const hint = IS_WIN ? 'Please ensure the bundled compiler is available or install MinGW/TDM-GCC.'
+            : IS_MAC ? 'Run "brew install gcc" in Terminal, then restart the app.'
+                : 'Install it, for example with "sudo apt install g++ gdb", then restart the app.';
+        errorMessage = `Compiler not found: ${compilerExe}\n\n${hint}`;
+        console.error(`[Compile] ENOENT - Compiler not found at: ${compilerExe}`);
+    }
+    return {
+        success: false,
+        error: errorMessage,
+        outputPath: null
+    };
+}
+
+/**
+ * Spawn the compiler and turn its exit into a CompileResult. It becomes the active
+ * compile, so a newer request can cancel it.
+ */
+function runCompiler({ compilerExe, args, dir, startTime, cacheKey, outputPath, compilerInfo, useLLD, linkedFiles }) {
     const env = getCompilerEnv();
 
     return new Promise((resolve) => {
@@ -550,24 +629,7 @@ async function compile({ filePath, content, flags, useLLD, noBuildCache = false,
             console.log(`[Compile] Finished in ${compileTime}ms (exit code: ${code})`);
 
             if (code !== 0) {
-                // Log error for debugging
-                try {
-                    fs.writeFileSync(path.join(getWritableBasePath(), 'compile_error.log'), stderr);
-                } catch (e) { }
-
-                // Apple Clang answers to "g++" on macOS but ships no <bits/stdc++.h> (#58).
-                if (IS_MAC && compilerExe === '/usr/bin/g++' && /bits\/stdc\+\+\.h'? file not found/.test(stderr)) {
-                    stderr += '\nApple Clang (/usr/bin/g++) has no <bits/stdc++.h>. Run "brew install gcc" in Terminal: '
-                        + 'Sameko switches to Homebrew GCC by itself once it is installed.\n';
-                }
-
-                resolve({
-                    success: false,
-                    error: stderr || `Compilation failed with code ${code}`,
-                    outputPath: null,
-                    time: compileTime,
-                    linkedFiles: linkedFiles
-                });
+                resolve(compileFailureResult({ code, stderr, compilerExe, compileTime, linkedFiles }));
             } else {
                 const buildId = cacheKey ? rememberBuild(outputPath, cacheKey, stderr) : null;
                 builtThisSession.add(outputPath);
@@ -577,7 +639,7 @@ async function compile({ filePath, content, flags, useLLD, noBuildCache = false,
                     outputPath: outputPath,
                     warnings: stderr || '',
                     compiler: compilerInfo.name,
-                    linker: (useLLD !== false && compilerInfo.hasLLD) ? 'LLD' : null,
+                    linker: linkerName(useLLD, compilerInfo),
                     time: compileTime,
                     linkedFiles: linkedFiles,
                     ...(buildId ? { buildId } : {})
@@ -587,21 +649,67 @@ async function compile({ filePath, content, flags, useLLD, noBuildCache = false,
 
         compiler.on('error', (err) => {
             if (activeCompilerProcess === compiler) activeCompilerProcess = null;
-            let errorMessage = err.message;
-            if (err.code === 'ENOENT') {
-                const hint = IS_WIN ? 'Please ensure the bundled compiler is available or install MinGW/TDM-GCC.'
-                    : IS_MAC ? 'Run "brew install gcc" in Terminal, then restart the app.'
-                        : 'Install it, for example with "sudo apt install g++ gdb", then restart the app.';
-                errorMessage = `Compiler not found: ${compilerExe}\n\n${hint}`;
-                console.error(`[Compile] ENOENT - Compiler not found at: ${compilerExe}`);
-            }
-            resolve({
-                success: false,
-                error: errorMessage,
-                outputPath: null
-            });
+            resolve(compilerStartErrorResult(err, compilerExe));
         });
     });
+}
+
+/**
+ * Compile C++ source code
+ *
+ * @param {Object} options
+ * @param {string|null} options.filePath - Source file path (null for unsaved)
+ * @param {string} options.content - Source code content
+ * @param {string} [options.flags] - Compiler flags
+ * @param {string} [options.variant] - Use a separate artifact for judge, debug-test, checks or profile.
+ * @returns {Promise<import('../../shared/types').CompileResult>}
+ */
+async function compile({ filePath, content, flags, useLLD, noBuildCache = false, singleFileMode = false, realtimeOutput = true, untitledId = '', untitledExt = '', variant = '' }) {
+    const startTime = Date.now();
+
+    const flagsCheck = validateCompilerFlags(flags);
+    if (!flagsCheck.valid) {
+        return {
+            success: false,
+            error: `${flagsCheck.error}. Check your Additional Compile Flags in Settings > Compiler.`,
+            outputPath: null,
+            time: Date.now() - startTime
+        };
+    }
+
+    await cancelActiveWork();
+
+    const { actualFilePath, usingTempFile } = resolveSourceFile({ filePath, content, untitledId, untitledExt });
+    writeSourceIfChanged(actualFilePath, content);
+
+    // An untitled tab is another language when its name says so (untitledExt), else C++.
+    const language = usingTempFile ? null : languages.languageOfFile(actualFilePath);
+    if (language) return buildOtherLanguage(language, actualFilePath, content, startTime);
+
+    const dir = path.dirname(actualFilePath);
+    const { buildsDir, outputPath } = outputPathFor(actualFilePath, usingTempFile, variant);
+    const { sourceFiles, linkedFiles } = findProjectSources(actualFilePath, dir, content, usingTempFile, singleFileMode);
+    const resolvedFlags = resolveFlags(flags, content);
+    const unbufferObj = await resolveUnbufferObject(realtimeOutput);
+    const { args, compilerExe, compilerInfo } = buildCompilerCommand({
+        sourceFiles, outputPath, dir, unbufferObj, realtimeOutput, resolvedFlags, content, useLLD
+    });
+
+    // Nothing that decides the output changed since the last good build of this
+    // file: reuse the executable instead of spending ~0.7 s on an identical one.
+    const cacheKey = noBuildCache ? null : buildCacheKey(compilerExe, args, content, dir, unbufferObj ? [unbufferObj] : []);
+    const cached = cacheKey && reusableBuild(outputPath, cacheKey);
+    if (cached) return cachedBuildResult({ cached, outputPath, compilerInfo, useLLD, startTime, linkedFiles });
+    buildCache.delete(outputPath);
+
+    // Prune only when a real build is needed. Cached builds should not pay the
+    // synchronous directory scan/stat cost on every compile request.
+    cleanupOldBuildArtifacts(buildsDir);
+    await releaseOutputFile(outputPath);
+    await applyPCH(args, resolvedFlags, content, noBuildCache);
+
+    console.log(`[Compile] Command: ${compilerExe} ${args.join(' ')}`);
+    return runCompiler({ compilerExe, args, dir, startTime, cacheKey, outputPath, compilerInfo, useLLD, linkedFiles });
 }
 
 /**
