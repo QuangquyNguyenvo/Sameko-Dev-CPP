@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Enter after a finished `#include` line starts a new line**: once clangd was warm, typing `#include <bits/stdc++.h>` and pressing Enter could leave the cursor on the same line, because clangd's late suggestion `stdc++.h>` matched what was typed and Enter took it. Enter now takes a suggestion only when it changes the text.
 - **Google format style indents `case` labels** (#104, reported by @JuggyBob): Format Document now puts `case` one level inside `switch`, as Google's C++ style guide does. They used to stay flush with `switch`.
 - **GNU and Linux format styles follow their real standards**: GNU indents by 2 spaces, as the GNU coding standards do, instead of 4, which pushed code inside `if` and `while` 8 columns in. Linux indents with tabs, as the Linux kernel style does, instead of 4 spaces.
+- **The Windows terminal prefers PowerShell 7**: when both are installed, a new shell tab starts `pwsh.exe` instead of Windows PowerShell 5.1. Windows PowerShell and `cmd` stay as fallbacks.
 
 ### Security
 
