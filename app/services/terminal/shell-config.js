@@ -63,7 +63,7 @@ function resolveShell(options = {}) {
     }
 
     if (platform === 'win32') {
-        for (const name of ['powershell', 'pwsh', 'cmd']) {
+        for (const name of ['pwsh', 'powershell', 'cmd']) {
             const found = lookup(name);
             if (found) return found;
         }

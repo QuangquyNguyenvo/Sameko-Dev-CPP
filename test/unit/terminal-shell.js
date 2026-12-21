@@ -65,10 +65,15 @@ check('resolveShell looks shells up without .exe, as platform.which() adds it', 
         'C:\\Program Files\\PowerShell\\7\\pwsh.exe');
 });
 
-check('resolveShell on Windows prefers PowerShell, then cmd, then ComSpec', () => {
-    const which = fakeWhich({ 'powershell':'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe' });
-    assert.equal(config.resolveShell({ platform: 'win32', which, exists: never, env: {} }),
-        'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe');
+check('resolveShell on Windows prefers pwsh, then powershell, then cmd, then ComSpec', () => {
+    const pwsh = 'C:\\Program Files\\PowerShell\\7\\pwsh.exe';
+    const legacy = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+    assert.equal(config.resolveShell({
+        platform: 'win32', which: fakeWhich({ pwsh, powershell: legacy }), exists: never, env: {}
+    }), pwsh);
+    assert.equal(config.resolveShell({
+        platform: 'win32', which: fakeWhich({ powershell: legacy }), exists: never, env: {}
+    }), legacy);
     assert.equal(config.resolveShell({ platform: 'win32', which: never, exists: never, env: { ComSpec: 'D:\\cmd.exe' } }),
         'D:\\cmd.exe');
 });
