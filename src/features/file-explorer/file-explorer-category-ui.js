@@ -740,6 +740,7 @@ Object.assign(FileExplorer, {
             document.body.appendChild(overlay);
 
             const closeDialog = () => overlay.remove();
+            this.dismissOnEscape(overlay);
             overlay.querySelector('.note-dialog-close').onclick = closeDialog;
             overlay.querySelector('.note-dialog-cancel').onclick = closeDialog;
 
@@ -824,7 +825,7 @@ Object.assign(FileExplorer, {
             this.openFile(filePath);
         } catch (err) {
             console.error('[FileExplorer] Failed to create file:', err);
-            alert('Failed to create file: ' + (err?.message || err));
+            showToast('Failed to create file: ' + (err?.message || err), 'error');
         }
     },
 
@@ -870,7 +871,7 @@ Object.assign(FileExplorer, {
                 const entries = await window.electronAPI.readDirectory(folderPath);
                 const taken = Array.isArray(entries) && entries.some(e => e && !e.isDirectory
                     && String(e.name || '').toLowerCase() === fileName.toLowerCase());
-                if (taken && !confirm(`"${fileName}" already exists in "${cat.name}".\n\nReplace it?`)) return;
+                if (taken && !await this.ask(`"${fileName}" already exists in "${cat.name}". Replace it?`, 'Replace', true)) return;
             } catch (_) { /* folder not there yet */ }
 
             // Ensure folder exists

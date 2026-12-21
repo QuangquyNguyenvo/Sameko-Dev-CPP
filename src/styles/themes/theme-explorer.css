@@ -904,6 +904,14 @@
     transition: opacity var(--menu-out) ease-out, transform var(--menu-out) ease-out;
 }
 
+/* Opens to the left when there is no room on the right (positionMenu). */
+.context-item.flip > .context-submenu {
+    left: auto;
+    right: 100%;
+    margin-left: 0;
+    margin-right: 4px;
+}
+
 .context-submenu.visible {
     opacity: 1;
     pointer-events: all;

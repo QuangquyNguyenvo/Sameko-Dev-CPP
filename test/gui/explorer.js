@@ -297,6 +297,31 @@ async function main() {
                 assert.equal(await selected(), 'gen.py');
                 await page.evaluate(() => FileExplorer.clearFilter());
                 assert.equal(await page.locator('.cp-problem-row-item').count(), 2);
+
+                // #108: the contest file menu threw before binding any item, so it could not be clicked or closed.
+                const menu = page.locator('.explorer-context-menu');
+                await page.locator('.cp-problem-row-item').first().click({ button: 'right' });
+                await menu.waitFor();
+                await menu.locator('[data-action="copy-path"]').click();
+                await menu.waitFor({ state: 'detached' });
+                await page.locator('.cp-problem-row-item').first().click({ button: 'right' });
+                await menu.waitFor();
+                await page.keyboard.press('Escape');
+                await menu.waitFor({ state: 'detached' });
+                // Clicking a row with a submenu opens it rather than closing the menu.
+                await page.locator('.cp-problem-row-item').first().click({ button: 'right' });
+                await menu.locator('[data-action="status-menu"]').click();
+                await menu.locator('.cp-status-submenu.visible').waitFor();
+                await menu.locator('[data-action="cp-status"][data-status="ac"], [data-action="cp-status"]').first().click();
+                await menu.waitFor({ state: 'detached' });
+                // The header's "+" adds the next problem here; it used to make a new contest folder inside.
+                await page.locator('[data-action="add-problem"]').click();
+                const idBox = page.locator('.note-dialog-overlay .input-dialog-field');
+                assert.equal(await idBox.inputValue(), 'C');
+                await idBox.press('Enter');
+                await page.locator('.cp-problem-row-item').nth(2).waitFor();
+                assert.ok(fs.existsSync(path.join(contest, 'C.cpp')));
+                assert.deepEqual(fs.readdirSync(contest).filter(n => fs.statSync(path.join(contest, n)).isDirectory()), []);
             } finally {
                 await page.evaluate(d => FileExplorer.openFolder(d), P);
                 await waitNames(['week1', 'week2', '1.cpp', '2.cpp', '10.cpp', 'notes.md']);

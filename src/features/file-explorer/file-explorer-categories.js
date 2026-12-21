@@ -76,7 +76,7 @@ Object.assign(FileExplorer, {
                         // The folder kept its name, so the category does too.
                         cat.name = oldName;
                         console.warn('[FileExplorer] Could not rename collection folder:', err);
-                        alert('Could not rename the folder: ' + (err.message || err));
+                        showToast('Could not rename the folder: ' + (err.message || err), 'error');
                     }
                 }
             }

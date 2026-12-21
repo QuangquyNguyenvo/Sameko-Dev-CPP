@@ -520,7 +520,7 @@ Object.assign(FileExplorer, {
                     let html = `
                         <div class="explorer-item file cp-file has-status cp-status-${cpStatus} ${hasChildren ? 'has-children' : ''} ${isFileExpanded ? 'expanded' : ''} ${this.isActiveFile(item.path) ? 'active' : ''}" 
                              data-path="${escHtml(item.path)}" data-problem-id="${escHtml(baseName)}"
-                             ${hasNote ? `title="${note.replace(/"/g, '&quot;')}"` : ''}
+                             ${hasNote ? `title="${escHtml(note)}"` : ''}
                              style="padding-left: ${indent}px">
                             ${hasChildren ? `
                                 <span class="explorer-file-arrow" data-action="toggle-file">

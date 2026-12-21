@@ -27,6 +27,14 @@ Object.assign(FileExplorer, {
         });
         // The empty part: nothing selected, so that new files go into the open folder.
         tree.addEventListener('click', e => { if (e.target.matches('.explorer-tree, .explorer-fill')) this.clearSelection(); });
+        // A name cut short with "…" shows in full on hover; whole names keep the row's own tooltip.
+        tree.addEventListener('mouseover', e => {
+            const name = e.target.closest?.('.explorer-item-name');
+            if (!name) return;
+            // removeAttribute, not title = '': an empty title hides the row's note tooltip too.
+            if (name.scrollWidth > name.clientWidth) name.title = name.textContent;
+            else name.removeAttribute('title');
+        });
         this.bindRowActions(tree);
         tree.addEventListener('keydown', e => this.onTreeKey(e));
         this.bindTreeDrag(tree);

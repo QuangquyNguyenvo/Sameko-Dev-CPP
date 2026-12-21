@@ -643,7 +643,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const filePath = modal?.dataset.filePath;
             const untitledKey = modal?.dataset.untitledKey;
 
-            if (confirm('Are you sure you want to delete all history for this file?')) {
+            if (await showConfirmDialog({ title: 'Confirm Action', message: 'Are you sure you want to delete all history for this file?', confirmText: 'Delete', danger: true })) {
                 const result = mode === 'untitled'
                     ? LocalHistory.clearUntitledHistory(untitledKey)
                     : await LocalHistory.clearHistory(filePath);

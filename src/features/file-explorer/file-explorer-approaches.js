@@ -25,7 +25,7 @@ Object.assign(FileExplorer, {
     saveAsApproach(filePath) {
         // The file must be open: its tab holds the text being saved.
         if (!this.findOpenTab(filePath)) {
-            alert('Please open the file first before saving as approach.\n\nFile: ' + filePath.split(/[/\\]/).pop());
+            showToast('Please open the file first before saving as approach.', 'warning');
             return;
         }
 
@@ -36,7 +36,7 @@ Object.assign(FileExplorer, {
             const content = (await this.readCurrentFileText(filePath)) || '';
 
             if (!content) {
-                alert('Cannot save approach - editor content is empty.');
+                showToast('Cannot save approach - editor content is empty.', 'warning');
                 return;
             }
 
@@ -75,7 +75,7 @@ Object.assign(FileExplorer, {
     /**
      * Switch to a different approach
      */
-    switchToApproach(filePath, approachId) {
+    async switchToApproach(filePath, approachId) {
         const approaches = this.fileApproaches[filePath];
         if (!approaches) return;
 
@@ -86,13 +86,13 @@ Object.assign(FileExplorer, {
         const tab = this.findOpenTab(filePath);
         if (!tab) {
             // Open the file first, then switch approach
-            alert('Please open the file first, then click the approach again to switch.\n\nFile: ' + filePath.split(/[/\\]/).pop());
+            showToast('Please open the file first, then click the approach again to switch.', 'warning');
             this.openFile(filePath);
             return;
         }
 
         // Confirm before switching (will lose unsaved changes)
-        if (!confirm(`Switch to approach "${approach.name}"?\n\nNote: Current editor content will be replaced.`)) {
+        if (!await this.ask(`Switch to approach "${approach.name}"? Current editor content will be replaced.`)) {
             return;
         }
 
@@ -109,7 +109,7 @@ Object.assign(FileExplorer, {
     /**
      * Delete an approach
      */
-    deleteApproach(filePath, approachId) {
+    async deleteApproach(filePath, approachId) {
         const approaches = this.fileApproaches[filePath];
         if (!approaches) return;
 
@@ -117,13 +117,13 @@ Object.assign(FileExplorer, {
         if (index === -1) return;
 
         const approach = approaches.versions[index];
-        if (!confirm(`Delete approach "${approach.name}"?`)) return;
+        if (!await this.ask(`Delete approach "${approach.name}"?`, 'Delete', true)) return;
 
         approaches.versions.splice(index, 1);
 
         // If deleted the current approach, switch to first available
         if (approaches.current === approachId && approaches.versions.length > 0) {
-            this.switchToApproach(filePath, approaches.versions[0].id);
+            await this.switchToApproach(filePath, approaches.versions[0].id);
         } else if (approaches.versions.length === 0) {
             delete this.fileApproaches[filePath];
         }
@@ -142,12 +142,13 @@ Object.assign(FileExplorer, {
         const approach = approaches.versions.find(a => a.id === approachId);
         if (!approach) return;
 
-        const newName = prompt('Enter new name:', approach.name);
-        if (!newName || !newName.trim()) return;
-
-        approach.name = newName.trim();
-        this.saveState();
-        this.renderTree();
+        // Not window.prompt(): Electron does not implement it, so it always returned null.
+        this.showInputDialog('Enter new name:', approach.name, (newName) => {
+            if (!newName || !newName.trim()) return;
+            approach.name = newName.trim();
+            this.saveState();
+            this.renderTree();
+        });
     },
 
     /**

@@ -192,7 +192,7 @@ async function createCheckerFileNow() {
         return;
     }
     setCheckerChoice('file:' + filePath);   // on the solution's problem, before the new tab takes focus
-    if (window.FileExplorer?.refresh) { try { window.FileExplorer.refresh(); } catch (_) { } }
+    if (window.FileExplorer?.refreshTree) { try { window.FileExplorer.refreshTree(); } catch (_) { } }
     await openFileFromPath(filePath);
 }
 

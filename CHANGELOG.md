@@ -26,6 +26,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Google format style indents `case` labels** (#104, reported by @JuggyBob): Format Document now puts `case` one level inside `switch`, as Google's C++ style guide does. They used to stay flush with `switch`.
 - **GNU and Linux format styles follow their real standards**: GNU indents by 2 spaces, as the GNU coding standards do, instead of 4, which pushed code inside `if` and `while` 8 columns in. Linux indents with tabs, as the Linux kernel style does, instead of 4 spaces.
 - **The Windows terminal prefers PowerShell 7**: when both are installed, a new shell tab starts `pwsh.exe` instead of Windows PowerShell 5.1. Windows PowerShell and `cmd` stay as fallbacks.
+- **The file menu in a contest folder works again** (#108, reported by @Pelmeni6): right-clicking a problem file opened a menu whose items did nothing and which could not be closed without restarting the app. Its items work again, and Esc now closes it and the other explorer menus.
+- **Explorer menus and dialogs behave like the rest of the app**: clicking Mark Status, Add to Collection or Change Color opens the submenu instead of closing the menu; submenus open to the left near the window's right edge instead of running off-screen; Esc closes the explorer's small dialogs (Add to collection, names, notes) wherever the focus is. Deleting a problem, an approach or a contest folder, replacing a file and clearing local history now ask in the app's own dialog instead of a system one, which could leave text boxes unable to take typing on Windows, and errors show as notifications.
+- **The "+" in a contest's header adds the next problem**: it suggests the ID after the last one (E → F, Z → AA, A1 → A2), creates that file and opens it. It used to open New Contest Category and make a contest folder inside the contest.
+- **Long file names in the explorer show in full on hover** when the row cuts them short.
+- **Rename on an approach works**: it used the browser's `prompt()`, which Electron does not have, so the new name was never asked for.
 
 ### Security
 

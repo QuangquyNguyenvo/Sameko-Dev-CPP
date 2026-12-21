@@ -182,7 +182,7 @@ async function createStressFile(kind) {
     }
     const choice = stressChoiceFor(folder);
     choice[kind] = name;
-    if (window.FileExplorer?.refresh) { try { window.FileExplorer.refresh(); } catch (_) { } }
+    if (window.FileExplorer?.refreshTree) { try { window.FileExplorer.refreshTree(); } catch (_) { } }
     await openFileFromPath(filePath);
     // The new tab is focused now; the selects follow the folder, which is the same one.
     await refreshStressFiles();

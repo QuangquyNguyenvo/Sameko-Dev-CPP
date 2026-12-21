@@ -117,7 +117,8 @@ Object.assign(FileExplorer, {
         if (addProbBtn) {
             addProbBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                this.promptAddProblem();
+                // Not promptAddProblem(): that makes a new contest folder inside this one.
+                this.promptNextProblem();
             });
         }
 
@@ -236,7 +237,10 @@ Object.assign(FileExplorer, {
         `;
 
         this.positionMenu(menu, e.clientX, e.clientY);
-        this.bindOpenToSide(menu, filePath);
+        menu.querySelector('[data-action="open-side"]').onclick = () => {
+            menu.remove();
+            openToTheSide(filePath);
+        };
 
         // Status submenu hover
         const statusMenuItem = menu.querySelector('[data-action="status-menu"]');
@@ -431,11 +435,11 @@ Object.assign(FileExplorer, {
         // Delete
         const deleteBtn = menu.querySelector('[data-action="delete-approach"]');
         if (deleteBtn) {
-            deleteBtn.onclick = () => {
-                if (confirm(`Delete approach "${approach.name}"?`)) {
+            deleteBtn.onclick = async () => {
+                menu.remove();
+                if (await this.ask(`Delete approach "${approach.name}"?`, 'Delete', true)) {
                     this.deleteApproachFromMeta(problemId, approachId);
                 }
-                menu.remove();
             };
         }
 
@@ -492,9 +496,9 @@ Object.assign(FileExplorer, {
             });
         };
 
-        menu.querySelector('[data-action="reset-all-status"]').onclick = () => {
+        menu.querySelector('[data-action="reset-all-status"]').onclick = async () => {
             menu.remove();
-            if (confirm('Reset all problem statuses to "Not Started"?')) {
+            if (await this.ask('Reset all problem statuses to "Not Started"?', 'Reset')) {
                 for (const p of this.contestMeta.problems) {
                     p.status = 'todo';
                 }
@@ -531,6 +535,37 @@ Object.assign(FileExplorer, {
      * Prompt to add a new sub-contest (category) within the current contest folder.
      * Creates a subfolder with .sameko and problem files A..Z based on last ID.
      */
+    /** The contest header's "+": one more problem in this contest, named after the last one (E → F). */
+    promptNextProblem() {
+        const meta = this.contestMeta;
+        const folder = this.contestFolder && this.contestFolder.replace(/\\/g, '/');
+        if (!meta || !folder) return;
+        const ids = (meta.problems || []).map(p => p.id);
+        this.showInputDialog('Add Problem', this.nextProblemId(ids), async (raw) => {
+            const id = raw.trim().toUpperCase();
+            if (!/^[A-Z0-9_-]{1,8}$/.test(id)) { showToast('This name cannot be used.', 'error'); return; }
+            if (ids.some(x => String(x).toUpperCase() === id)) { showToast(I18n.t('{0} already exists here.', id), 'error'); return; }
+            // Times and statuses kept in memory go to .sameko first: the tree reloads it from disk.
+            await this.saveContestMeta(folder, meta);
+            const cut = folder.lastIndexOf('/');
+            const result = await window.electronAPI.createContest({ parentDir: folder.slice(0, cut), name: folder.slice(cut + 1), problemIds: [id] });
+            if (!result || !result.success) { showToast('Failed: ' + ((result && result.error) || 'Unknown error'), 'error'); return; }
+            await this.refreshTree();
+            this.openFile(`${folder}/${id}.cpp`);
+        });
+    },
+
+    /** The ID after the last one: E → F, Z → AA, A1 → A2; A for an empty contest. */
+    nextProblemId(ids) {
+        const last = String(ids[ids.length - 1] || '').toUpperCase();
+        if (!last) return 'A';
+        if (/^[A-Y]$/.test(last)) return String.fromCharCode(last.charCodeAt(0) + 1);
+        if (last === 'Z') return 'AA';
+        const num = last.match(/^(.*?)(\d+)$/);
+        if (num) return num[1] + (Number(num[2]) + 1);
+        return '';
+    },
+
     promptAddProblem() {
         if (!this.contestFolder && !this.currentFolder) return;
         const parentFolder = this.contestFolder || this.currentFolder;
@@ -582,6 +617,7 @@ Object.assign(FileExplorer, {
         setTimeout(() => nameInput && nameInput.focus(), 50);
 
         const closeDialog = () => overlay.remove();
+        this.dismissOnEscape(overlay);
 
         const createSubContest = async () => {
             const name = nameInput.value.trim();
@@ -641,7 +677,7 @@ Object.assign(FileExplorer, {
                     await this.refreshTree();
                     closeDialog();
                 } else {
-                    alert('Failed: ' + (result.error || 'Unknown error'));
+                    showToast('Failed: ' + (result.error || 'Unknown error'), 'error');
                 }
             } else {
                 // Fallback: create folder and files manually
@@ -674,7 +710,7 @@ Object.assign(FileExplorer, {
                     await this.refreshTree();
                     closeDialog();
                 } catch (err) {
-                    alert('Failed: ' + (err.message || err));
+                    showToast('Failed: ' + (err.message || err), 'error');
                 }
             }
         };
@@ -775,10 +811,10 @@ Object.assign(FileExplorer, {
             if (result && result.exists) {
                 // Its tab would keep showing the text that was just replaced.
                 if (this.findOpenTab(destPath)) {
-                    alert(`"${fileName}" already exists here and is open in a tab. Close that tab first to replace it.`);
+                    showToast(`"${fileName}" already exists here and is open in a tab. Close that tab first to replace it.`, 'error');
                     return;
                 }
-                if (!confirm(`"${fileName}" already exists in this folder.\n\nReplace it with the file being ${mode === 'cut' ? 'moved' : 'copied'}?`)) return;
+                if (!await this.ask(`"${fileName}" already exists in this folder. Replace it with the file being ${mode === 'cut' ? 'moved' : 'copied'}?`, 'Replace', true)) return;
                 result = await transfer(true);
             }
             if (!result || result.success === false) throw new Error((result && result.error) || 'unknown error');
@@ -794,7 +830,7 @@ Object.assign(FileExplorer, {
             await this.refreshTree();
         } catch (err) {
             console.error('[FileExplorer] Paste failed:', err);
-            alert('Paste failed: ' + (err.message || err));
+            showToast('Paste failed: ' + (err.message || err), 'error');
         }
     },
 
@@ -805,7 +841,7 @@ Object.assign(FileExplorer, {
         if (!this.contestMeta) return;
         const prob = this.getProblemMeta(problemId);
         const label = prob?.label ? ` "${prob.label}"` : '';
-        if (!confirm(`Delete problem ${problemId}${label} and its .cpp file?`)) return;
+        if (!await this.ask(`Delete problem ${problemId}${label} and its .cpp file?`, 'Delete', true)) return;
 
         // Remove the source file; a file that could not be deleted keeps its data.
         if (!await this.deleteProblemFile(problemId)) return;
@@ -822,7 +858,7 @@ Object.assign(FileExplorer, {
     async deleteSelectedProblems() {
         if (!this.contestMeta || this.selectedChips.size === 0) return;
         const ids = [...this.selectedChips];
-        if (!confirm(`Delete ${ids.length} problem(s): ${ids.join(', ')}? This will remove the .cpp files.`)) return;
+        if (!await this.ask(`Delete ${ids.length} problem(s): ${ids.join(', ')}? This will remove the .cpp files.`, 'Delete', true)) return;
 
         const deleted = [];
         for (const problemId of ids) {
@@ -841,19 +877,19 @@ Object.assign(FileExplorer, {
     async deleteContestFolder() {
         if (!this.contestFolder) return;
         const folderName = this.contestFolder.split(/[/\\]/).pop();
-        if (!confirm(`Delete entire contest folder "${folderName}" and ALL its files? This cannot be undone.`)) return;
+        if (!await this.ask(`Delete entire contest folder "${folderName}" and ALL its files? This cannot be undone.`, 'Delete', true)) return;
 
         if (window.electronAPI && window.electronAPI.deleteFolder) {
             try {
                 await window.electronAPI.deleteFolder(this.contestFolder);
             } catch (err) {
-                alert('Failed: ' + err.message);
+                showToast('Failed: ' + err.message, 'error');
                 return;
             }
         } else if (window.electronAPI && window.electronAPI.showItemInFolder) {
             // Fallback: open the folder in explorer so user can delete manually
             await window.electronAPI.showItemInFolder(this.contestFolder);
-            alert('Auto-delete not available. The folder has been revealed in Explorer — please delete it manually.');
+            showToast('Auto-delete not available. The folder has been revealed in Explorer — please delete it manually.', 'error');
             return;
         }
 
@@ -935,6 +971,7 @@ Object.assign(FileExplorer, {
         setTimeout(() => nameInput && nameInput.focus(), 50);
 
         const closeDialog = () => overlay.remove();
+        this.dismissOnEscape(overlay);
 
         const createContest = async () => {
             const name = nameInput.value.trim();
@@ -948,7 +985,7 @@ Object.assign(FileExplorer, {
             if (problemIds.length === 0) { lastIdInput.focus(); return; }
 
             if (!this.currentFolder) {
-                alert('Open a folder first.');
+                showToast('Open a folder first.', 'error');
                 return;
             }
 
@@ -978,7 +1015,7 @@ Object.assign(FileExplorer, {
                     if (result.existed) this.reportExistingContest(name, result.added);
                     closeDialog();
                 } else {
-                    alert('Failed to create contest: ' + (result.error || 'Unknown error'));
+                    showToast('Failed to create contest: ' + (result.error || 'Unknown error'), 'error');
                 }
             }
         };
@@ -1001,8 +1038,7 @@ Object.assign(FileExplorer, {
     reportExistingContest(name, added) {
         const extra = added && added.length ? `; added ${added.join(', ')}` : '; no new problems were needed';
         const msg = `Contest "${name}" already existed: its statuses, times and approaches were kept${extra}.`;
-        if (typeof showToast === 'function') showToast(msg, 'info');
-        else alert(msg);
+        showToast(msg, 'info');
     },
 
     /**

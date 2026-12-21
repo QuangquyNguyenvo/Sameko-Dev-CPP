@@ -61,6 +61,44 @@ Object.assign(FileExplorer, {
         const pad = 8;
         if (clientX + width > window.innerWidth - pad) menu.style.left = Math.max(pad, clientX - width) + 'px';
         if (clientY + height > window.innerHeight - pad) menu.style.top = Math.max(pad, clientY - height) + 'px';
+        // A submenu opens to the left near the window's right edge and stays above its bottom edge.
+        menu.querySelectorAll('.context-item.has-submenu').forEach(row => {
+            const sub = row.querySelector(':scope > .context-submenu');
+            if (!sub) return;
+            row.addEventListener('mouseenter', () => {
+                const box = row.getBoundingClientRect();
+                row.classList.toggle('flip', box.right + sub.offsetWidth + 8 > window.innerWidth);
+                sub.style.top = `${Math.min(0, window.innerHeight - 8 - box.top - sub.offsetHeight)}px`;
+            });
+        });
+        // Clicking a row that has a submenu opens the submenu instead of closing the whole menu.
+        menu.addEventListener('click', (event) => {
+            const row = event.target.closest('.context-item.has-submenu');
+            if (!row || event.target.closest('.context-submenu')) return;
+            event.stopPropagation();
+            row.querySelector(':scope > .context-submenu')?.classList.add('visible');
+        });
+        const onKey = (event) => {
+            if (!menu.isConnected) return document.removeEventListener('keydown', onKey, true);
+            if (event.key !== 'Escape') return;
+            event.stopPropagation();
+            menu.remove();
+            document.removeEventListener('keydown', onKey, true);
+        };
+        document.addEventListener('keydown', onKey, true);
+    },
+
+    /** Escape closes a dialog overlay wherever the focus is, not only from its own input. */
+    dismissOnEscape(overlay) {
+        const onKey = (event) => {
+            if (!overlay.isConnected) return document.removeEventListener('keydown', onKey, true);
+            if (event.key !== 'Escape' || overlay !== [...document.querySelectorAll('.note-dialog-overlay')].pop()) return;
+            event.preventDefault();
+            event.stopPropagation();
+            overlay.remove();
+            document.removeEventListener('keydown', onKey, true);
+        };
+        document.addEventListener('keydown', onKey, true);
     },
 
     /**
@@ -134,6 +172,7 @@ Object.assign(FileExplorer, {
             textarea.setSelectionRange(textarea.value.length, textarea.value.length);
         }, 50);
 
+        this.dismissOnEscape(overlay);
         const closeDialog = () => {
             overlay.remove();
         };
@@ -217,6 +256,7 @@ Object.assign(FileExplorer, {
             input.select();
         }, 80);
 
+        this.dismissOnEscape(overlay);
         const closeDialog = () => {
             overlay.remove();
         };
@@ -323,6 +363,11 @@ Object.assign(FileExplorer, {
         return showConfirmDialog({ title, message, confirmText: 'Delete', danger: true });
     },
 
+    /** The app's own yes/no dialog. Native confirm() is unthemed and, on Windows, can leave the page's inputs unfocusable after it closes. */
+    ask(message, confirmText = 'Confirm', danger = false) {
+        return showConfirmDialog({ title: 'Confirm Action', message, confirmText, danger });
+    },
+
     /**
      * Delete an ordinary folder and everything in it (Delete key on a folder).
      * The opened root and the contest folder have their own commands.
@@ -337,7 +382,7 @@ Object.assign(FileExplorer, {
         try {
             await window.electronAPI.deleteFolder(folderPath);
         } catch (err) {
-            alert('Failed to delete folder: ' + String(err && err.message || err).replace(/^Error invoking remote method '[^']*': (Error: )?/, ''));
+            showToast('Failed to delete folder: ' + String(err && err.message || err).replace(/^Error invoking remote method '[^']*': (Error: )?/, ''), 'error');
             return;
         }
         this.expandedFolders.delete(folderPath);
@@ -358,7 +403,7 @@ Object.assign(FileExplorer, {
             }
         } catch (err) {
             console.error('[FileExplorer] Delete failed:', err);
-            alert('Failed to delete file: ' + err.message);
+            showToast('Failed to delete file: ' + err.message, 'error');
         }
     },
 
@@ -395,7 +440,7 @@ Object.assign(FileExplorer, {
                     const entries = await window.electronAPI.readDirectory(dir);
                     const exists = Array.isArray(entries) && entries.some(entry =>
                         entry && !entry.isDirectory && String(entry.name).toLowerCase() === fileName.toLowerCase());
-                    if (exists && !confirm(`"${fileName}" already exists. Replace it with an empty file?`)) {
+                    if (exists && !await this.ask(`"${fileName}" already exists. Replace it with an empty file?`, 'Replace', true)) {
                         return;
                     }
                 }

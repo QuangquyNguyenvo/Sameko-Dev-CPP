@@ -803,7 +803,7 @@ const FileExplorer = {
         } catch (err) {
             const message = String(err && err.message || err);
             if (/ENOENT/.test(message)) return true;
-            alert(`Could not delete problem ${problemId}: ${message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}`);
+            showToast(`Could not delete problem ${problemId}: ${message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}`, 'error');
             return false;
         }
     },
@@ -963,7 +963,7 @@ const FileExplorer = {
         if (filePath) {
             content = await this.readCurrentFileText(filePath);
             if (content === null) {
-                alert('Cannot save approach - the file could not be read.');
+                showToast('Cannot save approach - the file could not be read.', 'error');
                 return;
             }
         } else if (window.App && window.App.editor) {
@@ -1006,7 +1006,7 @@ const FileExplorer = {
         // Unsaved edits are about to be replaced: ask first (Ctrl+Z still undoes it).
         const current = tab.model && !tab.model.isDisposed() ? tab.model.getValue() : (tab.content || '');
         if (current !== approach.snapshot && tab.modified
-            && !confirm(`Load approach "${approach.name || approach.id}"?\n\nYour unsaved changes in ${tab.name} will be replaced (Ctrl+Z can bring them back).`)) {
+            && !await this.ask(`Load approach "${approach.name || approach.id}"? Your unsaved changes in ${tab.name} will be replaced (Ctrl+Z can bring them back).`)) {
             return;
         }
 
