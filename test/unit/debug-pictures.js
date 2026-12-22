@@ -161,6 +161,7 @@ check('boxes: only what a step changed is marked', () => {
     const cut = (items, rest) => P.toBoxes({ ...vec(items), more: true, ...rest });
     assert.deepEqual(P.boxChanges(cut(['1', '2', '3']), cut(['1', '2'])), [same, same, same], 'read now, not new');
     assert.deepEqual(P.boxChanges(cut(['4', '5', '6'], { t: 'stack', skipped: 4 }), cut(['5', '6', '7'], { t: 'stack', skipped: 5 })), [same, same, same]);
+    assert.deepEqual(P.boxChanges(cut(['1', '2', '3'], { t: 'set' }), cut(['1', '3', '4'], { t: 'set' })), [same, null, same], 'between two known ones: new');
     const map = (...entries) => P.toBoxes({ k: 'map', entries, more: false });
     assert.deepEqual(P.boxChanges(map(['a', '1'], ['b', '2'], ['c', '1']), map(['a', '1'], ['c', '3'])), [same, null, '3']);
 });

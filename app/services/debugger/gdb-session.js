@@ -313,6 +313,10 @@ class GdbSession extends EventEmitter {
         }
         this.state = 'stopped';
         const frame = results.frame || null;
+        if (this._atMainOpening(results)) {
+            this.send('-exec-next').catch((err) => this.emit('log', `${err.message}\n`));
+            return;
+        }
         this.emit('stopped', {
             reason,
             frame,
@@ -347,7 +351,25 @@ class GdbSession extends EventEmitter {
      * start somewhere. Auto-deletes when hit; `main` is a function name, not a
      * path, so none of the Windows linespec quoting problems apply.
      */
-    breakAtMain() { return this.send('-break-insert -t main'); }
+    async breakAtMain() {
+        const r = await this.send('-break-insert -t main');
+        this.mainBreakpoint = r.bkpt?.number || null;
+        return r;
+    }
+
+    /**
+     * GCC on Linux often puts the end of main's set-up on the line `int main() {` itself (the stack
+     * protector), so the breakpoint stops there and not at the first statement, as on Windows.
+     */
+    _atMainOpening(results) {
+        const own = this.mainBreakpoint && results.bkptno === this.mainBreakpoint;
+        if (!own) return false;
+        this.mainBreakpoint = null;
+        try {
+            const line = fs.readFileSync(results.frame.fullname, 'utf8').split('\n')[results.frame.line - 1];
+            return /^\s*\{?\s*$|\bmain\s*\([^{}]*\)\s*(noexcept\s*)?\{?\s*(\/\/.*)?$/.test(line.trimEnd());
+        } catch (_) { return false; }
+    }
 
     /** Stop there once. */
     breakAtLine(file, line) {

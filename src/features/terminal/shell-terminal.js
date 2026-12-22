@@ -228,6 +228,17 @@ const ShellTerminal = (() => {
             return true;
         };
 
+        // Through xterm: line ends become Enter, and a shell that knows bracketed paste gets it whole.
+        const paste = async () => {
+            if (!s.alive) return;
+            try {
+                const text = await navigator.clipboard.readText();
+                if (text) handle.term.paste(text);
+            } catch (err) {
+                console.warn('Paste failed:', err);
+            }
+        };
+
         // Ctrl+C with a selection copies, as in Windows Terminal and on the Output page; without one
         // it stays with the shell. Ctrl+Shift+C only ever copies.
         mount.addEventListener('keydown', (e) => {
@@ -237,19 +248,19 @@ const ShellTerminal = (() => {
                     e.stopPropagation();
                 }
             }
+            // cmd and bash do nothing useful with ^V. On macOS Cmd+V pastes by the menu.
+            const mac = typeof IS_MAC_UI !== 'undefined' && IS_MAC_UI;
+            if (!mac && e.ctrlKey && !e.altKey && !e.metaKey && (e.code === 'KeyV' || e.key.toLowerCase() === 'v')) {
+                e.preventDefault();
+                e.stopPropagation();
+                paste();
+            }
         }, true);
 
         // Right-click copies a selection, and otherwise pastes the clipboard, like a real console.
-        mount.addEventListener('contextmenu', async (e) => {
+        mount.addEventListener('contextmenu', (e) => {
             e.preventDefault();
-            if (copySelection()) return;
-            if (!s.alive) return;
-            try {
-                const text = await navigator.clipboard.readText();
-                if (text) api()?.shellWrite?.(info.id, text);
-            } catch (err) {
-                console.warn('Paste failed:', err);
-            }
+            if (!copySelection()) paste();
         });
 
         return s;
@@ -299,6 +310,12 @@ const ShellTerminal = (() => {
         if (!api()?.shellCreate) return;
         if (sessions.size >= MAX_SESSIONS) {
             notify(tr('At most {0} terminals can be open at once.', MAX_SESSIONS));
+            return;
+        }
+
+        // The welcome screen has no panels: a shell opened there would run unseen.
+        if (App?.tabs && !App.tabs.length) {
+            notify(tr('Open or create a file first: the terminal is shown next to it.'));
             return;
         }
 
@@ -453,7 +470,7 @@ const ShellTerminal = (() => {
         unsubscribeData = api()?.onShellData?.(payload => {
             if (!payload || typeof payload !== 'object') return;
             const s = sessions.get(payload.id);
-            if (s && s.handle && typeof payload.data === 'string') s.handle.term.write(payload.data);
+            if (s && s.handle && typeof payload.data === 'string') s.handle.term.write(payload.data, () => api()?.shellAck?.(payload.id, payload.data.length));
         });
 
         unsubscribeExit = api()?.onShellExit?.(payload => {
@@ -462,11 +479,10 @@ const ShellTerminal = (() => {
             if (!s) return;
             s.alive = false;
             s.tab?.classList.add('ended');
-            const reason = payload.signal
-                ? `signal ${payload.signal}`
-                : `code ${payload.exitCode ?? 0}`;
             try {
-                s.handle?.term.writeln(`\r\n[process exited with ${reason}]`);
+                s.handle?.term.writeln('\r\n' + (payload.signal
+                    ? tr('[process ended by signal {0}]', payload.signal)
+                    : tr('[process exited with code {0}]', payload.exitCode ?? 0)));
             } catch (_) { }
         });
 

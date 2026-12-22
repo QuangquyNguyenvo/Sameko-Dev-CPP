@@ -95,6 +95,19 @@ async function main() {
                 assert.deepEqual((await card(expr).locator('.dbg-pic-box').allTextContents()).slice(0, texts.length), texts, expr);
             }
             assert.equal(await card('st').locator('.dbg-pic-names').textContent(), 'top');
+            // Each kind has its own colour, which the user can change for all pictures of that kind.
+            const color = (expr) => card(expr).evaluate(el => getComputedStyle(el.querySelector('.dbg-pic-kind'), '::before').backgroundColor);
+            const [stack, queue] = [await color('st'), await color('pq')];
+            assert.notEqual(stack, queue, 'a stack and a queue differ');
+            await card('pq').locator('.dbg-pic-kind').click();
+            await page.locator('.dbg-pic-own-color').fill('#12ab34');
+            assert.equal(await color('pq'), 'rgb(18, 171, 52)');
+            assert.equal(await color('own'), 'rgb(18, 171, 52)', 'every queue');
+            assert.equal(await color('st'), stack, 'only queues');
+            await page.waitForFunction(() => window.electronAPI.loadSettings().debugger?.pictureColors?.queue === '#12ab34');
+            await page.locator('.dbg-pic-reset').click();
+            assert.equal(await color('pq'), queue);
+            assert.equal(await page.locator('.dbg-pic-colors').count(), 0);
             for (const expr of Object.keys(want)) await card(expr).getByRole('button', { name: 'Close picture' }).click();
         });
         await t.check('values next to the nodes; the ones a step changes are marked', async () => {

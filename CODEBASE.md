@@ -63,7 +63,7 @@ and `window.open` are denied in `app/windows/main-window.js`.
 | `dialog-handlers.js`, `window-handlers.js` | System dialogs; minimize/maximize/close. |
 | `update-handlers.js`, `discord-handlers.js` | electron-updater, opening project pages; Discord Rich Presence. |
 | `state-handlers.js` | JSON documents under `userData/state/` (`state-read/write/delete`) and theme assets (`theme-asset-save`). |
-| `terminal-handlers.js` | Interactive terminal sessions: create/write/resize/kill/list of PTY-backed shells, plus `pty:data` / `pty:exit` events. |
+| `terminal-handlers.js` | Interactive terminal sessions: create/write/resize/kill of PTY-backed shells, `pty:ack` (what the page has drawn), plus `pty:data` / `pty:exit` events. A page reload or a closed window ends its shells. |
 
 ### `app/services/` — business logic behind the handlers
 
@@ -85,7 +85,7 @@ and `window.open` are denied in `app/windows/main-window.js`.
 | `competitive/checker.js` | testlib checkers: copies the bundled `app/assets/testlib/testlib.h` (0.9.41, MIT) to a temp folder that `executor.js` and clangd add with `-idirafter`, and `runChecker()` (`checker in out ans`, exit code = verdict). |
 | `file-search.js`, `folder-watch.js` | Workspace search (one worker per window, a new search ends the one before), the file list of the Explorer's filter, and Explorer folder-change notifications. |
 | `formatter/astyle.js`, `formatter/styles.js` | AStyle wrapper; style presets. |
-| `terminal/pty-service.js`, `terminal/shell-config.js` | Interactive terminal sessions: one `@lydell/node-pty` process per shell tab (spawn, resize, write, kill, dispose on quit). `write` sends a paste in 16 KB pieces (up to 8 MB); a failure is `{ ok:false, error, template, args }` so the renderer can translate it. `shell-config.js` holds the pure helpers (shell selection, working directory fallback, environment sanitising) and is unit-tested in plain Node. |
+| `terminal/pty-service.js`, `terminal/shell-config.js` | Interactive terminal sessions: one `@lydell/node-pty` process per shell tab (spawn, resize, write, kill, dispose on quit). `write` sends a paste in 16 KB pieces (up to 8 MB), on Linux and macOS with its own `fs.write` queue (`drainInput`), as node-pty's `write()` blocks the main thread there while the shell does not read; past 1 MB not yet drawn the pty is paused until `ack`; a failure is `{ ok:false, error, template, args }` so the renderer can translate it. `shell-config.js` holds the pure helpers (shell selection, working directory fallback, environment sanitising) and is unit-tested in plain Node. |
 | `auto-update-service.js`, `discord-rpc-service.js` | electron-updater (unsigned builds: `verifyUpdateCodeSignature` is off, and any updater error, a signature one included, is an `update-error`, never a finished download); Discord RPC. |
 
 ### `app/shared/`
@@ -382,6 +382,8 @@ The page's Content Security Policy blocks inline scripts and event-handler attri
   Both give binary as bare digits; `shownValue()` in `debugger-ui.js` shows `0b101` for every update of that row.
 - Pictures of single-value containers are "boxes" (`toBoxes`, `boxChanges` in `debug-pictures.js`); the comparator of a
   priority_queue, the top of a long stack and the bits of a bitset come from `_adapted` in `gdb-session.js`. Trees are read one at a time.
+- A picture's colour is `--pic`, set per `data-family` (`familyOf`: array, stack, queue, set, map, struct, link) in `debug-pictures.css` from the theme's
+  `--syntax-*` colours, which `ThemeManager` puts on `:root`; the user's own choice per family is `settings.debugger.pictureColors`.
 - Pictures: `debug:readTree` returns a value as plain data, at most 100 elements per container and ~0.4 s
   a read; a `vector<vector<number>>` is read from raw memory, as the pretty printers take ~1.7 s for 100 × 100.
   A pointer to a struct that points to its own kind is followed node by node (`_readLinked`, `_walk`): each question by

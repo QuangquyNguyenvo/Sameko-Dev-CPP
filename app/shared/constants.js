@@ -143,9 +143,9 @@ const IPC = {
     PTY: {
         CREATE: 'pty:create',
         WRITE: 'pty:write',
+        ACK: 'pty:ack',
         RESIZE: 'pty:resize',
         KILL: 'pty:kill',
-        LIST: 'pty:list',
         DATA: 'pty:data',
         EXIT: 'pty:exit',
     },

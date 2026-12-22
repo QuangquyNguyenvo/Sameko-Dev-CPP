@@ -951,6 +951,8 @@ const ThemeManager = {
         // clearFirst: true removes old values before applying new ones
         if (typeof ThemeTokens !== 'undefined') {
             ThemeTokens.applyToElement(root, colors, { clearFirst: true });
+            // The code colours, for what draws in them outside the editor (the debugger's pictures).
+            ThemeTokens.applySyntax(root, theme.editor?.syntax);
         } else {
             console.warn('[ThemeManager] ThemeTokens not loaded, colors may not apply correctly');
         }

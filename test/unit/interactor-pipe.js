@@ -109,7 +109,8 @@ async function main() {
             assert.equal(r.status, 'TLE');
             assert.ok(Date.now() - t0 < 6000, `${Date.now() - t0} ms`);
             assert.ok(most > 3 * KB * KB, `the buffer is used (${most})`);
-            assert.ok(most <= 4 * KB * KB + 256 * KB, `${most} in the queue`);
+            // What was already read when the pipe paused still goes in: a few 64 KB chunks on Linux.
+            assert.ok(most <= 4 * KB * KB + 512 * KB, `${most} in the queue`);
         });
     }
 

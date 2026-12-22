@@ -1008,7 +1008,11 @@
             watchIn: p.querySelector('#sdbg-watchin'),
         };
         p.querySelector('.sdbg-sec[data-sec="pictures"]').hidden = true;
+        const saved = App.settings.debugger ||= {};
+        if (typeof saved.pictureColors !== 'object' || !saved.pictureColors) saved.pictureColors = {};
         pictures = DebugPictures.create({
+            colors: saved.pictureColors,
+            onColors: () => { (App.settings.debugger ||= {}).pictureColors = saved.pictureColors; saveSettingsSoon(); },
             host: p.querySelector('#sdbg-pictures'),
             read: (expr) => api().debugReadTree(expr).catch(err => ({ ok: false, error: err.message })),
             onChange: onPicturesChanged,
@@ -1927,11 +1931,14 @@
      */
     function frameKey(f, depth) { return f ? ((f.func || '') + '@' + (f.file || '') + '#' + (depth || 0) + '/' + (stopThreadId || '')) : ''; }
 
+    /** glibc's own sources, named when its debug symbols are installed: `./csu/../sysdeps/…`, `/usr/src/debug/…`. */
+    const isSystemSource = (file) => /^\.{1,2}[\\/]|^\/usr\/src\//.test(file);
+
     let stopToken = 0;
     async function onStopped(d) {
         // A step past the end of main (or of a thread) lands in the system's own code: let it finish.
         if (lastMove === 'step' && !d.crash && !/signal/.test(d.reason || '') && d.frames?.length
-            && !d.frames.some(f => f.file || f.func === 'main')) {
+            && !d.frames.some(f => f.func === 'main' || (f.file && !isSystemSource(f.file)))) {
             lastMove = 'run';
             await api().debugContinue();
             return;

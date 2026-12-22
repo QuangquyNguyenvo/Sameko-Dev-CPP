@@ -255,7 +255,7 @@ function makeRig({ shellCreate } = {}) {
         App: {
             ready: true,
             settings: { execution: { panelFontSize: 13 }, terminal: {} },
-            tabs: [], activeTabId: null
+            tabs: [{ id: 't0' }], activeTabId: 't0'
         },
         console,
         setTimeout, clearTimeout, setInterval, clearInterval
@@ -510,7 +510,7 @@ function makeRig({ shellCreate } = {}) {
         await rig.flush();
         assert.equal(rig.api.created[0].request.cwd, '/projects/contest', "the file's folder");
 
-        rig.App.tabs = [];
+        rig.App.tabs = [{ id: 't1' }];
         rig.App.settings.terminal.cwdMode = 'home';
         await rig.ShellTerminal.newTerminal();
         await rig.flush();

@@ -25,6 +25,11 @@ async function main() {
         await page.evaluate(() => Dock.apply(DockModel.fromLegacy({ terminalDocked: true })));
         await page.evaluate(async () => { await ensureMonaco(); if (!App.tabs.length) newFile(); });
 
+        await t.check('the welcome screen, which has no panels, opens no unseen shell', async () => {
+            const tabs = await page.evaluate(() => { const tabs = App.tabs; App.tabs = []; return ShellTerminal.newTerminal().then(() => { App.tabs = tabs; return ShellTerminal.sessionCount; }); });
+            assert.equal(tabs, 0);
+        });
+
         const outText = () => page.evaluate(() => TerminalManager.getLines().map(l => l.text).join('\n'));
         const shellText = (id) => page.evaluate(
             (id) => ShellTerminal.getLines(id).map(l => l.text).join('\n'), id);
@@ -228,6 +233,26 @@ async function main() {
             await page.keyboard.press('ControlOrMeta+w');
             await page.waitForFunction(id => !App.tabs.some(tab => tab.id === id), file, { timeout: 5000 });
             assert.equal(await activePage(), id);
+        });
+
+        await t.check('Ctrl+V and right-click paste, each line run once', async () => {
+            const id = await newShell();
+            const settled = () => page.waitForFunction(id => /[>$#%]\s*$/.test(ShellTerminal.getLines(id).map(l => l.text).join('\n').trimEnd()), id, { timeout: 20000 });
+            await settled();
+            const term = page.locator('.shell-page:not(.page-off) .shell-term');
+            const lines = async (text) => (await shellText(id)).split('\n').filter(line => line.trim() === text).length;
+            const pasted = async (word, act) => {
+                await page.evaluate(word => navigator.clipboard.writeText(`echo ${word}1\r\necho ${word}2\r\n`), word);
+                await act();
+                // The clipboard is read asynchronously: Enter only once the text is there.
+                await page.waitForFunction(([id, end]) => ShellTerminal.getLines(id).some(l => l.text.includes(end)), [id, `echo ${word}2`], { timeout: 15000 });
+                await page.keyboard.press('Enter');
+                await page.waitForFunction(([id, end]) => ShellTerminal.getLines(id).some(l => l.text.trim() === end), [id, word + '2'], { timeout: 15000 });
+                assert.equal(await lines(word + '1'), 1);
+                assert.ok(!/^>>/m.test(await shellText(id)), 'no line left open');
+            };
+            await pasted('mouse', () => term.click({ button: 'right' }));
+            if (process.platform !== 'darwin') await pasted('keys', () => page.keyboard.press('Control+v'));
         });
 
         await t.check('the OUTPUT page is the one shown at startup', async () => {

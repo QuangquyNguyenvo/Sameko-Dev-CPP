@@ -39,12 +39,18 @@
     border: 2px solid var(--border);
     border-radius: 18px;
     background: var(--bg-panel);
+    /* Each kind has a colour of the theme: in a row, last in first out, first in first out, by key. */
+    --pic: var(--accent);
     /* What the last step changed. Light themes have pale warning colours. */
     --pic-changed: color-mix(in srgb, var(--warning, #ffb74d) 20%, #c2560a);
-    --pic-name: color-mix(in srgb, var(--accent) 45%, var(--text-primary));
+    --pic-name: color-mix(in srgb, var(--pic) 45%, var(--text-primary));
 }
 
-[data-theme-variant="dark"] .dbg-pic { background: var(--bg-input); --pic-changed: var(--warning, #ffb74d); --pic-name: var(--accent); }
+[data-theme-variant="dark"] .dbg-pic { background: var(--bg-input); --pic-changed: var(--warning, #ffb74d); --pic-name: var(--pic); }
+.dbg-pic[data-family="stack"] { --pic: var(--syntax-keyword, var(--accent)); }
+.dbg-pic[data-family="queue"] { --pic: var(--syntax-function, var(--accent)); }
+.dbg-pic[data-family="set"],
+.dbg-pic[data-family="map"] { --pic: var(--syntax-type, var(--accent)); }
 .dbg-pic.stale .dbg-pic-name { opacity: 0.6; }
 
 .dbg-pic-head {
@@ -53,7 +59,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    padding: 4px 28px 6px 0;
+    padding: 4px 54px 6px 0;
 }
 
 .dbg-pic-name {
@@ -69,16 +75,82 @@
 
 /* What it is: "stack (3)", "Linked list". */
 .dbg-pic-kind {
+    border: none;
+    font-family: inherit;
+    cursor: pointer;
     padding: 2px 9px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    background: color-mix(in srgb, var(--pic) 22%, transparent);
     font-size: 12px;
     font-weight: 800;
     color: var(--text-primary);
     white-space: nowrap;
 }
 
-.dbg-pic-kind:empty { display: none; }
+.dbg-pic-kind[hidden] { display: none; }
+
+/* The type is also the button for its colour. */
+.dbg-pic-kind::before {
+    content: '';
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--pic);
+}
+
+.dbg-pic-kind:hover { background: color-mix(in srgb, var(--pic) 38%, transparent); }
+.dbg-pic-kind:focus-visible { outline: 2.5px solid var(--accent); }
+
+.dbg-pic-colors {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 12px;
+    border: 2px solid var(--border);
+    border-radius: 20px;
+    background: var(--bg-panel);
+    color: var(--text-primary);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+.dbg-pic-colors:popover-open { display: flex; align-items: center; gap: 8px; }
+
+[data-theme-variant="dark"] .dbg-pic-colors { background: var(--bg-input); }
+
+.dbg-pic-swatch,
+.dbg-pic-colors input[type="color"].dbg-pic-own-color {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.dbg-pic-swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--bg-panel), 0 0 0 6px var(--text-primary); }
+.dbg-pic-swatch:focus-visible,
+.dbg-pic-own-color:focus-visible,
+.dbg-pic-reset:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+
+/* Any colour: a rainbow ring. */
+.dbg-pic-colors input[type="color"].dbg-pic-own-color {
+    background: conic-gradient(#ff5f6d, #ffc371, #a8e063, #56ccf2, #a18cd1, #ff5f6d);
+}
+.dbg-pic-own-color::-webkit-color-swatch-wrapper { padding: 6px; }
+.dbg-pic-own-color::-webkit-color-swatch { border: none; border-radius: 50%; }
+
+.dbg-pic-reset {
+    height: 28px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    font: 800 12px 'Nunito', sans-serif;
+    color: var(--text-primary);
+    cursor: pointer;
+}
 
 .dbg-pic-views { display: flex; }
 .dbg-pic-views:empty { display: none; }
@@ -137,6 +209,47 @@
     cursor: pointer;
 }
 
+.dbg-pic-large {
+    position: absolute;
+    top: 4px;
+    right: 26px;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.dbg-pic-large:hover,
+.dbg-pic-large[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--text-primary); }
+
+/* Enlarged: over the window, above the toolbar's height so stepping stays in reach. */
+.dbg-pic.large {
+    position: fixed;
+    inset: 64px 370px 64px 24px;
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 12px 18px 18px;
+    border-radius: 30px;
+    color: var(--text-primary);
+    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.45);
+}
+
+.dbg-pic.large .dbg-pic-body { flex: 1; min-height: 0; overflow: auto; }
+.dbg-pic.large .test-graph-wrap { height: 100%; }
+.dbg-pic.large .test-graph { height: 100%; }
+.dbg-pic.large .dbg-pic-scroll { max-height: 100%; }
+@media (max-width: 1000px) { .dbg-pic.large { right: 24px; } }
+
+.dbg-pic-large:focus-visible,
 .dbg-pic-close:focus-visible,
 .dbg-pic-views button:focus-visible { outline: 2.5px solid var(--accent); }
 
@@ -160,8 +273,8 @@
     stroke-linejoin: round;
 }
 
-.dbg-pic .test-graph-node circle { fill: color-mix(in srgb, var(--accent) 30%, var(--graph-surface)); stroke-width: 3px; }
-.dbg-pic .test-graph-node.on circle { fill: color-mix(in srgb, var(--accent) 62%, var(--graph-surface)); }
+.dbg-pic .test-graph-node circle { stroke: color-mix(in srgb, var(--pic) 55%, var(--text-primary)); fill: color-mix(in srgb, var(--pic) 30%, var(--graph-surface)); stroke-width: 3px; }
+.dbg-pic .test-graph-node.on circle { fill: color-mix(in srgb, var(--pic) 62%, var(--graph-surface)); }
 .dbg-pic .test-graph-node.changed circle { stroke: var(--pic-changed); stroke-width: 4px; }
 .dbg-pic .test-graph-node.changed .test-graph-value { fill: var(--pic-changed); }
 .dbg-pic .test-graph-edge { stroke-width: 2.5px; }
@@ -205,14 +318,14 @@
     min-width: 30px;
     padding: 5px 6px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--accent) calc(9% + var(--heat, 0%)), transparent);
+    background: color-mix(in srgb, var(--pic) calc(9% + var(--heat, 0%)), transparent);
     text-align: center;
     white-space: nowrap;
 }
 
 .dbg-pic-table td.none { background: transparent; }
 .dbg-pic-table td.faint { color: var(--text-muted); }
-.dbg-pic-table td.solid { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.dbg-pic-table td.solid { background: color-mix(in srgb, var(--pic) 45%, transparent); }
 .dbg-pic-table td.changed { box-shadow: inset 0 0 0 2.5px var(--pic-changed); font-weight: 800; }
 
 .dbg-pic .test-graph-node text.long { font-size: 10px; }
@@ -247,14 +360,14 @@
     padding: 0 10px;
     overflow: hidden;
     border-radius: 11px;
-    background: color-mix(in srgb, var(--accent) 26%, transparent);
+    background: color-mix(in srgb, var(--pic) 26%, transparent);
     font-weight: 800;
     white-space: nowrap;
 }
 
 .dbg-pic-box small { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
-.dbg-pic-box.faint { background: color-mix(in srgb, var(--accent) 11%, transparent); }
-.dbg-pic-box.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.dbg-pic-box.faint { background: color-mix(in srgb, var(--pic) 11%, transparent); }
+.dbg-pic-box.on { background: color-mix(in srgb, var(--pic) 55%, transparent); }
 .dbg-pic-box.bad { background: transparent; color: var(--text-muted); }
 
 .dbg-pic-box.changed {
@@ -280,7 +393,7 @@
     box-sizing: border-box;
     margin: 0 auto;
     padding: 8px 8px 8px;
-    border: solid color-mix(in srgb, var(--accent) 60%, transparent);
+    border: solid color-mix(in srgb, var(--pic) 60%, transparent);
     border-width: 0 4px 4px;
     border-radius: 0 0 20px 20px;
 }
@@ -291,12 +404,12 @@
 /* A queue: a pipe, open at both ends. */
 .dbg-pic-boxes[data-shape="queue"] {
     padding: 8px 4px 4px;
-    border: solid color-mix(in srgb, var(--accent) 60%, transparent);
+    border: solid color-mix(in srgb, var(--pic) 60%, transparent);
     border-width: 4px 0;
 }
 
 /* A priority_queue: the one that comes out next is the big one. */
-.dbg-pic-boxes[data-shape="heap"] .dbg-pic-item:first-child .dbg-pic-box:not(.changed) { background: color-mix(in srgb, var(--accent) 60%, transparent); }
+.dbg-pic-boxes[data-shape="heap"] .dbg-pic-item:first-child .dbg-pic-box:not(.changed) { background: color-mix(in srgb, var(--pic) 60%, transparent); }
 
 /* A set has no places, only members. */
 .dbg-pic-boxes[data-shape="set"] .dbg-pic-box { border-radius: 999px; }
@@ -305,4 +418,4 @@
 .dbg-pic-boxes[data-shape="pairs"] .dbg-pic-box { gap: 0; padding: 0; }
 
 .dbg-pic-boxes[data-shape="pairs"] .dbg-pic-box > * { min-width: 16px; padding: 0 10px; line-height: 34px; text-align: center; }
-.dbg-pic-boxes[data-shape="pairs"] .dbg-pic-box > b { background: color-mix(in srgb, var(--accent) 40%, transparent); font-weight: 800; }
+.dbg-pic-boxes[data-shape="pairs"] .dbg-pic-box > b { background: color-mix(in srgb, var(--pic) 40%, transparent); font-weight: 800; }

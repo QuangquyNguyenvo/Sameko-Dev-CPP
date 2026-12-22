@@ -99,6 +99,18 @@ async function main() {
             for (const expr of ['root', 'trie', 'chain']) await button(expr).click();
             await card('chain').locator('.dbg-pic-box').first().waitFor();
             assert.equal(await card('chain').locator('.dbg-pic-box').count(), 90);
+            // Enlarged over the window, and back with Escape while the program stays paused.
+            const width = () => card('chain').evaluate(el => el.getBoundingClientRect().width);
+            const before = await width();
+            await card('chain').getByRole('button', { name: 'Enlarge picture' }).click();
+            assert.ok(await width() > before * 1.5, 'enlarged');
+            assert.equal(await card('chain').locator('.dbg-pic-box').count(), 90);
+            assert.ok(await card('chain').evaluate(el => {
+                const r = el.getBoundingClientRect();
+                return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 20));
+            }), 'nothing covers it');
+            await page.keyboard.press('Escape');
+            assert.equal(await width(), before);
             for (const expr of ['root', 'trie', 'chain']) await button(expr).click();
         });
         await t.check('a struct that owns a list shows it, with head and tail', async () => {

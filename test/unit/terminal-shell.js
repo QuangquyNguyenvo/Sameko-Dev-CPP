@@ -97,6 +97,7 @@ check('shellArgs keeps PowerShell quiet and leaves the others alone', () => {
     assert.deepEqual(config.shellArgs('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', 'win32'), ['-NoLogo']);
     assert.deepEqual(config.shellArgs('C:\\Windows\\System32\\cmd.exe', 'win32'), []);
     assert.deepEqual(config.shellArgs('/bin/bash', 'linux'), []);
+    assert.deepEqual(config.shellArgs('/bin/zsh', 'darwin'), ['-l'], 'a login shell, as Terminal.app opens');
 });
 
 // --------------------------------------------------------------- resolveCwd
@@ -121,6 +122,12 @@ check('resolveCwd works on a real directory', () => {
 });
 
 // ----------------------------------------------------------------- buildEnv
+
+check('buildEnv gives a Mac app opened from Finder a UTF-8 locale', () => {
+    assert.equal(config.buildEnv({ baseEnv: {}, platform: 'darwin' }).LANG, 'en_US.UTF-8');
+    assert.equal(config.buildEnv({ baseEnv: { LANG: 'vi_VN.UTF-8' }, platform: 'darwin' }).LANG, 'vi_VN.UTF-8');
+    assert.equal(config.buildEnv({ baseEnv: {}, platform: 'linux' }).LANG, undefined);
+});
 
 check('buildEnv keeps the host env and drops credential-looking names', () => {
     const env = config.buildEnv({
@@ -246,10 +253,49 @@ async function ptyRoundTrip() {
         }, 60);
     }));
 
+    await checkAsync('a command that floods its output waits until it is drawn', async () => {
+        let got = 0;
+        service.setSendToRendererCallback((channel, payload) => { if (channel === 'pty:data') got += payload.data.length; });
+        const win = process.platform === 'win32';
+        const { id } = service.create({ cols: 200, rows: 30, cwd: os.tmpdir(), shellPath: win ? 'cmd' : '/bin/sh' });
+        service.write(id, `node -e "const s=('x'.repeat(150)+'\\n').repeat(400);for(let i=0;i<100;i++)process.stdout.write(s)"\r`);
+        const settle = async () => {   // no more output for a while
+            for (let last = -1, calm = 0; calm < 6;) { await new Promise(r => setTimeout(r, 100)); calm = got === last && got > 100000 ? calm + 1 : 0; last = got; }
+        };
+        try {
+            await settle();
+            const held = got;
+            assert.ok(held > 1024 * 1024 && held < 3 * 1024 * 1024, `${held} characters sent before anything was drawn`);
+            service.ack(id, held);
+            await settle();
+            assert.ok(got > held, 'goes on once drawn');
+        } finally { service.kill(id); }
+    });
+
     await checkAsync('pty-service refuses a write for an unknown session', () => {
         assert.equal(service.write('shell-9999', 'x'), false);
         assert.equal(service.resize('shell-9999', 80, 24), false);
         assert.equal(service.kill('shell-9999'), false);
+    });
+
+    // node-pty's own write() blocks the thread there until the pty takes it all.
+    if (process.platform !== 'win32') await checkAsync('a large paste arrives whole and never holds the app', async () => {
+        let out = '';
+        service.setSendToRendererCallback((channel, payload) => { if (channel === 'pty:data') out += payload.data; });
+        const { id } = service.create({ cols: 200, rows: 24, cwd: os.tmpdir(), shellPath: '/bin/sh' });
+        let longest = 0, last = Date.now();
+        const beat = setInterval(() => { longest = Math.max(longest, Date.now() - last); last = Date.now(); }, 10);
+        const until = async (re) => {
+            for (let i = 0; i < 150 && !re.test(out); i++) await new Promise(r => setTimeout(r, 100));
+            assert.match(out, re);
+        };
+        try {
+            service.write(id, 'stty -icanon -echo; echo rea""dy; sleep 1; head -c 300000 | tr -d "\\n" | wc -c\r');
+            await until(/ready/);
+            service.write(id, ('x'.repeat(99) + '\n').repeat(3000));   // nobody reads it for a second
+            await until(/297000/);
+            assert.ok(longest < 500, `the app stood still for ${longest} ms`);
+        } finally { clearInterval(beat); service.kill(id); }
     });
 
     await checkAsync('pty-service takes a paste larger than 64 KB in pieces', async () => {

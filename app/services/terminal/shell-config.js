@@ -87,6 +87,8 @@ function shellArgs(shell, platform = process.platform) {
     if (platform === 'win32' && (name === 'powershell.exe' || name === 'pwsh.exe')) {
         return ['-NoLogo'];
     }
+    // As Terminal.app does: a login shell reads .zprofile, where Homebrew adds itself to PATH.
+    if (platform === 'darwin' && ['zsh', 'bash', 'fish', 'sh'].includes(name)) return ['-l'];
     // A PTY makes the shell interactive on its own, so no -i / -l is needed.
     return [];
 }
@@ -113,7 +115,7 @@ function resolveCwd(options = {}) {
  * `baseEnv` is normally getCompilerEnv(), which already has the bundled GCC.
  */
 function buildEnv(options = {}) {
-    const { baseEnv = process.env, extraPath = [], extra = {} } = options;
+    const { baseEnv = process.env, extraPath = [], extra = {}, platform = process.platform } = options;
     const env = {};
     for (const [key, value] of Object.entries(baseEnv)) {
         if (value === undefined || SENSITIVE_ENV.test(key)) continue;
@@ -128,6 +130,9 @@ function buildEnv(options = {}) {
     const parts = String(env[pathKey] || '').split(sep).filter(Boolean);
     const add = extraPath.filter(dir => dir && !parts.includes(dir));
     env[pathKey] = [...add, ...parts].join(sep);
+
+    // An app opened from Finder has no locale, and the shell would garble every accented letter.
+    if (platform === 'darwin' && !env.LANG && !env.LC_ALL && !env.LC_CTYPE) env.LANG = 'en_US.UTF-8';
 
     env.TERM = 'xterm-256color';
     env.COLORTERM = 'truecolor';

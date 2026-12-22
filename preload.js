@@ -239,9 +239,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // Interactive terminal (PTY-backed shell sessions)
     shellCreate: (request) => ipcRenderer.invoke('pty:create', request),
     shellWrite: (id, data) => ipcRenderer.send('pty:write', { id, data }),
+    shellAck: (id, chars) => ipcRenderer.send('pty:ack', { id, chars }),
     shellResize: (id, cols, rows) => ipcRenderer.send('pty:resize', { id, cols, rows }),
     shellKill: (id) => ipcRenderer.invoke('pty:kill', id),
-    shellList: () => ipcRenderer.invoke('pty:list'),
     onShellData: (callback) => {
         const handler = (event, data) => callback(data);
         ipcRenderer.on('pty:data', handler);

@@ -260,7 +260,7 @@ const DebugPictures = (() => {
         if (tree?.k === 'rec') return made('pairs', tree.fields.map(([key, node]) => ({ key, node })));
         if (tree?.k === 'map') {
             if (tree.entries.some(([, value]) => value?.k === 'seq')) return null;   // rows of a table
-            return made('pairs', tree.entries.map(([key, node]) => ({ key: cellText(key), node })), tree.more);
+            return made('pairs', tree.entries.map(([key, node]) => ({ key: cellText(key), node })), tree.more, { loose: /^unordered/.test(tree.t) });
         }
         if (tree?.k !== 'seq') return null;
         const shape = SHAPES[tree.t] || 'row';
@@ -273,6 +273,8 @@ const DebugPictures = (() => {
             const way = tree.order === 'less' ? -1 : 1;
             boxes.sort((a, b) => way * compare(a.node, b.node));
         }
+        // loose: the order says nothing about where a new element goes.
+        const loose = /^unordered/.test(tree.t) || (shape === 'heap' && !(tree.order && !tree.more && tree.items.every(plainOrder)));
         const more = tree.more || boxes.length > MAX_BOXES;
         boxes = boxes.slice(0, MAX_BOXES);
         // Only the first elements of a very long stack are read: its top is not among them.
@@ -282,7 +284,7 @@ const DebugPictures = (() => {
             boxes[0].at = 'front';
             if (!tree.more) boxes[boxes.length - 1].at = boxes.length > 1 ? 'back' : 'front, back';
         }
-        return made(shape, boxes, more, { first, topless, ends: tree.t === 'deque' || shape === 'queue' || shape === 'chain' });
+        return made(shape, boxes, more, { first, loose, topless, ends: tree.t === 'deque' || shape === 'queue' || shape === 'chain' });
     }
 
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -330,11 +332,13 @@ const DebugPictures = (() => {
             const mine = names(now.boxes);
             find = (_, i) => was.get(mine[i]);
         }
+        const found = now.boxes.map(find);
+        const lastKnown = now.loose ? -1 : found.reduce((last, before, i) => (before ? i : last), -1);
         return now.boxes.map((box, i) => {
-            const before = find(box, i);
+            const before = found[i];
             if (before) return text(before) === text(box) ? undefined : cellText(before.node);
             // Not read a step ago is not the same as not there.
-            const unread = shape === 'stack' ? box.index < old.first || old.topless : old.more;
+            const unread = shape === 'stack' ? box.index < old.first || old.topless : old.more && i > lastKnown;
             return unread ? undefined : null;
         });
     }
@@ -437,6 +441,21 @@ const DebugPictures = (() => {
         return node;
     };
 
+    // The kinds that have a colour of their own, and what may be picked for them: colours of the theme
+    // (they follow it when it changes) or a hex colour.
+    const THEME_COLORS = ['--accent', '--syntax-keyword', '--syntax-function', '--syntax-type', '--syntax-string', '--syntax-number', '--success', '--error'];
+
+    /** array, stack, queue, set, map, struct or link. */
+    function familyOf(tree) {
+        if (tree?.k === 'link') return 'link';
+        if (tree?.k === 'rec') return 'struct';
+        if (tree?.k === 'map') return 'map';
+        return { stack: 'stack', queue: 'queue', heap: 'queue', set: 'set', chain: 'link' }[tree?.k === 'seq' ? SHAPES[tree.t] : ''] || 'array';
+    }
+
+    /** A stored colour as CSS, '' when it is none (settings can come from a file). */
+    const colorCss = (value) => (THEME_COLORS.includes(value) ? `var(${value}, var(--accent))` : /^#[\da-f]{6}$/i.test(value) ? value : '');
+
     /** The type beside a picture's name, with how many elements it holds. */
     function kindOf(tree) {
         if (tree?.k === 'link') return I18n.t({ list: 'Linked list', tree: 'Tree', graph: 'Graph' }[toLinked(tree).kind]);
@@ -482,8 +501,12 @@ const DebugPictures = (() => {
         grid.setAttribute('translate', 'no');
         const numbers = table.rows.flatMap(row => row.cells.map(cell => cellText(cell)).filter(text => /^-?\d/.test(text) && !infinite(text)).map(Number))
             .filter(Number.isFinite);
-        const low = numbers.reduce((a, b) => Math.min(a, b), Infinity);
-        const high = numbers.reduce((a, b) => Math.max(a, b), -Infinity);
+        // One value far from the others must not leave those all alike: the ends of the scale leave out the outer 5%.
+        numbers.sort((a, b) => a - b);
+        const spare = Math.floor(numbers.length * 0.05);
+        const low = numbers[spare];
+        const high = numbers[numbers.length - 1 - spare];
+        const heat = (value) => Math.max(0, Math.min(42, Math.round((value - low) / (high - low) * 42)));
         if (table.columns.some(Boolean)) {
             const head = grid.createTHead().insertRow();
             head.append(el('th'));
@@ -504,7 +527,7 @@ const DebugPictures = (() => {
                 if (endless || text.length > 24) cell.title = text;
                 if (endless || text === '0' || text === '.' || text === 'false') cell.className = 'faint';
                 else if (text === '#' || text === 'true') cell.className = 'solid';
-                else if (high > low && /^-?\d/.test(text)) cell.style.setProperty('--heat', `${Math.round((Number(text) - low) / (high - low) * 42)}%`);
+                else if (high > low && /^-?\d/.test(text)) cell.style.setProperty('--heat', `${heat(Number(text))}%`);
                 if (before) {
                     const old = oldRow?.cells[c];
                     const unread = old === undefined && (oldRow ? before.moreColumns : before.moreRows);
@@ -557,9 +580,10 @@ const DebugPictures = (() => {
      * The pictures shown in one place.
      * @param {{host: HTMLElement, read: (expr: string) => Promise<{ok: boolean, tree?: object, error?: string}>,
      *   onChange: () => void, pointers?: () => Array<[string, string]>}} options onChange: a picture was added,
-     *   removed or needs other values; pointers: the pointer variables in sight, as [name, address]
+     *   removed or needs other values; colors: family -> colour the user picked, changed here, then
+     *   onColors is called; pointers: the pointer variables in sight, as [name, address]
      */
-    function create({ host, read, onChange, pointers = () => [] }) {
+    function create({ host, read, onChange, pointers = () => [], colors = {}, onColors = () => {} }) {
         const cards = [];
 
         function addCard(expr) {
@@ -569,8 +593,13 @@ const DebugPictures = (() => {
             const name = el('span', 'dbg-pic-name', expr);
             name.setAttribute('translate', 'no');
             name.title = expr;
-            const kind = el('span', 'dbg-pic-kind');
-            kind.setAttribute('translate', 'no');
+            const kind = el('button', 'dbg-pic-kind');
+            kind.type = 'button';
+            kind.title = 'Change Color';
+            const kindText = el('span');
+            kindText.setAttribute('translate', 'no');
+            kind.append(kindText);
+            kind.addEventListener('click', () => pickColor(card));
             const views = el('div', 'dbg-pic-views');
             views.setAttribute('role', 'group');
             views.setAttribute('aria-label', 'Show as');
@@ -582,12 +611,24 @@ const DebugPictures = (() => {
             close.type = 'button';
             close.title = 'Close picture';
             close.setAttribute('aria-label', 'Close picture');
+            const large = el('button', 'dbg-pic-large');
+            large.type = 'button';
+            large.innerHTML = '<svg class="ico" width="15" height="15" aria-hidden="true"><use href="#i-arrows-out-simple"/></svg>';
+            large.setAttribute('aria-pressed', 'false');
+            large.title = 'Enlarge picture';
+            large.setAttribute('aria-label', 'Enlarge picture');
             const body = el('div', 'dbg-pic-body');
-            head.append(name, kind, views, values, close);
+            head.append(name, kind, views, values, large, close);
             root.append(head, body);
             host.append(root);
-            Object.assign(card, { root, kindEl: kind, viewsEl: views, valuesEl: values, body });
+            Object.assign(card, { root, largeEl: large, kindEl: kind, kindText, viewsEl: views, valuesEl: values, body });
             close.addEventListener('click', () => remove(card));
+            large.addEventListener('click', () => enlarge(card, !card.large));
+            root.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape' || !card.large) return;
+                e.stopPropagation();
+                enlarge(card, false);
+            });
             const setValues = () => {
                 const text = values.value.trim();
                 if (text === card.values) return;
@@ -600,6 +641,76 @@ const DebugPictures = (() => {
             return card;
         }
 
+        function paint(card) {
+            const family = familyOf(card.now?.tree);
+            card.root.dataset.family = family;
+            const css = colorCss(colors[family]);
+            if (css) card.root.style.setProperty('--pic', css); else card.root.style.removeProperty('--pic');
+        }
+
+        /** Colours for every picture of this card's kind. */
+        function pickColor(card) {
+            const family = familyOf(card.now?.tree);
+            const menu = el('div', 'dbg-pic-colors');
+            menu.popover = 'auto';
+            menu.setAttribute('role', 'group');
+            menu.setAttribute('aria-label', 'Change Color');
+            const set = (value) => {
+                if (value) colors[family] = value; else delete colors[family];
+                for (const other of cards) paint(other);
+                for (const button of menu.querySelectorAll('[data-color]')) button.setAttribute('aria-pressed', String(button.dataset.color === value));
+                onColors();
+            };
+            const style = getComputedStyle(document.documentElement);
+            const seen = new Set();
+            for (const token of THEME_COLORS) {
+                const shown = style.getPropertyValue(token).trim().toLowerCase();
+                if (!shown || seen.has(shown)) continue;   // themes use one colour for several things
+                seen.add(shown);
+                const swatch = el('button', 'dbg-pic-swatch');
+                swatch.type = 'button';
+                swatch.dataset.color = token;
+                swatch.style.background = `var(${token})`;
+                swatch.title = 'Theme color';
+                swatch.setAttribute('aria-label', 'Theme color');
+                swatch.setAttribute('aria-pressed', String(colors[family] === token));
+                swatch.addEventListener('click', () => set(token));
+                menu.append(swatch);
+            }
+            const own = el('input', 'dbg-pic-own-color');
+            own.type = 'color';
+            own.title = 'Pick any color';
+            own.setAttribute('aria-label', 'Pick any color');
+            own.value = /^#/.test(colors[family] || '') ? colors[family] : '#ff9ecb';
+            own.addEventListener('input', () => set(own.value));
+            const reset = el('button', 'dbg-pic-reset', 'Reset');
+            reset.type = 'button';
+            reset.addEventListener('click', () => { set(''); menu.hidePopover(); });
+            menu.append(own, reset);
+            menu.addEventListener('toggle', (e) => { if (e.newState === 'closed') { menu.remove(); card.kindEl.focus(); } });
+            document.body.append(menu);
+            menu.showPopover();
+            const at = card.kindEl.getBoundingClientRect();
+            menu.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - menu.offsetWidth - 8))}px`;
+            menu.style.top = `${at.bottom + menu.offsetHeight + 14 > window.innerHeight ? at.top - menu.offsetHeight - 6 : at.bottom + 6}px`;
+        }
+
+        /** Over the whole window, where a large graph fits; the program can still be stepped. */
+        function enlarge(card, on) {
+            if (on) for (const other of cards) if (other.large) enlarge(other, false);
+            card.large = on;
+            card.root.classList.toggle('large', on);
+            card.largeEl.setAttribute('aria-pressed', String(on));
+            card.largeEl.title = on ? 'Back to the panel' : 'Enlarge picture';
+            card.largeEl.setAttribute('aria-label', card.largeEl.title);
+            // The top layer: the panel clips and blurs what is inside it.
+            if (on) { card.root.popover = 'manual'; card.root.showPopover(); } else { card.root.hidePopover(); card.root.removeAttribute('popover'); }
+            card.body.replaceChildren();   // drawn again for the new size
+            card.graph = null;
+            draw(card);
+            card.largeEl.focus();
+        }
+
         function remove(card) {
             const at = cards.indexOf(card);
             const focused = card.root.contains(document.activeElement);
@@ -608,6 +719,9 @@ const DebugPictures = (() => {
             if (focused) (cards[at] || cards[at - 1])?.root.querySelector('.dbg-pic-close').focus();
             onChange();
         }
+
+        /** How much of a graph can be shown at a size that reads well. */
+        const roomOf = (card) => (card.large ? [window.innerWidth * 1.1, window.innerHeight] : [440, 380]);
 
         function note(card, text) {
             card.body.append(el('p', 'dbg-pic-note', text));
@@ -653,7 +767,7 @@ const DebugPictures = (() => {
             }
             const key = `linked|${nodes.map(n => n.id).join(' ')}|${edges.map(e => `${e.from}>${e.to}`).join(' ')}`;
             const wrap = TestRowTools.drawGraph({ count: nodes.length, edges, roots: [0] }, {
-                base: 0, directed: linked.kind === 'graph', readOnly: true, nodes, edgeChanged: old ? (e) => e.isNew : null,
+                base: 0, directed: linked.kind === 'graph', readOnly: true, room: roomOf(card), nodes, edgeChanged: old ? (e) => e.isNew : null,
             }, I18n.t('{0} nodes · {1} edges', linked.nodes.length, linked.edges.length), [], null, card.graph?.key === key ? card.graph.state : undefined);
             wrap.dataset.key = key;
             return wrap;
@@ -686,10 +800,13 @@ const DebugPictures = (() => {
                 return button;
             }));
             const linked = toLinked(now?.tree);
-            card.kindEl.textContent = !now?.tree || (linked && empty) ? '' : kindOf(now.tree);
+            card.kindText.textContent = !now?.tree || (linked && empty) ? '' : kindOf(now.tree);
+            card.kindEl.hidden = !card.kindText.textContent;
+            if (now?.tree) paint(card);
             card.valuesEl.hidden = !!linked || (view !== 'graph' && view !== 'tree');
 
-            if (!now?.tree) { note(card, /Cannot access memory/.test(now?.error) ? I18n.t('Not readable yet: it may not be initialized.') : now?.error || I18n.t('Not available here')); return; }
+            const unreadable = /Cannot access memory|<error/.test(now?.error || (typeof now?.tree === 'string' ? now.tree : ''));
+            if (!now?.tree || unreadable) { note(card, unreadable ? I18n.t('Not readable yet: it may not be initialized.') : now?.error || I18n.t('Not available here')); return; }
             if (empty) { note(card, now.tree.k === 'link' ? 'nullptr' : I18n.t('No elements')); return; }
             if (!view) { note(card, cellText(now.tree)); return; }
 
@@ -749,7 +866,7 @@ const DebugPictures = (() => {
             const keep = card.graph?.key === key ? card.graph.state : undefined;
             const summary = I18n.t('{0} nodes · {1} edges', count, edges.length);
             const wrap = TestRowTools.drawGraph({ count, edges, roots }, {
-                base, directed: directed && view !== 'tree', readOnly: true, nodes,   // the root on top says which way a tree goes
+                base, directed: directed && view !== 'tree', readOnly: true, room: roomOf(card), nodes,   // the root on top says which way a tree goes
                 edgeChanged: old ? isNew : null,
             }, summary, [], null, keep);
             wrap.dataset.key = key;

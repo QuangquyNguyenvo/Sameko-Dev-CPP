@@ -942,9 +942,10 @@ const TestRowTools = (() => {
     /**
      * readOnly, nodes and edgeChanged serve the debugger's pictures: nodes[i] = { text, on, changed,
      * label, title, ghost } is what is written under node i (and in it, for its number) and how it is marked; edgeChanged(edge) marks a new edge.
+     * room: the width and height that can be shown at once and still be read.
      * The result's graphState() gives a later drawing's `previousView`.
      */
-    function drawGraph({ count, edges, roots }, { base, directed, format, readOnly, nodes: marks, edgeChanged }, summary, notes, onEdit, previousView) {
+    function drawGraph({ count, edges, roots }, { base, directed, format, readOnly, room = [440, 380], nodes: marks, edgeChanged }, summary, notes, onEdit, previousView) {
         const arrow = `test-graph-arrow-${++graphs}`;
         const wrap = document.createElement('div');
         wrap.className = 'test-graph-wrap';
@@ -1139,7 +1140,7 @@ const TestRowTools = (() => {
         /** A picture too large to read whole starts at its root, at a size that can be read. */
         function fitReadable() {
             fit();
-            const [w, h] = [440, 380];
+            const [w, h] = room;
             if (!readOnly || (view.w <= w && view.h <= h)) return;
             const start = nodes[roots?.[0] ?? 0];
             const place = (at, low, size, room) => (size <= room ? low - (room - size) / 2 : Math.max(low, Math.min(at, low + size - room)));

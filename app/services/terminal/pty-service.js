@@ -9,13 +9,15 @@
 
 'use strict';
 
+const fs = require('fs');
 const os = require('os');
 const config = require('./shell-config');
 const platform = require('../../shared/platform');
+const { IPC } = require('../../shared/constants');
 
 const MAX_SESSIONS = 8;
-const CHANNEL_DATA = 'pty:data';
-const CHANNEL_EXIT = 'pty:exit';
+const PAUSE_CHARS = 1024 * 1024;   // sent but not drawn yet: the shell waits
+const RESUME_CHARS = 256 * 1024;
 
 let ptyImpl = null;               // loaded on the first shell, not at startup
 let sendToRenderer = () => { };
@@ -81,18 +83,34 @@ function create(request = {}) {
     }
 
     const id = `shell-${nextId++}`;
-    const session = { id, proc, shell, cwd, alive: true, ...size };
+    const session = { id, proc, shell, cwd, alive: true, waiting: 0, paused: false, input: [], writing: false, ...size };
     sessions.set(id, session);
 
     proc.onData((data) => {
-        if (session.alive) sendToRenderer(CHANNEL_DATA, { id, data });
+        if (!session.alive) return;
+        sendToRenderer(IPC.PTY.DATA, { id, data });
+        session.waiting += data.length;
+        if (!session.paused && session.waiting > PAUSE_CHARS) pause(session, true);
     });
     proc.onExit(({ exitCode, signal }) => {
         session.alive = false;
-        sendToRenderer(CHANNEL_EXIT, { id, exitCode, signal });
+        sendToRenderer(IPC.PTY.EXIT, { id, exitCode, signal });
     });
 
     return { ok: true, id, shell, cwd, cols: size.cols, rows: size.rows };
+}
+
+function pause(session, on) {
+    session.paused = on;
+    try { if (on) session.proc.pause(); else session.proc.resume(); } catch (_) { /* already gone */ }
+}
+
+/** The terminal has drawn this much. A command that floods its output waits for it, as in a console. */
+function ack(id, chars) {
+    const session = sessions.get(id);
+    if (!session || !(chars > 0)) return;
+    session.waiting = Math.max(0, session.waiting - chars);
+    if (session.paused && session.waiting < RESUME_CHARS) pause(session, false);
 }
 
 /** An error as English text plus its template and values, so the renderer can translate it. */
@@ -107,7 +125,12 @@ const MAX_WRITE = 8 * 1024 * 1024;
 function write(id, data) {
     const session = sessions.get(id);
     if (!session || !session.alive || typeof data !== 'string' || data.length > MAX_WRITE) return false;
-    // A pasted test can be large: ConPTY and a pty's input queue take it in pieces.
+    if (process.platform !== 'win32') {
+        session.input.push(Buffer.from(data));
+        if (!session.writing) drainInput(session);
+        return true;
+    }
+    // A pasted test can be large: ConPTY takes it in pieces.
     try {
         for (let i = 0; i < data.length;) {
             let end = Math.min(i + WRITE_CHUNK, data.length);
@@ -119,6 +142,23 @@ function write(id, data) {
         }
         return true;
     } catch (_) { return false; }
+}
+
+/**
+ * Linux and macOS: node-pty's write() holds this thread until the pty has taken everything, and the
+ * shell may take no more until its own output is read here: a large paste froze the app for good.
+ * So write what fits, and try the rest a little later.
+ */
+function drainInput(session) {
+    const chunk = session.input[0];
+    session.writing = !!chunk && session.alive;
+    if (!session.writing) { session.input.length = 0; return; }
+    fs.write(session.proc.fd, chunk, 0, Math.min(chunk.length, WRITE_CHUNK), null, (err, written) => {
+        if (err && err.code !== 'EAGAIN' && err.code !== 'EINTR') { session.input.length = 0; session.writing = false; return; }
+        if (written === chunk.length) session.input.shift();
+        else if (written) session.input[0] = chunk.subarray(written);
+        if (written) drainInput(session); else setTimeout(drainInput, 10, session);
+    });
 }
 
 function resize(id, cols, rows) {
@@ -140,6 +180,7 @@ function kill(id) {
     if (!session) return false;
     sessions.delete(id);
     session.alive = false;
+    if (session.paused) pause(session, false);
     try { session.proc.kill(); } catch (_) { /* already gone */ }
     return true;
 }
@@ -151,7 +192,7 @@ function list() {
     }));
 }
 
-/** No shell survives the app. Called from app 'before-quit'. */
+/** No shell survives the app, or the page that showed it. */
 function disposeAll() {
     for (const id of [...sessions.keys()]) kill(id);
 }
@@ -159,6 +200,7 @@ function disposeAll() {
 module.exports = {
     create,
     write,
+    ack,
     resize,
     kill,
     list,
