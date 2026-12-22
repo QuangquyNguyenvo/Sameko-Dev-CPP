@@ -64,6 +64,7 @@ function createInteractiveTerminal(containerEl, opts = {}) {
             cursor: '#e0f0ff'
         }, opts.theme || {}),
         scrollback: opts.scrollback || 5000,
+        rightClickSelectsWord: false,   // on by default on a Mac, where right-click then copied a word instead of pasting
         convertEol: false               // PTY output already carries CRLF
     });
 

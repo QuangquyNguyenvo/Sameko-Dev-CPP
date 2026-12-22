@@ -177,7 +177,7 @@ function partA(t) {
 
 async function partFormat(t) {
     const { GdbSession } = require(path.join(ROOT, 'app/services/debugger/gdb-session'));
-    const { formatValue, shortValue } = require(path.join(ROOT, 'app/services/debugger/lldb-session'));
+    const { formatValue, shortValue, toFrame } = require(path.join(ROOT, 'app/services/debugger/lldb-session'));
     const sent = [];
     const session = new GdbSession({ exePath: 'x' });
     session.send = (cmd) => { sent.push(cmd); return Promise.resolve({}); };
@@ -192,6 +192,10 @@ async function partFormat(t) {
         assert.strictEqual(shortValue('std::stack<int>', 'std::stack<int> @ 0x7fff'), 'stack');
         assert.strictEqual(shortValue('std::string', '"size=6"'), '"size=6"');
         assert.strictEqual(shortValue('N', 'N @ 0x7fff'), 'N @ 0x7fff');
+    });
+    t.check('lldb code without a source file has no file', () => {
+        assert.strictEqual(toFrame({ name: 'start', line: 12, source: { name: 'dyld`start', path: '/usr/lib/dyld`start', sourceReference: 7 } }, 0).file, undefined);
+        assert.strictEqual(toFrame({ name: 'main', line: 3, source: { name: 'a.cpp', path: '/tmp/a.cpp', sourceReference: 0 } }, 0).file, '/tmp/a.cpp');
     });
     t.check('lldb binary / hex formatting', () => {
         assert.strictEqual(formatValue('10', 'binary'), '1010');

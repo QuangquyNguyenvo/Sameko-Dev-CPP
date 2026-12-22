@@ -107,7 +107,7 @@ async function main() {
             await page.waitForFunction(() => window.electronAPI.loadSettings().debugger?.pictureColors?.queue === '#12ab34');
             await page.locator('.dbg-pic-reset').click();
             assert.equal(await color('pq'), queue);
-            assert.equal(await page.locator('.dbg-pic-colors').count(), 0);
+            await page.locator('.dbg-pic-colors').waitFor({ state: 'detached' });
             for (const expr of Object.keys(want)) await card(expr).getByRole('button', { name: 'Close picture' }).click();
         });
         await t.check('values next to the nodes; the ones a step changes are marked', async () => {

@@ -21,11 +21,13 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { GdbSession } = require('./gdb-session');
+const { memoryReader } = require('./value-tree');
 
 const REQUEST_TIMEOUT_MS = 20000;
 const CHILD_PAGE = 1000;
 const TREE_ELEMENTS = 100;     // readTree: per container, and the time one read may take
 const TREE_BUDGET_MS = 400;
+const TABLE_BYTES = 8 * 1024 * 1024;   // read at once for a table of numbers
 
 /** Absolute path of lldb-dap (Xcode, Command Line Tools or Homebrew LLVM). */
 function findLldbDap() {
@@ -79,13 +81,15 @@ function crashSignal(body) {
 }
 
 function toFrame(f, level) {
+    // Newer lldb-dap names code without a source file as one ("/usr/lib/dyld`start"), to show its assembly.
+    const source = f.source && !f.source.sourceReference && !/`/.test(`${f.source.path || ''}${f.source.name || ''}`) ? f.source : null;
     return {
         level: String(level),
         id: f.id,
         func: f.name,
-        file: f.source?.path || f.source?.name || undefined,
-        fullname: f.source?.path || undefined,
-        line: f.line ? String(f.line) : undefined,
+        file: source?.path || source?.name || undefined,
+        fullname: source?.path || undefined,
+        line: source && f.line ? String(f.line) : undefined,
         addr: f.instructionPointerReference,
     };
 }
@@ -606,12 +610,20 @@ class LldbSession extends EventEmitter {
      */
     async readTree(expr) {
         if (!String(expr || '').trim() || /[\0\r\n]/.test(expr)) throw new Error('Invalid expression');
-        const r = await this.request('evaluate', { expression: expr, frameId: this.frameId, context: 'watch' });
+        // gdb's way to write "n elements from this one", which the panel uses to read on in a large array.
+        const [, whole, from] = /^\((.+)\)\[(\d+)\]@\d+$/.exec(expr) || [];
+        const r = await this.request('evaluate', { expression: whole || expr, frameId: this.frameId, context: 'watch' });
         const deadline = Date.now() + TREE_BUDGET_MS;
         const list = async (item, start = 0) => {
             if (Date.now() > deadline) return null;
             const { variables = [] } = await this.request('variables', { variablesReference: item.variablesReference, start, count: TREE_ELEMENTS });
             return variables.filter((v) => v.name !== '[raw]');
+        };
+        // A few at once: the rows of a table are a request each, and waiting for every one doubles the time.
+        const buildAll = async (kids, depth) => {
+            const values = [];
+            for (let i = 0; i < kids.length; i += 20) values.push(...await Promise.all(kids.slice(i, i + 20).map((kid) => build(kid, depth))));
+            return values;
         };
         const build = async (item, depth, last = false) => {
             const type = String(item.type || '');
@@ -628,8 +640,7 @@ class LldbSession extends EventEmitter {
                 const order = /greater</.test(type) ? 'greater' : /less<|^std::(?:__\w+::)?priority_queue<[^,]*>$/.test(type) ? 'less' : null;
                 return { ...await build(inner, depth, name === 'stack'), t: name, ...(name === 'priority_queue' ? { order } : {}) };
             }
-            const values = [];
-            for (const kid of kids || []) values.push(await build(kid, depth + 1));
+            const values = await buildAll(kids || [], depth + 1);
             if (name === 'bitset') values.forEach((v, i) => { values[i] = v === 'true' ? '1' : v === 'false' ? '0' : v; });
             const more = !kids || (total !== null && total > kids.length);
             if (/map$/.test(name)) return { k: 'map', t: name, entries: values.map((v) => (v?.fields ? [v.fields[0]?.[1], v.fields[1]?.[1]] : ['', v])), n: total, more };
@@ -639,7 +650,43 @@ class LldbSession extends EventEmitter {
             }
             return { k: 'rec', fields: values.map((v, i) => [kids[i].name, v]) };
         };
-        return build(r, 0);
+        if (whole) {
+            const kids = await list(r, Number(from)) || [];
+            const items = await buildAll(kids, 1);
+            return { k: 'seq', t: 'array', items, n: items.length, more: false };
+        }
+        return (await this._readTable(r).catch(() => null)) || build(r, 0);
+    }
+
+    /**
+     * `int dp[1005][1005]` from one copy of its memory, or null when it is something else: asked for
+     * row by row, 100 × 100 cells take LLDB half a second at every step.
+     */
+    async _readTable(item) {
+        const [, element, height, width] = /^(?:const )?(.*?) ?\[(\d+)\]\[(\d+)\]$/.exec(String(item.type || '')) || [];
+        const address = /@ (0x[0-9a-f]+)$/i.exec(String(item.result || ''))?.[1];
+        const reader = element && memoryReader(element);
+        if (!reader || !address) return null;
+        const total = Number(height), n = Number(width);
+        const count = Math.min(total, TREE_ELEMENTS), shown = Math.min(n, TREE_ELEMENTS);
+        const size = count * n * reader.size;
+        if (!size || size > TABLE_BYTES) return null;
+        const file = path.join(os.tmpdir(), `sameko-lldb-${process.pid}-${Date.now()}-${++this.seq}.bin`);
+        try {
+            await this.request('evaluate', {
+                expression: `\`memory read --force --binary --outfile "${file}" --count ${size} ${address}`,
+                frameId: this.frameId, context: 'repl',
+            });
+            const bytes = await fs.promises.readFile(file);
+            if (bytes.length !== size) return null;
+            const items = Array.from({ length: count }, (_, row) => ({
+                k: 'seq', t: 'array', n, more: n > shown,
+                items: Array.from({ length: shown }, (__, i) => reader.read(bytes, (row * n + i) * reader.size)),
+            }));
+            return { k: 'seq', t: 'array', items, n: total, more: total > count };
+        } finally {
+            fs.promises.unlink(file).catch(() => { });
+        }
     }
 
     /**
@@ -885,4 +932,4 @@ LldbSession.prototype._cleanupTempFiles = function cleanupTempFiles() {
     this._stderrFile = null;
 };
 
-module.exports = { LldbSession, findLldbDap, formatValue, shortValue };
+module.exports = { LldbSession, findLldbDap, formatValue, shortValue, toFrame };

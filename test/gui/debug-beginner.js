@@ -71,7 +71,7 @@ async function main() {
     try {
         await page.evaluate(async ([f, o]) => {
             window.stops = [];
-            window.electronAPI.onDebugStopped(d => window.stops.push(d.frame?.line));
+            window.electronAPI.onDebugStopped(d => { window.stops.push(d.frame?.line); window.lastStop = d; });
             await openFileFromPath(o);
             getActiveEditor().setPosition({ lineNumber: 2, column: 1 });
             Debugger.toggleBreakpointAtCursor();      // in another solution: no reason to run past main here
@@ -167,7 +167,10 @@ async function main() {
             await stopAfter(() => button('primary').click(), end);
             await next(end + 1);
             await button('stepOver').click();
-            await page.locator('.sdbg-go').waitFor();
+            await page.locator('.sdbg-go').waitFor().catch(async (err) => {
+                const d = await page.evaluate(() => ({ reason: window.lastStop?.reason, frames: window.lastStop?.frames }));
+                throw new Error(`${err.message}\nlast stop: ${JSON.stringify(d)}`);
+            });
             await button('back').click();
             assert.match(await page.locator('.sdbg-hist-pos').textContent(), new RegExp(`main\\(\\) .*${end}$`));
             await page.locator('.sdbg-hist-live').click();
