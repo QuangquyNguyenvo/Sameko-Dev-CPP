@@ -310,6 +310,7 @@ body.split-active .content-wrapper { --dock-editor-width: 600px; }
 
 .problems-panel[data-zone="bottom"] > #sameko-debug-panel > .sdbg-body:not(.empty) > .sdbg-sec.open {
     flex: 1 1 240px;
+    min-height: 66px;
     max-height: 100%;
     overflow: auto;
 }

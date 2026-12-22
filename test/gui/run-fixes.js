@@ -173,7 +173,8 @@ async function main() {
                 const orig = TerminalManager.writeProgram;
                 let waiting = null;
                 TerminalManager.writeProgram = function (data, ...rest) {
-                    if (waiting && String(data).includes(waiting.text)) { waiting.done(performance.now()); waiting = null; }
+                    // Unbuffered output: "E" and the rest can come one after the other.
+                    if (waiting && (waiting.got += data).includes(waiting.text)) { waiting.done(performance.now()); waiting = null; }
                     return orig.call(this, data, ...rest);
                 };
                 const times = [];
@@ -181,7 +182,7 @@ async function main() {
                     for (let i = 0; i < 12; i++) {
                         const t0 = performance.now();
                         const t1 = await new Promise((done, fail) => {
-                            waiting = { text: 'Eping' + i, done };
+                            waiting = { text: 'Eping' + i, got: '', done };
                             setTimeout(() => fail(new Error('no reply to ping' + i)), 5000);
                             window.electronAPI.sendInput('ping' + i);
                         });

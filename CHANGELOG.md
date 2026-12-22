@@ -32,6 +32,7 @@ A real terminal, pictures of your variables in the debugger, a contest clock, an
 
 - **Vietnamese and other non-English text in the debugger**: strings such as `"Đường"` were garbled on Windows.
 - **Stepping past the end of `main` finishes the program**: it used to stop once more inside Windows' start-up code (`__tmainCRTStartup`), with no line to show.
+- **Watch** keeps room for its values in a small window; the pictures used to cover them.
 - **The debugger on macOS** writes container sizes as `vector (6)` instead of `size=6`, shows `a[i]` at the end of the line, the top of a long stack and the order of a priority_queue, and no longer skips a line when you step while values are still being read. Large tables are read about 15 times faster, and stepping past the end of `main` finishes the program.
 - **The debugger on Linux** starts at the first statement of `main`, as on Windows, instead of on the line `int main() {`, and stepping past the end no longer opens the C library's own code.
 - **A program that floods its output no longer freezes the app** (#105, reported by @yxm114514): pressing Stop after a `while (true)` loop that printed millions of lines held the window for seconds while the Output card laid the text out. It now lays out only what is near the screen, and the scrollbar stays put while you scroll.

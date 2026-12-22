@@ -171,8 +171,12 @@ function openContextMenu(e, items) {
 
     // Closes on a click outside or Escape. A menu that is gone (an item was chosen, another one
     // opened) only takes its listeners away: they must not close the next menu.
+    // Listening starts at once, except for the click that opened it: with a timer in between, a quick
+    // click elsewhere was missed on a busy computer and the menu stayed.
     const menu = tabContextMenu;
+    const opener = window.event;
     const closeMenu = (e) => {
+        if (e === opener) return;
         if (menu === tabContextMenu) {
             if (e.type === 'keydown' ? e.key !== 'Escape' : menu.contains(e.target)) return;
             if (e.type === 'keydown') e.stopPropagation();
@@ -182,10 +186,8 @@ function openContextMenu(e, items) {
         document.removeEventListener('click', closeMenu);
         document.removeEventListener('keydown', closeMenu, true);
     };
-    setTimeout(() => {
-        document.addEventListener('click', closeMenu);
-        document.addEventListener('keydown', closeMenu, true);
-    }, 0);
+    document.addEventListener('click', closeMenu);
+    document.addEventListener('keydown', closeMenu, true);
     return menu;
 }
 

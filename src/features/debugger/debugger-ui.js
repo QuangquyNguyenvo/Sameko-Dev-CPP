@@ -318,7 +318,7 @@
         /* The body is a flex column of sections. Each open section scrolls on its
            own, so Watch and Call Stack stay reachable no matter how many locals
            there are (the old single-scroll body pushed them off-screen). */
-        .sdbg-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+        .sdbg-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden auto}
         /* Before the first stop there is no data at all — show ONE centred hint
            instead of three sections each saying "—". */
         .sdbg-body.empty>.sdbg-sec{display:none}
@@ -346,6 +346,9 @@
            content does overflow they shrink proportionally (Variables, being the
            tallest, keeps the largest share) and each scrolls on its own. */
         .sdbg-sec.open{flex:0 1 auto;min-height:66px}
+        /* The input takes that height by itself: room for a watched value too. In a panel too
+           short for every section's least height the whole body scrolls. */
+        .sdbg-sec.open[data-sec="watch"]:has(.sdbg-row){min-height:118px}
         .sdbg-head{display:flex;align-items:center;gap:7px;padding:8px 11px;flex:0 0 auto;
           cursor:pointer;user-select:none;
           font-weight:800;text-transform:uppercase;letter-spacing:.08em;font-size:10px;

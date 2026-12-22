@@ -58,7 +58,7 @@ async function main() {
     const file = path.join(dir, 'pic.cpp');
     fs.writeFileSync(file, SOURCE);
     const lineOf = (text) => SOURCE.split('\n').findIndex(l => l.includes(text)) + 1;
-    const { page, pageErrors, close } = await launchApp({ settings: { appearance: { theme: process.env.SHOT_THEME || 'kawaii-dark', language: 'en' } } });
+    const { app, page, pageErrors, close } = await launchApp({ settings: { appearance: { theme: process.env.SHOT_THEME || 'kawaii-dark', language: 'en' } } });
     page.setDefaultTimeout(10000);
     const shot = async name => { if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, name + '.png') }); };
     const card = (expr) => page.locator('.dbg-pic').filter({ has: page.locator('.dbg-pic-name', { hasText: new RegExp(`^${expr}$`) }) });
@@ -144,7 +144,21 @@ async function main() {
         await t.check('a large global table from Watch, changed cell marked, within a second a step', async () => {
             await page.locator('#sdbg-watchin').fill('dp');
             await page.locator('#sdbg-watchin').press('Enter');
+            // In a small window too the row can be reached: Pictures used to lie over it.
+            const size = await app.evaluate(({ BrowserWindow }) => {
+                const win = BrowserWindow.getAllWindows().find(w => w.isVisible()) || BrowserWindow.getAllWindows()[0];
+                const before = win.getSize();
+                win.setSize(1024, 674);
+                return before;
+            });
+            await page.waitForFunction(() => innerHeight < 690);
+            await page.locator('.sdbg-picture[data-expr="dp"]').waitFor();
+            await page.waitForTimeout(300);
+            await shot('small');
+            const rows = await page.evaluate(() => ['.sdbg-row', '.sdbg-secbody'].map(s => document.querySelector(`.sdbg-sec[data-sec="watch"] ${s}`).getBoundingClientRect()).map(r => [r.top, r.bottom]));
+            assert.ok(rows[0][1] <= rows[1][1] + 1, `the watched value is cut off: ${JSON.stringify(rows)}`);
             await page.locator('.sdbg-picture[data-expr="dp"]').click();
+            await app.evaluate(({ BrowserWindow }, [w, h]) => (BrowserWindow.getAllWindows().find(x => x.isVisible()) || BrowserWindow.getAllWindows()[0]).setSize(w, h), size);
             await card('dp').locator('td').first().waitFor();
             assert.equal(await card('dp').locator('td').count(), 10000);
             await step(lineOf('dp[2][3] = 7'));
