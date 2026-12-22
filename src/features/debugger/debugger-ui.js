@@ -1932,7 +1932,7 @@
     function frameKey(f, depth) { return f ? ((f.func || '') + '@' + (f.file || '') + '#' + (depth || 0) + '/' + (stopThreadId || '')) : ''; }
 
     /** glibc's own sources, named when its debug symbols are installed: `./csu/../sysdeps/…`, `/usr/src/debug/…`. */
-    const isSystemSource = (file) => /^\.{1,2}[\\/]|^\/usr\/src\//.test(file);
+    const isSystemSource = (file) => !/^(?:[A-Za-z]:)?[\\/]/.test(file) || file.startsWith('/usr/src/');
 
     let stopToken = 0;
     async function onStopped(d) {

@@ -142,7 +142,8 @@ async function main() {
             await page.waitForFunction(() => !!document.activeElement?.closest('.shell-term'), null, { timeout: 10000 });
             const tabs = await page.evaluate(() => App.tabs.length);
             // Ctrl+P would open Quick Open, Ctrl+N a new file. (Not Ctrl+D: on an empty line it may end the shell.)
-            for (const key of ['ControlOrMeta+p', 'ControlOrMeta+n']) {
+            // On a Mac too it is Ctrl that belongs to the shell; Cmd stays the app's.
+            for (const key of ['Control+p', 'Control+n']) {
                 await page.keyboard.press(key);
             }
             await page.waitForTimeout(300);
@@ -152,7 +153,7 @@ async function main() {
                 'Ctrl+P opened no Quick Open');
             assert.ok(await page.evaluate(() => !!document.activeElement?.closest('.shell-term')),
                 'focus stayed in the shell');
-            await page.keyboard.press('ControlOrMeta+c'); // clear the line the keys left
+            await page.keyboard.press('Control+c'); // clear the line the keys left
         });
 
         await t.check('two terminal tabs keep their own output', async () => {

@@ -384,6 +384,8 @@ The page's Content Security Policy blocks inline scripts and event-handler attri
   priority_queue, the top of a long stack and the bits of a bitset come from `_adapted` in `gdb-session.js`. Trees are read one at a time.
 - A picture's colour is `--pic`, set per `data-family` (`familyOf`: array, stack, queue, set, map, struct, link) in `debug-pictures.css` from the theme's
   `--syntax-*` colours, which `ThemeManager` puts on `:root`; the user's own choice per family is `settings.debugger.pictureColors`.
+- `lldb-session.js` lets reads (`evaluate`, `variables`) finish before a step or continue and refuses new ones until the stop: LLDB can run past a line otherwise.
+  To try it on Linux: `apt install lldb-18` in WSL and point `findLldbDap()` at `lldb-dap-18` in a scratch copy.
 - Pictures: `debug:readTree` returns a value as plain data, at most 100 elements per container and ~0.4 s
   a read; a `vector<vector<number>>` is read from raw memory, as the pretty printers take ~1.7 s for 100 × 100.
   A pointer to a struct that points to its own kind is followed node by node (`_readLinked`, `_walk`): each question by

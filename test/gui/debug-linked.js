@@ -57,6 +57,8 @@ int main() {
 
 async function main() {
     const t = checker();
+    // LLDB sessions do not follow pointers yet (CHANGELOG 1.6.2: Windows and Linux).
+    if (process.platform === 'darwin') { console.log('  SKIP  linked structures need gdb'); t.finish(); return; }
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sameko-linked-')));
     const file = path.join(dir, 'link.cpp');
     fs.writeFileSync(file, SOURCE);

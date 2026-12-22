@@ -177,7 +177,7 @@ function partA(t) {
 
 async function partFormat(t) {
     const { GdbSession } = require(path.join(ROOT, 'app/services/debugger/gdb-session'));
-    const { formatValue } = require(path.join(ROOT, 'app/services/debugger/lldb-session'));
+    const { formatValue, shortValue } = require(path.join(ROOT, 'app/services/debugger/lldb-session'));
     const sent = [];
     const session = new GdbSession({ exePath: 'x' });
     session.send = (cmd) => { sent.push(cmd); return Promise.resolve({}); };
@@ -186,6 +186,13 @@ async function partFormat(t) {
         assert.ok(/-var-set-format .*v1.* binary$/.test(sent[0]), sent[0]);
     });
     t.check('gdb rejects unknown format', () => assert.throws(() => session.varSetFormat('v1', 'octal')));
+    t.check('lldb container values are as short as gdb ones', () => {
+        assert.strictEqual(shortValue('std::vector<std::vector<int> >', 'size=6'), 'vector (6)');
+        assert.strictEqual(shortValue('std::__cxx11::list<int>', 'size=2'), 'list (2)');
+        assert.strictEqual(shortValue('std::stack<int>', 'std::stack<int> @ 0x7fff'), 'stack');
+        assert.strictEqual(shortValue('std::string', '"size=6"'), '"size=6"');
+        assert.strictEqual(shortValue('N', 'N @ 0x7fff'), 'N @ 0x7fff');
+    });
     t.check('lldb binary / hex formatting', () => {
         assert.strictEqual(formatValue('10', 'binary'), '1010');
         assert.strictEqual(formatValue('255', 'hexadecimal'), '0xff');

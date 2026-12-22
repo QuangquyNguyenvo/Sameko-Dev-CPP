@@ -99,6 +99,18 @@ function formatValue(value, fmt) {
     return fmt === 'binary' ? u.toString(2) : '0x' + u.toString(16);
 }
 
+const stdName = (type) => /^(?:const )?std::(?:__\w+::)?(\w+)/.exec(String(type || ''))?.[1] || '';
+const sizeOf = (value) => { const m = /^size=(\d+)$/.exec(String(value ?? '')); return m ? Number(m[1]) : null; };
+
+/** LLDB's "size=6" as "vector (6)", and "std::stack<int> @ 0x…" as "stack", as the panel writes gdb's. */
+function shortValue(type, value) {
+    const name = stdName(type);
+    if (!name) return value;
+    const size = sizeOf(value);
+    if (size !== null) return `${name} (${size})`;
+    return /^(?:const )?std::.* @ 0x[0-9a-f]+$/.test(String(value)) ? name : value;
+}
+
 class LldbSession extends EventEmitter {
     /**
      * @param {Object} cfg
@@ -113,6 +125,8 @@ class LldbSession extends EventEmitter {
         this.proc = null;
         this.seq = 0;
         this.pending = new Map();
+        this.reads = new Set();        // values being read now
+        this.leaving = false;          // a step or continue is on its way
         this.buffer = Buffer.alloc(0);
         this.state = 'idle';
         this.disposed = false;
@@ -136,7 +150,21 @@ class LldbSession extends EventEmitter {
 
     // ---- protocol ----------------------------------------------------------
 
+    /**
+     * Values are not read across a step: LLDB, asked for the elements of a container while it
+     * starts to step, can run past the next line.
+     */
     request(command, args) {
+        if (command !== 'evaluate' && command !== 'variables') return this._request(command, args);
+        if (this.leaving) return Promise.reject(new Error('The program is running.'));
+        const read = this._request(command, args);
+        this.reads.add(read);
+        const done = () => this.reads.delete(read);
+        read.then(done, done);
+        return read;
+    }
+
+    _request(command, args) {
         return new Promise((resolve, reject) => {
             if (!this.proc || this.state === 'terminated' || this.disposed) {
                 return reject(new Error('debug session not running'));
@@ -215,6 +243,7 @@ class LldbSession extends EventEmitter {
     async _onStopped(body) {
         this.threadId = body.threadId ?? this.threadId;
         this.state = 'stopped';
+        this.leaving = false;
         this.frameIndex = 0;
         await this._loadFrames();
         let reason = STOP_REASONS[body.reason] || body.reason || '';
@@ -463,10 +492,16 @@ class LldbSession extends EventEmitter {
 
     // ---- execution ---------------------------------------------------------
 
-    _resume(command) {
-        const request = this.request(command, { threadId: this.threadId });
+    async _resume(command) {
+        this.leaving = true;
         this._markRunning();
-        return request;
+        await Promise.allSettled([...this.reads]);
+        try {
+            return await this.request(command, { threadId: this.threadId });
+        } catch (err) {
+            this.leaving = false;
+            throw err;
+        }
     }
 
     cont() { return this._resume('continue'); }
@@ -553,7 +588,7 @@ class LldbSession extends EventEmitter {
         const locals = scopes.find((s) => /^locals$/i.test(s.name)) || scopes[0];
         if (!locals) return { variables: [] };
         const r = await this.request('variables', { variablesReference: locals.variablesReference });
-        return { variables: (r.variables || []).map((v) => ({ name: v.name, value: v.value, type: v.type })) };
+        return { variables: (r.variables || []).map((v) => ({ name: v.name, value: shortValue(v.type, v.value), type: v.type })) };
     }
 
     async evaluate(expr) {
@@ -573,34 +608,72 @@ class LldbSession extends EventEmitter {
         if (!String(expr || '').trim() || /[\0\r\n]/.test(expr)) throw new Error('Invalid expression');
         const r = await this.request('evaluate', { expression: expr, frameId: this.frameId, context: 'watch' });
         const deadline = Date.now() + TREE_BUDGET_MS;
-        const list = async (item) => {
+        const list = async (item, start = 0) => {
             if (Date.now() > deadline) return null;
-            const { variables = [] } = await this.request('variables', { variablesReference: item.variablesReference, start: 0, count: TREE_ELEMENTS });
+            const { variables = [] } = await this.request('variables', { variablesReference: item.variablesReference, start, count: TREE_ELEMENTS });
             return variables.filter((v) => v.name !== '[raw]');
         };
-        const build = async (item, depth) => {
+        const build = async (item, depth, last = false) => {
             const type = String(item.type || '');
             const text = String(item.value ?? item.result ?? '');
-            const name = /^(?:const )?std::(?:__\w+::)?(\w+)/.exec(type)?.[1] || '';
+            const name = stdName(type);
             if (/^(?:basic_)?string$/.test(name) || /char ?\[\d+\]$/.test(type)) return { k: 'str', v: text.replace(/^"|"$/g, ''), more: false };
             if (!item.variablesReference || /\*$/.test(type)) return /^-?\d+ '.*'$/.test(text) ? text.replace(/^-?\d+ /, '') : text;
-            const total = Number.isInteger(item.indexedVariables) ? item.indexedVariables : null;
-            const kids = depth < 4 ? await list(item) : null;
-            if (/^(?:queue|stack|priority_queue)$/.test(name) && kids?.length === 1 && kids[0].name === 'c') {
+            const total = Number.isInteger(item.indexedVariables) ? item.indexedVariables : sizeOf(text);
+            const skipped = last && total > TREE_ELEMENTS ? total - TREE_ELEMENTS : 0;
+            const kids = depth < 4 ? await list(item, skipped) : null;
+            // An adapter's container is its member `c` (beside it a priority_queue has `comp`).
+            const inner = /^(?:queue|stack|priority_queue)$/.test(name) && kids?.find((kid) => kid.name === 'c');
+            if (inner) {
                 const order = /greater</.test(type) ? 'greater' : /less<|^std::(?:__\w+::)?priority_queue<[^,]*>$/.test(type) ? 'less' : null;
-                return { ...await build(kids[0], depth), t: name, ...(name === 'priority_queue' ? { order } : {}) };
+                return { ...await build(inner, depth, name === 'stack'), t: name, ...(name === 'priority_queue' ? { order } : {}) };
             }
             const values = [];
             for (const kid of kids || []) values.push(await build(kid, depth + 1));
+            if (name === 'bitset') values.forEach((v, i) => { values[i] = v === 'true' ? '1' : v === 'false' ? '0' : v; });
             const more = !kids || (total !== null && total > kids.length);
             if (/map$/.test(name)) return { k: 'map', t: name, entries: values.map((v) => (v?.fields ? [v.fields[0]?.[1], v.fields[1]?.[1]] : ['', v])), n: total, more };
             const array = /\[\d+\]$/.test(type) || name === 'array';
             if (array || /^(?:vector|deque|list|forward_list|queue|stack|priority_queue|bitset|(?:unordered_)?(?:multi)?set)$/.test(name)) {
-                return { k: 'seq', t: array ? 'array' : name, items: values, n: total, more };
+                return { k: 'seq', t: array ? 'array' : name, items: values, n: total, more, ...(skipped ? { skipped } : {}) };
             }
             return { k: 'rec', fields: values.map((v, i) => [kids[i].name, v]) };
         };
         return build(r, 0);
+    }
+
+    /**
+     * The values of simple expressions ("sum", "a[i]", "dp[i][j - 1]") for the end of a line of code;
+     * null for one that has none. Only arrays, vectors, deques and strings are indexed: the
+     * program's operator[] must not run, and a map's adds the key.
+     */
+    async readInline(expressions) {
+        const values = Object.fromEntries(expressions.map((e) => [e, null]));
+        const ask = async (expression) => {
+            try { return await this.request('evaluate', { expression, frameId: this.frameId, context: 'watch' }); } catch (_) { return null; }
+        };
+        const simple = expressions.filter((e) => /^[A-Za-z_]\w*(?:\[[\w\s+\-*%]+\])*$/.test(e) && !/\+\+|--/.test(e)).slice(0, 16);
+        await Promise.all(simple.map(async (e) => {
+            let path = /^\w+/.exec(e)[0];
+            let item = await ask(path);
+            for (const [, index] of e.matchAll(/\[([^\]]+)\]/g)) {
+                const type = String(item?.type || '');
+                const bounds = /\[(\d+)\]/.exec(type);
+                const text = /^(?:basic_)?string$/.test(stdName(type));
+                if (!item || !(bounds || text || /\*$/.test(type) || /^(?:vector|deque|array)$/.test(stdName(type)))) return;
+                const i = Number((await ask(`(long long)(${index})`))?.result);
+                const count = bounds ? Number(bounds[1]) : sizeOf(item.result) ?? item.indexedVariables ?? (text ? String(item.result).length - 2 : Infinity);
+                if (!(i >= 0 && i < count)) return;      // past the end there is only whatever the memory holds
+                path += `[${i}]`;
+                item = await ask(path);
+            }
+            const type = String(item?.type || '');
+            const string = /^(?:basic_)?string$/.test(stdName(type));
+            if (!item || (item.variablesReference && !string) || /\*$/.test(type)) return;
+            const value = String(item.result ?? '');
+            values[e] = /^-?\d+ '.*'$/.test(value) ? value.replace(/^-?\d+ /, '') : value;
+        }));
+        return values;
     }
 
     async _childCount(item) {
@@ -617,7 +690,7 @@ class LldbSession extends EventEmitter {
         return {
             name,
             numchild: String(count),
-            value: formatValue(v.value, v.fmt),
+            value: formatValue(shortValue(v.type, v.value), v.fmt),
             type: v.type || '',
             ...(isContainer ? { dynamic: '1', has_more: '0' } : {}),
         };
@@ -702,6 +775,7 @@ class LldbSession extends EventEmitter {
                     }
                 }
             } catch (_) { current = null; }
+            if (this.leaving) throw new Error('The program is running.');
             if (!current) {
                 if (!v.gone) changelist.push({ name: v.name, in_scope: 'false', type_changed: 'false' });
                 v.gone = true;
@@ -715,7 +789,7 @@ class LldbSession extends EventEmitter {
             v.ref = current.variablesReference || 0;
             if (current.value !== v.value) { v.value = current.value; changed = true; }
             if (count !== v.count) { v.count = count; entry.new_num_children = String(count); changed = true; }
-            if (changed) changelist.push({ ...entry, value: formatValue(v.value, v.fmt) });
+            if (changed) changelist.push({ ...entry, value: formatValue(shortValue(v.type, v.value), v.fmt) });
         }
         return { changelist };
     }
@@ -751,7 +825,7 @@ class LldbSession extends EventEmitter {
         if (value === null) throw new Error('LLDB cannot change this value.');
         v.value = value;
         v.gone = false;
-        return { value: formatValue(v.value, v.fmt) };
+        return { value: formatValue(shortValue(v.type, v.value), v.fmt) };
     }
 
     /** Where setVariable can change this varobj: its container's reference and its name there. */
@@ -793,7 +867,7 @@ class LldbSession extends EventEmitter {
         const v = this.vars.get(name);
         if (!v) throw new Error('Unknown variable');
         v.fmt = fmt === 'hexadecimal' || fmt === 'binary' ? fmt : 'natural';
-        return { value: formatValue(v.value, v.fmt), format: fmt };
+        return { value: formatValue(shortValue(v.type, v.value), v.fmt), format: fmt };
     }
 }
 
@@ -811,4 +885,4 @@ LldbSession.prototype._cleanupTempFiles = function cleanupTempFiles() {
     this._stderrFile = null;
 };
 
-module.exports = { LldbSession, findLldbDap, formatValue };
+module.exports = { LldbSession, findLldbDap, formatValue, shortValue };

@@ -175,6 +175,9 @@ async function renderLanguageSettings(typed) {
                 placeholder="${escHtml(l.found ? l.path : 'Path to the compiler or interpreter')}" value="${escHtml(values[l.id] || '')}">
         </div>`;
     }).join('');
+    // The list arrives late: a search typed meanwhile must look through it too.
+    const search = document.getElementById('settings-search')?.value;
+    if (search) applySettingsSearch(search);
 }
 
 /** The Other Languages boxes as { id: path } (asSettings: { id: { path } }, empty ones left out). */
