@@ -767,7 +767,7 @@ async function main() {
             const status = page.locator('#sdbg-status');
             assert.equal(await status.evaluate(el => !!el.closest('.dock-group > .panel-head')), true);
             const strip = await box(page, `${BOTTOM} > .panel-head`);
-            const toolbar = await box(page, '.sdbg-toolbar');
+            const toolbar = await box(page, '.sdbg-body');   // before a run there are no buttons
             assert.ok(toolbar.y - (strip.y + strip.height) < 2, `toolbar ${toolbar.y}, tabs end ${strip.y + strip.height}`);
             await page.locator('.panel-title.problems').click();
             assert.equal(await status.isVisible(), false, 'only on its own tab');

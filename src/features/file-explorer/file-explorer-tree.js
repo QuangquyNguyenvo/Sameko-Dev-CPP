@@ -157,6 +157,7 @@ Object.assign(FileExplorer, {
                     <button class="explorer-open-btn" data-action="new-file-here">New File</button>
                 </div>
                 <div class="explorer-fill"></div>
+                ${this.renderUpsolveSection()}
                 ${contestSectionHtml}
                 ${categoriesHtml}
             `;
@@ -182,16 +183,18 @@ Object.assign(FileExplorer, {
             this._treeHtml = this.renderFilterResults();
         } else if (this.displayMode === 'contest' && this.contestMeta) {
             const contestHeader = this.renderContestHeader();
-            const progressBar = this.contestCollapsed ? '' : this.renderProgressBar();
+            const progressBar = this.contestCollapsed || this.isClockOf(this.contestFolder) ? '' : this.renderProgressBar();
             const problemList = this.renderContestProblemList();
 
             this._treeHtml = `
                 ${contestHeader}
+                ${this.renderClock()}
                 ${progressBar}
                 ${problemList}
-                ${this.renderSectionHeader('files', 'FILES', this.filesSectionCollapsed)}
-                ${this.filesSectionCollapsed ? '' : this.renderFilesSection()}
+                ${this.renderSectionHeader('files', 'FILES', this.filesFolded())}
+                ${this.filesFolded() ? '' : this.renderFilesSection()}
                 <div class="explorer-fill"></div>
+                ${this.renderUpsolveSection()}
                 ${recentHtml}
                 ${contestSectionHtml}
                 ${categoriesHtml}
@@ -201,6 +204,7 @@ Object.assign(FileExplorer, {
             this._treeHtml = `
                 ${this.renderFilesSection()}
                 <div class="explorer-fill"></div>
+                ${this.renderUpsolveSection()}
                 ${recentHtml}
                 ${contestSectionHtml}
                 ${categoriesHtml}
@@ -288,18 +292,13 @@ Object.assign(FileExplorer, {
             </div>`;
     },
 
-    /** The folder tree: pinned files first, at the end a note for the compiler output it hides. */
+    /** The folder tree: pinned files first. Compiler output is hidden (Show Build Files in the folder's menu). */
     renderFilesSection() {
         const root = this.norm(this.currentFolder) + '/';
         const pinned = this.pinnedItems.filter(path => this.norm(path).startsWith(root));
         this._doneByFolder = null;
         let html = pinned.length ? `<div class="explorer-pins">${pinned.map(path => this.renderLooseFile(path, 'pinned-item')).join('')}</div>` : '';
         html += `<div class="explorer-files-section"><div class="explorer-items">${this.renderItems(this.tree, 0)}</div>`;
-        if (this.hiddenBuildCount > 0 || this.showBuildFiles) {
-            html += `<button class="explorer-build-toggle" data-action="toggle-build-files">${this.showBuildFiles
-                ? 'Hide build files'
-                : `${this.hiddenBuildCount} build file${this.hiddenBuildCount === 1 ? '' : 's'} hidden · Show`}</button>`;
-        }
         return html + '</div>';
     },
 
@@ -351,12 +350,11 @@ Object.assign(FileExplorer, {
     },
 
     /**
-     * Render contest header with name, platform badge, and actions
+     * Render contest header with name (its platform in the tooltip) and actions
      */
     renderContestHeader() {
         const meta = this.contestMeta;
-        const platformBadge = meta.platform && meta.platform !== 'Other'
-            ? `<span class="cp-platform-badge">${escHtml(meta.platform)}</span>` : '';
+        const platform = meta.platform && meta.platform !== 'Other' ? `${meta.platform}\n` : '';
         const collapseIcon = this.contestCollapsed
             ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>'
             : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>';
@@ -366,8 +364,7 @@ Object.assign(FileExplorer, {
                 <div class="cp-contest-info">
                     <span class="cp-contest-collapse" data-action="toggle-contest-collapse" title="${this.contestCollapsed ? 'Expand' : 'Collapse'}">${collapseIcon}</span>
                     <svg class="icon-contest" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#ffa726" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                    <span class="cp-contest-name" title="Double-click to rename">${escHtml(meta.name || 'Contest')}</span>
-                    ${platformBadge}
+                    <span class="cp-contest-name" title="${escHtml(platform + I18n.t('Double-click to rename'))}">${escHtml(meta.name || 'Contest')}</span>
                 </div>
                 <div class="cp-contest-actions">
                     <button class="cp-action-btn" data-action="add-problem" title="Add Problem">
@@ -396,9 +393,26 @@ Object.assign(FileExplorer, {
                 <div class="cp-progress-bar">
                     <div class="cp-progress-fill" style="width: ${pct}%"></div>
                 </div>
-                <span class="cp-progress-text">${solved} / ${total} solved</span>
+                <span class="cp-progress-text" title="Solved" translate="no">${solved} / ${total}</span>
             </div>
         `;
+    },
+
+    /** The code of a failed verdict (WA, TLE, RE). Every other status is told by its icon alone. */
+    renderVerdict(status, className) {
+        const info = this.CP_STATUSES[status];
+        return info?.badge ? `<span class="${className} cp-badge-${status}" title="${escHtml(info.label)}" translate="no">${info.badge}</span>` : '';
+    },
+
+    /**
+     * Whether FILES beside a contest's problems is folded: as the user left it, else folded while
+     * it would only repeat the problems above it.
+     */
+    filesFolded() {
+        if (this.filesSectionCollapsed || this.filesSectionOpened) return this.filesSectionCollapsed;
+        if (this.displayMode !== 'contest' || !this.contestMeta?.problems?.length || !this.tree) return false;
+        const own = new Set(this.contestMeta.problems.map(prob => pathKey(this.problemFilePath(prob.id))));
+        return this.tree.every(item => !item.isDirectory && !item.companions?.length && own.has(pathKey(item.path)));
     },
 
     /**
@@ -426,10 +440,11 @@ Object.assign(FileExplorer, {
             html += `
                 <div class="cp-problem-row-item ${isActive ? 'active' : ''} ${isSelected ? 'cp-chip-selected' : ''} cp-status-${prob.status || 'todo'}"
                      data-problem="${escHtml(prob.id)}" data-chip-idx="${idx}" data-path="${escHtml(filePath)}" title="${escHtml(tooltip)}">
-                    <span class="cp-row-status">${icon}</span>
+                    <span class="cp-row-status" title="${escHtml(statusInfo.label)}">${icon}</span>
                     <span class="cp-row-id">${escHtml(prob.id)}</span>
                     <span class="cp-row-label">${escHtml(prob.label || '')}</span>
-                    ${(prob.status || 'todo') === 'todo' ? '' : `<span class="cp-row-badge cp-badge-${prob.status}" title="${escHtml(statusInfo.label)}">${escHtml(statusInfo.badge || statusInfo.label)}</span>`}
+                    ${this.renderVerdict(prob.status, 'cp-row-badge')}
+                    ${Number.isFinite(prob.solvedAtMs) ? `<span class="cp-row-solved" translate="no" title="${escHtml(I18n.t('Solved {0} into the contest', this.solveText(prob.solvedAtMs)))}">+${this.solveText(prob.solvedAtMs)}</span>` : ''}
                     ${timeStr ? `<span class="cp-row-time">${escHtml(timeStr)}</span>` : ''}
                 </div>
             `;
@@ -681,7 +696,6 @@ Object.assign(FileExplorer, {
             <div class="explorer-empty">
                 <svg class="ico explorer-empty-icon" width="44" height="44"><use href="#i-folder-open-duo"/></svg>
                 <p class="explorer-empty-title">No folder opened</p>
-                <p class="explorer-empty-hint">Open a folder to browse its files, or group problems into a collection.</p>
                 <div class="explorer-empty-actions">
                     <button class="explorer-open-btn" id="btn-explorer-open-empty">Open Folder</button>
                     <button class="cat-new-btn-empty" id="btn-new-category-empty">
@@ -717,11 +731,6 @@ Object.assign(FileExplorer, {
      */
     attachTreeEventListeners() {
         // Rows are handled by the tree itself (bindTree in file-explorer-nav.js).
-        this.elements.tree.querySelector('[data-action="toggle-build-files"]')?.addEventListener('click', () => {
-            this.showBuildFiles = !this.showBuildFiles;
-            this.saveState();
-            this.refreshTree({ filesChanged: false });
-        });
     },
 
 });

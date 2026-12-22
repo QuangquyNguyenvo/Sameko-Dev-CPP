@@ -937,7 +937,15 @@ const TestRowTools = (() => {
      * The graph as an SVG the user can work with: drag a node to move it, drag the background
      * to pan, scroll to zoom; Fit and Shuffle in the corner; hovering a node lights up its edges.
      */
-    function drawGraph({ count, edges, roots }, { base, directed, format }, summary, notes, onEdit, previousView) {
+    let graphs = 0;   // each drawing has its own arrow head: url(#id) finds the first one in the page
+
+    /**
+     * readOnly, nodes and edgeChanged serve the debugger's pictures: nodes[i] = { text, on, changed,
+     * label, title, ghost } is what is written under node i (and in it, for its number) and how it is marked; edgeChanged(edge) marks a new edge.
+     * The result's graphState() gives a later drawing's `previousView`.
+     */
+    function drawGraph({ count, edges, roots }, { base, directed, format, readOnly, nodes: marks, edgeChanged }, summary, notes, onEdit, previousView) {
+        const arrow = `test-graph-arrow-${++graphs}`;
         const wrap = document.createElement('div');
         wrap.className = 'test-graph-wrap';
         const board = svg('svg', { class: 'test-graph' + (edges.length > 200 ? ' large' : ''), role: 'img', 'aria-label': summary, tabindex: -1 });
@@ -945,8 +953,10 @@ const TestRowTools = (() => {
         const gestures = I18n.t(onEdit ? 'Right-click a node or edge to edit it.'
             : format === 'adjacency' ? 'Edit the adjacency list in the text box.'
                 : 'Edit this input in the text box to preserve its extra data.');
-        board.setAttribute('aria-description', gestures);
-        board.append(svg('title', {}, gestures));
+        if (!readOnly) {
+            board.setAttribute('aria-description', gestures);
+            board.append(svg('title', {}, gestures));
+        }
         const radius = count > 100 ? 10 : count > 30 ? 13 : 16;
         let nodes = previousView?.nodes.length === count ? previousView.nodes : layoutGraph(count, edges, undefined, roots);
         const merged = mergeEdges(edges, directed);
@@ -961,7 +971,7 @@ const TestRowTools = (() => {
         merged.forEach((e, i) => { adjacent[e.from].add(i); adjacent[e.to].add(i); });
 
         if (directed) {
-            const marker = svg('marker', { id: 'test-graph-arrow', viewBox: '0 0 10 10', markerWidth: 4.5, markerHeight: 4.5, refX: 9, refY: 5, orient: 'auto-start-reverse' });
+            const marker = svg('marker', { id: arrow, viewBox: '0 0 10 10', markerWidth: 4.5, markerHeight: 4.5, refX: 9, refY: 5, orient: 'auto-start-reverse' });
             marker.append(svg('path', { d: 'M0,0 L10,5 L0,10 Z' }));
             const defs = svg('defs', {});
             defs.append(marker);
@@ -976,10 +986,12 @@ const TestRowTools = (() => {
         const focusLayer = svg('g', { class: 'test-graph-focus', 'aria-hidden': 'true' });
         board.append(edgeLayer, labelLayer, connection, nodeLayer, focusLayer);
 
+        const changedKeys = new Set(edgeChanged ? edges.filter(edgeChanged).map(edge => edgeKey(edge, directed)) : []);
         const edgeEls = merged.map((e, index) => {
             const shape = e.from === e.to ? 'path' : 'line';
-            const el = svg(shape, { class: 'test-graph-edge' + (e.count > 1 ? ' multi' : ''), 'data-edge': index });
-            if (directed) el.setAttribute('marker-end', 'url(#test-graph-arrow)');
+            const isNew = changedKeys.has(edgeKey(e, directed));
+            const el = svg(shape, { class: 'test-graph-edge' + (e.count > 1 ? ' multi' : '') + (isNew ? ' changed' : ''), 'data-edge': index });
+            if (directed) el.setAttribute('marker-end', `url(#${arrow})`);
             edgeLayer.append(el);
             const text = edgeLabel(e);
             let label = null;
@@ -993,9 +1005,12 @@ const TestRowTools = (() => {
         const degree = Array(count).fill(0);
         for (const e of edges) { degree[e.from]++; if (e.to !== e.from) degree[e.to]++; }
         const nodeEls = nodes.map((_, i) => {
-            const g = svg('g', { class: 'test-graph-node' });
-            g.append(svg('circle', { r: radius }), svg('text', { 'dominant-baseline': 'central' }, String(i + base)));
-            g.append(svg('title', {}, I18n.t('Node {0} · degree {1}', i + base, degree[i])));
+            const mark = marks?.[i];
+            const g = svg('g', { class: 'test-graph-node' + (mark?.on ? ' on' : '') + (mark?.changed ? ' changed' : '') + (mark?.ghost ? ' ghost' : '') });
+            const label = mark?.label ?? String(i + base);
+            g.append(svg('circle', { r: mark?.ghost ? 4 : radius }), svg('text', { 'dominant-baseline': 'central', ...(label.length > 3 ? { class: 'long' } : {}) }, label));
+            if (mark?.text) g.append(svg('text', { class: 'test-graph-value', y: radius + 12 }, mark.text));
+            g.append(svg('title', {}, mark?.title ?? I18n.t('Node {0} · degree {1}', i + base, degree[i])));
             nodeLayer.append(g);
             return g;
         });
@@ -1084,9 +1099,10 @@ const TestRowTools = (() => {
             const x1 = Math.max(...xs) + pad;
             const y0 = Math.min(...ys) - pad * 1.4;
             const y1 = Math.max(...ys) + pad;
-            // Keep the box near the canvas's shape, so a few nodes are not blown up.
-            const w = Math.max(x1 - x0, (y1 - y0) * 1.6, 600);
-            const h = Math.max(y1 - y0, w / 1.9, 320);
+            // Keep the box near the canvas's shape, so a few nodes are not blown up. The debugger's
+            // panel is narrow: there the nodes fill what there is.
+            const w = readOnly ? Math.max(x1 - x0, 260) : Math.max(x1 - x0, (y1 - y0) * 1.6, 600);
+            const h = readOnly ? Math.max(y1 - y0, 180) : Math.max(y1 - y0, w / 1.9, 320);
             view = { x: (x0 + x1 - w) / 2, y: (y0 + y1 - h) / 2, w, h };
             setView();
         }
@@ -1392,6 +1408,7 @@ const TestRowTools = (() => {
         place();
         if (previousView) setView();
         else fit();
+        wrap.graphState = () => ({ nodes: nodes.map(point => ({ ...point })), view: { ...view } });
         return wrap;
     }
 
@@ -1674,7 +1691,7 @@ const TestRowTools = (() => {
         dialog.showModal();
     }
 
-    return { init, bindGraphButton, buttons, runAction, showGraph, showInputGraph, parseGraph, addGraphNode, editGraphInput, layoutGraph, treeLayout, guessGraphFormat, mergeEdges };
+    return { drawGraph, init, bindGraphButton, buttons, runAction, showGraph, showInputGraph, parseGraph, addGraphNode, editGraphInput, layoutGraph, treeLayout, guessGraphFormat, mergeEdges };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = TestRowTools;

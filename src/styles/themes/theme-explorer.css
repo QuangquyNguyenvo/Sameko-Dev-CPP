@@ -416,28 +416,21 @@
 }
 
 .explorer-empty .explorer-empty-title {
-    font-size: 13px;
-    font-weight: 800;
+    font-size: 16px;
+    font-weight: 900;
     color: var(--text-secondary);
-    margin: 0 0 4px;
-}
-
-.explorer-empty .explorer-empty-hint {
-    font-size: 11.5px;
-    line-height: 1.45;
-    max-width: 180px;
-    margin: 0 0 16px;
+    margin: 0 0 14px;
 }
 
 .explorer-open-btn {
-    padding: 8px 16px;
+    padding: 10px 20px;
     background: color-mix(in srgb, var(--accent, #88c9ea) 28%, transparent);
     border: 1.5px solid color-mix(in srgb, var(--accent, #88c9ea) 34%, transparent);
     border-radius: 12px;
     color: var(--text-primary, #2a5a75);
     font-family: 'Fredoka', sans-serif;
-    font-weight: 700;
-    font-size: 13px;
+    font-weight: 800;
+    font-size: 14.5px;
     cursor: pointer;
     transition: background-color 0.2s, color 0.2s, border-color 0.2s;
 }

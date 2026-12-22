@@ -37,7 +37,7 @@ async function guard(fn) {
 
 function registerHandlers() {
     // Start a session on an already-compiled (-g) exe, register breakpoints, run.
-    ipcMain.handle(IPC.DEBUG.START, async (event, { exePath, cwd, breakpoints, stdin, stdinPath, breakAtMain }) => {
+    ipcMain.handle(IPC.DEBUG.START, async (event, { exePath, cwd, breakpoints, stdin, stdinPath, breakAtMain, stopLine }) => {
         return guard(async () => {
             await dbg.start({ exePath, cwd });
             const registered = [];
@@ -53,6 +53,7 @@ function registerHandlers() {
             // Auto dry run needs the program to pause on its first line even with
             // no user breakpoints — a temporary breakpoint on main does that.
             if (breakAtMain) { try { await dbg.breakAtMain(); } catch (_) { } }
+            if (stopLine) await dbg.breakAtLine(stopLine.file, stopLine.line);
             await dbg.run(stdin, stdinPath);
             return { breakpoints: registered };
         });
@@ -135,6 +136,11 @@ function registerHandlers() {
         guard(() => dbg.varDeleteMany(names)));
     ipcMain.handle(IPC.DEBUG.VAR_ASSIGN, async (event, { name, expr }) =>
         guard(async () => { const r = await dbg.varAssign(name, expr); return { value: r.value }; }));
+    ipcMain.handle(IPC.DEBUG.READ_TREE, async (event, { expr }) =>
+        guard(async () => ({ tree: await dbg.readTree(expr) })));
+
+    ipcMain.handle(IPC.DEBUG.READ_INLINE, async (event, { expressions }) =>
+        guard(async () => ({ values: await dbg.readInline((Array.isArray(expressions) ? expressions : []).map(String)) })));
     ipcMain.handle(IPC.DEBUG.SELECT_THREAD, async (event, { id }) =>
         guard(() => dbg.selectThread(id)));
 }

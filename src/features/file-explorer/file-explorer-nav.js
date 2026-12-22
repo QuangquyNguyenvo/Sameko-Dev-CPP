@@ -57,6 +57,12 @@ Object.assign(FileExplorer, {
             this.cycleStatus(path);
             return;
         }
+        if (e.target.closest('[data-upsolve-remove]')) {
+            this.removeUpsolve(path);
+            this.saveState();
+            this.renderTree();
+            return;
+        }
         this.selectRow(row);
         this.activateRow(row);
     },

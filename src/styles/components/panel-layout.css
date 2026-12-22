@@ -314,8 +314,6 @@ body.split-active .content-wrapper { --dock-editor-width: 600px; }
     overflow: auto;
 }
 
-.problems-panel[data-zone="bottom"] > #sameko-debug-panel > .sdbg-toolbar > .sdbg-btn { max-width: 64px; }
-
 /* ---- Handles and dragging ---- */
 .dock-handle { touch-action: none; }
 :is(.panel-head, .explorer-header, .sdbg-head-bar).dock-handle { cursor: grab; }

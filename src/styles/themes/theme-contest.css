@@ -52,17 +52,6 @@
     text-decoration-style: dotted;
 }
 
-.cp-platform-badge {
-    font-size: 9px;
-    font-weight: 700;
-    padding: 1px 6px;
-    border-radius: 6px;
-    background: var(--accent, #88c9ea);
-    color: var(--btn-primary-text, white);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    flex-shrink: 0;
-}
 
 /* Contest sub-categories section */
 .cp-sub-contest-section {
@@ -505,3 +494,243 @@
 
 /* ===== END CP CONTEST MODE STYLES ===== */
 
+
+/* ===== Contest clock and UPSOLVE (file-explorer-clock.js) ===== */
+/* Fifteen minutes left. Light themes may have a pale --warning, which numbers cannot be read in. */
+:root { --clock-soon: var(--warning); }
+[data-theme-variant="light"] { --clock-soon: #a8690c; }
+
+.cp-clock {
+    padding: 4px 12px 3px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.cp-clock.running {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 4px 12px 10px;
+    border-bottom: 1px solid var(--border);
+}
+
+#explorer-clock > .cp-clock { padding-bottom: 12px; border-bottom: none; }
+
+.cp-clock-solved {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 800;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-secondary);
+}
+
+.cp-clock-solved:not(:empty)::before { content: '✓ '; color: var(--cp-status-ac); }
+
+.cp-clock-time {
+    padding: 0 6px;
+    margin: 0 -6px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    font-family: inherit;
+    cursor: pointer;
+    font-size: 20px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+}
+
+.cp-clock-time:hover { background: color-mix(in srgb, var(--text-primary) 8%, transparent); }
+
+.cp-clock-bar {
+    flex: 1 0 100%;
+    height: 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+}
+
+.cp-clock-fill { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.cp-clock.soon .cp-clock-time { color: var(--clock-soon); }
+.cp-clock.soon .cp-clock-fill { background: var(--clock-soon); }
+.cp-clock.low .cp-clock-time { color: var(--cp-status-wa); }
+.cp-clock.low .cp-clock-fill { background: var(--cp-status-wa); }
+
+.cp-clock-end {
+    padding: 4px 12px;
+    border: none;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.cp-clock-end:hover { background: color-mix(in srgb, var(--accent) 32%, transparent); }
+
+/* ---- Contest clock dialog: a timer. Its ring fills from the top to the length set, and empties while it runs ---- */
+.cp-clock-dialog { max-width: 340px; }
+.cp-clock-dialog .note-dialog-body { display: grid; gap: 14px; }
+.cp-clock-dialog button { font-family: inherit; cursor: pointer; }
+.cp-clock-dialog .note-dialog-header { border-bottom: none; padding-bottom: 0; }
+.cp-clock-dialog .note-dialog-footer { border-top: none; padding-top: 4px; }
+.cp-clock-dialog .note-dialog-footer .note-dialog-btn { flex: 1; height: 44px; border-radius: 14px; font-size: 16px; font-weight: 800; }
+
+.cp-clock-dial { display: flex; align-items: center; justify-content: center; gap: 10px; }
+
+.cp-clock-ring { position: relative; flex: none; width: 236px; height: 236px; margin: 4px auto; }
+.cp-clock-face { display: block; width: 100%; height: 100%; overflow: visible; touch-action: none; user-select: none; }
+.cp-clock-face circle:not(.knob) { fill: none; stroke-width: 24; stroke-linecap: round; }
+.cp-clock-face .track { stroke: color-mix(in srgb, var(--text-primary) 9%, transparent); }
+.cp-clock-face .span { stroke: var(--accent); }
+.cp-clock-face .gone { stroke: color-mix(in srgb, var(--bg-glass-heavy) 65%, transparent); }
+.cp-clock-face .grip { stroke: transparent; stroke-width: 36; pointer-events: stroke; cursor: pointer; }
+.cp-clock-face .knob { fill: #fff; cursor: grab; }
+.cp-clock-face .knob:active { cursor: grabbing; }
+
+.cp-timer.soon .cp-clock-face .span { stroke: var(--clock-soon); }
+.cp-timer.soon .cp-clock-digits { color: var(--clock-soon); }
+.cp-timer.low .cp-clock-face .span { stroke: var(--cp-status-wa); }
+.cp-timer.low .cp-clock-digits { color: var(--cp-status-wa); }
+.cp-timer .cp-clock-sum { display: flex; justify-content: center; gap: 22px; }
+
+.cp-clock-dial > button {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border: none;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+    font-size: 24px;
+    font-weight: 900;
+    line-height: 1;
+    color: var(--text-primary);
+}
+
+#cp-clock-length,
+.cp-clock-digits {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 154px;
+    transform: translate(-50%, -50%);
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    outline: none;
+    background: transparent;
+    font: 900 36px/1.3 'Nunito', 'Segoe UI', sans-serif;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    color: var(--text-primary);
+}
+
+#cp-clock-length:focus { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+
+.cp-clock-from { display: flex; gap: 8px; }
+.cp-clock-from[hidden] { display: none; }
+
+.cp-clock-switch {
+    display: flex;
+    flex: 1 1 auto;
+    padding: 3px;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+
+.cp-clock-switch button {
+    flex: 1 1 0;
+    padding: 9px 4px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    font-size: 13.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    color: var(--text-secondary);
+}
+
+.cp-clock-dial > button:hover { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+
+.cp-clock-switch button[aria-pressed="true"] {
+    background: var(--btn-primary-bg, var(--accent));
+    color: var(--btn-primary-text);
+}
+
+#cp-clock-start {
+    flex: none;
+    box-sizing: border-box;
+    width: 68px;
+    padding: 0 6px;
+    border: 2px solid var(--border-strong, var(--accent));
+    border-radius: 11px;
+    outline: none;
+    background: transparent;
+    font: 800 15px 'Nunito', 'Segoe UI', sans-serif;
+    text-align: center;
+    color: var(--text-primary);
+}
+
+#cp-clock-start[hidden] { display: none; }
+
+.cp-clock-sum { margin: 0; font-size: 15px; font-weight: 800; text-align: center; color: var(--text-primary); }
+.cp-clock-sum.wrong { color: var(--cp-status-wa); }
+.cp-clock-dialog .note-dialog-save:disabled { opacity: 0.45; cursor: default; }
+
+.cp-row-solved {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--cp-status-ac);
+}
+
+.upsolve-id { flex-shrink: 0; overflow: hidden; min-width: 16px; max-width: 40%; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; color: var(--text-secondary); }
+
+.upsolve-item .explorer-item-name { flex: 1 1 auto; }
+
+.upsolve-contest {
+    flex: 0 1 auto;
+    overflow: hidden;
+    max-width: 45%;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The ✕ takes the contest's place under the pointer. */
+.upsolve-item:hover .upsolve-contest { display: none; }
+
+.upsolve-remove {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.upsolve-item:not(:hover) .upsolve-remove:not(:focus-visible) { position: absolute; opacity: 0; pointer-events: none; }
+.upsolve-remove:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text-primary); }
+
+.status-clock { cursor: pointer; font-variant-numeric: tabular-nums; }
+/* For a while after "15 minutes left". */
+.status-clock.notice { padding: 1px 9px; border-radius: 999px; background: var(--btn-primary-bg, var(--accent)); color: var(--btn-primary-text, var(--button-text-on-accent)); font-weight: 700; }
+.status-clock.soon { color: var(--clock-soon); font-weight: 700; }
+.status-clock.low { color: var(--cp-status-wa); font-weight: 700; }
+.status-clock.notice:is(.soon, .low) { background: color-mix(in srgb, currentColor 20%, transparent); }

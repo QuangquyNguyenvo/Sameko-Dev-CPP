@@ -29,8 +29,9 @@ Object.assign(FileExplorer, {
     /** Opens the folders down to `dir`, so that what is in it has rows. */
     async expandTo(dir) {
         const root = this.norm(this.currentFolder);
-        let changed = this.filesSectionCollapsed;
+        let changed = this.filesFolded();
         this.filesSectionCollapsed = false;
+        if (changed) this.filesSectionOpened = true;
         for (let at = dir; at.startsWith(root + '/'); at = this.dirOf(at)) {
             if (this.expandedFolders.has(at)) continue;
             this.expandedFolders.add(at);
@@ -309,7 +310,7 @@ Object.assign(FileExplorer, {
     async revealFile(path) {
         const file = this.norm(path);
         if (!this.isOpen || !this.currentFolder || this.filterText || this._editing || !file.startsWith(this.norm(this.currentFolder) + '/')) return;
-        if (this.filesSectionCollapsed) return;
+        if (this.filesFolded()) return;
         await this.expandTo(this.dirOf(file));
         if (this._editing) return;
         const row = this.rows().find(el => el.dataset.path === file && el.closest('.explorer-files-section'));

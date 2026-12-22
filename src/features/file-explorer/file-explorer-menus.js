@@ -297,6 +297,7 @@ Object.assign(FileExplorer, {
         }
         this.pinnedItems = this.pinnedItems.map(p => same(p) ? to : p);
         this.recentFiles = this.recentFiles.map(p => same(p) ? to : p);
+        for (const item of this.upsolve) if (same(item.path)) item.path = to;
         this.expandedFiles = new Set([...this.expandedFiles].map(p => same(p) ? to : p));
         const oldBase = norm(oldPath).split('/').pop();
         const newBase = to.split('/').pop();
@@ -336,10 +337,13 @@ Object.assign(FileExplorer, {
     moveFolderState(oldDir, newDir) {
         const prefix = pathKey(oldDir).replace(/\/+$/, '') + '/';
         const target = String(newDir).replace(/\\/g, '/').replace(/\/+$/, '') + '/';
+        if (this.runningClock && (pathKey(this.runningClock.folder) + '/').startsWith(prefix)) {
+            this.runningClock.folder = (target + this.runningClock.folder.replace(/\\/g, '/').slice(prefix.length)).replace(/\/+$/, '');
+        }
         const paths = new Set([
             ...Object.keys(this.fileStatuses || {}), ...Object.keys(this.fileNotes || {}),
             ...Object.keys(this.fileApproaches || {}), ...(this.pinnedItems || []),
-            ...(this.recentFiles || []), ...this.expandedFiles,
+            ...(this.recentFiles || []), ...this.expandedFiles, ...this.upsolve.map(item => item.path),
             ...(this.categories || []).flatMap(c => (c.items || []).map(i => i.filePath)),
         ]);
         for (const p of paths) {
@@ -385,6 +389,8 @@ Object.assign(FileExplorer, {
             showToast('Failed to delete folder: ' + String(err && err.message || err).replace(/^Error invoking remote method '[^']*': (Error: )?/, ''), 'error');
             return;
         }
+        this.forgetContestFolder(folderPath);
+        this.saveState();
         this.expandedFolders.delete(folderPath);
         if (this.selectedFilePath === folderPath) this.selectedFilePath = null;
         this.refreshTree();
@@ -397,6 +403,7 @@ Object.assign(FileExplorer, {
         try {
             if (window.electronAPI && window.electronAPI.deleteFile) {
                 await window.electronAPI.deleteFile(filePath);
+                if (this.removeUpsolve(filePath)) this.saveState();
                 this.refreshTree();
             } else {
                 console.error('[FileExplorer] Delete API not available');

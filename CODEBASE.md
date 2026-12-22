@@ -75,6 +75,7 @@ and `window.open` are denied in `app/windows/main-window.js`.
 | `compiler/toolchain/languages.js` | Python, Java, Kotlin, Rust, Go, Pascal, JavaScript: finds the machine's compiler/interpreter (PATH, the registry's PATH, usual folders, `settings.languages.<id>.path`), builds into `<temp>/cpp-ide-builds/lang/`, and `runCommand()` turns a build into the command that starts it. |
 | `compiler/run/run-launcher.js`, `compiler/run/test-instrumentation.js` | Native run helper build/metrics and run-test instrumentation. |
 | `debugger/index.js`, `debugger/gdb-session.js`, `debugger/lldb-session.js` | Session lifecycle and the two backends, GDB/MI on Windows and Linux and `lldb-dap` on macOS. |
+| `debugger/value-tree.js` | gdb's printed value as plain data, and numbers read from raw memory, for the debugger's pictures (`readTree` in both sessions). |
 | `debugger/mi-parser.js` | Pure GDB/MI output parser (unit-tested by `test/e2e/debugger.js --unit`). |
 | `syntax/clangd-service.js` | clangd child process, JSON-RPC over stdio. |
 | `syntax/gcc-checker.js` | `g++ -fsyntax-only` check, the fallback when clangd is unavailable. |
@@ -125,7 +126,7 @@ syntax/clangd, local history, Discord RPC, and the interactive terminal (`shellC
 1. `renderer/boot.js`, `renderer/i18n.js`, `renderer/locales/vi.js`, `renderer/locales/zh-CN.js`.
 2. `features/suggestions/` loads `cpp-suggestions.js`, `cpp-language-tools.js` and `function-prototypes.js`, then `features/snippets/snippet-editor.js` loads.
 3. `renderer/ui/` loads `theme-tokens.js`, `theme-manager.js`, `theme-manager-builtins.js`, `theme-marketplace.js`, `theme-customizer-view.js`, `theme-customizer.js`, `confirm-dialog.js`, `dock-model.js` and `motion.js`.
-4. `features/local-history/history-manager.js`, then `features/file-explorer/` loads `file-explorer.js`, `find-in-files.js`, `quick-open.js` and the parts `file-explorer-{tree,nav,menus,edit,approaches,contest,categories,category-ui}.js`.
+4. `features/local-history/history-manager.js`, then `features/file-explorer/` loads `file-explorer.js`, `find-in-files.js`, `quick-open.js` and the parts `file-explorer-{tree,nav,menus,edit,approaches,contest,clock,categories,category-ui}.js`.
 5. `features/terminal/terminal-manager.js`, `features/markdown/markdown-preview.js`, `features/debugger/debugger-ui.js`, then `renderer/keymaps.js` and the app scripts in §9. `features/terminal/shell-terminal.js` loads right after `renderer/app/terminal-input.js` (it needs its globals and the panel markup).
 
 | Feature | File | Global |
@@ -140,6 +141,8 @@ syntax/clangd, local history, Discord RPC, and the interactive terminal (`shellC
 | Interactive terminal tabs (real PTY-backed shells beside the OUTPUT page; one xterm per session). Ctrl+C and right-click copy a selection; without one Ctrl+C goes to the shell and right-click pastes | `features/terminal/shell-terminal.js` | `ShellTerminal` |
 | Markdown preview per editor | `features/markdown/markdown-preview.js` | `MarkdownPreview` |
 | Debugger panel, breakpoints, variables | `features/debugger/debugger-ui.js` | `Debugger` |
+| Values at the end of a line, which variables exist yet (text in, text out) | `features/debugger/debug-inline.js` | `DebugInline` |
+| Variables drawn as a graph, tree or table (the graph itself by `TestRowTools.drawGraph`) | `features/debugger/debug-pictures.js` | `DebugPictures` |
 | Run button's reaction to a build (menus and popups move with CSS alone, `--menu-in/out` in `components/popups.css`); nothing with reduced motion | `renderer/ui/motion.js` | `Motion` |
 
 **Icons** are Phosphor (MIT) symbols in a sprite inside `index.html`, between the `icons:start` /
@@ -359,6 +362,10 @@ The page's Content Security Policy blocks inline scripts and event-handler attri
 - On Windows and Linux, `GdbSession` drives `gdb --interpreter=mi3`. It redirects program I/O
   through temp files and polls output every 120 ms. On macOS, `LldbSession` drives `lldb-dap`
   over the Debug Adapter Protocol.
+- A debug run with no enabled breakpoint in reach (`canStop()`: other solutions' do not count) stops at main.
+  `lineUp()` compares each stop with the last one in the same call (`frameSteps`) and drops from `d.locals` the variables
+  that do not exist or were never set; `showInline()` writes the values, asking gdb (`debug:readInline`) for globals and elements
+  only. It never evaluates a call or an `operator[]`: that would run the program, and a map's would add the key.
 - `debugger-ui.js` keeps decoration state per editor (`paneState`): breakpoints, the current line
   and gutter clicks work in both split panes, and F5 debugs the focused pane's tab.
 - Every stop sends frames and locals in one `debug:stopped` event. gdb on Windows looks for commands once per timer
@@ -369,6 +376,20 @@ The page's Content Security Policy blocks inline scripts and event-handler attri
 - Double-clicking a number in Watch or Variables cycles decimal → hex → binary: gdb's
   `-var-set-format` (which accepts `binary`); `lldb-session.js` formats the value itself (`formatValue`).
   Both give binary as bare digits; `shownValue()` in `debugger-ui.js` shows `0b101` for every update of that row.
+- Pictures: `debug:readTree` returns a value as plain data, at most 100 elements per container and ~0.4 s
+  a read; a `vector<vector<number>>` is read from raw memory, as the pretty printers take ~1.7 s for 100 × 100.
+  A pointer to a struct that points to its own kind is followed node by node (`_readLinked`, `_walk`): each question by
+  address, one level at a time. Long `a->next->next` expressions and reads of a null pointer cost gdb ~20 ms each.
+  `refreshPictures()` runs after the trees at each stop and stores the values with the step for Back (24M characters at most).
+
+**Explorer rows**: `renderVerdict()` gives a code only to failed verdicts, `renderCatItems()` draws the files of contests and
+collections, `filesFolded()` decides whether FILES is folded beside a contest's problems.
+
+**Contest clock** (`file-explorer-clock.js`)
+- Without a contest open it is a plain timer (`runningClock.folder === ''`), drawn in `#explorer-clock`.
+- `.sameko` holds `clock {startedAt, durationMs, endedAt}` and `solvedAtMs` per problem; the one running clock and
+  the UPSOLVE list are in the explorer's state file. `promptClock()` sets the length, `showTimer()` is the
+  running clock shown large; both draw their ring with `paintRing()`. `notifyOjVerdict()` (from `oj-submit.js`) outweighs the samples.
 
 **Opening files**
 - Dropping OS files onto the app opens tabs through `initFileDrop()` / `openFileFromPath()`;

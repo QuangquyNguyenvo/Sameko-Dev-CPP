@@ -327,6 +327,7 @@ function onOjSubmitStatus(ev) {
         }
         case 'done': {
             const v = ev.verdict || { code: 'OTHER' };
+            window.FileExplorer?.notifyOjVerdict?.(tab.path, v.code);
             const line = ojVerdictLine(v);
             log(`[OJ] ${name}: ${line}`, v.code === 'AC' ? 'success' : (OJ_VERDICT_KIND[v.code] === 'bad' ? 'error' : 'warning'));
             setStatus(`${name}: ${v.code}`, v.code === 'AC' ? 'success' : 'error');

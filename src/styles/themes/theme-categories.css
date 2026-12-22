@@ -106,27 +106,6 @@
 }
 
 /* Special active contest card styling */
-.cat-group.active-contest-card {
-    border: 2px solid var(--cat-color, #ffa726) !important;
-    box-shadow: none !important;
-    background: color-mix(in srgb, var(--bg-panel, #e8f4fc) 85%, var(--cat-color, #ffa726) 8%) !important;
-}
-
-[data-theme-variant="dark"] .cat-group.active-contest-card {
-    background: color-mix(in srgb, var(--bg-panel, #1d2430) 85%, var(--cat-color, #ffa726) 8%) !important;
-}
-
-.active-badge {
-    font-size: 9px;
-    font-weight: 800;
-    color: #ffffff;
-    background: var(--cat-color, #ffa726);
-    padding: 2px 6px;
-    border-radius: 8px;
-    margin-left: auto;
-    letter-spacing: 0.5px;
-    box-shadow: none !important;
-}
 
 /* Horizontal Grid of Square Problems */
 .cp-problems-grid {
@@ -301,24 +280,6 @@
     opacity: 1 !important;
     background: var(--cat-color, #ffa726);
     color: #fff;
-}
-
-/* Category Progress */
-.cat-progress {
-    padding: 0 10px 4px;
-}
-
-.cat-progress-bar {
-    height: 3px;
-    background: var(--border, rgba(0, 0, 0, 0.06));
-    border-radius: 2px;
-    overflow: hidden;
-}
-
-.cat-progress-fill {
-    height: 100%;
-    border-radius: 2px;
-    transition: width 0.3s ease;
 }
 
 /* Category Items */
@@ -503,9 +464,9 @@
     border: none;
     border-radius: 8px;
     color: var(--text-secondary, #7eb8c5);
-    font-family: 'Fredoka', sans-serif;
-    font-weight: 600;
-    font-size: 12px;
+    font-family: 'Nunito', 'Segoe UI', sans-serif;
+    font-weight: 800;
+    font-size: 14px;
     cursor: pointer;
     transition: background-color 0.2s, color 0.2s;
 }

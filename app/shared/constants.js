@@ -77,6 +77,8 @@ const IPC = {
         VAR_DELETE_MANY: 'debug:varDeleteMany',
         VAR_ASSIGN: 'debug:varAssign',
         SELECT_THREAD: 'debug:selectThread',
+        READ_TREE: 'debug:readTree',
+        READ_INLINE: 'debug:readInline',
     },
 
     // Tests as files

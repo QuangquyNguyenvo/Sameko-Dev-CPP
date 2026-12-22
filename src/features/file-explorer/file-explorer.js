@@ -20,6 +20,7 @@
  *   file-explorer-edit.js — naming files in place, opening folders, following the open file, file and folder menus
  *   file-explorer-approaches.js — approach versioning, pinned and recent items
  *   file-explorer-contest.js — contest mode: listeners, context menus, add/delete problem, New Contest wizard
+ *   file-explorer-clock.js — contest clock (.sameko, status bar) and the UPSOLVE list
  *   file-explorer-categories.js — categories (collections): data operations and rendering
  *   file-explorer-category-ui.js — categories (collections): listeners, drag and drop, menus, create/save dialogs
  */
@@ -64,6 +65,7 @@ const FileExplorer = {
     collectionsSectionCollapsed: false,
     recentSectionCollapsed: true,
     filesSectionCollapsed: false,
+    filesSectionOpened: false,   // by the user: see filesFolded()
     showBuildFiles: false,     // compiler output (.exe, .o, .dSYM, ...) is hidden unless asked for
     hiddenBuildCount: 0,       // how many were hidden in the loaded part of the tree
     filterText: '',
@@ -83,14 +85,14 @@ const FileExplorer = {
         coding: { label: 'In Progress', color: '#64b5f6' },
         testing: { label: 'Testing', color: '#ffb74d' },
         ac: { label: 'Accepted', color: '#66bb6a' },
-        wa: { label: 'Wrong Answer', color: '#ef5350' },
+        wa: { label: 'Wrong Answer', badge: 'WA', color: '#ef5350' },
         tle: { label: 'Time Limit Exceeded', badge: 'TLE', color: '#ffa726' },
-        re: { label: 'Runtime Error', color: '#ab47bc' },
+        re: { label: 'Runtime Error', badge: 'RE', color: '#ab47bc' },
     },
 
     // Lucide-based SVG icon strings for CP statuses
     STATUS_ICONS: {
-        todo: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#555" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8" stroke-dasharray="5 5"/></svg>',
+        todo: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="var(--text-muted)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8" stroke-dasharray="5 5"/></svg>',
         coding: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#64b5f6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>',
         testing: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#ffb74d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31M14 9.3V1.99M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/><circle cx="12" cy="16" r="1" fill="#ffb74d" stroke="none"/></svg>',
         ac: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#66bb6a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 13 10 18 19 7"/></svg>',
@@ -245,6 +247,7 @@ const FileExplorer = {
         // Load saved state
         await this.loadStateDoc();
         this.loadState();
+        this.resumeClock();
 
         // Setup event listeners
         this.setupEventListeners();
@@ -363,8 +366,13 @@ const FileExplorer = {
                 // Below the files since it no longer is the first thing in the tree; closed until asked for.
                 this.recentSectionCollapsed = state.recentFolders ? !!state.recentSectionCollapsed : true;
                 this.filesSectionCollapsed = !!state.filesSectionCollapsed;
+                this.filesSectionOpened = !!state.filesSectionOpened;
                 this.showBuildFiles = !!state.showBuildFiles;
                 this.activeContestId = state.activeContestId || null;
+                this.upsolve = (Array.isArray(state.upsolve) ? state.upsolve : []).filter(item => item && typeof item.path === 'string');
+                this.upsolveSectionCollapsed = !!state.upsolveSectionCollapsed;
+                this.runningClock = state.runningClock || null;
+                this.clockLength = this.parseClockDuration(String(state.clockLength || '')) ? state.clockLength : '';
             }
             this.loadCategoriesForFolder(this.currentFolder);
         } catch (e) {
@@ -391,8 +399,13 @@ const FileExplorer = {
             collectionsSectionCollapsed: this.collectionsSectionCollapsed,
             recentSectionCollapsed: this.recentSectionCollapsed,
             filesSectionCollapsed: this.filesSectionCollapsed,
+            filesSectionOpened: this.filesSectionOpened,
             showBuildFiles: this.showBuildFiles,
             activeContestId: this.activeContestId,
+            upsolve: this.upsolve,
+            upsolveSectionCollapsed: this.upsolveSectionCollapsed,
+            runningClock: this.runningClock,
+            clockLength: this.clockLength,
         };
         this.saveCategoriesForFolder(this.currentFolder);
     },
@@ -443,6 +456,14 @@ const FileExplorer = {
             e.preventDefault();
             this.showFolderMenu(title);
         });
+        const clock = document.getElementById('status-clock');
+        clock?.addEventListener('click', () => this.openClockContest());
+        clock?.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            this.openClockContest();
+        });
+        document.getElementById('btn-explorer-clock').addEventListener('click', () => this.promptClock());
         document.getElementById('btn-explorer-new-file').addEventListener('click', () => this.promptNewFile());
         document.getElementById('btn-explorer-new-folder').addEventListener('click', () => this.promptNewFolder());
         document.getElementById('btn-explorer-collapse').addEventListener('click', () => this.collapseAll());
@@ -750,6 +771,9 @@ const FileExplorer = {
         try {
             const result = await window.electronAPI.readSameko(folderPath);
             if (result.exists && result.data) {
+                // Anyone can edit .sameko: what reads it counts on a list of problems.
+                const { problems } = result.data;
+                result.data.problems = Array.isArray(problems) ? problems.filter(p => p && typeof p === 'object') : [];
                 return this.dedupeApproachIds(result.data);
             }
         } catch (e) {
@@ -799,10 +823,14 @@ const FileExplorer = {
         if (!window.electronAPI || !window.electronAPI.deleteFile) return true;
         try {
             await window.electronAPI.deleteFile(this.problemFilePath(problemId));
+            if (this.removeUpsolve(this.problemFilePath(problemId))) this.saveState();
             return true;
         } catch (err) {
             const message = String(err && err.message || err);
-            if (/ENOENT/.test(message)) return true;
+            if (/ENOENT/.test(message)) {
+                if (this.removeUpsolve(this.problemFilePath(problemId))) this.saveState();
+                return true;
+            }
             showToast(`Could not delete problem ${problemId}: ${message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}`, 'error');
             return false;
         }
@@ -819,6 +847,8 @@ const FileExplorer = {
             this.contestMeta.problems.push(prob);
         }
         prob.status = status;
+        this.noteSolve(prob, status === 'ac', true);
+        if (status === 'ac' && this.removeUpsolve(this.problemFilePath(problemId))) this.saveState();
         await this.saveContestMeta(this.contestFolder, this.contestMeta);
         this.renderTree();
     },
@@ -885,11 +915,14 @@ const FileExplorer = {
                 const ns = getNewStatus(prob.status);
                 if (ns && prob.status !== ns) {
                     prob.status = ns;
+                    if (event === 'judge-ac') this.noteSolve(prob, true);
                     this.saveContestMeta(this.contestFolder, this.contestMeta);
                     changed = true;
                 }
             }
         }
+
+        if (event === 'judge-ac' && !inContest) this.noteClosedContest(normalizedPath, 'ac', false);
 
         // 2) Update category items that reference this file
         for (const cat of this.categories) {

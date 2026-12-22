@@ -392,7 +392,6 @@ Object.assign(FileExplorer, {
             const isCollapsed = this.collapsedCategories.has(cat.id);
             const itemCount = cat.items.length;
             const solvedCount = cat.items.filter(i => i.status === 'ac').length;
-            const pct = itemCount > 0 ? Math.round((solvedCount / itemCount) * 100) : 0;
             const isCompleted = itemCount > 0 && cat.items.every(i => i.status === 'ac');
 
             // Determine if active
@@ -426,9 +425,8 @@ Object.assign(FileExplorer, {
                         </span>
                         ${iconHtml}
                         <span class="cat-name">${escHtml(cat.name)}</span>
-                        ${isSpecialContest ? `<span class="active-badge" style="--cat-color: ${cat.color || '#64b5f6'}">ACTIVE</span>` : ''}
                         ${dateLabel && !isSpecialContest ? `<span class="cat-date">${escHtml(dateLabel)}</span>` : ''}
-                        <span class="cat-count">${solvedCount}/${itemCount}</span>
+                        ${itemCount ? `<span class="cat-count" title="Solved" translate="no">${solvedCount} / ${itemCount}</span>` : ''}
                         ${!isActive ? `
                         <button class="cat-activate-btn" data-cat-id="${escHtml(cat.id)}" data-action="activate-contest-quick" title="Set as Active Contest">
                             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
@@ -441,17 +439,6 @@ Object.assign(FileExplorer, {
             `;
 
             if (!isCollapsed) {
-                // Mini progress bar
-                if (itemCount > 0) {
-                    html += `
-                        <div class="cat-progress">
-                            <div class="cat-progress-bar">
-                                <div class="cat-progress-fill" style="width: ${pct}%; background: ${cat.color}"></div>
-                            </div>
-                        </div>
-                    `;
-                }
-
                 // Problem items
                 if (itemCount > 0) {
                     const sortedItems = [...cat.items].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
@@ -472,29 +459,12 @@ Object.assign(FileExplorer, {
                         }
                         html += '</div>';
                     } else {
-                        // Render standard list
-                        html += '<div class="cat-items-list">';
-                        for (const item of sortedItems) {
-                            const statusInfo = this.CP_STATUSES[item.status] || this.CP_STATUSES.todo;
-                            const statusIcon = this.STATUS_ICONS[item.status] || this.STATUS_ICONS.todo;
-                            const isActiveProblem = this.isActiveFile(item.filePath);
-                            html += `
-                                <div class="cat-list-item ${isActiveProblem ? 'active' : ''} cp-status-${item.status || 'todo'}"
-                                     data-cat-id="${escHtml(cat.id)}" data-file-path="${escHtml(item.filePath)}"
-                                     draggable="true" title="${escHtml(item.fileName)}">
-                                    <span class="cat-list-item-status">${statusIcon}</span>
-                                    <span class="cat-list-item-name">${escHtml(item.name)}</span>
-                                    <span class="cat-list-item-badge cp-badge-${item.status || 'todo'}" title="${escHtml(statusInfo.label)}">${escHtml(statusInfo.badge || statusInfo.label)}</span>
-                                </div>
-                            `;
-                        }
-                        html += '</div>';
+                        html += this.renderCatItems(cat, sortedItems);
                     }
                 } else {
                     html += `
                         <div class="cat-empty-drop" data-cat-id="${escHtml(cat.id)}">
-                            <span>No problems yet</span>
-                            <button class="cat-add-file-btn" data-cat-id="${escHtml(cat.id)}" data-action="new-problem-quick">+ New Problem</button>
+                            <button class="cat-add-file-btn" data-cat-id="${escHtml(cat.id)}" data-action="new-problem-quick">New Problem</button>
                         </div>
                     `;
                 }
@@ -508,6 +478,22 @@ Object.assign(FileExplorer, {
 
         html += '</div>';
         return html;
+    },
+
+    /** The files of a contest or collection, one row each. */
+    renderCatItems(cat, items) {
+        return `<div class="cat-items-list">${items.map(item => {
+            const status = item.status || 'todo';
+            const info = this.CP_STATUSES[status] || this.CP_STATUSES.todo;
+            return `
+                <div class="cat-list-item ${this.isActiveFile(item.filePath) ? 'active' : ''} cp-status-${status}"
+                     data-cat-id="${escHtml(cat.id)}" data-file-path="${escHtml(item.filePath)}"
+                     draggable="true" title="${escHtml(item.fileName)}">
+                    <span class="cat-list-item-status" title="${escHtml(info.label)}">${this.STATUS_ICONS[status] || this.STATUS_ICONS.todo}</span>
+                    <span class="cat-list-item-name">${escHtml(item.name)}</span>
+                    ${this.renderVerdict(status, 'cat-list-item-badge')}
+                </div>`;
+        }).join('')}</div>`;
     },
 
     /**
@@ -541,7 +527,6 @@ Object.assign(FileExplorer, {
             const isCollapsed = this.collapsedCategories.has(cat.id);
             const itemCount = cat.items.length;
             const solvedCount = cat.items.filter(i => i.status === 'ac').length;
-            const pct = itemCount > 0 ? Math.round((solvedCount / itemCount) * 100) : 0;
 
             html += `
                 <div class="cat-group ${isCollapsed ? 'collapsed' : ''}" data-cat-id="${escHtml(cat.id)}"
@@ -554,7 +539,7 @@ Object.assign(FileExplorer, {
                         </span>
                         <span class="cat-kind-icon" title="Collection">${this.ICONS.collection}</span>
                         <span class="cat-name">${escHtml(cat.name)}</span>
-                        <span class="cat-count">${solvedCount}/${itemCount}</span>
+                        ${itemCount ? `<span class="cat-count" title="Solved" translate="no">${solvedCount} / ${itemCount}</span>` : ''}
                         <button class="cat-new-problem-btn" data-cat-id="${escHtml(cat.id)}" data-action="new-problem-quick" title="New Problem">
                             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                         </button>
@@ -562,42 +547,15 @@ Object.assign(FileExplorer, {
             `;
 
             if (!isCollapsed) {
-                // Mini progress bar
-                if (itemCount > 0) {
-                    html += `
-                        <div class="cat-progress">
-                            <div class="cat-progress-bar">
-                                <div class="cat-progress-fill" style="width: ${pct}%; background: ${cat.color}"></div>
-                            </div>
-                        </div>
-                    `;
-                }
-
                 // Items (list style for better readability)
                 if (itemCount > 0) {
                     // Sort items by addedAt descending (newest first)
                     const sortedItems = [...cat.items].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
-                    html += '<div class="cat-items-list">';
-                    for (const item of sortedItems) {
-                        const statusInfo = this.CP_STATUSES[item.status] || this.CP_STATUSES.todo;
-                        const statusIcon = this.STATUS_ICONS[item.status] || this.STATUS_ICONS.todo;
-                        const isActive = this.isActiveFile(item.filePath);
-                        html += `
-                            <div class="cat-list-item ${isActive ? 'active' : ''} cp-status-${item.status || 'todo'}"
-                                 data-cat-id="${escHtml(cat.id)}" data-file-path="${escHtml(item.filePath)}" 
-                                 draggable="true" title="${escHtml(item.fileName)}">
-                                <span class="cat-list-item-status">${statusIcon}</span>
-                                <span class="cat-list-item-name">${escHtml(item.name)}</span>
-                                <span class="cat-list-item-badge cp-badge-${item.status || 'todo'}" title="${escHtml(statusInfo.label)}">${escHtml(statusInfo.badge || statusInfo.label)}</span>
-                            </div>
-                        `;
-                    }
-                    html += '</div>';
+                    html += this.renderCatItems(cat, sortedItems);
                 } else {
                     html += `
                         <div class="cat-empty-drop" data-cat-id="${escHtml(cat.id)}">
-                            <span>Drop files here or</span>
-                            <button class="cat-add-file-btn" data-cat-id="${escHtml(cat.id)}" data-action="new-problem-quick">+ New Problem</button>
+                            <button class="cat-add-file-btn" data-cat-id="${escHtml(cat.id)}" data-action="new-problem-quick">New Problem</button>
                         </div>
                     `;
                 }

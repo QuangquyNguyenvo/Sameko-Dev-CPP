@@ -252,6 +252,7 @@ function requireSession() {
 const setBreakpoint = (file, line, cond) => requireSession().setBreakpoint(file, line, cond);
 const setWatchpoint = (expr) => requireSession().setWatchpoint(expr);
 const breakAtMain = () => requireSession().breakAtMain();
+const breakAtLine = (file, line) => requireSession().breakAtLine(file, line);
 const removeBreakpoint = (id) => requireSession().removeBreakpoint(id);
 const enableBreakpoint = (id) => requireSession().enableBreakpoint(id);
 const disableBreakpoint = (id) => requireSession().disableBreakpoint(id);
@@ -277,6 +278,9 @@ const varCreate = (name, expr) => requireSession().varCreate(name, expr);
 const varDelete = (name) => requireSession().varDelete(name);
 const varListChildren = (name, from, to) => requireSession().varListChildren(name, from, to);
 const varUpdate = () => requireSession().varUpdate();
+const readTree = (expr) => requireSession().readTree(expr);
+/** LLDB has none: there the end of a line shows local variables only. */
+const readInline = async (expressions) => (await requireSession().readInline?.(expressions)) || {};
 
 // Batched forms. gdb reads MI commands from a pipe and answers each by token,
 // so a whole scope's variable objects can be written in one go instead of one
@@ -299,6 +303,7 @@ module.exports = {
     setBreakpoint,
     setWatchpoint,
     breakAtMain,
+    breakAtLine,
     removeBreakpoint,
     enableBreakpoint,
     disableBreakpoint,
@@ -321,6 +326,8 @@ module.exports = {
     varDelete,
     varListChildren,
     varUpdate,
+    readTree,
+    readInline,
     varCreateMany,
     varDeleteMany,
 };

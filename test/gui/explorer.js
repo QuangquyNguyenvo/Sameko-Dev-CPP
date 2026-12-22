@@ -283,6 +283,34 @@ async function main() {
             await page.evaluate(() => FileExplorer.toggleFolder(FileExplorer.rows()[0].dataset.path));
         });
 
+        await t.check('FILES stays folded while it only repeats the problems; only a failed verdict has a code', async () => {
+            const contest = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sameko-round-')));
+            const problems = [['A', 'ac'], ['B', 'wa'], ['C', 'todo']].map(([id, status]) => ({ id, label: `Task ${id}`, status, timeSpentMs: 0, approaches: [], fileName: `${id}.cpp` }));
+            for (const { fileName } of problems) fs.writeFileSync(path.join(contest, fileName), '');
+            fs.writeFileSync(path.join(contest, '.sameko'), JSON.stringify({ name: 'A round with a long name', platform: 'codeforces', problems }));
+            const files = page.locator('.explorer-files-section .explorer-item');
+            const header = page.locator('.cat-section-header[data-section="files"]');
+            try {
+                await page.evaluate(d => FileExplorer.openFolder(d), contest.split(path.sep).join('/'));
+                await page.locator('.cp-problem-row-item').first().waitFor();
+                assert.equal(await files.count(), 0);
+                assert.deepEqual(await page.locator('.cp-row-badge').allTextContents(), ['WA']);
+                await header.click();
+                assert.equal(await files.count(), 3);
+                await header.click();
+                assert.equal(await files.count(), 0);
+                // A new file, not one of the problems, is worth showing.
+                await page.evaluate(() => { FileExplorer.filesSectionCollapsed = false; });
+                fs.writeFileSync(path.join(contest, 'brute.cpp'), '');
+                await page.evaluate(() => FileExplorer.refreshTree());
+                await files.first().waitFor();
+                assert.equal(await files.count(), 4);
+            } finally {
+                await page.evaluate(() => { FileExplorer.filesSectionOpened = false; });
+                fs.rmSync(contest, { recursive: true, force: true });
+            }
+        });
+
         await t.check('a contest folder still lists its other files, and the filter works there', async () => {
             const contest = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sameko-round-')));
             for (const name of ['A.cpp', 'B.cpp', 'brute.cpp', 'gen.py']) fs.writeFileSync(path.join(contest, name), '');

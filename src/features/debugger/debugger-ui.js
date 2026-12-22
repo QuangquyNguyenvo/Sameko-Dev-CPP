@@ -43,6 +43,7 @@
     const paneState = new Map();        // editor -> { model, bp, bpLines, bpKey, cur, hover, hoverLine, hist }
     const wiredEditors = new WeakSet();
     const stoppedCtxKeys = [];          // one Monaco context key per editor: true only while stopped
+    const liveCtxKeys = [];             // and one that is true during a whole session
     let hoverProviderReg = null;
     let varSeq = 0;
     // Registry of live GDB variable objects, keyed by varobj name. Each record
@@ -55,8 +56,9 @@
     // Watch/expr rows with no backing varobj (not addressable). Re-evaluated on
     // every stop so they stay fresh — they just never get the yellow highlight.
     const evalNodes = [];               // [{ valEl, expr }]
-    let lastFrameKey = null;            // identity of the frame the trees reflect
-    let lastLocalNames = null;          // signature of the local name set
+    let lastFrameKey = null;            // identity of the frame being looked at
+    let treesFrame = null;              // the frame the trees show in full; null while they are incomplete
+    const shownLocals = new Set();      // names with a row in Variables
     const watches = [];                 // array of expression strings
     const watchpoints = new Map();
     const pendingWatchpoints = new Map();
@@ -88,7 +90,9 @@
         // Back = the mirror of stepOver, so "hop back one line" reads as the
         // opposite of "hop forward one line" at a glance.
         back: `<svg viewBox="0 0 24 24" ${SW}><path d="M18 13.5a6 6 0 1 0-12 0"/><path d="M8.7 10.8 6 13.5l-2.7-2.7"/>${DOT}</svg>`,
+        more: '<svg viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18.5" cy="12" r="2"/></g></svg>',
         restart: `<svg viewBox="0 0 24 24" ${SW}><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.3 3.6v4.6h-4.6"/></svg>`,
+        picture: `<svg viewBox="0 0 24 24" ${SW} aria-hidden="true"><circle cx="6" cy="17.5" r="2.8"/><circle cx="12" cy="6" r="2.8"/><circle cx="18" cy="17.5" r="2.8"/><path d="M10.6 8.5 7.4 15M13.4 8.5l3.2 6.5"/></svg>`,
         eye: `<svg viewBox="0 0 24 24" ${SW}><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>`,
         pencil: `<svg viewBox="0 0 24 24" ${SW}><path d="M4 20l1-4.5L16.2 4.3a2.1 2.1 0 0 1 3 3L8 18.5z"/></svg>`,
         hash: `<svg viewBox="0 0 24 24" ${SW}><path d="M9.5 4 7.5 20M16.5 4l-2 16M4.5 9h16M3.5 15h16"/></svg>`,
@@ -138,7 +142,7 @@
         return t ? t.path : null;
     }
     function blankPane(model) {
-        return { model, bp: [], bpLines: [], bpKey: '', cur: [], hover: [], hoverLine: 0, hist: [] };
+        return { model, bp: [], bpLines: [], bpKey: '', cur: [], hover: [], hoverLine: 0, hist: [], inline: [] };
     }
     /**
      * Decoration state of one pane, for the model it shows NOW. When the pane
@@ -150,7 +154,7 @@
         let s = paneState.get(ed);
         if (!s) { s = blankPane(model); paneState.set(ed, s); }
         if (s.model !== model) {
-            const ids = s.bp.concat(s.cur, s.hover, s.hist);
+            const ids = s.bp.concat(s.cur, s.hover, s.hist, s.inline);
             if (ids.length && s.model && !s.model.isDisposed()) {
                 try { s.model.deltaDecorations(ids, []); } catch (_) { }
             }
@@ -209,8 +213,44 @@
         /* Row 2: transport. Every button is flex:1 over a shared row, so the set
            always spans the panel exactly — it can never wrap or overflow, at any
            panel width, and each target stays finger-sized. */
-        .sdbg-toolbar{display:flex;flex-wrap:nowrap;gap:4px;padding:0 9px 8px;align-items:stretch;flex:0 0 auto;
+        .sdbg-toolbar{position:relative;z-index:5;display:flex;flex-wrap:nowrap;gap:4px;padding:0 9px 8px;align-items:stretch;flex:0 0 auto;
+          border-bottom:1px solid var(--border,#3a6075);container-type:inline-size}
+        /* Nothing to step through and nothing recorded: the Start button below is all there is. */
+        .sdbg-toolbar[hidden]{display:none}
+        /* Next line has its name and takes the room; the others are icons, named by their tooltips. */
+        .sdbg-toolbar .sdbg-btn{flex:0 0 38px;height:36px}
+        .sdbg-toolbar .sdbg-btn svg{width:20px;height:20px}
+        .sdbg-toolbar .sdbg-btn.primary{flex:1 1 auto;gap:7px;max-width:220px}
+        .sdbg-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:800;line-height:1.2;
+          font-family:'Nunito','Segoe UI',sans-serif;pointer-events:none}
+        .sdbg-toolbar>.sdbg-btn:not(.primary)>.sdbg-t{display:none}
+        /* The buttons a beginner can do without: a menu, or in the row where the panel is wide. */
+        .sdbg-tools{position:absolute;top:calc(100% - 4px);right:9px;display:none;flex-direction:column;gap:2px;min-width:230px;padding:6px;
+          border:1px solid var(--border-strong,var(--accent,#88c9ea));border-radius:14px;box-shadow:var(--shadow-soft,0 12px 44px rgba(0,0,0,.4));
+          background:rgb(from var(--bg-glass-heavy,#1a2530) r g b / 1)}
+        .sdbg-tools.open{display:flex}
+        .sdbg-tools .sdbg-btn{flex:none;justify-content:flex-start;gap:10px;height:34px;padding:0 10px;background:transparent}
+        .sdbg-tools .sdbg-t{font-size:12.5px;font-weight:700}
+        .sdbg-tools .sdbg-chips{margin-left:auto;pointer-events:none}
+        @container (min-width:480px){
+          .sdbg-toolbar [data-act="more"]{display:none}
+          .sdbg-tools,.sdbg-tools.open{display:contents}
+          .sdbg-tools .sdbg-btn{flex:0 0 38px;justify-content:center;height:36px;padding:0;background:var(--bg-button,rgba(136,201,234,.10))}
+          .sdbg-tools .sdbg-t{display:none}
+          .sdbg-tools .sdbg-chips{display:none}
+        }
+        /* The first stops only: a bubble at Next line, over the panel instead of a row in it. */
+        .sdbg-tip{position:absolute;top:calc(100% + 3px);z-index:1;max-width:230px;padding:8px 11px;border-radius:11px;pointer-events:none;
+          font-size:12px;font-weight:700;line-height:1.35;background:var(--btn-primary-bg,var(--accent,#88c9ea));
+          color:var(--btn-primary-text,#11212e);box-shadow:var(--shadow-soft,0 12px 44px rgba(0,0,0,.4));animation:sdbg-pop-in .18s cubic-bezier(.25,1,.5,1)}
+        .sdbg-tip::before{content:'';position:absolute;top:-4px;left:28px;width:10px;height:10px;border-radius:2px;background:inherit;transform:rotate(45deg)}
+        .sdbg-tip[hidden]{display:none}
+        .sdbg-tools{z-index:2}
+        .sdbg-note{display:flex;align-items:center;gap:10px;padding:8px 12px;flex:0 0 auto;font-size:12px;line-height:1.4;
+          color:var(--text-primary,#e0f0ff);background:color-mix(in srgb,var(--warning,#ffb74d) 14%,transparent);
           border-bottom:1px solid var(--border,#3a6075)}
+        .sdbg-note[hidden]{display:none}
+        .sdbg-note>span{flex:1 1 auto;min-width:0}
         .sdbg-btn{background:var(--bg-button,rgba(136,201,234,.10));border:none;color:var(--text-secondary,#a9c2d4);
           border-radius:9px;flex:1 1 0;min-width:0;height:34px;cursor:pointer;font-size:12px;line-height:1;
           display:inline-flex;align-items:center;justify-content:center;padding:0;
@@ -222,11 +262,10 @@
         .sdbg-btn:hover:not(:disabled){background:var(--bg-button,rgba(136,201,234,.16));
           color:var(--accent,#88c9ea)}
         .sdbg-btn:disabled{opacity:.28;cursor:default}
-        /* The primary Run/Continue/Pause button is filled with the accent so it
-           reads as THE run button (no need to hunt for F5). */
-        .sdbg-btn.primary{background:var(--accent,#88c9ea);color:#11212e;font-weight:800;margin-right:2px}
-        .sdbg-btn.primary:hover:not(:disabled){background:var(--accent-hover,var(--accent,#88c9ea));
-          color:#11212e;filter:brightness(1.06)}
+        /* Next line is filled with the accent: the one button to press again and again. */
+        .sdbg-btn.primary{background:var(--btn-primary-bg,var(--accent,#88c9ea));color:var(--btn-primary-text,#11212e);font-weight:800}
+        .sdbg-btn.primary:hover:not(:disabled){background:var(--btn-primary-bg,var(--accent,#88c9ea));
+          color:var(--btn-primary-text,#11212e);filter:brightness(1.06)}
         .sdbg-btn.primary:disabled{opacity:.45}
         .sdbg-btn.stop:hover:not(:disabled){background:rgba(255,107,129,.18);color:var(--error,#ff6b81)}
         /* A toggle that is currently ON (Auto dry run) stays filled. */
@@ -290,7 +329,15 @@
         .sdbg-idle b{display:block;color:var(--text-secondary,#a9c2d4);font-weight:800;
           font-size:12.5px;margin-bottom:4px}
         /* The "how to start" hint is noise while a run is already in flight. */
-        .sdbg-idle.busy>span{display:none}
+        .sdbg-idle.busy>:is(span,button),.sdbg-idle>:empty{display:none}
+        .sdbg-go,.sdbg-walk,.sdbg-note>button{border:none;cursor:pointer;font-family:inherit;font-weight:800;border-radius:999px}
+        .sdbg-go{display:flex;align-items:center;justify-content:center;gap:8px;margin:14px auto 0;padding:10px 20px;font-size:13px;
+          background:var(--btn-primary-bg,var(--accent,#88c9ea));color:var(--btn-primary-text,#11212e)}
+        .sdbg-go:hover{filter:brightness(1.08)}
+        .sdbg-go kbd{all:unset;font-size:11px;opacity:.7}
+        .sdbg-walk{display:block;margin:6px auto 0;padding:7px 14px;font-size:12px;background:transparent;color:var(--accent,#88c9ea)}
+        .sdbg-walk:hover{background:var(--bg-button,rgba(136,201,234,.10))}
+        .sdbg-note>button{flex:none;padding:6px 12px;font-size:11.5px;background:var(--btn-primary-bg,var(--accent,#88c9ea));color:var(--btn-primary-text,#11212e)}
         .sdbg-sec{display:flex;flex-direction:column;min-height:0;flex:0 0 auto;
           border-top:1px solid var(--border,#3a6075)}
         .sdbg-sec:first-of-type{border-top:none}
@@ -323,11 +370,12 @@
         .sdbg-name{color:var(--accent,#88c9ea);font-weight:700}
         .sdbg-eq{color:var(--text-muted,#7990a0);padding:0 5px;opacity:.65}
         .sdbg-val{color:var(--text-primary,#e0f0ff);white-space:pre-wrap;word-break:break-word}
+        .sdbg-val.summary{color:var(--text-secondary,#a9c2d4)}
         .sdbg-val.changed{color:#ffcf5e;font-weight:700}
         .sdbg-frame{display:flex;align-items:center;gap:6px;padding:3.5px 11px;cursor:pointer;
-          border-left:3px solid transparent;margin:0 6px;border-radius:7px}
+          margin:0 6px;border-radius:7px}
         .sdbg-frame:hover{background:var(--bg-button,rgba(136,201,234,.14))}
-        .sdbg-frame.sel{border-left-color:var(--accent,#88c9ea);background:var(--bg-button,rgba(136,201,234,.22));font-weight:800}
+        .sdbg-frame.sel{background:var(--bg-button,rgba(136,201,234,.22));font-weight:800}
         .sdbg-frame .tick{width:12px;flex:0 0 12px;color:var(--accent,#88c9ea);font-weight:900;font-size:12px}
         .sdbg-frame .fn{color:#7fe0a8;font-family:${MONO}}
         .sdbg-frame .loc{color:var(--text-muted,#7990a0);font-size:11px;margin-left:auto}
@@ -387,7 +435,7 @@
           color:var(--text-secondary,#a9c2d4);font-size:12px;line-height:1.35;container-type:inline-size}
         .sdbg-pop.open{display:block;animation:sdbg-pop-in .16s cubic-bezier(.25,1,.5,1)}
         @keyframes sdbg-pop-in{from{opacity:0;transform:translateY(-6px)}}
-        @media (prefers-reduced-motion:reduce){.sdbg-pop.open{animation:none}}
+        @media (prefers-reduced-motion:reduce){.sdbg-pop.open,.sdbg-tip{animation:none}}
         .sdbg-pop-in{columns:260px auto;column-gap:10px}
         .sdbg-help-btn.active{background:color-mix(in srgb,var(--accent,#88c9ea) 22%,transparent);color:var(--accent,#88c9ea)}
         .sdbg-card{break-inside:avoid;margin:0 0 10px;padding:11px 12px;border-radius:14px;
@@ -425,7 +473,7 @@
         .sdbg-lg.cond{background-image:url("${GLYPH.cond}")}
         .sdbg-lg.off{background-image:url("${GLYPH.off}")}
         .sdbg-lg.hist{background-image:url("${GLYPH.hist}")}
-        .sdbg-pop kbd,.sdbg-idle kbd,.sdbg-guide-card kbd{background:color-mix(in srgb,var(--text-primary,#e0f0ff) 8%,transparent);
+        .sdbg-pop kbd,.sdbg-tools kbd{background:color-mix(in srgb,var(--text-primary,#e0f0ff) 8%,transparent);
           border:1px solid color-mix(in srgb,var(--text-primary,#e0f0ff) 22%,transparent);border-bottom-width:2px;
           border-radius:6px;padding:1px 6px;font-family:${MONO};font-size:10px;font-weight:700;
           color:var(--text-primary,#e0f0ff);min-width:16px;text-align:center;line-height:1.5}
@@ -458,23 +506,12 @@
         .sameko-curline-num{color:#241300!important;font-weight:800!important;background:#ffcf5e;border-radius:5px}
         /* Replaying a recorded step: same colour family, hollow instead of solid,
            because the program is not actually sitting on this line. */
-        .sameko-histline{background:rgba(255,207,94,.12);box-shadow:inset 2px 0 0 rgba(255,207,94,.55)}
+        .sameko-histline{background:rgba(255,207,94,.12)}
         .sameko-hist-arrow{background:center/15px no-repeat url("${GLYPH.hist}")!important}
-        /* First-run coach marks */
-        #sameko-debug-guide{position:fixed;inset:0;z-index:1600;display:flex;align-items:flex-start;
-          justify-content:center;padding-top:96px;background:rgba(6,12,18,.45);
-          font-family:'Nunito','Segoe UI',sans-serif}
-        .sdbg-guide-card{background:rgb(from var(--bg-glass-heavy,#1a2530) r g b / 1);color:var(--text-primary,#e0f0ff);
-          border:1.5px solid var(--border-strong,var(--accent,#88c9ea));border-radius:20px;padding:20px 22px;width:380px;
-          max-width:calc(100vw - 40px);box-sizing:border-box;animation:sdbg-pop-in .18s cubic-bezier(.25,1,.5,1)}
-        .sdbg-guide-h{display:flex;align-items:center;gap:10px;margin-bottom:16px;font-size:16px;font-weight:800}
-        .sdbg-guide-card .sdbg-steps{gap:12px}
-        .sdbg-guide-card .sdbg-steps>li{font-size:13.5px}
-        .sdbg-guide-card kbd{font-size:11px}
-        .sdbg-guide-ok{display:block;margin:18px 0 0 auto;background:var(--btn-primary-bg,var(--accent,#88c9ea));
-          color:var(--btn-primary-text,#11212e);border:none;border-radius:999px;padding:9px 22px;font-family:inherit;
-          font-weight:800;cursor:pointer;font-size:13px}
-        .sdbg-guide-ok:hover{filter:brightness(1.08)}
+        /* Values at the end of a line: what it uses, and what the line that ran changed. */
+        .sameko-inline{margin-left:2.5em;color:var(--text-muted,#7990a0);font-style:italic;opacity:.9}
+        .sameko-inline-changed{margin-left:2.5em;padding:0 6px;border-radius:5px;font-weight:700;color:var(--text-primary,#e0f0ff);
+          background:color-mix(in srgb,var(--warning,#ffb74d) 26%,transparent)}
         /* Text prompt (Electron has no window.prompt) — used for conditional
            breakpoints. Same card language as the coach-mark guide. */
         #sameko-debug-prompt{position:fixed;inset:0;z-index:var(--z-dialog,20000);display:flex;align-items:flex-start;
@@ -507,7 +544,7 @@
     // Which sections are expanded, persisted so the panel returns the way it was
     // left. Call Stack starts collapsed: with a single frame it is pure noise.
     const SEC_KEY = 'sameko-debug-sections';
-    const secOpen = { locals: true, watch: true, stack: false, threads: false };
+    const secOpen = { locals: true, watch: true, pictures: true, stack: false, threads: false };
     const secTouched = new Set();      // sections the user opened/closed by hand
     try {
         const saved = JSON.parse(localStorage.getItem(SEC_KEY) || 'null');
@@ -567,7 +604,7 @@
         const btn = els.panel.querySelector('[data-act="auto"]');
         if (btn) {
             btn.classList.toggle('active', autoRunning);
-            btn.title = autoRunning ? 'Stop auto dry run' : AUTO_TITLE;
+            paintTips();
         }
         if (els.autoSpd) els.autoSpd.textContent = autoLabel();
     }
@@ -629,9 +666,74 @@
             line: stopLine,
             func: (stopFrames[0] && stopFrames[0].func) || (d.frame && d.frame.func) || '',
             locals: (d.locals || []).map(l => ({ name: l.name, value: l.value })),
+            marks: [],
         });
         histChars += charsOf(history[history.length - 1]);
-        while (history.length > HIST_MAX || (histChars > HIST_CHARS && history.length > 1)) histChars -= charsOf(history.shift());
+        while (history.length > HIST_MAX || (histChars > HIST_CHARS && history.length > 1)) {
+            const gone = history.shift();
+            histChars -= charsOf(gone);
+            pictureChars -= gone.pictures?.length || 0;
+        }
+    }
+
+    // What the pictures showed, by step. It has a limit of its own (a table is far larger than the
+    // locals), and the oldest steps lose their pictures first, not their place in the history.
+    const PICTURE_CHARS = 24 * 1024 * 1024;
+    let pictures = null;                // DebugPictures, once the panel is built
+    let pictureChars = 0;
+    let pictureStop = 0;                // the stop the pictures were last read at
+
+    /** The call being looked at: its depth from main, and its function. A deeper call is another `path`. */
+    function pictureFrame() {
+        return { depth: stopDepth - selectedFrame, func: stopFrames[selectedFrame]?.func || '' };
+    }
+
+    /** Read the pictures again and keep what they show with the step the program is at. */
+    async function refreshPictures(token) {
+        if (!pictures?.size) return;
+        const step = history[history.length - 1];
+        const live = selectedFrame;
+        const recorded = await pictures.refresh(() => token !== stopToken || state !== 'stopped' || isReplaying(), pictureStop !== stopNumber, pictureFrame());
+        if (!recorded) return;
+        pictureStop = stopNumber;
+        if (!step || live !== selectedFrame) return;
+        pictureChars -= step.pictures?.length || 0;
+        step.pictures = JSON.stringify(recorded);
+        pictureChars += step.pictures.length;
+        for (const old of history) {
+            if (pictureChars <= PICTURE_CHARS || old === step) break;
+            pictureChars -= old.pictures?.length || 0;
+            old.pictures = null;
+        }
+    }
+
+    const recordedPictures = (i) => (history[i]?.pictures ? JSON.parse(history[i].pictures) : null);
+
+    function onPicturesChanged() {
+        const sec = els.panel.querySelector('.sdbg-sec[data-sec="pictures"]');
+        sec.hidden = !pictures.size;
+        setCount('pictures', pictures.size);
+        if (pictures.size) setSection('pictures', true, true);
+        els.panel.querySelectorAll('.sdbg-picture').forEach(syncPictureButton);
+        if (isReplaying()) pictures.showRecorded(recordedPictures(histIndex), recordedPictures(histIndex - 1));
+        else if (state === 'stopped') queueTreeRefresh(refreshPictures);
+    }
+
+    function syncPictureButton(button) {
+        const on = pictures.has(button.dataset.expr);
+        button.setAttribute('aria-pressed', String(on));
+        button.title = on ? 'Close picture' : 'View as picture';
+    }
+
+    function addPictureButton(row, expr) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'sdbg-picture';
+        button.dataset.expr = expr;
+        button.innerHTML = ICONS.picture;
+        syncPictureButton(button);
+        button.addEventListener('click', () => pictures.toggle(expr));
+        row.querySelector('.sdbg-val').after(button);
     }
 
     const charsOf = step => step.locals.reduce((sum, l) => sum + (l.value?.length || 0), 0);
@@ -654,10 +756,11 @@
         }
         setCount('locals', h.locals.length);
         els.locals.innerHTML = '';
-        if (!h.locals.length) els.locals.innerHTML = '<div class="sdbg-empty">no locals recorded here</div>';
-        else for (const l of h.locals) els.locals.appendChild(makeRow(l.name, l.value, 0, false, false));
+        for (const l of h.locals) els.locals.appendChild(makeRow(l.name, l.value, 0, false, false));
         showTrees();
+        if (pictures.size) pictures.showRecorded(recordedPictures(i), recordedPictures(i - 1));
         renderHistoryLine(h);
+        renderInline(h.marks);
         setStatus(state);               // re-applies the transport rules for replay
     }
 
@@ -717,8 +820,9 @@
         const strip = els.panel && els.panel.querySelector('.sdbg-hist');
         if (strip) strip.classList.remove('on');
         renderHistoryLine(null);
+        renderInline(state === 'stopped' ? history[history.length - 1]?.marks : null);
         if (state === 'stopped') await refreshTrees();
-        else setTreesPlaceholder('Session ended · F5 to run again.');
+        else setTreesPlaceholder('The program has finished', 'Back shows the steps you took.');
         setStatus(state);
     }
 
@@ -754,9 +858,9 @@
 
     function stepsHtml() {
         return `<ol class="sdbg-steps">
-            <li><span>Click beside a line number</span><span class="sdbg-tile mark"><i class="sdbg-lg bp"></i></span></li>
-            <li><span>Start: it stops at the red dot</span>${keysOf('debugStart')}</li>
+            <li><span>Start: it stops at the first line</span>${keysOf('debugStart')}</li>
             <li><span>Go on line by line</span>${keysOf('debugStepOver')}</li>
+            <li><span>To stop elsewhere, click beside a line number</span><span class="sdbg-tile mark"><i class="sdbg-lg bp"></i></span></li>
           </ol>`;
     }
 
@@ -769,13 +873,13 @@
         const legend = (name, text) => `<span><i class="sdbg-lg ${name}"></i><span>${text}</span></span>`;
         return card('Debugging in 3 steps', stepsHtml())
             + card('Buttons', rows([
-                [tile(ICONS.play, 'primary'), 'Start / Continue', 'To the next breakpoint', keysOf('debugStart', 'debugContinue')],
-                [tile(ICONS.stepOver), 'Step over', 'The next line, not into calls', keysOf('debugStepOver'), true],
-                [tile(ICONS.stepInto), 'Step into', 'Into the function on this line', keysOf('debugStepInto'), true],
-                [tile(ICONS.stepOut), 'Step out', 'To the end of this function', keysOf('debugStepOut'), true],
+                [tile(ICONS.play), 'Continue', 'To the next breakpoint', keysOf('debugStart', 'debugContinue')],
+                [tile(ICONS.stepOver, 'primary'), 'Next line', 'Runs this line, calls included', keysOf('debugStepOver')],
+                [tile(ICONS.stepInto), 'Go into function', 'Into the function on this line', keysOf('debugStepInto')],
+                [tile(ICONS.stepOut), 'Leave function', 'To the end of this function', keysOf('debugStepOut')],
                 [tile(ICONS.back), 'Back', 'Replays the steps you already took'],
-                [tile(ICONS.auto), 'Auto', 'Steps through the program by itself'],
-                [tile(ICONS.restart), 'Restart', 'Runs again from the start'],
+                [tile(ICONS.auto), 'Walk by itself', 'Steps through the program by itself'],
+                [tile(ICONS.restart), 'Start over', 'Runs again from the start'],
                 [tile(ICONS.stop, 'stop'), 'Stop', 'Ends the session', keysOf('stop')]
             ]))
             + card('Breakpoints', rows([
@@ -790,9 +894,45 @@
                 [tile(ICONS.watchpoint), 'Stop when a value changes', 'The button beside a watch']
             ]))
             + card('More', rows([
+                [tile(ICONS.cursor), 'Start Debugging Here', 'Right-click a line'],
                 [tile(ICONS.cursor), 'Run to Cursor', 'Right-click a line while paused'],
                 [tile(ICONS.threads), 'Threads', 'Click one to inspect it']
             ]));
+    }
+
+    /** What a button does, for its tooltip; the key comes from the keyboard profile (paintTips). */
+    const TIPS = {
+        back: ['Shows the previous step again'],
+        stepOver: ['Runs this line and stops at the next one', 'debugStepOver'],
+        stepInto: ['Goes inside the function called on this line', 'debugStepInto'],
+        stepOut: ['Runs to the end of this function', 'debugStepOut'],
+        auto: [AUTO_TITLE],
+        restart: ['Builds and runs the program again from the top'],
+        stop: ['Ends the debug session', 'stop'],
+    };
+
+    function paintTips() {
+        const keys = getEffectiveKeybindings();
+        const primary = state === 'running' ? ['Stops the program where it is now']
+            : ['Runs to the next breakpoint, or to the end', 'debugStart'];
+        for (const [act, [text, action]] of Object.entries({ ...TIPS, primary })) {
+            const tip = act === 'auto' && autoRunning ? 'Stop auto dry run' : text;
+            const b = els.panel.querySelector(`.sdbg-toolbar [data-act="${act}"]`);
+            const name = I18n.t(b.querySelector('.sdbg-t').dataset.name) + (keys[action] ? ` (${keys[action]})` : '');
+            b.title = `${name}\n${I18n.t(tip)}`;
+            b.setAttribute('aria-label', name);
+        }
+        els.panel.querySelector('.sdbg-go kbd').textContent = keys.debugStart || '';
+    }
+
+    const button = (act, icon, label, kind = '', action = '') => `<button class="sdbg-btn ${kind}" data-act="${act}">${ICONS[icon]}<span class="sdbg-t" data-name="${label}">${label}</span>${action ? keysOf(action) : ''}</button>`;
+
+    /** The menu behind ⋯. */
+    function showTools(show) {
+        const more = els.panel.querySelector('[data-act="more"]');
+        els.panel.querySelector('.sdbg-tools').classList.toggle('open', show);
+        more.setAttribute('aria-expanded', String(show));
+        if (show) paintKeys(els.panel.querySelector('.sdbg-tools'));
     }
 
     function buildPanel() {
@@ -807,15 +947,20 @@
             <button class="sdbg-btn sm sdbg-close" data-act="close" title="Close this panel">${ICONS.close}</button>
           </div>
           <div class="sdbg-toolbar">
-            <button class="sdbg-btn primary" data-act="primary" title="Run (F5)">${ICONS.play}</button>
-            <button class="sdbg-btn" data-act="back" title="Back — replay the previous step from the recorded history">${ICONS.back}</button>
-            <button class="sdbg-btn" data-act="stepOver" title="Next line (F10) — run this line without going inside calls">${ICONS.stepOver}</button>
-            <button class="sdbg-btn" data-act="stepInto" title="Step Into (F11) — go inside the function on this line">${ICONS.stepInto}</button>
-            <button class="sdbg-btn" data-act="stepOut" title="Step Out (Shift+F11) — finish this function and return">${ICONS.stepOut}</button>
-            <button class="sdbg-btn" data-act="auto" title="${AUTO_TITLE}">${ICONS.auto}</button>
-            <button class="sdbg-btn" data-act="restart" title="Restart — build and run the program again from the top">${ICONS.restart}</button>
-            <button class="sdbg-btn stop" data-act="stop" title="Stop (Shift+F5) — end the debug session">${ICONS.stop}</button>
+            ${button('back', 'back', 'Back')}
+            ${button('stepOver', 'stepOver', 'Next line', 'primary')}
+            ${button('primary', 'play', 'Continue')}
+            ${button('stop', 'stop', 'Stop', 'stop')}
+            <button class="sdbg-btn" data-act="more" title="More" aria-label="More" aria-expanded="false">${ICONS.more}</button>
+            <div class="sdbg-tools">
+              ${button('stepInto', 'stepInto', 'Go into function', '', 'debugStepInto')}
+              ${button('stepOut', 'stepOut', 'Leave function', '', 'debugStepOut')}
+              ${button('auto', 'auto', 'Walk by itself')}
+              ${button('restart', 'restart', 'Start over')}
+            </div>
+            <div class="sdbg-tip" role="status" hidden></div>
           </div>
+          <div class="sdbg-note" hidden><span></span><button type="button"></button></div>
           <div class="sdbg-hist">
             <span class="lbl">History</span>
             <span class="sdbg-hist-pos"></span>
@@ -831,11 +976,14 @@
           <div class="sdbg-body empty">
             <div class="sdbg-idle">
               ${ICONS.bug}
-              <b class="sdbg-idle-t">Set a breakpoint, then F5.</b>
-              <span>Click the left gutter to add one · <kbd>F5</kbd> runs</span>
+              <b class="sdbg-idle-t"></b>
+              <span class="sdbg-idle-hint"></span>
+              <button type="button" class="sdbg-go"><span>Start debugging</span><kbd translate="no"></kbd></button>
+              <button type="button" class="sdbg-walk">Let it walk by itself</button>
             </div>
             ${sectionHtml('locals', 'Variables')}
             ${sectionHtml('watch', 'Watch', '<input class="sdbg-watchin" id="sdbg-watchin" placeholder="+ expression, Enter…" />')}
+            ${sectionHtml('pictures', 'Pictures')}
             ${sectionHtml('stack', 'Call Stack')}
             ${sectionHtml('threads', 'Threads')}
           </div>`;
@@ -846,6 +994,10 @@
             statusText: p.querySelector('.sdbg-status-t'),
             body: p.querySelector('.sdbg-body'),
             idleText: p.querySelector('.sdbg-idle-t'),
+            idleHint: p.querySelector('.sdbg-idle-hint'),
+            toolbar: p.querySelector('.sdbg-toolbar'),
+            tip: p.querySelector('.sdbg-tip'),
+            note: p.querySelector('.sdbg-note'),
             pop: p.querySelector('.sdbg-pop'),
             autoSpd: p.querySelector('.sdbg-auto .spd'),
             autoSpeed: p.querySelector('.sdbg-speed'),
@@ -855,9 +1007,19 @@
             watch: p.querySelector('#sdbg-watch'),
             watchIn: p.querySelector('#sdbg-watchin'),
         };
+        p.querySelector('.sdbg-sec[data-sec="pictures"]').hidden = true;
+        pictures = DebugPictures.create({
+            host: p.querySelector('#sdbg-pictures'),
+            read: (expr) => api().debugReadTree(expr).catch(err => ({ ok: false, error: err.message })),
+            onChange: onPicturesChanged,
+            pointers: () => [...varNodes.values()].filter(node => node.depth === 0 && /\*(?: const)?$/.test(node.type || ''))
+                .map(node => [node.exp, /^0x[0-9a-f]+/.exec(node.valEl?.textContent || '')?.[0]])
+                .filter(([, address]) => address && !/^0x0+$/.test(address)),
+        });
         p.querySelectorAll('.sdbg-btn').forEach(b => {
             b.addEventListener('click', () => {
                 const a = b.dataset.act;
+                showTools(a === 'more' && !p.querySelector('.sdbg-tools').classList.contains('open'));
                 // Any manual transport command takes the wheel back from auto.
                 if (a === 'primary') { stopAuto(null); primaryAction(); }
                 else if (a === 'close') { showPanel(false); if (isSessionLive()) stop(); }
@@ -871,6 +1033,10 @@
                 else if (a === 'help') showPop(!els.pop.classList.contains('open'));
             });
         });
+        p.querySelector('.sdbg-go').addEventListener('click', () => { stopAuto(null); start(); });
+        p.querySelector('.sdbg-walk').addEventListener('click', toggleAuto);
+        els.note.querySelector('button').addEventListener('click', onInputNote);
+        document.getElementById('input-area')?.addEventListener('input', () => { if (!els.note.hidden) showInputNote(); });
         // Section headers toggle their body. A manual toggle wins over the
         // automatic open/close rules for the rest of the session.
         p.querySelectorAll('.sdbg-sec').forEach(sec => {
@@ -882,12 +1048,13 @@
         });
         // Dismiss the shortcuts popover on any click outside it (except the ?
         // button itself, which toggles) and on Escape.
+        document.addEventListener('mousedown', (e) => { if (!e.target.closest?.('.sdbg-tools, [data-act="more"]')) showTools(false); }, true);
         p.addEventListener('mousedown', (e) => {
             if (!els.pop.classList.contains('open')) return;
             if (els.pop.contains(e.target) || e.target.closest('.sdbg-help-btn')) return;
             showPop(false);
         }, true);
-        p.addEventListener('keydown', (e) => { if (e.key === 'Escape') showPop(false); });
+        p.addEventListener('keydown', (e) => { if (e.key === 'Escape') { showPop(false); showTools(false); } });
         // Big, unmissable pause target while lines are flying past.
         const autoStopBtn = p.querySelector('.sdbg-auto-stop');
         if (autoStopBtn) autoStopBtn.addEventListener('click', () => stopAuto('Auto dry run paused after ' + autoSteps + ' line(s).'));
@@ -909,7 +1076,6 @@
             try { localStorage.setItem(AUTO_KEY, String(autoDelay)); } catch (_) { }
             updateAutoUI();
         });
-        updateAutoUI();
         els.watchIn.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && els.watchIn.value.trim()) {
                 const expr = els.watchIn.value.trim();
@@ -921,10 +1087,11 @@
         });
         Dock.register('debug', p, { onShow: () => onDockChange(true), onHide: () => onDockChange(false), launch: togglePanel });
         // Friendly empty state before the first run (panel opened via the bug icon).
-        setTreesPlaceholder('Set a breakpoint, then F5.');
+        setTreesPlaceholder(WELCOME, WELCOME_HINT);
         // Reflect the idle state immediately so Step/Stop aren't shown as clickable
         // before a session exists.
         setStatus('idle');
+        updateAutoUI();
     }
 
     function wireToolbar() {
@@ -937,7 +1104,6 @@
     function togglePanel() {
         if (Dock.isShown('debug')) { showPanel(false); return; }
         showPanel(true);
-        maybeShowGuide();
     }
 
     function showPanel(show) {
@@ -964,21 +1130,27 @@
         els.pop.classList.toggle('open', !!show);
         document.getElementById('sdbg-help')?.classList.toggle('active', !!show);
     }
+    const STATUS = { idle: 'Ready', starting: 'Starting', running: 'Running', stopped: 'Paused' };
     function setStatus(s) {
         state = s;
         window.IconToolbar?.refresh();
         syncWatchpointButtons();
-        if (els.statusText) els.statusText.textContent = s;
+        if (els.statusText) els.statusText.textContent = STATUS[s];
         if (els.status) els.status.dataset.s = s;
         for (const key of stoppedCtxKeys) { try { key.set(s === 'stopped'); } catch (_) { } }
         const live = (s === 'running' || s === 'stopped' || s === 'starting');
-        // The primary button morphs with the run lifecycle (Run ▶ / Continue ▶ / Pause ‖).
+        for (const key of liveCtxKeys) key.set(live);
+        // This button follows the run: Start, Pause, Continue.
         const prim = els.panel && els.panel.querySelector('[data-act="primary"]');
         if (prim) {
-            if (s === 'running') { prim.innerHTML = ICONS.pause; prim.title = 'Pause — interrupt to inspect'; prim.disabled = false; }
-            else if (s === 'stopped') { prim.innerHTML = ICONS.play; prim.title = 'Continue (F5)'; prim.disabled = false; }
-            else if (s === 'starting') { prim.innerHTML = ICONS.play; prim.title = 'Starting…'; prim.disabled = true; }
-            else { prim.innerHTML = ICONS.play; prim.title = 'Run (F5)'; prim.disabled = false; }
+            const pause = s === 'running';
+            prim.querySelector('svg').outerHTML = pause ? ICONS.pause : ICONS.play;
+            const word = prim.querySelector('.sdbg-t');
+            word.textContent = word.dataset.name = pause ? 'Pause' : live ? 'Continue' : 'Start';
+            prim.disabled = s === 'starting';
+            els.toolbar.hidden = !live && !history.length;
+            if (s !== 'stopped') { els.tip.hidden = true; els.status.title = ''; }
+            paintTips();
         }
         // While auto-stepping, the session flickers stopped→running→stopped many
         // times a second. Treating those blips as "paused" keeps the buttons from
@@ -987,7 +1159,7 @@
         els.panel && els.panel.querySelectorAll('[data-act]').forEach(b => {
             const act = b.dataset.act;
             if (act === 'primary') return;                             // handled above
-            if (act === 'close' || act === 'help') { b.disabled = false; return; }  // always available
+            if (act === 'close' || act === 'help' || act === 'more') { b.disabled = false; return; }  // always available
             if (act === 'stop') { b.disabled = !live; return; }        // stop only when a session exists
             // Auto dry run can START from idle (it launches its own session) or
             // from a pause, and must stay clickable while running so it can be
@@ -1076,6 +1248,18 @@
                     const path = pathIn(edi);
                     const pos = edi.getPosition && edi.getPosition();
                     if (path && pos) { try { api().debugRunToLine(path, pos.lineNumber); } catch (_) { } }
+                },
+            });
+            liveCtxKeys.push(ed.createContextKey('samekoDebugLive', isSessionLive()));
+            ed.addAction({
+                id: 'sameko-debug-here',
+                label: I18n.t('Start Debugging Here'),
+                contextMenuGroupId: 'debug',
+                contextMenuOrder: 1,
+                precondition: '!samekoDebugLive && editorLangId =~ /^c(pp)?$/',
+                run: (edi) => {
+                    const tab = window.App.tabs.find(t => t.model === edi.getModel());
+                    if (tab && !isSessionLive()) start({ tab, stopLine: edi.getPosition().lineNumber });
                 },
             });
         } catch (_) { /* older Monaco without addAction — skip */ }
@@ -1277,6 +1461,7 @@
         renderPaneBreakpoints(ed);
         renderCurrentLine(false);
         renderHistoryLine(isReplaying() ? history[histIndex] : null, false);
+        renderPaneInline(ed);
     }
 
     function renderPaneBreakpoints(ed) {
@@ -1344,6 +1529,7 @@
         for (const ed of editors()) wireEditor(ed);
         renderBreakpoints();
         renderCurrentLine(true);
+        renderInline(inlineMarks);
     }
 
     // ========================================================================
@@ -1399,9 +1585,8 @@
     function isSessionLive() { return state === 'running' || state === 'stopped' || state === 'starting'; }
 
     async function start(opts) {
-        // `breakAtMain` makes the run pause on the program's first line even with
-        // no breakpoints set — Auto dry run needs somewhere to begin.
-        const breakAtMain = !!(opts && opts.breakAtMain === true);
+        // `breakAtMain` makes the run pause on the program's first line although there are
+        // breakpoints: Auto dry run needs somewhere to begin.
         if (isSessionLive()) { return continueExec(); }
         // Compiling stops the compile and program of a running test or stress run.
         if (typeof isBatchTesting !== 'undefined' && isBatchTesting) {
@@ -1441,19 +1626,21 @@
         if (typeof markTabSaved === 'function') markTabSaved(tab, text);
 
         showPanel(true);
-        maybeShowGuide();
         // A fresh run means a fresh recording.
         history.length = 0;
-        histChars = 0;
+        histChars = pictureChars = 0;
+        pictures.reset();
         histIndex = -1;
         setStatus('starting');
         setTreesPlaceholder('Compiling…');
         lastRawEndedNL = true;
-        // Beginner safety net: a debug run with no breakpoints just runs to the
-        // end and exits, which looks like "nothing happened". Nudge, don't block.
-        if (!hasAnyBreakpoint() && !breakAtMain) {
-            sys('No breakpoints — the program won’t pause. Click the gutter to add one.', 'warning');
-        }
+        // With nothing to stop it the program would run to its end before anything could be seen.
+        const stopLine = opts?.stopLine ? { file: tab.path, line: opts.stopLine } : null;
+        const breakAtMain = opts?.breakAtMain === true || (!stopLine && !canStop(tab.path));
+        startedAtLine = !!stopLine;
+        startedAtMain = breakAtMain;
+        lastMove = 'run';
+        frameSteps.clear();
         sys('Compiling with -g …', 'info');
 
         const flags = debugCompileFlags();
@@ -1470,7 +1657,7 @@
             sys('Debug build failed.', 'error');
             if (r && r.error) sys(r.error, 'error');
             setStatus('idle');
-            setTreesPlaceholder('Build failed — see terminal.');
+            setTreesPlaceholder('The program did not compile', 'The errors are in the terminal. Fix them, then start again.');
             return;
         }
 
@@ -1479,10 +1666,12 @@
             ? ((typeof getTabInputFile === 'function' && getTabInputFile(tab.id)) || null)
             : null);
         const stdin = opts?.stdinPath ? '' : (opts?.stdin ?? (stdinPath ? '' : (document.getElementById('input-area')?.value || '')));
+        els.note.hidden = true;
+        if (!stdinPath && !stdin.trim() && DebugInline.readsInput(DebugInline.blank(text))) showInputNote();
         const bps = collectBreakpoints();
         // A file-based test runs in a folder holding its input file (test-manager.js).
         const dir = opts?.cwd || tab.path.replace(/[\\/][^\\/]*$/, '');
-        const res = await api().debugStart({ exePath: r.outputPath, cwd: dir, breakpoints: bps, stdin, stdinPath, breakAtMain });
+        const res = await api().debugStart({ exePath: r.outputPath, cwd: dir, breakpoints: bps, stdin, stdinPath, breakAtMain, stopLine });
         if (cancelled()) {
             // Stopped while gdb was starting: end the session it just began.
             if (res && res.ok) { try { await api().debugStop(); } catch (_) { } }
@@ -1597,13 +1786,13 @@
         if (state === 'stopped') return continueExec();
         return start();
     }
-    async function continueExec() { if (state === 'stopped') { await api().debugContinue(); } }
+    async function continueExec() { if (state === 'stopped') { lastMove = 'run'; await api().debugContinue(); } }
     // Interrupt a running inferior (-exec-interrupt) so the user can inspect
     // state mid-run. gdb replies with a *stopped(reason="signal-received").
     async function pauseExec() { if (state === 'running') { try { await api().debugInterrupt(); } catch (_) { } } }
-    async function stepOver() { if (state === 'stopped') { await api().debugStepOver(); } }
-    async function stepInto() { if (state === 'stopped') { await api().debugStepInto(); } }
-    async function stepOut() { if (state === 'stopped') { await api().debugStepOut(); } }
+    async function stepOver() { if (state === 'stopped') { localStorage.setItem(STEPPED_KEY, '1'); lastMove = 'step'; await api().debugStepOver(); } }
+    async function stepInto() { if (state === 'stopped') { lastMove = 'step'; await api().debugStepInto(); } }
+    async function stepOut() { if (state === 'stopped') { lastMove = 'step'; await api().debugStepOut(); } }
 
     async function stop() {
         startGen++;   // a start still saving/compiling gives up
@@ -1619,7 +1808,7 @@
      *   (Stop then immediately Run again), and it must not tear the new one down
      *   — that race was silently cancelling Auto dry run.
      */
-    function endSession(reason, force) {
+    function endSession(reason, force, hint = '') {
         if (state === 'idle') return;    // idempotent — programExited + terminated may both fire
         if (state === 'starting' && !force) return;
         stopAuto(autoRunning ? 'Auto dry run finished after ' + autoSteps + ' line(s).' : null);
@@ -1635,13 +1824,16 @@
         renderThreads();
         stopFile = stopLine = null;
         renderCurrentLine();
+        renderInline(null);
+        els.note.hidden = true;
         // gdb is gone — the varobjs died with it; just drop our registry.
         varNodes.clear();
         evalNodes.length = 0;
-        lastFrameKey = lastLocalNames = null;
+        lastFrameKey = treesFrame = null;
         // Keep the panel OPEN with an idle message. Yanking it away the instant a
         // program finishes looked like a crash — the user closes it via ✕.
-        setTreesPlaceholder(reason || 'Set a breakpoint, then F5.');
+        if (reason) setTreesPlaceholder(reason, hint);
+        else setTreesPlaceholder(WELCOME, WELCOME_HINT);
         // keep breakpoints, but their gdb ids + pending flags are now stale.
         for (const m of bpByFile.values()) for (const bp of m.values()) { bp.id = null; bp.staleId = null; bp.pending = false; }
         renderBreakpoints();
@@ -1659,6 +1851,7 @@
             showCrash(null);
             stopFile = stopLine = null;
             renderCurrentLine();
+            renderInline(null);
             // Never hit a breakpoint yet: say what is happening instead of
             // leaving "Compiling…" on screen for the whole run.
             if (els.body && els.body.classList.contains('empty')) setTreesPlaceholder('Running…');
@@ -1673,13 +1866,13 @@
                 const name = I18n.t(d.crash.name);
                 sys(I18n.t('Program crashed: {0}', name), 'error');
                 if (d.crash.hint) sys(I18n.t(d.crash.hint), 'warning');
-                endSession(I18n.t('Crashed: {0} · F5 to run again.', name));
+                endSession(I18n.t('Program crashed: {0}', name), false, d.crash.hint || '');
                 return;
             }
             sys('Program exited (code ' + code + ').', 'system');
-            endSession('Finished (exit ' + code + ') · F5 to run again.');
+            endSession('The program has finished', false, history.length ? 'Back shows the steps you took.' : startedAtLine ? 'It never came to that line.' : 'It never came to a line with a red dot.');
         });
-        a.onDebugTerminated(() => { freshLine(); endSession('Session ended · F5 to run again.'); });
+        a.onDebugTerminated(() => { freshLine(); endSession('The session has ended'); });
         a.onDebugError((d) => { if (d && d.message) sys('[gdb] ' + d.message, 'error'); });
         a.onDebugNotify((n) => onNotify(n));
     }
@@ -1733,10 +1926,16 @@
      * so f(1) must not reuse the trees built for f(2).
      */
     function frameKey(f, depth) { return f ? ((f.func || '') + '@' + (f.file || '') + '#' + (depth || 0) + '/' + (stopThreadId || '')) : ''; }
-    function localNamesSig(locals) { return (locals || []).map(l => l.name).sort().join(','); }
 
     let stopToken = 0;
     async function onStopped(d) {
+        // A step past the end of main (or of a thread) lands in the system's own code: let it finish.
+        if (lastMove === 'step' && !d.crash && !/signal/.test(d.reason || '') && d.frames?.length
+            && !d.frames.some(f => f.file || f.func === 'main')) {
+            lastMove = 'run';
+            await api().debugContinue();
+            return;
+        }
         const myToken = ++stopToken;   // supersede any older stop still mid-refresh
         stopNumber++;
         // The program just moved, so a recording view is no longer what's on
@@ -1761,7 +1960,9 @@
             : (d.frame && d.frame.file) ? d.frame : (stopFrames.find(f => f && f.file) || d.frame || null);
         stopFile = srcFrame ? srcFrame.file : null;
         stopLine = srcFrame ? srcFrame.line : null;
+        const inline = lineUp(d);
         setStatus('stopped');
+        showWhere(d);
         if (d.expiredWatchpointId) forgetWatchpoint(d.expiredWatchpointId);
         showWatchpointHit(d.watchpoint);
         showCrash(d.crash, srcFrame);
@@ -1785,13 +1986,7 @@
         renderStack();
         renderThreads();
         recordStep(d);
-        // The single most common beginner misreading, answered once per session:
-        // a breakpoint looks like "where the program starts" because everything
-        // before it ran in microseconds with nothing to see.
-        if (history.length === 1 && stopLine && !d.crash) {
-            sys('Paused at line ' + stopLine + '. Everything above it has already run — '
-                + 'a breakpoint stops the program there, it does not start it.', 'system');
-        }
+        showInline(inline, myToken);
         // Apply any breakpoints that were deferred while the program was running.
         await syncPendingBreakpoints();
         if (myToken !== stopToken) return;
@@ -1802,17 +1997,20 @@
         // -var-update highlight only the values that actually changed.
         const frame0 = stopFrames[selectedFrame] || d.frame || null;
         const key = frameKey(frame0, stopDepth - selectedFrame);
-        const names = localNamesSig(d.locals);
-        if (varNodes.size === 0 || key !== lastFrameKey || names !== lastLocalNames) {
-            lastFrameKey = key;
-            lastLocalNames = names;
-            await refreshTrees(d.locals);
-        } else {
-            await queueTreeRefresh(async token => {
-                await applyVarUpdate();
-                await refreshWatchArrays(token);
-            });
-        }
+        lastFrameKey = key;
+        await queueTreeRefresh(async token => {
+            // A stop that came too soon after the last one leaves the trees behind: decide by what they show.
+            const has = new Set((d.locals || []).map(l => l.name));
+            if (treesFrame !== key) return rebuildTrees(d.locals, token);
+            const gone = [...shownLocals].filter(name => !has.has(name));
+            if (gone.length) dropLocals(gone);
+            await applyVarUpdate();
+            // Variables come and go with their blocks; what is open stays open.
+            const born = (d.locals || []).filter(l => !shownLocals.has(l.name));
+            if (born.length) await renderScope(els.locals, born.map(l => ({ label: l.name, expr: l.name, value: l.value })), 'local', token, shownLocals.size);
+            await refreshPictures(token);
+            await refreshWatchArrays(token);
+        });
 
         // Auto dry run: the trees now show this line's state — queue the next one.
         // Re-arming here (rather than on a fixed interval) keeps exactly one step
@@ -1909,8 +2107,8 @@
         renderStack();
         renderThreads();
         lastFrameKey = frameKey(frame, stopDepth - selectedFrame);
-        lastLocalNames = localNamesSig(r.locals);
-        await refreshTrees(r.locals);
+        const locals = created(r.locals, selectedFrame);
+        await refreshTrees(locals);
     }
 
     /** The red notice above Variables: what crashed, where, and what usually causes it. */
@@ -1951,8 +2149,8 @@
             // Trees now reflect this frame; record its identity so the next stop
             // (which resets to frame 0) sees a mismatch and rebuilds correctly.
             lastFrameKey = frameKey(stopFrames[i], stopDepth - i);
-            lastLocalNames = localNamesSig(r.locals);
-            await refreshTrees(r.locals);
+            const locals = created(r.locals, i);
+            await refreshTrees(locals);
         }
     }
 
@@ -1980,16 +2178,32 @@
         // cases where the whole variable set changed. gdb answers in order and the new ones
         // have other names, so there is no need to wait for the old ones to go.
         deleteAllVarobjs();
+        treesFrame = null;
+        const frame = lastFrameKey;
 
         let locals = localsMaybe;
         if (!locals) {
-            try { const r = await api().debugSelectFrame(selectedFrame); locals = r && r.locals; } catch (_) { }
+            try { const r = await api().debugSelectFrame(selectedFrame); locals = created(r && r.locals, selectedFrame); } catch (_) { }
         }
         if (token !== stopToken) return;
         await renderScope(els.locals, (locals || []).map(l => ({ label: l.name, expr: l.name, value: l.value })), 'local', token);
         if (token !== stopToken) return;
         await renderScope(els.watch, watches.map(w => ({ label: w, expr: w, value: null, watch: true })), 'watch', token);
+        if (token !== stopToken) return;
+        treesFrame = frame;
+        await refreshPictures(token);
         await refreshWatchArrays(token);
+    }
+
+    /** Take variables whose block has ended off the list. */
+    function dropLocals(names) {
+        const nodes = [...varNodes.values()].filter(node => node.kind === 'local' && node.depth === 0 && names.includes(node.exp));
+        for (const node of nodes) removeNode(node);
+        for (const row of [...els.locals.querySelectorAll(':scope > .sdbg-row')]) if (names.includes(row.dataset.local)) row.remove();
+        names.forEach(name => shownLocals.delete(name));
+        setCount('locals', shownLocals.size);
+        if (!shownLocals.size) els.locals.innerHTML = '';
+        if (nodes.length) api().debugVarDeleteMany(nodes.map(node => node.name)).catch(() => {});
     }
 
     /** Delete every tracked varobj in gdb and empty the registry. */
@@ -2005,8 +2219,11 @@
     /** Beginner-friendly empty state while there's nothing to show yet.
      *  With no session there is no data in ANY section, so hide all three and
      *  show a single centred message instead of three rows of dashes. */
-    function setTreesPlaceholder(msg) {
+    const WELCOME = 'Watch your program run, one line at a time';
+    const WELCOME_HINT = 'It stops at the first line. To stop somewhere else, click beside that line\'s number.';
+    function setTreesPlaceholder(msg, hint = '') {
         if (els.idleText) els.idleText.textContent = msg;
+        if (els.idleHint) els.idleHint.textContent = hint;
         if (els.body) els.body.classList.add('empty');
         // Hide the "set a breakpoint" hint while compiling/running — it only
         // applies when the user is the one who has to act next.
@@ -2023,38 +2240,38 @@
     /** Live data arrived — swap the idle message back out for the sections. */
     function showTrees() { if (els.body) els.body.classList.remove('empty'); }
 
-    function hasAnyBreakpoint() {
-        for (const m of bpByFile.values()) if (m.size) return true;
+    /** Whether a run of this file can stop at one of its breakpoints: those of other solutions cannot. */
+    function canStop(path) {
+        const alone = window.App.settings?.compiler?.singleFileMode !== false;
+        for (const [key, m] of bpByFile) {
+            if (alone && key !== norm(path) && !/\.(?:h|hh|hpp|hxx|inc|ipp|tpp)$/.test(key)) continue;
+            if ([...m.values()].some(bp => bp.enabled !== false)) return true;
+        }
         return false;
     }
 
-    // First-run coach marks: a small 3-step guide over the editor, shown once.
-    // Dismissed permanently via localStorage so it never nags returning users.
-    function maybeShowGuide() {
-        try { if (localStorage.getItem('sameko-debug-guide-seen')) return; } catch (_) { }
-        if (document.getElementById('sameko-debug-guide')) return;
-        const g = document.createElement('div');
-        g.id = 'sameko-debug-guide';
-        g.innerHTML = `
-          <div class="sdbg-guide-card">
-            <div class="sdbg-guide-h"><span class="sdbg-tile">${ICONS.bug}</span><span>Debugging in 3 steps</span></div>
-            ${stepsHtml()}
-            <button class="sdbg-guide-ok" data-close>Got it</button>
-          </div>`;
-        paintKeys(g);
-        document.body.appendChild(g);
-        const close = () => { try { g.remove(); } catch (_) { } try { localStorage.setItem('sameko-debug-guide-seen', '1'); } catch (_) { } };
-        const btn = g.querySelector('[data-close]');
-        if (btn) btn.addEventListener('click', close);
-        g.addEventListener('click', (e) => { if (e.target === g) close(); });
+    /** The program asks for input and has none: it would go on with wrong values, silently. */
+    function showInputNote() {
+        const filled = !!document.getElementById('input-area')?.value.trim();
+        els.note.hidden = false;
+        els.note.querySelector('span').textContent = filled ? 'Start over to use the new input.'
+            : 'This program reads input, but the Input box is empty.';
+        els.note.querySelector('button').textContent = filled ? 'Start over' : 'Add input';
+        els.note.dataset.ready = filled ? '1' : '';
     }
 
-    async function renderScope(container, entries, kind, token) {
-        container.innerHTML = '';
-        setCount(kind === 'watch' ? 'watch' : 'locals', entries.length);
+    function onInputNote() {
+        if (els.note.dataset.ready) { restart(); return; }
+        Dock.show('io');
+        document.getElementById('input-area')?.focus();
+    }
+
+    /** @param {number} [kept] rows already there, which the entries are added to */
+    async function renderScope(container, entries, kind, token, kept = 0) {
+        if (!kept) container.innerHTML = '';
+        if (kind === 'local' && !kept) shownLocals.clear();
+        setCount(kind === 'watch' ? 'watch' : 'locals', kept + entries.length);
         if (!entries.length) {
-            container.innerHTML = '<div class="sdbg-empty">'
-                + (kind === 'watch' ? 'nothing watched yet' : 'no locals in this frame') + '</div>';
             return;
         }
         // Create every variable object of this scope in ONE round trip; a
@@ -2072,6 +2289,7 @@
             }
             const e = entries[i];
             const name = names[i];
+            if (kind === 'local') shownLocals.add(e.label);
             const created = (createdList[i] && createdList[i].ok) ? createdList[i].var : null;
             if (!created) {
                 // evaluate fallback (e.g. watch expr not addressable as a varobj)
@@ -2079,6 +2297,7 @@
                 if (val == null) { try { const ev = await api().debugEvaluate(e.expr); val = ev && ev.ok ? ev.value : '<error>'; } catch (_) { val = '<error>'; } }
                 if (token !== stopToken) continue;
                 const row = makeRow(e.label, val, 0, false, e.watch);
+                if (kind === 'local') row.dataset.local = e.label;
                 container.appendChild(row);
                 // Track eval-only rows so they can be re-evaluated on each stop.
                 if (e.watch) evalNodes.push({ valEl: row.querySelector('.sdbg-val'), expr: e.expr });
@@ -2089,12 +2308,15 @@
             const expandable = !arrayView && isExpandable(created);
             const row = makeRow(e.label, created.value, 0, expandable, e.watch);
             container.appendChild(row);
+            if (kind === 'local') row.dataset.local = e.label;
+            if (kept) row.querySelector('.sdbg-val').classList.add('changed');
             const node = {
-                row, name, exp: e.expr, valEl: row.querySelector('.sdbg-val'),
+                row, name, exp: e.expr, type: created.type, valEl: row.querySelector('.sdbg-val'),
                 numchild, expandable, arrayView, depth: 0, expanded: false, childRows: [], childNodes: [], kind,
                 noEdit: created.displayhint === 'string',
             };
             varNodes.set(name, node);
+            if (DebugPictures.canShow(created)) addPictureButton(row, e.expr);
             attachFormatToggle(node);
             if (expandable) attachExpander(node);
         }
@@ -2106,6 +2328,128 @@
     function isExpandable(rec) {
         if (!rec || rec.displayhint === 'string') return false;
         return parseInt(rec.numchild || '0', 10) > 0 || rec.has_more === '1' || rec.dynamic === '1';
+    }
+
+    // ---- values at the end of the line (debug-inline.js) -------------------
+    let startedAtLine = false;          // this run was started for one line (Start Debugging Here)
+    let startedAtMain = false;          // this run stops at main because nothing else would stop it
+    let lastMove = 'run';               // 'step' when the last command ran a line, 'run' when it ran on
+    let inlineMarks = null;             // [{ file, line, text, changed }] on screen
+    const frameSteps = new Map();       // frameKey -> { line, file, values, read, seen }: the last stop in each call
+    const sources = new WeakMap();      // model -> { version, text, lines }, blanked
+
+    function sourceOf(file) {
+        const model = file && ((window.App && window.App.tabs) || []).find(t => t.path && norm(t.path) === norm(file))?.model;
+        if (!model || model.isDisposed()) return null;
+        let known = sources.get(model);
+        if (known?.version !== model.getVersionId()) {
+            const text = DebugInline.blank(model.getValue().replace(/\r\n/g, '\n'));
+            sources.set(model, known = { version: model.getVersionId(), text, lines: text.split('\n') });
+        }
+        return known;
+    }
+
+    /** The variables that exist: until its line has run, one only holds what was in memory. */
+    function created(locals, level) {
+        const frame = stopFrames[level];
+        const source = frame && sourceOf(frame.file);
+        if (!locals || !source) return locals;
+        const seen = frameSteps.get(frameKey(frame, stopDepth - level))?.seen;
+        // In a loop the line creates its variables anew; a `for` keeps its own from round to round.
+        const text = source.lines[frame.line - 1] || '';
+        const anew = new Set(/^\s*for\b/.test(text) ? [] : DebugInline.declaredIn(text));
+        const not = new Set(DebugInline.notCreated(source.text, frame.line, locals.map(l => l.name).filter(name => !seen?.has(name) || anew.has(name))));
+        // `int n;` with nothing done to it yet: the number in it is an accident.
+        const numbers = locals.filter(l => /^(?:-?[\d.]|true$|false$)/.test(l.value || '') && !seen?.has(l.name)).map(l => l.name);
+        for (const name of DebugInline.notSet(source.text, frame.line, numbers)) not.add(name);
+        return locals.filter(l => !not.has(l.name));
+    }
+
+    /** Compare this stop with the last one in the same call; d.locals keeps the variables that exist. */
+    function lineUp(d) {
+        const frame = stopFrames[selectedFrame] || d.frame;
+        const source = sourceOf(stopFile);
+        const key = frameKey(frame, stopDepth - selectedFrame);
+        const before = frameSteps.get(key);
+        // What the line that ran declared exists now, even when the program is back on that line.
+        if (before && source) for (const name of DebugInline.declaredIn(source.lines[before.line - 1] || '')) before.seen.add(name);
+        d.locals = created(d.locals, selectedFrame);
+        const values = Object.fromEntries((d.locals || []).map(l => [l.name, l.value]));
+        const text = source?.lines[stopLine - 1] || '';
+        // The line gives these their value; a loop's own variables are used by it too.
+        const hidden = new Set(DebugInline.declaredIn(text).filter(name => !(name in values) || !/^\s*for\b/.test(text)));
+        const wanted = (DebugInline.readsInput(text) ? [] : DebugInline.valuesIn(text))
+            .filter(expr => expr.match(/[A-Za-z_]\w*/g).every(name => !hidden.has(name)) && (expr in values || !/^[A-Z][A-Z0-9_]*$/.test(expr)));
+        const now = { file: stopFile, line: stopLine, values, read: {}, seen: new Set(Object.keys(values)) };
+        // Calls that have returned; another call may come to the same depth.
+        for (const [other, step] of frameSteps) if (step.depth > stopDepth - selectedFrame) frameSteps.delete(other);
+        now.depth = stopDepth - selectedFrame;
+        frameSteps.set(key, now);
+        const step = lastMove === 'step';
+        // What a variable held before it was read in says nothing.
+        const input = step && !!before && !!source && DebugInline.readsInput(source.lines[before.line - 1] || '');
+        return { before, now, wanted, step, input };
+    }
+
+    /** The locals are known at once; globals and elements are asked for, then written too. */
+    async function showInline({ before, now, wanted, step, input }, token) {
+        const record = history[history.length - 1];
+        const draw = (readAfter) => {
+            const used = Object.fromEntries(wanted.map(expr => [expr, expr in now.values ? now.values[expr] : now.read[expr]]));
+            const changed = before ? DebugInline.changes(before.values, now.values, before.read, readAfter).map(([label, was, value]) => [label, input ? null : was, value]) : [];
+            // After a step it is known which line did it; after a longer run only that it happened.
+            const at = step && before ? before.line : now.line;
+            if (at === now.line) for (const [label] of changed) delete used[label];
+            const marks = [
+                { file: now.file, line: at, text: DebugInline.changeText(changed), changed: true },
+                { file: now.file, line: now.line, text: DebugInline.valueText(used), changed: false },
+            ].filter(mark => mark.text);
+            if (record) record.marks = marks;
+            if (!isReplaying()) renderInline(marks);
+        };
+        draw({});
+        const old = Object.keys(before?.read || {});
+        const ask = [...new Set([...wanted.filter(expr => !(expr in now.values)), ...old])];
+        if (!ask.length) return;
+        const r = await api().debugReadInline(ask).catch(() => null);
+        if (token !== stopToken || state !== 'stopped' || !r?.ok) return;
+        for (const expr of wanted) if (expr in r.values) now.read[expr] = r.values[expr];
+        draw(r.values);
+    }
+
+    function renderInline(marks) {
+        inlineMarks = marks || null;
+        for (const ed of editors()) renderPaneInline(ed);
+    }
+
+    function renderPaneInline(ed) {
+        const monaco = mon();
+        const model = ed.getModel();
+        if (!monaco || !model) return;
+        const path = pathIn(ed);
+        const s = paneOf(ed);
+        s.inline = ed.deltaDecorations(s.inline, (inlineMarks || []).filter(mark => path && norm(mark.file) === norm(path) && mark.line <= model.getLineCount()).map(mark => {
+            const column = model.getLineMaxColumn(mark.line);
+            return {
+                range: new monaco.Range(mark.line, column, mark.line, column),
+                options: {
+                    showIfCollapsed: true, stickiness: 1,
+                    after: { content: mark.text, inlineClassName: mark.changed ? 'sameko-inline-changed' : 'sameko-inline', cursorStops: monaco.editor.InjectedTextCursorStops.None },
+                },
+            };
+        }));
+    }
+
+    const STEPPED_KEY = 'sameko-debug-stepped';
+
+    /** Where the program is, on the status word; until someone has stepped once, also what to press. */
+    function showWhere(d) {
+        els.status.title = stopLine ? `Line ${stopLine} runs next.` : '';
+        if (d.crash || autoRunning || history.length || !stopLine || !els.note.hidden || localStorage.getItem(STEPPED_KEY)) return;
+        els.tip.textContent = startedAtMain ? 'This is the first line. Press Next line to run it.'
+            : 'This line has not run yet. Press Next line to run it.';
+        els.tip.hidden = false;
+        els.tip.style.left = Math.max(9, els.toolbar.querySelector('[data-act="stepOver"]').offsetLeft) + 'px';
     }
 
     // ---- incremental value refresh (-var-update) ---------------------------
@@ -2134,7 +2478,7 @@
             }
             if (scope === 'true' || scope === true) node.arrayUnavailable = false;
             if (c.value !== undefined && node.valEl) {
-                node.valEl.textContent = shownValue(node, c.value);
+                setValueText(node.valEl, shownValue(node, c.value));
                 node.valEl.classList.add('changed');
             }
             const ncc = c.new_num_children != null ? parseInt(c.new_num_children, 10) : null;
@@ -2153,12 +2497,18 @@
             if (!en.valEl) continue;
             try {
                 const ev = await api().debugEvaluate(en.expr);
-                const val = ev && ev.ok ? String(ev.value) : '<error>';
+                const val = ev && ev.ok ? DebugPictures.shortValue(ev.value) : '<error>';
                 const changedVal = en.valEl.textContent !== val;
-                en.valEl.textContent = val;
+                setValueText(en.valEl, val);
                 en.valEl.classList.toggle('changed', changedVal);
             } catch (_) { }
         }
+    }
+
+    /** Write a value in its row; one that only gives a size is drawn quieter than a real value. */
+    function setValueText(valEl, text) {
+        valEl.textContent = text;
+        valEl.classList.toggle('summary', DebugPictures.isSummary(text));
     }
 
     function makeRow(label, value, depth, expandable, watch) {
@@ -2167,7 +2517,8 @@
         row.style.paddingLeft = (8 + depth * 14) + 'px';
         const tw = expandable ? '<span class="sdbg-tw">&#9654;</span>' : '<span class="sdbg-tw"></span>';
         row.innerHTML = `${tw}<span class="sdbg-name">${escHtml(label)}</span>`
-            + `<span class="sdbg-eq">=</span><span class="sdbg-val">${escHtml(String(value))}</span>`;
+            + `<span class="sdbg-eq">=</span><span class="sdbg-val"></span>`;
+        setValueText(row.querySelector('.sdbg-val'), DebugPictures.shortValue(value));
         if (watch) {
             const watchpoint = document.createElement('button');
             watchpoint.type = 'button';
@@ -2283,6 +2634,25 @@
         return numeric.test(element.replace(/\b(?:const|volatile)\b/g, '').trim()) && (!vector || variable.dynamic === '1');
     }
 
+    /**
+     * The first elements of a watched array. Listing the children of `int par[100005]` makes gdb
+     * create a variable object for each of them and update them all at every step (~3 s), so a large
+     * array is read as a value instead.
+     */
+    async function readWatchArray(node) {
+        const length = Number(/\[(\d+)\]$/.exec(node.type || '')?.[1] || 0);
+        if (length > 1000) {
+            // One read gives 100 elements; gdb's a@n is an array of n from a on.
+            const parts = await Promise.all([node.exp, `(${node.exp})[100]@${WATCH_ARRAY_LIMIT - 100}`]
+                .map(expr => api().debugReadTree(expr).catch(() => null)));
+            const items = parts.flatMap(r => (r?.ok && r.tree?.k === 'seq' ? r.tree.items : [null]));
+            if (items.length === WATCH_ARRAY_LIMIT && items.every(item => typeof item === 'string')) {
+                return { ok: true, children: items.map(value => ({ value })), hasMore: items.length < length, numchild: length };
+            }
+        }
+        return api().debugVarChildren(node.name, 0, WATCH_ARRAY_LIMIT).catch(() => null);
+    }
+
     async function refreshWatchArrays(token) {
         if (token !== stopToken || state !== 'stopped') return;
         const frame = lastFrameKey;
@@ -2291,7 +2661,7 @@
             const known = watchArrays.get(node.exp);
             let snapshot = known?.frame === frame && known.stop === stop ? known : null;
             if (!snapshot && !node.arrayUnavailable) {
-                const r = await api().debugVarChildren(node.name, 0, WATCH_ARRAY_LIMIT).catch(() => null);
+                const r = await readWatchArray(node);
                 if (token !== stopToken || frame !== lastFrameKey || varNodes.get(node.name) !== node || !node.row.isConnected) return;
                 if (r?.ok) {
                     const previous = known?.frame === frame && known.stop === stop - 1 ? known.values : [];
@@ -2349,7 +2719,7 @@
      * decimal number, so a row in binary shows it as "0b101", on the double-click and on every later stop.
      */
     function shownValue(node, value) {
-        const text = String(value);
+        const text = DebugPictures.shortValue(value);
         return node.fmt === 'bin' && /^-?[01]+$/.test(text) ? text.replace(/^(-?)/, '$10b') : text;
     }
 
@@ -2375,7 +2745,7 @@
                 const r = await api().debugVarSetFormat(node.name, next);
                 if (r && r.ok && r.value != null) {
                     node.fmt = next === 'hexadecimal' ? 'hex' : next === 'binary' ? 'bin' : 'dec';
-                    node.valEl.textContent = shownValue(node, r.value);
+                    setValueText(node.valEl, shownValue(node, r.value));
                 }
             } catch (_) { }
         });
@@ -2422,6 +2792,7 @@
             if (state === 'stopped') {
                 await queueTreeRefresh(async token => {
                     await applyVarUpdate();
+                    await refreshPictures(token);
                     await refreshWatchArrays(token);
                 });
             }
@@ -2451,7 +2822,7 @@
             const mapKey = isMap ? kids[i] : null;
             const keyIsPlain = !!mapKey && mapKey.value != null && mapKey.value !== '{...}';
             const keyText = !mapKey ? '' : keyIsPlain ? mapKey.value : await mapKeySummary(mapKey);
-            if (!node.expanded) return;      // collapsed while a composite key was read
+            if (!node.expanded || !node.row.parentNode) return;      // collapsed, or the list was rebuilt, while this was read
             const cn = parseInt(c.numchild || '0', 10);
             const cExpandable = isExpandable(c);
             const cr = makeRow(mapKey ? `[${keyText}]` : (c.exp || '?'), c.value, node.depth + 1, cExpandable, false);
@@ -2484,7 +2855,7 @@
                 if (cExpandable) attachExpander(child);
             }
         }
-        if (r && r.hasMore) {
+        if (r && r.hasMore && node.row.parentNode) {
             const more = document.createElement('div');
             more.className = 'sdbg-more';
             more.textContent = isMap ? '… more entries (showing first 100)' : '… more elements (showing first 200)';
@@ -2553,7 +2924,7 @@
         try {
             const r = await api().debugEvaluate(expr);
             if (r && r.ok && r.value != null) {
-                return { contents: [{ value: '**' + expr + '** = `' + r.value + '`' }] };
+                return { contents: [{ value: '**' + expr + '** = `' + DebugPictures.shortValue(r.value) + '`' }] };
             }
         } catch (_) { }
         return null;

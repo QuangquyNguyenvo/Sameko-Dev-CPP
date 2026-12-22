@@ -24,6 +24,8 @@ const { GdbSession } = require('./gdb-session');
 
 const REQUEST_TIMEOUT_MS = 20000;
 const CHILD_PAGE = 1000;
+const TREE_ELEMENTS = 100;     // readTree: per container, and the time one read may take
+const TREE_BUDGET_MS = 400;
 
 /** Absolute path of lldb-dap (Xcode, Command Line Tools or Homebrew LLVM). */
 function findLldbDap() {
@@ -448,10 +450,14 @@ class LldbSession extends EventEmitter {
         return {};
     }
 
-    async runToLine(file, line) {
+    async breakAtLine(file, line) {
         const bp = { id: this.nextBreakpointId++, kind: 'source', file, line, enabled: true, temporary: true };
         this.breakpoints.set(bp.id, bp);
         await this._syncSource(file);
+    }
+
+    async runToLine(file, line) {
+        await this.breakAtLine(file, line);
         return this.cont();
     }
 
@@ -557,6 +563,41 @@ class LldbSession extends EventEmitter {
 
     async _quietEvaluate(expr) {
         try { return (await this.evaluate(expr)).value; } catch (_) { return null; }
+    }
+
+    /**
+     * A variable as plain data (value-tree.js), for the pictures. lldb-dap has no printed form to
+     * parse, so this walks the children, at most TREE_ELEMENTS each, until TREE_BUDGET_MS is used up.
+     */
+    async readTree(expr) {
+        if (!String(expr || '').trim() || /[\0\r\n]/.test(expr)) throw new Error('Invalid expression');
+        const r = await this.request('evaluate', { expression: expr, frameId: this.frameId, context: 'watch' });
+        const deadline = Date.now() + TREE_BUDGET_MS;
+        const list = async (item) => {
+            if (Date.now() > deadline) return null;
+            const { variables = [] } = await this.request('variables', { variablesReference: item.variablesReference, start: 0, count: TREE_ELEMENTS });
+            return variables.filter((v) => v.name !== '[raw]');
+        };
+        const build = async (item, depth) => {
+            const type = String(item.type || '');
+            const text = String(item.value ?? item.result ?? '');
+            const name = /^(?:const )?std::(?:__\w+::)?(\w+)/.exec(type)?.[1] || '';
+            if (/^(?:basic_)?string$/.test(name) || /char ?\[\d+\]$/.test(type)) return { k: 'str', v: text.replace(/^"|"$/g, ''), more: false };
+            if (!item.variablesReference || /\*$/.test(type)) return /^-?\d+ '.*'$/.test(text) ? text.replace(/^-?\d+ /, '') : text;
+            const total = Number.isInteger(item.indexedVariables) ? item.indexedVariables : null;
+            const kids = depth < 4 ? await list(item) : null;
+            if (/^(?:queue|stack|priority_queue)$/.test(name) && kids?.length === 1 && kids[0].name === 'c') return build(kids[0], depth);
+            const values = [];
+            for (const kid of kids || []) values.push(await build(kid, depth + 1));
+            const more = !kids || (total !== null && total > kids.length);
+            if (/map$/.test(name)) return { k: 'map', t: name, entries: values.map((v) => (v?.fields ? [v.fields[0]?.[1], v.fields[1]?.[1]] : ['', v])), n: total, more };
+            const array = /\[\d+\]$/.test(type) || name === 'array';
+            if (array || /^(?:vector|deque|list|forward_list|queue|stack|priority_queue|bitset|(?:unordered_)?(?:multi)?set)$/.test(name)) {
+                return { k: 'seq', t: array ? 'array' : name, items: values, n: total, more };
+            }
+            return { k: 'rec', fields: values.map((v, i) => [kids[i].name, v]) };
+        };
+        return build(r, 0);
     }
 
     async _childCount(item) {

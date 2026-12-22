@@ -31,6 +31,7 @@ Object.assign(FileExplorer, {
         if (this.displayMode !== 'contest') {
             return;
         }
+        this.attachClockListeners();
 
         // Contest collapse toggle
         const collapseBtn = this.elements.tree.querySelector('[data-action="toggle-contest-collapse"]');
@@ -146,6 +147,7 @@ Object.assign(FileExplorer, {
                 this.showInputDialog('Rename Contest', this.contestMeta.name, (newName) => {
                     if (newName && newName.trim()) {
                         this.contestMeta.name = newName.trim();
+                        this.renameClock(this.contestMeta.name);
                         this.saveContestMeta(this.contestFolder, this.contestMeta);
                         this.renderTree();
                     }
@@ -211,6 +213,8 @@ Object.assign(FileExplorer, {
             <div class="context-item" data-action="note">
                 ${this.ICONS.note} <span>${hasNote ? 'Edit Note' : 'Add Note'}</span>
             </div>
+            <div class="context-separator"></div>
+            <div class="context-item" data-action="upsolve">${this.inUpsolve(filePath) ? 'Remove from Upsolve' : 'Add to Upsolve'}</div>
             <div class="context-separator"></div>
             <div class="context-item" data-action="create-inp">Create .inp</div>
             <div class="context-item" data-action="create-out">Create .out</div>
@@ -293,6 +297,13 @@ Object.assign(FileExplorer, {
         menu.querySelector('[data-action="note"]').onclick = () => {
             menu.remove();
             this.promptNote(filePath);
+        };
+
+        menu.querySelector('[data-action="upsolve"]').onclick = () => {
+            menu.remove();
+            if (!this.removeUpsolve(filePath)) this.addUpsolve(filePath, prob || { id: problemId }, this.contestMeta?.name);
+            this.saveState();
+            this.renderTree();
         };
 
         // Create companion files
@@ -479,6 +490,7 @@ Object.assign(FileExplorer, {
             this.showInputDialog('Rename Contest', this.contestMeta.name, (name) => {
                 if (name) {
                     this.contestMeta.name = name.trim();
+                    this.renameClock(this.contestMeta.name);
                     this.saveContestMeta(this.contestFolder, this.contestMeta);
                     this.renderTree();
                 }
@@ -501,6 +513,8 @@ Object.assign(FileExplorer, {
             if (await this.ask('Reset all problem statuses to "Not Started"?', 'Reset')) {
                 for (const p of this.contestMeta.problems) {
                     p.status = 'todo';
+                    delete p.solvedAtMs;
+                    delete p.ojAccepted;
                 }
                 this.saveContestMeta(this.contestFolder, this.contestMeta);
                 this.renderTree();
@@ -892,6 +906,8 @@ Object.assign(FileExplorer, {
             showToast('Auto-delete not available. The folder has been revealed in Explorer — please delete it manually.', 'error');
             return;
         }
+
+        this.forgetContestFolder(this.contestFolder);
 
         // Clear contest mode override from localStorage
         localStorage.removeItem(`cp-mode:${this.contestFolder}`);

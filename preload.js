@@ -126,6 +126,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     debugVarDeleteMany: (names) => ipcRenderer.invoke('debug:varDeleteMany', { names }),
     debugVarAssign: (name, expr) => ipcRenderer.invoke('debug:varAssign', { name, expr }),
     debugSelectThread: (id) => ipcRenderer.invoke('debug:selectThread', { id }),
+    debugReadTree: (expr) => ipcRenderer.invoke('debug:readTree', { expr }),
+    debugReadInline: (expressions) => ipcRenderer.invoke('debug:readInline', { expressions }),
     onDebugStopped: (cb) => ipcRenderer.on('debug:stopped', (e, d) => cb(d)),
     onDebugRunning: (cb) => ipcRenderer.on('debug:running', (e, d) => cb(d)),
     onDebugOutput: (cb) => ipcRenderer.on('debug:output', (e, d) => cb(d)),

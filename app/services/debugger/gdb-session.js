@@ -34,6 +34,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { parseLine } = require('./mi-parser');
+const { parseValue, memoryReader, addressIn, pointersIn } = require('./value-tree');
 const { IS_WIN, killPosixTree } = require('../../shared/platform');
 
 const COMMAND_TIMEOUT_MS = 20000; // guard against a wedged gdb; generous for big containers
@@ -48,6 +49,17 @@ const LOCALS_ELEMENTS = 50;       // until the first stop has shown how long it 
 const MIN_LOCALS_ELEMENTS = 20;
 const LOCALS_SLOW_MS = 120;
 const LOCALS_FAST_MS = 45;
+
+// Pictures (readTree): how much of each container is read, and the time one read may take. The
+// first read is small and shows how dear the variable is: the pretty printers need ~0.17 ms per
+// element, so 100 x 100 of a vector of vectors would hold up every step for almost two seconds.
+const TREE_ELEMENTS = 100;
+const TREE_FIRST_ELEMENTS = 12;
+const TREE_BUDGET_MS = 400;
+const TREE_MAX_VALUE = 16 * 1024 * 1024;
+// Fields that lead back or across rather than on to the next nodes.
+const BACK_LINK = /^_?(?:p|pa|par|parent|fa|father|up|prev|pre|previous|prv|back|bwd|fail|link|slink|suf\w*|head|tail|root|last|front|rear)_?$/i;
+const GDB_MAX_VALUE = 65536;              // gdb's own default for max-value-size
 
 // Program output under the debugger comes from a file nothing holds back.
 const PUMP_BYTES = 256 * 1024;            // read per tick (120 ms)
@@ -331,6 +343,13 @@ class GdbSession extends EventEmitter {
      */
     breakAtMain() { return this.send('-break-insert -t main'); }
 
+    /** Stop there once. */
+    breakAtLine(file, line) {
+        assertSourcePath(file);
+        assertLine(line);
+        return this.send(`-break-insert -t --source ${quote(toPosix(file))} --line ${line}`);
+    }
+
     async setWatchpoint(expr) {
         if (this.state !== 'stopped') throw new Error('Pause the debugger first.');
         const expression = requireExpression(expr, 'watch expression');
@@ -443,9 +462,7 @@ class GdbSession extends EventEmitter {
      * `-exec-until` it reliably stops on the target even across loop iterations.
      */
     async runToLine(file, line) {
-        assertSourcePath(file);
-        assertLine(line);
-        await this.send(`-break-insert -t --source ${quote(toPosix(file))} --line ${line}`);
+        await this.breakAtLine(file, line);
         return this.send('-exec-continue');
     }
 
@@ -487,6 +504,284 @@ class GdbSession extends EventEmitter {
 
     /** One-shot evaluate (hover / quick watch). Never creates a varobj. */
     evaluate(expr) { return this.send(`-data-evaluate-expression ${quoteExpression(expr)}`); }
+
+    /**
+     * The values of simple expressions ("sum", "a[i]", "dp[i][j - 1]") for the end of a line of code;
+     * null for one that has none. An element of a vector or string is read from its memory: gdb would
+     * call the program's operator[], and a map's adds the key.
+     */
+    async readInline(expressions) {
+        const items = expressions.filter((e) => /^[A-Za-z_]\w*(?:\[[\w\s+\-*%]+\])*$/.test(e) && !/\+\+|--/.test(e)).slice(0, 16)
+            .map((e) => ({ e, path: /^\w+/.exec(e)[0], indexes: [...e.matchAll(/\[([^\]]+)\]/g)].map((m) => m[1]) }));
+        const values = Object.fromEntries(expressions.map((e) => [e, null]));
+        for (let open = items; open.length;) {
+            const printed = await this._printPlain(open.map((item) => item.path), 1, true);
+            const next = [];
+            for (const [k, item] of open.entries()) {
+                const text = printed[k]?.replace(/^@0x[0-9a-f]+: /, '');
+                if (text == null) continue;
+                if (!item.indexes.length) continue;
+                const length = /^std::vector of length (\d+),/.exec(text);
+                const at = item.indexes.shift();
+                if (length) item.path = `${item.path}._M_impl._M_start[${at}]`;
+                else if (/^\{_M_elems = /.test(text)) item.path = `${item.path}._M_elems[${at}]`;
+                else if (text.startsWith('"')) { item.string = `${item.path}._M_dataplus._M_p[${at}]`; item.path = `${item.path}[${at}]`; }
+                else if (/^\{(?!\w+ = )|^0x|^\([^)]*\*\) 0x/.test(text)) item.path = `${item.path}[${at}]`;
+                else continue;
+                if (length) {
+                    // Past the end there is only whatever the memory holds.
+                    const i = Number((await this.evaluate(`(long long)(${at})`).catch(() => null))?.value);
+                    if (!(i >= 0 && i < Number(length[1]))) continue;
+                }
+                if (item.string) {
+                    const type = await this._typeOf(item.string).catch(() => null);
+                    if (type) item.path = item.string;
+                    item.string = null;
+                }
+                if (item.indexes.length) next.push(item);
+                else item.ready = true;
+            }
+            open = next;
+        }
+        const ready = items.filter((item) => item.ready || item.path === item.e);
+        const texts = await this._printPlain(ready.map((item) => item.path), LOCALS_ELEMENTS, true);
+        ready.forEach((item, k) => { values[item.e] = texts[k]; });
+        return values;
+    }
+
+    // ---- pictures ----------------------------------------------------------
+
+    /**
+     * A variable as plain data (value-tree.js), at most TREE_ELEMENTS per container.
+     * A table of numbers is read straight from memory; everything else is printed by gdb, with as
+     * many elements as it can print quickly.
+     */
+    async readTree(expr) {
+        const e = `(${requireExpression(expr, 'expression')})`;
+        this._treePlans ||= new Map();
+        const plan = this._treePlans.get(expr) || { limit: TREE_FIRST_ELEMENTS, table: false };
+        this._treePlans.set(expr, plan);
+        if (plan.table) {
+            const table = await this._readTable(e, plan.table).catch(() => null);
+            if (table) return table;
+            plan.table = false;
+        }
+        for (;;) {
+            const started = Date.now();
+            const tree = await this._printTree(e, plan.limit);
+            const took = Date.now() - started;
+            const linked = await this._readLinked(e, tree).catch((err) => { if (err.unreadable) throw err; return null; });
+            if (linked) return linked;
+            const kind = tableKind(tree);
+            if (kind && isCut(tree)) {
+                const table = await this._readTable(e, kind).catch(() => null);
+                if (table) { plan.table = kind; return table; }
+            }
+            if (took > TREE_BUDGET_MS) plan.limit = Math.max(TREE_FIRST_ELEMENTS, Math.floor(plan.limit / 2));
+            // Doubling the limit makes a table of tables eight times as long; ~15 ms is gdb's own tick.
+            if (plan.limit >= TREE_ELEMENTS || !isCut(tree) || (took - 15) * 8 > TREE_BUDGET_MS) return tree;
+            plan.limit = Math.min(TREE_ELEMENTS, plan.limit * 2);
+        }
+    }
+
+    /**
+     * What a pointer, or a struct that owns one (`list.head`), leads to; null when `tree` is neither.
+     * A pointer to a struct without links gives that struct.
+     */
+    async _readLinked(e, tree, depth = 0) {
+        const address = addressIn(tree);
+        if (address === undefined) {
+            if (tree?.k !== 'rec' || depth > 1) return null;
+            const owned = tree.fields.map(([name, value]) => [name, addressIn(value)]).filter(([, a]) => a !== undefined);
+            if (!/"(?:0x|std::\w+_ptr\b)/.test(JSON.stringify(tree.fields))) return null;   // no pointer anywhere in it
+            // `ListNode dummy(0)`: the struct is itself the first node.
+            const where = (await this._linksOf(this._bareType(await this._typeOf(e)), e))?.length ? /0x[0-9a-f]+/.exec((await this.evaluate(`&${e}`)).value) : null;
+            if (where) return this._readLinked(`(&${e})`, where[0], depth + 1);
+            for (const [name, value] of tree.fields) {
+                if (addressIn(value) === undefined || !/^[A-Za-z_]\w*$/.test(name)) continue;
+                const linked = await this._readLinked(`${e}.${name}`, value, depth + 1).catch(() => null);
+                if (linked?.k === 'link') return { ...linked, names: owned.filter(([, a]) => a) };
+            }
+            return null;
+        }
+        const smart = /^std::/.test(tree);
+        let target = e;
+        if (smart) {
+            const type = /_ptr<(.*)>$/.exec(await this._typeOf(e))?.[1].replace(/, std::(?:default_delete|__\w+)<.*$/, '').trim();
+            if (!type) return null;
+            target = `((${type} *)${address || '0x0'})`;
+        }
+        const type = this._bareType(await this._typeOf(`*${target}`));
+        const links = await this._linksOf(type, `*${target}`);
+        if (!links) return null;
+        if (!links.length) {
+            if (!address) return null;
+            const [text] = await this._printPlain([`*${target}`], TREE_ELEMENTS);
+            const value = parseValue(text);
+            return value?.k === 'rec' ? (await this._readLinked(`(*${target})`, value, depth + 1)) || value : null;
+        }
+        const ahead = links.filter((l) => !BACK_LINK.test(l.name));
+        const forward = (ahead.length ? ahead : links.slice(0, 1)).map((l) => l.name);
+        const walked = address ? await this._walk(type, target, address, links, forward) : { nodes: [], more: false };
+        if (walked.nodes[0]?.bad) throw Object.assign(new Error(`Cannot access memory at address ${address}`), { unreadable: true });
+        return { k: 'link', t: type, root: address, forward, single: forward.length === 1 && links.find((l) => l.name === forward[0]).plain, names: [], ...walked };
+    }
+
+    _bareType(type) { return type.replace(/\b(?:const|volatile|struct|class)\b/g, '').replace(/\s+/g, ' ').trim(); }
+
+    /** The fields of a struct that point to the same struct: [{ name, plain }]; null when it has no
+     * fields. plain: one pointer, not an array of them. */
+    async _linksOf(type, expr) {
+        this._linkTypes ||= new Map();
+        if (this._linkTypes.has(type)) return this._linkTypes.get(type);
+        const fields = await this._fieldsOf(expr);
+        const bare = this._bareType;
+        const text = (list) => list.map((f) => `${f.name} ${bare(f.type)}`).join(';');
+        const links = [];
+        const name = new RegExp(`(?:^|[^\\w:])${type.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w:<])`);
+        for (const field of fields) {
+            const t = bare(field.type);
+            const pointer = /^([^*]+?) \*(?: ?\[\d+\])*$/.exec(t);
+            if (!pointer && !/^std::/.test(t)) continue;
+            const same = pointer ? pointer[1] === type : name.test(t) && /\*|_ptr</.test(t);
+            // `typedef struct node { struct node *next; } Node`: one struct, two names.
+            const alias = !same && pointer && !/\[/.test(t) && text(await this._fieldsOf(`*(${expr}).${field.name}`).catch(() => [])) === text(fields);
+            if (same || alias) links.push({ name: field.name, plain: pointer ? !/\[/.test(t) : /^std::\w+_ptr</.test(t) });
+        }
+        const found = fields.length ? links : null;
+        this._linkTypes.set(type, found);
+        return found;
+    }
+
+    /** The fields of a struct with their types, through a variable object. */
+    async _fieldsOf(expr) {
+        const r = await this.send(`-var-create - * ${quoteExpression(expr)}`);
+        try {
+            const list = async (name) => {
+                const kids = (await this.send(`-var-list-children --no-values ${variableName(name)}`)).children || [];
+                return kids.map((kid) => kid.child || kid);
+            };
+            const kids = Number(r.numchild) ? await list(r.name) : [];
+            const all = await Promise.all(kids.map((kid) => (/^(?:public|private|protected)$/.test(kid.exp) && !kid.type ? list(kid.name) : [kid])));
+            return all.flat().map((kid) => ({ name: kid.exp, type: String(kid.type || '') }));
+        } finally {
+            this.varDelete(r.name).catch(() => { });
+        }
+    }
+
+    /** Every node from `root` on, nearest first, at most TREE_ELEMENTS of them. */
+    async _walk(type, root, address, links, forward) {
+        const deadline = Date.now() + TREE_BUDGET_MS;
+        // By address where gdb knows the type by name; a struct declared inside a function is reached by path.
+        const cast = await this.evaluate(`sizeof(${type} *)`).then(() => true, () => false);
+        const seen = new Set([address]);
+        const nodes = [];
+        let cutShort = false;
+        let queue = [{ id: address, path: root }];
+        while (queue.length && nodes.length < TREE_ELEMENTS && Date.now() < deadline) {
+            cutShort = queue.length > TREE_ELEMENTS - nodes.length;
+            queue = queue.slice(0, TREE_ELEMENTS - nodes.length);
+            const texts = await this._printPlain(queue.map((item) => `*${item.path}`), TREE_ELEMENTS, true);
+            const next = [];
+            for (const [k, { id, path }] of queue.entries()) {
+                const value = texts[k] === null ? null : parseValue(texts[k]);
+                if (value?.k !== 'rec') { nodes.push({ id, bad: true, fields: [], links: [] }); continue; }
+                const node = { id, fields: [], links: [] };
+                nodes.push(node);
+                for (const [name, v] of value.fields) {
+                    if (!links.some((l) => l.name === name)) { node.fields.push([name, v]); continue; }
+                    for (const [label, to, suffix] of pointersIn(name, v)) {
+                        node.links.push([name, label, to ?? null]);
+                        if (!to || seen.has(to) || !forward.includes(name)) continue;
+                        seen.add(to);
+                        next.push({ id: to, path: cast || !suffix ? `((${type} *)${to})` : `${path}->${suffix}` });
+                    }
+                }
+            }
+            queue = next;
+        }
+        return { nodes, more: queue.length > 0 || cutShort };
+    }
+
+    async _printTree(e, limit) {
+        try {
+            return parseValue((await this._printPlain([e], limit))[0]);
+        } catch (err) {
+            if (!/max-value-size/.test(err.message)) throw err;
+        }
+        // Too large for gdb to hold at once: row by row.
+        const total = Number((await this.evaluate(`sizeof(${e}) / sizeof(${e}[0])`)).value);
+        const rows = Array.from({ length: Math.min(total, limit) }, (_, i) => `${e}[${i}]`);
+        const items = (await this._printPlain(rows, limit)).map(parseValue);
+        return { k: 'seq', t: 'array', items, n: total, more: total > items.length };
+    }
+
+    /** Print on one line, without folding repeats. Sent in one go, so nothing else sees these settings. */
+    async _printPlain(expressions, limit, lenient = false) {
+        const set = (name, value) => this.send(`-gdb-set ${name} ${value}`).catch(() => { });
+        set('print elements', limit);
+        set('print repeats', 'unlimited');
+        set('print pretty', 'off');
+        set('max-value-size', TREE_MAX_VALUE);
+        const printed = Promise.all(expressions.map(x => (lenient ? this.evaluate(x).catch(() => null) : this.evaluate(x))));
+        set('print elements', PRINT_ELEMENTS);
+        set('print repeats', 100);
+        set('print pretty', 'on');
+        set('max-value-size', GDB_MAX_VALUE);
+        return (await printed).map(r => (r ? String(r.value ?? '') : null));
+    }
+
+    /** The type of an expression, through a variable object that lives for this one question. */
+    async _typeOf(expr) {
+        const r = await this.send(`-var-create - * ${quoteExpression(expr)}`);
+        this.varDelete(r.name).catch(() => { });
+        return String(r.type || '');
+    }
+
+    async _readMemory(address, size) {
+        const r = await this.send(`-data-read-memory-bytes 0x${address.toString(16)} ${size}`);
+        return Buffer.from(r.memory[0].contents, 'hex');
+    }
+
+    /** The numbers of a vector of vectors or a two-dimensional array; null when they are something else. */
+    async _readTable(e, kind) {
+        const vector = kind === 'vector';
+        const impl = `${e}._M_impl`;
+        const [where, type, length] = await Promise.all([
+            this.evaluate(vector ? `${impl}._M_start` : `&${e}[0][0]`),
+            this._typeOf(vector ? `*${impl}._M_start->_M_impl._M_start` : e),
+            this.evaluate(vector ? `${impl}._M_finish - ${impl}._M_start` : `sizeof(${e}) / sizeof(${e}[0])`),
+        ]);
+        const shape = vector ? [type, type] : /^(.*?) \[\d+\]\[(\d+)\]$/.exec(type);
+        const reader = shape && memoryReader(shape[1]);
+        const address = /0x[0-9a-f]+(?!.*0x)/.exec(where.value);
+        const total = Number(length.value);
+        if (!reader || !address || !(total >= 0 && total < 1e9)) return null;
+        const start = BigInt(address[0]);
+        const count = Math.min(total, TREE_ELEMENTS);
+
+        let rows;
+        if (vector) {
+            // Each row is a vector of its own: three pointers (start, finish, end of storage).
+            const heads = count ? await this._readMemory(start, count * 24) : Buffer.alloc(0);
+            rows = Array.from({ length: count }, (_, i) => {
+                const from = heads.readBigUInt64LE(i * 24);
+                return { from, n: Number(heads.readBigUInt64LE(i * 24 + 8) - from) / reader.size };
+            });
+        } else {
+            const n = Number(shape[2]);
+            rows = Array.from({ length: count }, (_, i) => ({ from: start + BigInt(i * n * reader.size), n }));
+        }
+        // A vector that is not constructed yet holds garbage pointers.
+        if (rows.some(row => !Number.isInteger(row.n) || row.n < 0 || row.n > 1e9)) return null;
+        const items = await Promise.all(rows.map(async ({ from, n }) => {
+            const shown = Math.min(n, TREE_ELEMENTS);
+            const bytes = shown ? await this._readMemory(from, shown * reader.size) : null;
+            const values = Array.from({ length: shown }, (_, i) => reader.read(bytes, i * reader.size));
+            return { k: 'seq', t: kind, items: values, n, more: n > shown };
+        }));
+        return { k: 'seq', t: kind, items, n: total, more: total > count };
+    }
 
     // Variable objects — the engine behind Locals / Watch trees.
     async varCreate(name, expr) {
@@ -615,6 +910,16 @@ class GdbSession extends EventEmitter {
         this._stderrFile = null;
     }
 }
+
+/** 'vector' or 'array' for rows of single values that memory may be read for, else null. */
+function tableKind(tree) {
+    if (tree?.k !== 'seq' || !['vector', 'array'].includes(tree.t) || !tree.items.length) return null;
+    const plain = tree.items.every(row => row?.k === 'seq' && row.t === tree.t && row.items.every(v => typeof v === 'string'));
+    return plain ? tree.t : null;
+}
+
+const isCut = (node) => !!node && typeof node === 'object' && (node.more
+    || (node.items || node.entries || node.fields || []).some(child => (Array.isArray(child) ? child.some(isCut) : isCut(child))));
 
 /** Error carrying the raw MI message + failing command for precise UI feedback. */
 class MiError extends Error {

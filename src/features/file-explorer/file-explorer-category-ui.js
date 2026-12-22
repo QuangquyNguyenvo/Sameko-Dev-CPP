@@ -20,7 +20,9 @@ Object.assign(FileExplorer, {
                     this.showSection(header);
                     return;
                 }
-                this[key] = !this[key];
+                const folded = section === 'files' ? this.filesFolded() : this[key];
+                this[key] = !folded;
+                if (section === 'files') this.filesSectionOpened = folded;
                 this.saveState();
                 this.renderTree();
                 if (!this[key]) this.showSection(this.elements.tree.querySelector(`.cat-section-header[data-section="${section}"]`));
@@ -520,6 +522,7 @@ Object.assign(FileExplorer, {
                 if (cat.folderPath && window.electronAPI?.deleteFolder) {
                     try {
                         await window.electronAPI.deleteFolder(cat.folderPath);
+                        this.forgetContestFolder(cat.folderPath);
                     } catch (err) {
                         console.warn('[FileExplorer] Could not delete collection folder:', err);
                     }
