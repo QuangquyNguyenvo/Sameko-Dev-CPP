@@ -46,6 +46,8 @@ int main() {
     List list{head, head->next->next, 3};
     Node *cyc = new Node{7, nullptr}, *none = nullptr;
     cyc->next = cyc;
+    Node *chain = nullptr;
+    for (int i = 90; i; i--) chain = new Node{i, chain};
     root->right->left = new Tree{9, nullptr, nullptr};
     root->val = 5;
     head = reversed(head);
@@ -67,7 +69,7 @@ async function main() {
     const stoppedAt = (line) => page.waitForFunction(l => window.stops.at(-1) === l, line, { timeout: 60000 });
     const breakAt = (line) => page.evaluate(l => { getActiveEditor().setPosition({ lineNumber: l, column: 1 }); Debugger.toggleBreakpointAtCursor(); }, line);
     const step = async (line) => { await page.evaluate(() => Debugger.stepOver()); await stoppedAt(line); };
-    /** "1 → 2 → 3 → ∅": the list as drawn. */
+    /** "1 → 2 → 3 → null": the list as drawn. */
     const listText = (expr) => card(expr).locator('.dbg-pic-list').evaluate(el => [...el.children].map(c => (c.querySelector('.dbg-pic-box') || c).textContent).join(' '));
     const waitList = (expr, text) => page.waitForFunction(([e, want]) => [...document.querySelectorAll('.dbg-pic')].some(c => c.querySelector('.dbg-pic-name').textContent === e
         && [...c.querySelectorAll('.dbg-pic-list > *')].map(x => (x.querySelector('.dbg-pic-box') || x).textContent).join(' ') === want), [expr, text]);
@@ -83,7 +85,7 @@ async function main() {
         await stoppedAt(lineOf('root->right->left'));
 
         await t.check('a linked list, a doubly linked one, one that goes round, and a null pointer', async () => {
-            for (const [expr, want] of [['head', '1 → 2 → 3 → ∅'], ['two', '1 ⇄ 2 → ∅'], ['cyc', '7 → ↺ 7'], ['smart', '1 → 2 → ∅']]) {
+            for (const [expr, want] of [['head', '1 → 2 → 3 → null'], ['two', '1 ⇄ 2 → null'], ['cyc', '7 → ↺ 7'], ['smart', '1 → 2 → null']]) {
                 await button(expr).click();
                 await card(expr).locator('.dbg-pic-list').waitFor();
                 assert.equal(await listText(expr), want);
@@ -93,10 +95,16 @@ async function main() {
             await card('none').getByText('nullptr').waitFor();
             for (const expr of ['two', 'cyc', 'none', 'smart']) await button(expr).click();
         });
+        await t.check('a list of 90 nodes is read whole, with other pictures open', async () => {
+            for (const expr of ['root', 'trie', 'chain']) await button(expr).click();
+            await card('chain').locator('.dbg-pic-box').first().waitFor();
+            assert.equal(await card('chain').locator('.dbg-pic-box').count(), 90);
+            for (const expr of ['root', 'trie', 'chain']) await button(expr).click();
+        });
         await t.check('a struct that owns a list shows it, with head and tail', async () => {
             await button('list').click();
             await card('list').locator('.dbg-pic-list').waitFor();
-            assert.equal(await listText('list'), '1 → 2 → 3 → ∅');
+            assert.equal(await listText('list'), '1 → 2 → 3 → null');
             assert.match(await card('list').locator('.dbg-pic-names').last().textContent(), /tail/);
             await button('list').click();
         });
@@ -111,7 +119,7 @@ async function main() {
         await t.check('a binary tree: a lone child leans to its side; the new node and the new value are marked', async () => {
             await button('root').click();
             await card('root').locator('.test-graph').waitFor();
-            const at = (label) => card('root').locator('.test-graph-layer .test-graph-node', { has: page.locator(`text:text-is("${label}")`) }).evaluate(el => el.getCTM().e);
+            const at = (label) => card('root').locator('.test-graph-layer .test-graph-node', { has: page.locator(`text:text-is("${label}")`) }).evaluate(el => Number(/translate\(([-\d.]+)/.exec(el.getAttribute('transform'))[1]));
             assert.ok(await at(3) < await at(8) && await at(8) < await at(10), 'left, root, right');
             assert.ok(await at(6) > await at(3), '6 is a right child');
             assert.equal(await card('root').locator('.test-graph-node.ghost').count(), 1);
@@ -130,15 +138,15 @@ async function main() {
             await stoppedAt(lineOf('cur = next;'));
             await button('prev').click();
             await button('cur').click();
-            await waitList('prev', '1 → ∅');
+            await waitList('prev', '1 → null');
             await page.evaluate(() => Debugger.continue());
-            await waitList('prev', '2 → 1 → ∅');
+            await waitList('prev', '2 → 1 → null');
             assert.match(await card('prev').locator('.dbg-pic-names').first().textContent(), /prev/);
             await card('prev').locator('.dbg-pic-arrow.changed, .dbg-pic-box.changed').first().waitFor();
             await page.waitForTimeout(500);   // recorded once every card is read
             await shot('reverse');
             await page.locator('[data-act="back"]').click();
-            await waitList('prev', '1 → ∅');
+            await waitList('prev', '1 → null');
         });
         await page.evaluate(() => Debugger.stop());
         await t.check('no page errors', async () => assert.deepEqual(pageErrors, []));

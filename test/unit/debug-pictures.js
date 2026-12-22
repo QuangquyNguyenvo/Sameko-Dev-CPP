@@ -123,8 +123,46 @@ check('the first picture follows the name and the shape', () => {
     assert.equal(best(vec([['1', '2'], ['0', '2'], ['0', '1']]), 'dp'), 'table');
     assert.equal(best(vec([['1', '2'], ['0', '2'], ['0', '1']]), 'this->adj'), 'graph');
     assert.equal(best(vec(['0', '1', '1']), 'parent'), 'tree');
-    assert.equal(best(vec(['0', '1', '1']), 'dist'), 'table');
+    assert.equal(best(vec(['0', '1', '1']), 'dist'), 'boxes');
+    assert.deepEqual(P.viewsOf({ ...vec(['1', '1']), t: 'queue' }, 'p').views, ['boxes']);
+    const words = (...list) => ({ ...vec([]), items: list.map(v => ({ k: 'str', v })) });
+    assert.equal(best(words('.#', '#.'), 's'), 'table');
+    assert.equal(best(words('an', 'binh'), 's'), 'boxes');
     assert.deepEqual(P.viewsOf('5', 'n').views, []);
+});
+check('boxes: a stack and a priority_queue from the top, a queue from the front', () => {
+    const boxes = (t, items, more = false, rest = {}) => P.toBoxes({ ...vec(items), t, more, ...rest });
+    const [less, greater] = [{ order: 'less' }, { order: 'greater' }];
+    const texts = (data) => data.boxes.map(({ node, at }) => P.cellText(node) + (at && `:${at}`)).join(' ');
+    assert.equal(texts(boxes('vector', ['4', '9'])), '4:0 9:1');
+    assert.equal(texts(boxes('stack', ['1', '2', '3'])), '3:top 2 1');
+    assert.equal(texts(boxes('stack', ['1', '2'], true)), '2 1', 'the top was not read');
+    assert.equal(texts(boxes('queue', ['1', '2', '3'])), '1:front 2 3:back');
+    assert.equal(texts(boxes('priority_queue', ['20', '9', '4', '3', '7'], false, less)), '20:top 9 7 4 3');
+    assert.equal(texts(boxes('priority_queue', [pair(3, 1), pair(7, 2), pair(3, 4)], false, greater)), '(3, 1):top (3, 4) (7, 2)');
+    assert.equal(texts(boxes('priority_queue', ['5', '9', '1'])), '5:top 9 1', 'an order of its own stays');
+    assert.equal(texts(boxes('priority_queue', ['1000000000000000001', '1000000000000000003', '1000000000000000002'], false, less)), '1000000000000000003:top 1000000000000000002 1000000000000000001');
+    assert.equal(texts(boxes('stack', ['8', '9'], true, { skipped: 50 })), '9:top 8');
+    assert.equal(texts(boxes('bitset', ['0', '0', '1'])), '1:2 0:1 0:0');
+    assert.equal(P.toBoxes(vec([['1'], ['2']])), null);
+    assert.deepEqual(P.toBoxes({ k: 'map', entries: [['"an"', '5']], more: false }).boxes.map(b => b.key), ['"an"']);
+});
+check('boxes: only what a step changed is marked', () => {
+    const boxes = (t, items) => P.toBoxes({ ...vec(items), t, more: false });
+    const changes = (t, old, now) => P.boxChanges(boxes(t, now), boxes(t, old));
+    const same = undefined;
+    assert.deepEqual(changes('vector', ['1', '2'], ['1', '5', '6']), [same, '2', null]);
+    assert.deepEqual(changes('stack', ['1', '2'], ['1', '2', '3']), [null, same, same]);
+    assert.deepEqual(changes('queue', ['4', '9', '2'], ['9', '2', '6']), [same, same, null]);
+    assert.deepEqual(changes('set', ['1', '5'], ['1', '3', '5']), [same, null, same]);
+    assert.deepEqual(changes('deque', ['1', '2', '3'], ['0', '1', '2', '3']), [null, same, same, same]);
+    assert.deepEqual(changes('deque', ['1', '2', '2'], ['2', '2', '2']), ['1', same, same]);
+    assert.deepEqual(changes('list', ['1', '2', '3'], ['1', '9', '2', '3']), [same, null, same, same]);
+    const cut = (items, rest) => P.toBoxes({ ...vec(items), more: true, ...rest });
+    assert.deepEqual(P.boxChanges(cut(['1', '2', '3']), cut(['1', '2'])), [same, same, same], 'read now, not new');
+    assert.deepEqual(P.boxChanges(cut(['4', '5', '6'], { t: 'stack', skipped: 4 }), cut(['5', '6', '7'], { t: 'stack', skipped: 5 })), [same, same, same]);
+    const map = (...entries) => P.toBoxes({ k: 'map', entries, more: false });
+    assert.deepEqual(P.boxChanges(map(['a', '1'], ['b', '2'], ['c', '1']), map(['a', '1'], ['c', '3'])), [same, null, '3']);
 });
 check('tables: grids of characters, structs, maps, cut lists', () => {
     const grid = P.toTable({ ...vec([]), items: [{ k: 'str', v: '.#' }, { k: 'str', v: '#.' }] });
@@ -142,10 +180,11 @@ check('long container names are shortened, the program\'s own text is not', () =
         'std::__debug::vector of length 0, capacity 0': 'vector (0)',
         '{first = 1, second = std::vector of length 2, capacity 2 = {1, 2}}': '{first = 1, second = vector (2) = {1, 2}}',
         '"std::vector of length 6, capacity 6"': '"std::vector of length 6, capacity 6"',
+        'std::__cxx11::list': 'list',
         '-5': '-5',
     };
     for (const [long, short] of Object.entries(cases)) assert.equal(P.shortValue(long), short);
-    assert.deepEqual(['vector (6)', '[4]', '42', '"a (1)"'].map(P.isSummary), [true, true, false, false]);
+    assert.deepEqual(['vector (6)', '[4]', '0x10559af0', '42', '"a (1)"', '0x5'].map(P.isSummary), [true, true, true, false, false, false]);
 });
 check('addresses of plain, null, typed and smart pointers', () => {
     assert.deepEqual(['0x1f', '0x0', '(Node *) 0x2a', 'std::unique_ptr<U> = {get() = 0x3b}', 'std::shared_ptr<S> (empty) = {get() = 0x0}', '42', '0x7ff <pool>'].map(addressIn),

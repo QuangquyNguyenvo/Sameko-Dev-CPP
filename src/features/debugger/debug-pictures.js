@@ -1,7 +1,8 @@
 /**
  * Sameko Dev C++ IDE - Pictures of variables (renderer)
  *
- * Draws a variable of the paused program as a graph, a table or a tree and redraws it at every
+ * Draws a variable of the paused program as boxes (each container in its own shape), a graph, a
+ * table or a tree and redraws it at every
  * stop, so a vector<vector<int>> can be watched as the graph it stands for. The values come as
  * plain data from app/services/debugger/value-tree.js (its header describes the nodes); the graph
  * itself is drawn by TestRowTools.drawGraph, as in Graph Preview.
@@ -49,12 +50,13 @@ const DebugPictures = (() => {
     /** gdb's "std::vector of length 6, capacity 6" as "vector (6)"; text inside quotes is the program's. */
     function shortValue(value) {
         return String(value).split(/("(?:[^"\\]|\\.)*")/)
-            .map((part, i) => (i % 2 ? part : part.replace(LONG_NAME, (_, name, length, elements) => `${name} (${length ?? elements})`)))
+            .map((part, i) => (i % 2 ? part : part.replace(LONG_NAME, (_, name, length, elements) => `${name} (${length ?? elements})`)
+                .replace(/^std::(?:__\w+::)*((?:forward_)?list)$/, '$1')))
             .join('');
     }
 
-    /** Whether a row's text only says how large the value is: "vector (6)", "[4]". */
-    const isSummary = (text) => /^(?:\w+ \(-?\d+\)|\[\d+\]|\{\.\.\.\})$/.test(text);
+    /** Whether a row's text only says how large the value is or where: "vector (6)", "[4]", an address. */
+    const isSummary = (text) => /^(?:\w+ \(-?\d+\)|\[\d+\]|\{\.\.\.\}|0x[\da-f]{7,})$/.test(text);
 
     /** The last name in an expression: "this->adj" and "s.adj" are called adj. */
     const nameOf = (expr) => (/([A-Za-z_]\w*)\s*$/.exec(expr) || ['', ''])[1];
@@ -199,7 +201,7 @@ const DebugPictures = (() => {
         if (tree?.k === 'map') {
             const rowed = tree.entries.length > 0 && tree.entries.every(([, value]) => isRow(value));
             const rows = tree.entries.map(([key, value]) => ({ head: cellText(key), cells: rowed ? wide(value) : [value] }));
-            return { rows, columns: rowed ? columnsOf(rows) : [''], moreRows: tree.more, moreColumns: rowed && tree.entries.some(([, v]) => v.more) };
+            return { rows, keyed: true, columns: rowed ? columnsOf(rows) : [''], moreRows: tree.more, moreColumns: rowed && tree.entries.some(([, v]) => v.more) };
         }
         if (tree?.k === 'rec') {
             return { rows: tree.fields.map(([name, value]) => ({ head: name, cells: [value] })), columns: [''], moreRows: false, moreColumns: false };
@@ -216,6 +218,125 @@ const DebugPictures = (() => {
         }
         const rows = [{ head: '', cells: items }];
         return { rows, columns: columnsOf(rows), moreRows: false, moreColumns: tree.more };
+    }
+
+    // ---- boxes -------------------------------------------------------------
+
+    const SHAPES = { stack: 'stack', queue: 'queue', priority_queue: 'heap', set: 'set', multiset: 'set', unordered_set: 'set', unordered_multiset: 'set', list: 'chain', forward_list: 'chain', bitset: 'bits' };
+
+    /** Whether operator< on this value is C++'s own: a number, text, a pair or tuple of them. */
+    const plainOrder = (node) => (typeof node === 'string' ? /^(?:-?[\d.]|'|true$|false$|-?inf$)/.test(node)
+        : node?.k === 'str' || (node?.k === 'seq' ? node.items.every(plainOrder)
+            : node?.k === 'rec' && node.fields.every(([name, value]) => /^(?:first|second|\d+)$/.test(name) && plainOrder(value))));
+
+    /** Order of two values as operator< has it: numbers, text, and pairs field by field. */
+    function compare(a, b) {
+        const parts = (node) => (node?.k === 'rec' ? node.fields.map(([, value]) => value) : node?.k === 'seq' ? node.items : null);
+        const [x, y] = [parts(a), parts(b)];
+        if (x && y) {
+            for (let i = 0; i < Math.min(x.length, y.length); i++) { const order = compare(x[i], y[i]); if (order) return order; }
+            return x.length - y.length;
+        }
+        if (isInt(a) && isInt(b)) { const [m, n] = [BigInt(a), BigInt(b)]; return m < n ? -1 : m > n ? 1 : 0; }   // a long long does not fit a Number
+        const number = (node) => (typeof node === 'string' ? Number(node.replace(/^(-?)inf$/, '$1Infinity')) : NaN);
+        const [m, n] = [number(a), number(b)];
+        if (!Number.isNaN(m) && !Number.isNaN(n)) return m < n ? -1 : m > n ? 1 : 0;
+        const [s, t] = [cellText(a), cellText(b)];
+        return s < t ? -1 : s > t ? 1 : 0;
+    }
+
+    const MAX_BOXES = 100;
+
+    /**
+     * A container of single values, one box for each, in the order the program meets them: a stack and
+     * a priority_queue from their top, a queue from its front. shape: row, stack, queue, heap, set,
+     * chain, bits (the highest first, as written), or pairs (maps and structs, a key in each box).
+     * index: the element's place in the container. first: the place of the first one read.
+     * @returns {{shape: string, boxes: Array<{node, at: string, index: number, key?: string}>, first: number, more: boolean}|null}
+     */
+    function toBoxes(tree) {
+        const made = (shape, boxes, more, rest = {}) => ({ shape, boxes: boxes.map((box, index) => ({ at: '', index, ...box })), first: 0, more: !!more, ...rest });
+        if (tree?.k === 'str') return made('row', [...tree.v].map((c, i) => ({ node: c === ' ' ? '␠' : c, at: String(i) })), tree.more);
+        if (tree?.k === 'rec') return made('pairs', tree.fields.map(([key, node]) => ({ key, node })));
+        if (tree?.k === 'map') {
+            if (tree.entries.some(([, value]) => value?.k === 'seq')) return null;   // rows of a table
+            return made('pairs', tree.entries.map(([key, node]) => ({ key: cellText(key), node })), tree.more);
+        }
+        if (tree?.k !== 'seq') return null;
+        const shape = SHAPES[tree.t] || 'row';
+        if (shape === 'row' && tree.items.some(item => item?.k === 'seq' || item?.k === 'rec' || item?.k === 'map')) return null;
+        const first = tree.skipped || 0;
+        let boxes = tree.items.map((node, i) => ({ node, index: first + i, at: shape === 'row' || shape === 'bits' ? String(i) : '' }));
+        if (shape === 'stack' || shape === 'bits') boxes.reverse();
+        // Kept as a heap; what comes out next is what matters. An order of the program's own is not known here.
+        if (shape === 'heap' && !tree.more && tree.order && tree.items.every(plainOrder)) {
+            const way = tree.order === 'less' ? -1 : 1;
+            boxes.sort((a, b) => way * compare(a.node, b.node));
+        }
+        const more = tree.more || boxes.length > MAX_BOXES;
+        boxes = boxes.slice(0, MAX_BOXES);
+        // Only the first elements of a very long stack are read: its top is not among them.
+        const topless = shape === 'stack' && tree.more && !first;
+        if (boxes.length && (shape === 'heap' || (shape === 'stack' && !topless))) boxes[0].at = 'top';
+        if (boxes.length && shape === 'queue') {
+            boxes[0].at = 'front';
+            if (!tree.more) boxes[boxes.length - 1].at = boxes.length > 1 ? 'back' : 'front, back';
+        }
+        return made(shape, boxes, more, { first, topless, ends: tree.t === 'deque' || shape === 'queue' || shape === 'chain' });
+    }
+
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+    /**
+     * Which old element each new one was (-1: none). Elements that only moved, because others came or
+     * went at an end or in the middle, keep who they are; the reading with the fewest changes wins.
+     */
+    function align(now, old) {
+        const by = (shift) => now.map((_, i) => (i + shift >= 0 && i + shift < old.length ? i + shift : -1));
+        const cost = (list) => list.reduce((sum, j, i) => sum + (j < 0 || now[i] !== old[j] ? 1 : 0), 0);
+        let head = 0;
+        while (head < now.length && head < old.length && now[head] === old[head]) head++;
+        let tail = 0;
+        while (tail < Math.min(now.length, old.length) - head && now[now.length - 1 - tail] === old[old.length - 1 - tail]) tail++;
+        const around = now.map((_, i) => (i < head ? i : i >= now.length - tail ? i - now.length + old.length : -1));
+        let best = by(0);
+        let least = cost(best);
+        const consider = (list) => { const c = cost(list); if (c < least) { best = list; least = c; } };
+        if (least) consider(around);
+        for (let shift = 1; least && shift < Math.max(now.length, old.length); shift++) { consider(by(shift)); consider(by(-shift)); }
+        return best;
+    }
+
+    /** For each box, what it held a step ago: undefined when it is the same, null when it was not there. */
+    function boxChanges(now, old) {
+        if (!old || old.shape !== now.shape) return now.boxes.map(() => undefined);
+        const { shape } = now;
+        const text = (box) => JSON.stringify(box.node);
+        let find;
+        if (now.ends) {
+            const places = align(now.boxes.map(text), old.boxes.map(text));
+            find = (_, i) => old.boxes[places[i]];
+        } else {
+            const names = (boxes) => {
+                const seen = new Map();
+                return boxes.map((box) => {
+                    if (shape !== 'set' && shape !== 'heap' && shape !== 'pairs') return String(box.index);
+                    const name = shape === 'pairs' ? box.key : text(box);
+                    seen.set(name, (seen.get(name) || 0) + 1);
+                    return `${name}#${seen.get(name)}`;
+                });
+            };
+            const was = new Map(names(old.boxes).map((name, i) => [name, old.boxes[i]]));
+            const mine = names(now.boxes);
+            find = (_, i) => was.get(mine[i]);
+        }
+        return now.boxes.map((box, i) => {
+            const before = find(box, i);
+            if (before) return text(before) === text(box) ? undefined : cellText(before.node);
+            // Not read a step ago is not the same as not there.
+            const unread = shape === 'stack' ? box.index < old.first || old.topless : old.more;
+            return unread ? undefined : null;
+        });
     }
 
     // ---- nodes joined by pointers -------------------------------------------
@@ -246,11 +367,11 @@ const DebugPictures = (() => {
         const edges = nodes.flatMap((node, from) => node.links.filter(([, , to]) => index.has(to)).map(([, label, to]) => ({ from, to: index.get(to), label })));
         if (tree.single) {
             const last = nodes[nodes.length - 1]?.links[0]?.[2];
-            return { kind: 'list', nodes, edges, end: !last ? 'null' : index.has(last) ? 'loop' : 'more', loop: index.get(last) ?? -1 };
+            return { kind: 'list', more: !!tree.more, nodes, edges, end: !last ? 'null' : index.has(last) ? 'loop' : 'more', loop: index.get(last) ?? -1 };
         }
         const reached = new Set();
         const shared = edges.some(({ to }) => to === 0 || reached.has(to) || !reached.add(to));
-        return { kind: shared ? 'graph' : 'tree', nodes, edges, end: 'null', loop: -1 };
+        return { kind: shared ? 'graph' : 'tree', more: !!tree.more, nodes, edges, end: 'null', loop: -1 };
     }
 
     /** ch[26] says 0 for 'a'. */
@@ -269,9 +390,17 @@ const DebugPictures = (() => {
         const rows = adjacencyRows(tree);
         const graph = rows && toGraph(tree);
         if (graph) views.push('graph');
-        if (toParents(tree)) views.push('tree');
-        if (toTable(tree)) views.push('table');
-        let best = 'table';
+        if (!SHAPES[tree?.t] && toParents(tree)) views.push('tree');
+        const boxes = toBoxes(tree);
+        const lines = boxes?.shape === 'row' && tree.k === 'seq' && tree.items.some(item => item?.k === 'str');
+        if (boxes) views.push('boxes');
+        if ((!boxes || lines) && toTable(tree)) views.push('table');
+        let best = boxes ? 'boxes' : 'table';
+        // Lines of one length are a grid of characters, others are words.
+        if (lines) {
+            const lengths = new Set(tree.items.map(item => item?.v?.length ?? -1).filter(Boolean));
+            if (!lengths.size || (lengths.size === 1 && !lengths.has(1))) best = 'table';
+        }
         if (views.includes('tree') && PARENT_NAME.test(name)) best = 'tree';
         if (views.includes('graph')) {
             const lengths = new Set(rows.map(([, items]) => items.length));
@@ -291,7 +420,7 @@ const DebugPictures = (() => {
         const plain = type.replace(/\b(?:const|volatile|struct|class)\b/g, '').replace(/\s+/g, ' ').trim();
         // A pointer to a struct (a linked list, a tree), and a struct that may own one (`list.head`).
         const own = /^(?!std::|__)[A-Za-z_][\w:]*(?:<.*>)?( \*)?$/.exec(plain);
-        if (own && !/^(?:void|bool|char|short|int|long|float|double|unsigned|signed|FILE|_iobuf|\w+_t)\b/.test(plain)) return !!own[1] || (Number(variable.numchild) > 0 && variable.dynamic !== '1');
+        if (own && !/^(?:void|bool|char|short|int|long|float|double|unsigned|signed|FILE|_iobuf|\w+_t)\b/.test(plain)) return !!own[1] || Number(variable.numchild) > 0 || variable.dynamic === '1';   // dynamic: a typedef of a container
         if (/^std::(?:unique|shared)_ptr</.test(plain)) return true;
         if (/[*&]$/.test(type)) return false;
         return /\[\d*\]$/.test(type) || /^(?:const )?std::(?:__\w+::)?(?:vector|array|deque|list|map|multimap|set|multiset|unordered_\w+|queue|stack|priority_queue|bitset)\b/.test(type)
@@ -300,13 +429,51 @@ const DebugPictures = (() => {
 
     // ---- drawing -----------------------------------------------------------
 
-    const VIEW_LABELS = { list: 'List', graph: 'Graph', tree: 'Tree', table: 'Table' };
+    const VIEW_LABELS = { list: 'List', boxes: 'Boxes', graph: 'Graph', tree: 'Tree', table: 'Table' };
     const el = (tag, className, text) => {
         const node = document.createElement(tag);
         if (className) node.className = className;
         if (text !== undefined) node.textContent = text;
         return node;
     };
+
+    /** The type beside a picture's name, with how many elements it holds. */
+    function kindOf(tree) {
+        if (tree?.k === 'link') return I18n.t({ list: 'Linked list', tree: 'Tree', graph: 'Graph' }[toLinked(tree).kind]);
+        const type = tree?.k === 'rec' ? 'struct' : tree?.k === 'str' ? 'string' : tree?.t || '';
+        const size = tree?.n ?? (tree?.more || tree?.k === 'rec' ? null : (tree?.items || tree?.entries || tree?.v)?.length);
+        return size === null || size === undefined ? type : `${type} (${size})`;
+    }
+
+
+    function drawBoxes(data, before) {
+        const wrap = el('div', 'dbg-pic-boxes dbg-pic-scroll');
+        wrap.tabIndex = 0;
+        wrap.dataset.shape = data.shape;
+        wrap.setAttribute('translate', 'no');
+        const changes = boxChanges(data, before);
+        data.boxes.forEach((entry, i) => {
+            const text = cellText(entry.node);
+            const endless = typeof entry.node === 'string' && infinite(text);
+            const item = el('span', 'dbg-pic-item');
+            const box = el('span', 'dbg-pic-box');
+            if (entry.key !== undefined) box.append(el('b', '', cut(entry.key, 18)));
+            box.append(el('span', '', entry.node?.k === 'str' && !text ? '""' : endless ? (text.startsWith('-') ? '-∞' : '∞') : cut(text, 28)));
+            if (endless || text === '0' || text === '.' || text === 'false') box.classList.add('faint');
+            else if (text === '#' || text === 'true') box.classList.add('on');
+            if (endless || text.length > 28) box.title = text;
+            if (changes[i] !== undefined) {
+                box.classList.add('changed');
+                if (changes[i] !== null) box.title = I18n.t('Previous value: {0}', changes[i]);
+            }
+            item.append(box);
+            if (entry.at) item.append(el('span', /^\d/.test(entry.at) ? 'dbg-pic-at' : 'dbg-pic-names', entry.at));
+            wrap.append(item);
+            if (data.shape === 'chain' && i < data.boxes.length - 1) wrap.append(el('span', 'dbg-pic-arrow', '→'));
+        });
+        if (data.more) wrap.append(el('span', 'dbg-pic-arrow', '…'));
+        return wrap;
+    }
 
     function drawTable(table, before) {
         const wrap = el('div', 'dbg-pic-scroll');
@@ -323,22 +490,25 @@ const DebugPictures = (() => {
             for (const column of table.columns) head.append(el('th', '', column));
         }
         const body = grid.createTBody();
+        const byHead = table.keyed && before?.keyed ? new Map(before.rows.map(row => [row.head, row])) : null;
         for (const [r, row] of table.rows.entries()) {
+            const oldRow = byHead ? byHead.get(row.head) : before?.rows[r];
             const line = body.insertRow();
             line.append(el('th', '', row.head));
             for (let c = 0; c < table.columns.length; c++) {
                 const cell = line.insertCell();
                 if (c >= row.cells.length) { cell.className = 'none'; continue; }
                 const text = cellText(row.cells[c]);
-                const endless = infinite(text);
+                const endless = typeof row.cells[c] === 'string' && infinite(text);
                 cell.textContent = endless ? (text.startsWith('-') ? '-∞' : '∞') : text.length > 24 ? text.slice(0, 23) + '…' : text;
                 if (endless || text.length > 24) cell.title = text;
                 if (endless || text === '0' || text === '.' || text === 'false') cell.className = 'faint';
                 else if (text === '#' || text === 'true') cell.className = 'solid';
                 else if (high > low && /^-?\d/.test(text)) cell.style.setProperty('--heat', `${Math.round((Number(text) - low) / (high - low) * 42)}%`);
                 if (before) {
-                    const old = before.rows[r]?.cells[c];
-                    if (old === undefined || cellText(old) !== text) {
+                    const old = oldRow?.cells[c];
+                    const unread = old === undefined && (oldRow ? before.moreColumns : before.moreRows);
+                    if (!unread && (old === undefined || !same(old, row.cells[c]))) {
                         cell.classList.add('changed');
                         if (old !== undefined) cell.title = I18n.t('Previous value: {0}', cellText(old));
                     }
@@ -351,7 +521,8 @@ const DebugPictures = (() => {
 
     /** A linked list as boxes in reading order: values, arrows, the pointers that stand on each node. */
     function drawList(linked, marks, before) {
-        const wrap = el('div', 'dbg-pic-list');
+        const wrap = el('div', 'dbg-pic-list dbg-pic-scroll');
+        wrap.tabIndex = 0;
         wrap.setAttribute('translate', 'no');
         const old = before && new Map(before.nodes.map(node => [node.id, node]));
         linked.nodes.forEach((node, i) => {
@@ -361,8 +532,10 @@ const DebugPictures = (() => {
             const box = el('span', 'dbg-pic-box' + (node.bad ? ' bad' : '') + (node.on ? ' on' : ''), node.bad ? '?' : cut(node.text, 18) || '·');
             box.title = node.title;
             if (node.rest) box.append(el('small', '', cut(node.rest, 18)));
-            if (old && (!was || was.text !== node.text || was.rest !== node.rest || was.on !== node.on)) box.classList.add('changed');
-            item.append(box, el('span', 'dbg-pic-names', names.join(' ')));
+            if (old && (was || !before.more) && (!was || was.text !== node.text || was.rest !== node.rest || was.on !== node.on)) box.classList.add('changed');
+            const under = el('span', 'dbg-pic-names', names.join(' '));
+            under.title = names.join(', ');
+            item.append(box, under);
             const next = node.links[0]?.[2] ?? null;
             const both = next && linked.nodes[i + 1]?.back.includes(node.id);
             const arrow = el('span', 'dbg-pic-arrow' + (was && (was.links[0]?.[2] ?? null) !== next ? ' changed' : ''), node.bad ? '' : both ? '⇄' : '→');
@@ -370,7 +543,7 @@ const DebugPictures = (() => {
         });
         const last = linked.nodes[linked.nodes.length - 1];
         if (!last.bad) {
-            const end = linked.end === 'loop' ? `↺ ${cut(linked.nodes[linked.loop].text, 10)}` : linked.end === 'more' ? '…' : '∅';
+            const end = linked.end === 'loop' ? `↺ ${cut(linked.nodes[linked.loop].text, 10)}` : linked.end === 'more' ? '…' : 'null';
             const box = el('span', 'dbg-pic-end', end);
             box.title = linked.end === 'loop' ? I18n.t('Back to an earlier node') : linked.end === 'null' ? 'nullptr' : '';
             wrap.append(box);
@@ -395,6 +568,9 @@ const DebugPictures = (() => {
             const head = el('div', 'dbg-pic-head');
             const name = el('span', 'dbg-pic-name', expr);
             name.setAttribute('translate', 'no');
+            name.title = expr;
+            const kind = el('span', 'dbg-pic-kind');
+            kind.setAttribute('translate', 'no');
             const views = el('div', 'dbg-pic-views');
             views.setAttribute('role', 'group');
             views.setAttribute('aria-label', 'Show as');
@@ -407,10 +583,10 @@ const DebugPictures = (() => {
             close.title = 'Close picture';
             close.setAttribute('aria-label', 'Close picture');
             const body = el('div', 'dbg-pic-body');
-            head.append(name, views, values, close);
+            head.append(name, kind, views, values, close);
             root.append(head, body);
             host.append(root);
-            Object.assign(card, { root, viewsEl: views, valuesEl: values, body });
+            Object.assign(card, { root, kindEl: kind, viewsEl: views, valuesEl: values, body });
             close.addEventListener('click', () => remove(card));
             const setValues = () => {
                 const text = values.value.trim();
@@ -425,8 +601,11 @@ const DebugPictures = (() => {
         }
 
         function remove(card) {
-            cards.splice(cards.indexOf(card), 1);
+            const at = cards.indexOf(card);
+            const focused = card.root.contains(document.activeElement);
+            cards.splice(at, 1);
             card.root.remove();
+            if (focused) (cards[at] || cards[at - 1])?.root.querySelector('.dbg-pic-close').focus();
             onChange();
         }
 
@@ -447,9 +626,9 @@ const DebugPictures = (() => {
                 const node = linked.nodes[i];
                 const was = old?.get(node.id);
                 return {
-                    id: node.id, label: node.bad ? '?' : cut(node.text, 5), on: node.on, title: node.title,
+                    id: node.id, label: node.bad ? '?' : cut(node.text, 6), on: node.on, title: node.title,
                     text: (marks.get(node.id) || []).join(' '),
-                    changed: !!old && (!was || was.text !== node.text || was.rest !== node.rest || was.on !== node.on),
+                    changed: !!old && (!!was || !before.more) && (!was || was.text !== node.text || was.rest !== node.rest || was.on !== node.on),
                 };
             };
             if (linked.nodes.length) nodes.push(from(0));
@@ -490,17 +669,24 @@ const DebugPictures = (() => {
             const { views, best } = now?.tree ? viewsOf(now.tree, card.expr) : { views: [], best: null };
             // The first guess stays while it can: rows of a graph being read change shape at every line.
             const empty = (now?.tree?.k === 'seq' && !now.tree.items.length) || (now?.tree?.k === 'link' && !now.tree.nodes.length);
-            if (!card.view && best && !empty) card.view = best;
+            // The lines read so far do not say yet whether they are a grid or words.
+            const lines = now?.tree?.k === 'seq' && now.tree.items.every(item => item?.k === 'str');
+            if (!card.view && best && !empty && !lines) card.view = best;
             const view = views.includes(card.view) ? card.view : best;
 
             card.viewsEl.replaceChildren(...(views.length > 1 ? views : []).map(id => {
                 const button = el('button', '', VIEW_LABELS[id]);
                 button.type = 'button';
                 button.setAttribute('aria-pressed', String(id === view));
-                button.addEventListener('click', () => { card.view = id; draw(card); });
+                button.addEventListener('click', () => {
+                    card.view = id;
+                    draw(card);
+                    card.viewsEl.querySelector('[aria-pressed="true"]')?.focus();
+                });
                 return button;
             }));
             const linked = toLinked(now?.tree);
+            card.kindEl.textContent = !now?.tree || (linked && empty) ? '' : kindOf(now.tree);
             card.valuesEl.hidden = !!linked || (view !== 'graph' && view !== 'tree');
 
             if (!now?.tree) { note(card, /Cannot access memory/.test(now?.error) ? I18n.t('Not readable yet: it may not be initialized.') : now?.error || I18n.t('Not available here')); return; }
@@ -511,7 +697,18 @@ const DebugPictures = (() => {
                 const marks = new Map();
                 for (const [name, id] of [...now.tree.names, ...(now.pointers || [])]) marks.set(id, [...new Set([...(marks.get(id) || []), name])]);
                 card.body.append(linked.kind === 'list' ? drawList(linked, marks, toLinked(before?.tree)) : drawNodes(card, linked, marks));
+                if (at) card.body.querySelector('.dbg-pic-scroll')?.scrollTo(...at);
                 if (now.tree.more) note(card, I18n.t('Showing the first {0} nodes', now.tree.nodes.length));
+                return;
+            }
+
+            if (view === 'boxes') {
+                const data = toBoxes(now.tree);
+                if (!data.boxes.length) { note(card, I18n.t('No elements')); return; }
+                card.body.append(drawBoxes(data, toBoxes(before?.tree)));
+                if (at) card.body.firstElementChild.scrollTo(...at);
+                if (data.topless) note(card, I18n.t('Too long to read up to its top: this is the bottom {0}.', data.boxes.length));
+                else if (data.more) note(card, I18n.t('Showing the first {0} elements', data.boxes.length));
                 return;
             }
 
@@ -625,7 +822,7 @@ const DebugPictures = (() => {
         };
     }
 
-    return { create, canShow, viewsOf, toGraph, toParents, toTable, toLinked, cellText, nameOf, shortValue, isSummary };
+    return { create, canShow, viewsOf, toGraph, toParents, toTable, toBoxes, boxChanges, toLinked, cellText, nameOf, shortValue, isSummary };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = DebugPictures;

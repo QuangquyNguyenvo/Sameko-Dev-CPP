@@ -380,6 +380,8 @@ The page's Content Security Policy blocks inline scripts and event-handler attri
 - Double-clicking a number in Watch or Variables cycles decimal → hex → binary: gdb's
   `-var-set-format` (which accepts `binary`); `lldb-session.js` formats the value itself (`formatValue`).
   Both give binary as bare digits; `shownValue()` in `debugger-ui.js` shows `0b101` for every update of that row.
+- Pictures of single-value containers are "boxes" (`toBoxes`, `boxChanges` in `debug-pictures.js`); the comparator of a
+  priority_queue, the top of a long stack and the bits of a bitset come from `_adapted` in `gdb-session.js`. Trees are read one at a time.
 - Pictures: `debug:readTree` returns a value as plain data, at most 100 elements per container and ~0.4 s
   a read; a `vector<vector<number>>` is read from raw memory, as the pretty printers take ~1.7 s for 100 × 100.
   A pointer to a struct that points to its own kind is followed node by node (`_readLinked`, `_walk`): each question by

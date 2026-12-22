@@ -55,6 +55,8 @@ const LOCALS_FAST_MS = 45;
 // element, so 100 x 100 of a vector of vectors would hold up every step for almost two seconds.
 const TREE_ELEMENTS = 100;
 const TREE_FIRST_ELEMENTS = 12;
+const TREE_DEEP_ELEMENTS = 1000;          // a stack or priority_queue is read this far, to have its top
+const TREE_CHAIN = 32;                    // nodes of a linked list asked for at once
 const TREE_BUDGET_MS = 400;
 const TREE_MAX_VALUE = 16 * 1024 * 1024;
 // Fields that lead back or across rather than on to the next nodes.
@@ -150,6 +152,10 @@ class GdbSession extends EventEmitter {
             // Sensible, CP-safe defaults.
             this.send(`-gdb-set print elements ${PRINT_ELEMENTS}`),
             this.send('-gdb-set print repeats 100'),
+            // Program text is UTF-8, not the Windows code page; bytes past ASCII come as escapes that
+            // mi-parser.js puts together again.
+            this.send('-gdb-set charset UTF-8').catch(() => { }),
+            this.send('-gdb-set print sevenbit-strings on').catch(() => { }),
         ]);
         this.emit('ready');
     }
@@ -556,7 +562,14 @@ class GdbSession extends EventEmitter {
      * A table of numbers is read straight from memory; everything else is printed by gdb, with as
      * many elements as it can print quickly.
      */
-    async readTree(expr) {
+    readTree(expr) {
+        // One at a time: a read is measured, and must not pay for those it waits for.
+        const turn = (this._treeTurn || Promise.resolve()).then(() => this._readTree(expr));
+        this._treeTurn = turn.catch(() => { });
+        return turn;
+    }
+
+    async _readTree(expr) {
         const e = `(${requireExpression(expr, 'expression')})`;
         this._treePlans ||= new Map();
         const plan = this._treePlans.get(expr) || { limit: TREE_FIRST_ELEMENTS, table: false };
@@ -579,9 +592,32 @@ class GdbSession extends EventEmitter {
             }
             if (took > TREE_BUDGET_MS) plan.limit = Math.max(TREE_FIRST_ELEMENTS, Math.floor(plan.limit / 2));
             // Doubling the limit makes a table of tables eight times as long; ~15 ms is gdb's own tick.
-            if (plan.limit >= TREE_ELEMENTS || !isCut(tree) || (took - 15) * 8 > TREE_BUDGET_MS) return tree;
+            if (plan.limit >= TREE_ELEMENTS || !isCut(tree) || (took - 15) * 8 > TREE_BUDGET_MS) return this._adapted(e, tree, plan);
             plan.limit = Math.min(TREE_ELEMENTS, plan.limit * 2);
         }
+    }
+
+    /**
+     * What the printed elements do not say: the top of a long stack, the order of a priority_queue
+     * (`order`: 'less', 'greater' or null for one of the program's own), all bits of a bitset.
+     */
+    async _adapted(e, tree, plan) {
+        if (tree?.t === 'bitset' || /^std::(?:__\w+::)?bitset$/.test(tree)) {
+            plan.bits ??= Number(/bitset<(\d+)/.exec(await this._typeOf(e).catch(() => ''))?.[1] || 0);
+            if (!plan.bits) return tree;
+            const on = new Set((tree.entries || []).map(([key]) => Number(key)));
+            const items = Array.from({ length: Math.min(plan.bits, TREE_ELEMENTS) }, (_, i) => (on.has(i) ? '1' : '0'));
+            return { k: 'seq', t: 'bitset', items, n: plan.bits, more: plan.bits > items.length };
+        }
+        if (tree?.t !== 'stack' && tree?.t !== 'priority_queue') return tree;
+        let whole = tree;
+        if (tree.more && tree.n <= TREE_DEEP_ELEMENTS) whole = await this._printTree(e, TREE_DEEP_ELEMENTS).catch(() => tree);
+        if (tree.t === 'stack') {
+            const skipped = whole.more ? 0 : Math.max(0, whole.items.length - TREE_ELEMENTS);
+            return skipped ? { ...whole, items: whole.items.slice(skipped), skipped, more: true } : whole;
+        }
+        plan.order ??= /^std::(less|greater)</.exec(await this._typeOf(`${e}.comp`).catch(() => ''))?.[1] || '';
+        return { ...whole, order: plan.order || null };
     }
 
     /**
@@ -646,7 +682,7 @@ class GdbSession extends EventEmitter {
             const same = pointer ? pointer[1] === type : name.test(t) && /\*|_ptr</.test(t);
             // `typedef struct node { struct node *next; } Node`: one struct, two names.
             const alias = !same && pointer && !/\[/.test(t) && text(await this._fieldsOf(`*(${expr}).${field.name}`).catch(() => [])) === text(fields);
-            if (same || alias) links.push({ name: field.name, plain: pointer ? !/\[/.test(t) : /^std::\w+_ptr</.test(t) });
+            if (same || alias) links.push({ name: field.name, raw: !!pointer && !/\[/.test(t), plain: pointer ? !/\[/.test(t) : /^std::\w+_ptr</.test(t) });
         }
         const found = fields.length ? links : null;
         this._linkTypes.set(type, found);
@@ -671,9 +707,21 @@ class GdbSession extends EventEmitter {
 
     /** Every node from `root` on, nearest first, at most TREE_ELEMENTS of them. */
     async _walk(type, root, address, links, forward) {
-        const deadline = Date.now() + TREE_BUDGET_MS;
         // By address where gdb knows the type by name; a struct declared inside a function is reached by path.
-        const cast = await this.evaluate(`sizeof(${type} *)`).then(() => true, () => false);
+        this._linkWays ||= new Map();
+        let way = this._linkWays.get(type);
+        if (!way) {
+            way = { width: await this.evaluate(`sizeof(${type} *)`).then((r) => Number(r.value), () => 0), offset: NaN };
+            // A list is followed by address: gdb takes ~9 ms to look up a field called `next` (std::next).
+            if (way.width === 8 && forward.length === 1 && links.find((l) => l.name === forward[0]).raw) {
+                way.offset = await this.evaluate(`(unsigned long long)&((${type} *)0)->${forward[0]}`).then((r) => Number(r.value), () => NaN);
+            }
+            this._linkWays.set(type, way);
+        }
+        const cast = way.width > 0;
+        const chain = way.offset;
+        // From here: the first question about a type may take gdb long, once.
+        const deadline = Date.now() + TREE_BUDGET_MS;
         const seen = new Set([address]);
         const nodes = [];
         let cutShort = false;
@@ -681,9 +729,20 @@ class GdbSession extends EventEmitter {
         while (queue.length && nodes.length < TREE_ELEMENTS && Date.now() < deadline) {
             cutShort = queue.length > TREE_ELEMENTS - nodes.length;
             queue = queue.slice(0, TREE_ELEMENTS - nodes.length);
-            const texts = await this._printPlain(queue.map((item) => `*${item.path}`), TREE_ELEMENTS, true);
-            const next = [];
-            for (const [k, { id, path }] of queue.entries()) {
+            // A list has one node to ask for at a time: ask for those after it too, by way of it.
+            const ahead = Number.isInteger(chain) && nodes.length && queue.length === 1 ? Math.min(TREE_CHAIN, TREE_ELEMENTS - nodes.length) : 1;
+            const texts = ahead > 1
+                ? (await this._printPlain([`$sameko_at = ${queue[0].id}`, ...Array.from({ length: ahead },
+                    () => [`*((${type} *)$sameko_at)`, `$sameko_at = *(unsigned long long *)($sameko_at + ${chain})`]).flat()], TREE_ELEMENTS, true)).filter((_, i) => i % 2)
+                : await this._printPlain(queue.map((item) => `*${item.path}`), TREE_ELEMENTS, true);
+            let next = [];
+            for (let k = 0; k < texts.length; k++) {
+                if (ahead > 1 && k) {
+                    if (!next.length || texts[k] === null) break;
+                    queue = next;
+                    next = [];
+                }
+                const { id, path } = queue[ahead > 1 ? 0 : k];
                 const value = texts[k] === null ? null : parseValue(texts[k]);
                 if (value?.k !== 'rec') { nodes.push({ id, bad: true, fields: [], links: [] }); continue; }
                 const node = { id, fields: [], links: [] };

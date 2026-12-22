@@ -33,28 +33,52 @@
     min-height: 200px;
 }
 
-.dbg-pic { padding: 0 10px 10px; }
-.dbg-pic + .dbg-pic { padding-top: 6px; border-top: 1px solid var(--border); }
+.dbg-pic {
+    margin: 0 8px 8px;
+    padding: 6px 10px 10px;
+    border: 2px solid var(--border);
+    border-radius: 18px;
+    background: var(--bg-panel);
+    /* What the last step changed. Light themes have pale warning colours. */
+    --pic-changed: color-mix(in srgb, var(--warning, #ffb74d) 20%, #c2560a);
+    --pic-name: color-mix(in srgb, var(--accent) 45%, var(--text-primary));
+}
+
+[data-theme-variant="dark"] .dbg-pic { background: var(--bg-input); --pic-changed: var(--warning, #ffb74d); --pic-name: var(--accent); }
 .dbg-pic.stale .dbg-pic-name { opacity: 0.6; }
 
 .dbg-pic-head {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    padding: 4px 0 6px;
+    padding: 4px 28px 6px 0;
 }
 
 .dbg-pic-name {
     overflow: hidden;
-    max-width: 40%;
+    max-width: 45%;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 700;
     color: var(--text-primary);
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* What it is: "stack (3)", "Linked list". */
+.dbg-pic-kind {
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text-primary);
+    white-space: nowrap;
+}
+
+.dbg-pic-kind:empty { display: none; }
 
 .dbg-pic-views { display: flex; }
 .dbg-pic-views:empty { display: none; }
@@ -65,8 +89,8 @@
     border-radius: 999px;
     background: transparent;
     font-family: inherit;
-    font-size: 11px;
-    font-weight: 600;
+    font-size: 12px;
+    font-weight: 700;
     line-height: 1.5;
     color: var(--text-muted);
     cursor: pointer;
@@ -99,7 +123,9 @@
 .dbg-pic-values[hidden] { display: none; }
 
 .dbg-pic-close {
-    margin-left: auto;
+    position: absolute;
+    top: 4px;
+    right: 0;
     width: 22px;
     height: 22px;
     border: none;
@@ -107,13 +133,16 @@
     background: transparent;
     font-size: 15px;
     line-height: 1;
-    color: var(--text-muted);
+    color: var(--text-secondary);
     cursor: pointer;
 }
 
+.dbg-pic-close:focus-visible,
+.dbg-pic-views button:focus-visible { outline: 2.5px solid var(--accent); }
+
 .dbg-pic-close:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text-primary); }
 
-.dbg-pic-note { margin: 6px 2px 0; font-size: 11px; color: var(--text-muted); }
+.dbg-pic-note { margin: 6px 2px 0; font-size: 12px; font-weight: 700; color: var(--text-secondary); }
 
 /* ---- graph and tree ---- */
 .dbg-pic .test-graph { height: clamp(170px, 28vh, 340px); border-radius: 10px; }
@@ -123,18 +152,23 @@
 .dbg-pic .test-graph-tool { height: 24px; padding: 0 9px; font-size: 11px; }
 
 .dbg-pic .test-graph-node .test-graph-value {
-    fill: var(--accent);
-    font-size: 11px;
+    fill: var(--pic-name);
+    font-size: 14px;
     paint-order: stroke fill;
     stroke: var(--graph-surface);
     stroke-width: 4px;
     stroke-linejoin: round;
 }
 
+.dbg-pic .test-graph-node circle { fill: color-mix(in srgb, var(--accent) 30%, var(--graph-surface)); stroke-width: 3px; }
 .dbg-pic .test-graph-node.on circle { fill: color-mix(in srgb, var(--accent) 62%, var(--graph-surface)); }
-.dbg-pic .test-graph-node.changed circle { stroke: var(--warning, #ffb74d); stroke-width: 4px; }
-.dbg-pic .test-graph-node.changed .test-graph-value { fill: var(--warning, #ffb74d); }
-.dbg-pic .test-graph-edge.changed { stroke: var(--warning, #ffb74d); stroke-width: 3.5px; }
+.dbg-pic .test-graph-node.changed circle { stroke: var(--pic-changed); stroke-width: 4px; }
+.dbg-pic .test-graph-node.changed .test-graph-value { fill: var(--pic-changed); }
+.dbg-pic .test-graph-edge { stroke-width: 2.5px; }
+.dbg-pic .test-graph-edge.changed { stroke: var(--pic-changed); stroke-width: 3.5px; }
+
+.dbg-pic .test-graph-node text:not(.test-graph-value, .long) { font-size: 14px; }
+.dbg-pic .test-graph-weight { font-size: 14px; }
 
 /* ---- table ---- */
 .dbg-pic-scroll {
@@ -145,9 +179,10 @@
 
 .dbg-pic-table {
     border-collapse: separate;
-    border-spacing: 1px;
+    border-spacing: 2px;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
+    font-size: 13px;
+    font-weight: 700;
     color: var(--text-primary);
 }
 
@@ -156,20 +191,21 @@
     z-index: 1;
     padding: 2px 6px;
     background: var(--bg-panel);
-    font-size: 10px;
-    font-weight: 600;
+    font-size: 12px;
+    font-weight: 700;
     color: var(--text-muted);
 }
 
+[data-theme-variant="dark"] .dbg-pic-table th { background: var(--bg-input); }
 .dbg-pic-table thead th { top: 0; }
 .dbg-pic-table tbody th { left: 0; text-align: right; }
 .dbg-pic-table thead th:first-child { left: 0; z-index: 2; }
 
 .dbg-pic-table td {
-    min-width: 24px;
-    padding: 3px 6px;
-    border-radius: 5px;
-    background: color-mix(in srgb, var(--accent) var(--heat, 0%), transparent);
+    min-width: 30px;
+    padding: 5px 6px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--accent) calc(9% + var(--heat, 0%)), transparent);
     text-align: center;
     white-space: nowrap;
 }
@@ -177,22 +213,24 @@
 .dbg-pic-table td.none { background: transparent; }
 .dbg-pic-table td.faint { color: var(--text-muted); }
 .dbg-pic-table td.solid { background: color-mix(in srgb, var(--accent) 45%, transparent); }
-.dbg-pic-table td.changed { box-shadow: inset 0 0 0 1.5px var(--warning, #ffb74d); font-weight: 700; }
+.dbg-pic-table td.changed { box-shadow: inset 0 0 0 2.5px var(--pic-changed); font-weight: 800; }
 
 .dbg-pic .test-graph-node text.long { font-size: 10px; }
 .dbg-pic .test-graph-node.ghost { opacity: 0.45; pointer-events: none; }
 
-/* ---- linked list ---- */
-.dbg-pic-list {
+/* ---- boxes, and linked lists ---- */
+.dbg-pic-list,
+.dbg-pic-boxes {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
-    gap: 4px 5px;
+    gap: 6px;
     max-height: min(44vh, 400px);
     overflow: auto;
     padding: 2px 0;
+    border-radius: 0;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--text-primary);
 }
 
@@ -200,24 +238,71 @@
 
 .dbg-pic-box {
     display: flex;
-    gap: 5px;
-    align-items: baseline;
+    gap: 6px;
+    align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    min-width: 30px;
-    height: 26px;
-    padding: 0 8px;
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
-    font-weight: 600;
-    line-height: 26px;
+    min-width: 36px;
+    height: 34px;
+    padding: 0 10px;
+    overflow: hidden;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--accent) 26%, transparent);
+    font-weight: 800;
     white-space: nowrap;
 }
 
-.dbg-pic-box small { font-size: 10px; font-weight: 400; color: var(--text-muted); }
-.dbg-pic-box.on { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.dbg-pic-box small { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.dbg-pic-box.faint { background: color-mix(in srgb, var(--accent) 11%, transparent); }
+.dbg-pic-box.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .dbg-pic-box.bad { background: transparent; color: var(--text-muted); }
-.dbg-pic-box.changed { box-shadow: inset 0 0 0 1.5px var(--warning, #ffb74d); }
-.dbg-pic-names { min-height: 14px; font-size: 10px; line-height: 14px; color: var(--accent); }
-.dbg-pic-arrow, .dbg-pic-end { line-height: 26px; color: var(--text-muted); }
-.dbg-pic-arrow.changed { font-weight: 700; color: var(--warning, #ffb74d); }
+
+.dbg-pic-box.changed {
+    background: color-mix(in srgb, var(--pic-changed) 26%, transparent);
+    box-shadow: inset 0 0 0 2.5px var(--pic-changed);
+}
+
+.dbg-pic-at { font-size: 12px; font-weight: 700; line-height: 18px; color: var(--text-muted); }
+
+/* The pointers on a node, and the ends of a stack or queue. */
+.dbg-pic-names { min-height: 18px; font-size: 12px; font-weight: 800; line-height: 18px; color: var(--pic-name); }
+.dbg-pic-list .dbg-pic-names { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dbg-pic-arrow, .dbg-pic-end { font-weight: 800; line-height: 34px; color: var(--text-secondary); }
+.dbg-pic-arrow.changed { color: var(--pic-changed); }
+
+/* A stack: a cup, filled from below. */
+.dbg-pic-boxes[data-shape="stack"] {
+    flex-flow: column nowrap;
+    gap: 4px;
+    width: max-content;
+    min-width: 96px;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin: 0 auto;
+    padding: 8px 8px 8px;
+    border: solid color-mix(in srgb, var(--accent) 60%, transparent);
+    border-width: 0 4px 4px;
+    border-radius: 0 0 20px 20px;
+}
+
+.dbg-pic-boxes[data-shape="stack"] .dbg-pic-item { display: flex; flex: none; align-items: center; gap: 8px; width: 100%; }
+.dbg-pic-boxes[data-shape="stack"] .dbg-pic-box { flex: 1; }
+
+/* A queue: a pipe, open at both ends. */
+.dbg-pic-boxes[data-shape="queue"] {
+    padding: 8px 4px 4px;
+    border: solid color-mix(in srgb, var(--accent) 60%, transparent);
+    border-width: 4px 0;
+}
+
+/* A priority_queue: the one that comes out next is the big one. */
+.dbg-pic-boxes[data-shape="heap"] .dbg-pic-item:first-child .dbg-pic-box:not(.changed) { background: color-mix(in srgb, var(--accent) 60%, transparent); }
+
+/* A set has no places, only members. */
+.dbg-pic-boxes[data-shape="set"] .dbg-pic-box { border-radius: 999px; }
+
+/* A map or struct: the key, and what it holds. */
+.dbg-pic-boxes[data-shape="pairs"] .dbg-pic-box { gap: 0; padding: 0; }
+
+.dbg-pic-boxes[data-shape="pairs"] .dbg-pic-box > * { min-width: 16px; padding: 0 10px; line-height: 34px; text-align: center; }
+.dbg-pic-boxes[data-shape="pairs"] .dbg-pic-box > b { background: color-mix(in srgb, var(--accent) 40%, transparent); font-weight: 800; }

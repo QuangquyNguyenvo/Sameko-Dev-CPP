@@ -586,7 +586,10 @@ class LldbSession extends EventEmitter {
             if (!item.variablesReference || /\*$/.test(type)) return /^-?\d+ '.*'$/.test(text) ? text.replace(/^-?\d+ /, '') : text;
             const total = Number.isInteger(item.indexedVariables) ? item.indexedVariables : null;
             const kids = depth < 4 ? await list(item) : null;
-            if (/^(?:queue|stack|priority_queue)$/.test(name) && kids?.length === 1 && kids[0].name === 'c') return build(kids[0], depth);
+            if (/^(?:queue|stack|priority_queue)$/.test(name) && kids?.length === 1 && kids[0].name === 'c') {
+                const order = /greater</.test(type) ? 'greater' : /less<|^std::(?:__\w+::)?priority_queue<[^,]*>$/.test(type) ? 'less' : null;
+                return { ...await build(kids[0], depth), t: name, ...(name === 'priority_queue' ? { order } : {}) };
+            }
             const values = [];
             for (const kid of kids || []) values.push(await build(kid, depth + 1));
             const more = !kids || (total !== null && total > kids.length);

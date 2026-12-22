@@ -957,8 +957,11 @@ const TestRowTools = (() => {
             board.setAttribute('aria-description', gestures);
             board.append(svg('title', {}, gestures));
         }
-        const radius = count > 100 ? 10 : count > 30 ? 13 : 16;
+        const longLabels = marks?.some(mark => mark?.label?.length > 4);
+        const radius = (count > 100 ? 10 : count > 30 ? 13 : 16) + (longLabels ? 6 : 0);
         let nodes = previousView?.nodes.length === count ? previousView.nodes : layoutGraph(count, edges, undefined, roots);
+        // The debugger's panel is narrow: a wide tree is pushed together.
+        if (readOnly && count > 30 && nodes !== previousView?.nodes && treeLayout(count, edges, roots)) nodes = nodes.map(node => ({ ...node, x: node.x * 0.6 }));
         const merged = mergeEdges(edges, directed);
         const edgeIndices = new Map();
         edges.forEach((edge, index) => {
@@ -1009,7 +1012,7 @@ const TestRowTools = (() => {
             const g = svg('g', { class: 'test-graph-node' + (mark?.on ? ' on' : '') + (mark?.changed ? ' changed' : '') + (mark?.ghost ? ' ghost' : '') });
             const label = mark?.label ?? String(i + base);
             g.append(svg('circle', { r: mark?.ghost ? 4 : radius }), svg('text', { 'dominant-baseline': 'central', ...(label.length > 3 ? { class: 'long' } : {}) }, label));
-            if (mark?.text) g.append(svg('text', { class: 'test-graph-value', y: radius + 12 }, mark.text));
+            if (mark?.text) g.append(svg('text', { class: 'test-graph-value', 'dominant-baseline': 'central' }, mark.text));
             g.append(svg('title', {}, mark?.title ?? I18n.t('Node {0} · degree {1}', i + base, degree[i])));
             nodeLayer.append(g);
             return g;
@@ -1047,8 +1050,10 @@ const TestRowTools = (() => {
                 };
                 for (const name of ['x1', 'y1', 'x2', 'y2']) position(name, line[name]);
                 edgeEls[i].line = line;
-                lx = (a.x + b.x) / 2 + offsetX;
-                ly = (a.y + b.y) / 2 + offsetY;
+                // Of two edges between the same nodes, each has its label nearer its own start.
+                const along = gap ? 0.36 : 0.5;
+                lx = a.x + dx * along + offsetX;
+                ly = a.y + dy * along + offsetY;
             }
             for (const text of [label, copy?.label]) {
                 if (text) { text.setAttribute('x', lx); text.setAttribute('y', ly); }
@@ -1059,6 +1064,23 @@ const TestRowTools = (() => {
             const { x, y } = nodes[i];
             nodeEls[i].setAttribute('transform', `translate(${x},${y})`);
             focused?.nodes.get(i)?.setAttribute('transform', `translate(${x},${y})`);
+            if (marks) for (const n of [i, ...[...adjacent[i]].map(e => merged[e].from + merged[e].to - i)]) placeText(n);
+        }
+
+        /** What is written beside a node goes where its edges leave the most room. */
+        function placeText(i) {
+            const text = marks[i]?.text && nodeEls[i].querySelector('.test-graph-value');
+            if (!text) return;
+            const angles = [...adjacent[i]].map(e => {
+                const other = nodes[merged[e].from + merged[e].to - i];
+                return other === nodes[i] ? -Math.PI / 2 : Math.atan2(other.y - nodes[i].y, other.x - nodes[i].x);
+            });
+            const room = (angle) => Math.min(Math.PI, ...angles.map(a => Math.abs(Math.atan2(Math.sin(a - angle), Math.cos(a - angle)))));
+            const sides = [[Math.PI / 2, 0, radius + 13, 'middle'], [-Math.PI / 2, 0, -radius - 12, 'middle'], [0, radius + 7, 0, 'start'], [Math.PI, -radius - 7, 0, 'end']];
+            const [, x, y, anchor] = sides.reduce((best, side) => (room(side[0]) > room(best[0]) + 0.05 ? side : best));
+            text.setAttribute('x', x);
+            text.setAttribute('y', y);
+            text.style.textAnchor = anchor;
         }
 
         /** The edge within 6 pixels of the pointer, nearest first; -1 when there is none. */
@@ -1095,8 +1117,16 @@ const TestRowTools = (() => {
             const pad = radius * 3;
             const xs = nodes.map(p => p.x);
             const ys = nodes.map(p => p.y);
-            const x0 = Math.min(...xs) - pad;
-            const x1 = Math.max(...xs) + pad;
+            // Text beside a node may reach further than the node.
+            const reach = (i, side) => {
+                const text = marks?.[i]?.text ? nodeEls[i].querySelector('.test-graph-value') : null;
+                if (!text) return 0;
+                const width = marks[i].text.length * 9;
+                const anchor = text.style.textAnchor;
+                return anchor === 'middle' ? width / 2 + 6 : anchor === side ? radius + width + 12 : 0;
+            };
+            const x0 = Math.min(...xs.map((x, i) => x - Math.max(pad, reach(i, 'end'))));
+            const x1 = Math.max(...xs.map((x, i) => x + Math.max(pad, reach(i, 'start'))));
             const y0 = Math.min(...ys) - pad * 1.4;
             const y1 = Math.max(...ys) + pad;
             // Keep the box near the canvas's shape, so a few nodes are not blown up. The debugger's
@@ -1104,6 +1134,16 @@ const TestRowTools = (() => {
             const w = readOnly ? Math.max(x1 - x0, 260) : Math.max(x1 - x0, (y1 - y0) * 1.6, 600);
             const h = readOnly ? Math.max(y1 - y0, 180) : Math.max(y1 - y0, w / 1.9, 320);
             view = { x: (x0 + x1 - w) / 2, y: (y0 + y1 - h) / 2, w, h };
+            setView();
+        }
+        /** A picture too large to read whole starts at its root, at a size that can be read. */
+        function fitReadable() {
+            fit();
+            const [w, h] = [440, 380];
+            if (!readOnly || (view.w <= w && view.h <= h)) return;
+            const start = nodes[roots?.[0] ?? 0];
+            const place = (at, low, size, room) => (size <= room ? low - (room - size) / 2 : Math.max(low, Math.min(at, low + size - room)));
+            view = { x: place(start.x - w / 2, view.x, view.w, w), y: place(start.y - radius * 3, view.y, view.h, h), w, h };
             setView();
         }
         const toSvg = (event) => {
@@ -1407,7 +1447,7 @@ const TestRowTools = (() => {
         }
         place();
         if (previousView) setView();
-        else fit();
+        else fitReadable();
         wrap.graphState = () => ({ nodes: nodes.map(point => ({ ...point })), view: { ...view } });
         return wrap;
     }

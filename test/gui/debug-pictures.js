@@ -14,7 +14,12 @@ const path = require('node:path');
 const { launchApp, checker } = require('../helpers/app');
 
 const SOURCE = `#include <vector>
+#include <bitset>
+#include <queue>
+#include <stack>
+#include <string>
 using namespace std;
+struct Second { bool operator()(pair<int, int> a, pair<int, int> b) const { return a.second < b.second; } };
 int dp[1005][1005];
 int par[100005];
 void grow(vector<vector<int>> &ref) {
@@ -29,6 +34,14 @@ int main() {
     int e[4][2] = {{1, 2}, {1, 3}, {3, 4}, {3, 5}};
     for (auto &x : e) { adj[x[0]].push_back(x[1]); adj[x[1]].push_back(x[0]); }
     vector<int> dist(n + 1, 1000000000), parent = {0, 1, 1, 1, 3, 3};
+    stack<int> st;
+    for (int i = 0; i < 150; i++) st.push(i);
+    priority_queue<long long> pq;
+    for (int i : {1, 3, 2}) pq.push(1000000000000000000LL + i);
+    priority_queue<pair<int, int>, vector<pair<int, int>>, Second> own;
+    own.push({9, 1}); own.push({1, 2});
+    bitset<4> bits(4);
+    vector<string> names = {"Đường", "tiếng Việt"};
     dist[1] = 0;
     dist[2] = 1;
     dist[3] = 1;
@@ -71,6 +84,19 @@ async function main() {
             assert.equal(await card('adj').locator('.test-graph-edge').count(), 4);
             assert.equal(await card('adj').locator('[marker-end]').count(), 0);
         });
+        await t.check('boxes: the top of a long stack, orders of priority_queue, all bits, Vietnamese', async () => {
+            const want = {
+                st: ['149', '148'], pq: ['1000000000000000003', '1000000000000000002', '1000000000000000001'],
+                own: ['(1, 2)', '(9, 1)'], bits: ['0', '1', '0', '0'], names: ['Đường', 'tiếng Việt'],
+            };
+            for (const expr of Object.keys(want)) await page.locator(`.sdbg-picture[data-expr="${expr}"]`).click();
+            for (const [expr, texts] of Object.entries(want)) {
+                await card(expr).locator('.dbg-pic-box').first().waitFor();
+                assert.deepEqual((await card(expr).locator('.dbg-pic-box').allTextContents()).slice(0, texts.length), texts, expr);
+            }
+            assert.equal(await card('st').locator('.dbg-pic-names').textContent(), 'top');
+            for (const expr of Object.keys(want)) await card(expr).getByRole('button', { name: 'Close picture' }).click();
+        });
         await t.check('values next to the nodes; the ones a step changes are marked', async () => {
             await card('adj').locator('.dbg-pic-values').fill('dist');
             await card('adj').locator('.dbg-pic-values').press('Enter');
@@ -98,8 +124,8 @@ async function main() {
             await card('parent').locator('.test-graph').waitFor();
             assert.equal(await card('parent').locator('.test-graph-edge').count(), 4);
             await shot('graph-tree');
-            await card('parent').getByRole('button', { name: 'Table' }).click();
-            assert.deepEqual(await card('parent').locator('td').allTextContents(), ['0', '1', '1', '1', '3', '3']);
+            await card('parent').getByRole('button', { name: 'Boxes' }).click();
+            assert.deepEqual(await card('parent').locator('.dbg-pic-box').allTextContents(), ['0', '1', '1', '1', '3', '3']);
             await card('parent').getByRole('button', { name: 'Close picture' }).click();
         });
         await t.check('a large global table from Watch, changed cell marked, within a second a step', async () => {
@@ -148,12 +174,12 @@ async function main() {
             await page.locator('.sdbg-array-cell').first().waitFor();
             assert.equal(await page.locator('.sdbg-array-cell').count(), 200);
             await page.locator('.sdbg-picture[data-expr="par"]').click();
-            await card('par').getByRole('button', { name: 'Table' }).click();
+            await card('par').getByRole('button', { name: 'Boxes' }).click();
             await step(lineOf('par[1] = 7'));
             await page.waitForTimeout(800);   // both compare with the values read at this stop
             const started = Date.now();
             await step(lineOf('par[2] = 8'));
-            await card('par').locator('td.changed').waitFor();
+            await card('par').locator('.dbg-pic-box.changed').waitFor();
             await page.locator('.sdbg-array-cell.changed').waitFor();
             const took = Date.now() - started;
             console.log(`        step with int[100005] watched and drawn: ${took} ms`);

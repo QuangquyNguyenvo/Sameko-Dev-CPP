@@ -7,7 +7,9 @@
  *   "42"                                         a single value, as text
  *   { k: 'str', v, more }                        a string
  *   { k: 'seq', t, items, n, more }              array, vector, set, queue, ... (t names it; n is its
- *                                                real length when gdb says it, null otherwise)
+ *                                                real length when gdb says it, null otherwise). A stack may
+ *                                                have `skipped`, how many below are left out; a
+ *                                                priority_queue `order`: 'less', 'greater' or null
  *   { k: 'map', t, entries: [[key, value]], n, more }
  *   { k: 'rec', fields: [[name, value]] }        struct, pair or tuple
  *   { k: 'link', t, root, forward, nodes, names, more }   what a pointer leads to: a linked list, a tree of
