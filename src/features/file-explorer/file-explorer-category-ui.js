@@ -521,7 +521,7 @@ Object.assign(FileExplorer, {
             deleteFolderBtn.onclick = async () => {
                 if (cat.folderPath && window.electronAPI?.deleteFolder) {
                     try {
-                        await window.electronAPI.deleteFolder(cat.folderPath);
+                        if (!await this.removeFromDisk(cat.folderPath, true)) { menu.remove(); return; }
                         this.forgetContestFolder(cat.folderPath);
                     } catch (err) {
                         console.warn('[FileExplorer] Could not delete collection folder:', err);

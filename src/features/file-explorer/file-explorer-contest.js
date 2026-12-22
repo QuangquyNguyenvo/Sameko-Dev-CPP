@@ -891,11 +891,11 @@ Object.assign(FileExplorer, {
     async deleteContestFolder() {
         if (!this.contestFolder) return;
         const folderName = this.contestFolder.split(/[/\\]/).pop();
-        if (!await this.ask(`Delete entire contest folder "${folderName}" and ALL its files? This cannot be undone.`, 'Delete', true)) return;
+        if (!await this.ask(I18n.t('Delete entire contest folder "{0}" and ALL its files? It goes to the {1}.', folderName, this.trashName()), 'Delete', true)) return;
 
         if (window.electronAPI && window.electronAPI.deleteFolder) {
             try {
-                await window.electronAPI.deleteFolder(this.contestFolder);
+                if (!await this.removeFromDisk(this.contestFolder, true)) return;
             } catch (err) {
                 showToast('Failed: ' + err.message, 'error');
                 return;

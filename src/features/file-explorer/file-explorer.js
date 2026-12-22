@@ -822,7 +822,7 @@ const FileExplorer = {
     async deleteProblemFile(problemId) {
         if (!window.electronAPI || !window.electronAPI.deleteFile) return true;
         try {
-            await window.electronAPI.deleteFile(this.problemFilePath(problemId));
+            if (!await this.removeFromDisk(this.problemFilePath(problemId))) return false;
             if (this.removeUpsolve(this.problemFilePath(problemId))) this.saveState();
             return true;
         } catch (err) {
