@@ -179,11 +179,13 @@ Explore the [user guide](https://sameko.dev/wiki) for more features and instruct
 
 </div>
 
+- **A real terminal (1.6.2).** Press **+** in the TERMINAL panel for PowerShell, cmd, bash or zsh, right beside your program's output.
+- **See your variables (1.6.2).** The debugger draws vectors, stacks, queues, maps, linked lists, trees and graphs, and redraws them at every step.
+- **Contest clock and Upsolve (1.6.2).** Time a contest from the explorer, then find the problems you did not solve in one list.
 - **Layouts.** `View → Layouts` arranges the window like VS Code, CLion, Code::Blocks or Dev-C++, or as a contest layout with the tests beside the editor. Drag any panel by its title.
 - **Keyboard profiles.** VS Code, Visual Studio, CLion, Code::Blocks, Dev-C++ or Vim shortcuts in `Settings → Keybindings`.
 - **Every test on one screen.** View All shows each test's input, expected output and result.
 - **Plain Dark and Reduce Motion (1.6.1).** A flat theme with no background video, and a switch that turns off every animation.
-- **Code colours fixed (1.6.1).** Code in the editor follows the theme again; 1.6.0 showed every theme in the default colours.
 - **Backup.** `Settings → Backup` exports settings, shortcuts, layouts, snippets and themes to one file.
 - **QOJ.ac** in the Sameko Companion browser extension, and **VS Code snippets** import.
 
