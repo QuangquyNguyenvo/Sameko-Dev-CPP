@@ -419,7 +419,9 @@ function wireSettingsTabs() {
             tab.classList.add('active');
             const panelId = 'panel-' + tab.dataset.tab;
             document.getElementById(panelId)?.classList.add('active');
+            document.querySelector('#settings-popup .settings-content').scrollTop = 0;
             if (tab.dataset.tab === 'template') showTemplateEditor();
+            if (tab.dataset.tab === 'backup' && typeof ThemeMarketplace !== 'undefined') ThemeMarketplace.renderBackupScreens();
 
             // Re-apply theme colors to fix inline styles
             updateThemePreview();
@@ -592,7 +594,7 @@ function wireTemplateControls() {
 // Typing in the header search shows every panel at once, keeping only the rows that match
 // (label, tooltip, select options, keybinding name or key). A panel whose own name matches
 // is shown whole. Clicking a tab or clearing the box returns to the normal one-panel view.
-const SETTINGS_SEARCH_ITEMS = '.setting-row, .template-new-file, .keybinding-item, .backup-actions';
+const SETTINGS_SEARCH_ITEMS = '.setting-row, .template-new-file, .keybinding-item, .languages-card, .backup-actions';
 
 function initSettingsSearch() {
     const input = document.getElementById('settings-search');
@@ -651,6 +653,7 @@ function applySettingsSearch(raw) {
         if (hit) any = true;
         if (hit && panel.id === 'panel-template') showTemplateEditor();
         if (hit && panel.id === 'panel-appearance' && typeof ThemeMarketplace !== 'undefined') ThemeMarketplace.renderCarousel();
+        if (hit && panel.id === 'panel-backup' && typeof ThemeMarketplace !== 'undefined') ThemeMarketplace.renderBackupScreens();
     });
 
     if (!any) {
@@ -1175,6 +1178,7 @@ function openSettings() {
         ThemeMarketplace.renderCarousel({ revealActive: true });
     }
     if (document.getElementById('panel-template').classList.contains('active')) showTemplateEditor();
+    if (document.getElementById('panel-backup').classList.contains('active') && typeof ThemeMarketplace !== 'undefined') ThemeMarketplace.renderBackupScreens();
 }
 
 function closeSettings() {

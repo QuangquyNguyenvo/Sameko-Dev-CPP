@@ -82,6 +82,7 @@ const SUITES = [
             'src/styles/components/panel-layout.css', 'src/styles/components/layout-picker.css', 'src/styles/components/islands.css', 'src/styles/themes/theme-dock.css'] },
     { name: 'contest clock gui', group: 'gui', file: 'gui/contest-clock.js', covers: ['src/features/file-explorer/', 'src/styles/themes/theme-contest.css', 'src/renderer/app/oj-submit.js'] },
     { name: 'explorer gui', group: 'gui', file: 'gui/explorer.js', covers: ['src/features/file-explorer/', 'src/styles/themes/theme-explorer.css', 'app/ipc/explorer-handlers.js'] },
+    { name: 'settings gui', group: 'gui', file: 'gui/settings.js', covers: ['src/renderer/app/settings.js', 'src/styles/components/settings.css', 'src/styles/components/settings-languages.css', 'src/index.html'] },
     { name: 'keybindings gui', group: 'gui', file: 'gui/keybindings.js', covers: ['src/renderer/app/shortcuts.js', 'src/renderer/app/vim-mode.js', 'src/renderer/keymaps.js'] },
     { name: 'split gui', group: 'gui', file: 'gui/split.js', covers: ['src/renderer/app/split.js', 'src/renderer/app/editor-drop.js', 'src/styles/themes/theme-editor.css'] },
     { name: 'vim gui', group: 'gui', file: 'gui/vim.js', covers: ['src/renderer/app/vim-mode.js', 'src/renderer/keymaps.js'] },

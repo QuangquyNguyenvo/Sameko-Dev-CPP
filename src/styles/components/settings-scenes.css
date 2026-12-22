@@ -1,0 +1,175 @@
+/* Settings › Backup: settings fly from this computer into one file, and from the file to the other
+ * computer, which starts with another theme and ends as the same IDE. The screens are the theme
+ * cards' own drawing of the main window (ThemeMarketplace.renderBackupScreens).
+ * Without the motion block at the end (Reduce Motion) it is a complete still picture.
+ * animations.css stops all motion in dialogs with !important, so the block needs it too. */
+
+.bk-scene {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 46px;
+    height: 280px;
+    overflow: hidden;
+    border-radius: 26px;
+    background: var(--bg-panel);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+[data-theme-variant="dark"] .bk-scene { background: var(--bg-input); }
+
+.bk-pc { flex: none; width: 236px; margin-bottom: 26px; text-align: center; transition: opacity 0.2s ease; }
+
+.bk-screen {
+    position: relative;
+    height: 148px;
+    overflow: hidden;
+    border: 2px solid var(--border);
+    border-radius: 20px;
+    background: var(--bg-button);
+    box-shadow: 5px 6px 0 var(--shadow-card, transparent), 0 10px 24px rgba(0, 0, 0, 0.22);
+}
+
+.bk-pc > b {
+    position: absolute;
+    bottom: 20px;
+    width: 180px;
+    margin-left: -90px;
+    color: var(--text-primary);
+    font-family: 'Fredoka', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+/* One drawing over the other: the theme it had, then yours. */
+.bk-screen > .tp { position: absolute; inset: 0; }
+
+.bk-check {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--success);
+    color: var(--bg-panel);
+}
+
+.bk-file {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 96px;
+    height: 118px;
+    margin-bottom: 26px;
+    border-radius: 20px 34px 22px 24px;
+    background: var(--accent);
+    color: var(--button-text-on-accent, #fff);
+    font-family: 'Fredoka', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.bk-arrow {
+    position: absolute;
+    top: 50%;
+    width: 22px;
+    height: 22px;
+    margin: -24px 0 0 -11px;
+    color: var(--accent);
+    opacity: 0.55;
+}
+
+.bk-arrow.in { left: calc(50% - 71px); }
+.bk-arrow.out { left: calc(50% + 71px); }
+
+.bk-chip {
+    position: absolute;
+    z-index: 1;
+    top: calc(50% - 27px);
+    left: calc(50% - 20px);
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--bg-button);
+    color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent);
+    opacity: 0;
+}
+
+.bk-line {
+    margin: 14px 0;
+    color: var(--text-primary);
+    font-size: 15px;
+    font-weight: 700;
+    text-align: center;
+}
+
+#panel-backup .backup-actions { margin: 0 0 14px; }
+#panel-backup .btn-add-snippet { height: 46px; border-radius: 23px; font-size: 15px; }
+#panel-backup .settings-profile-msg { margin: 0; text-align: center; }
+
+@media (max-width: 960px) { .bk-scene { zoom: 0.78; } }
+
+/* Pointing at a button shows its half: this computer to the file, or the file to the other one. */
+#panel-backup:has(#btn-export-settings:hover) :is(.bk-pc.to, .bk-arrow.out),
+#panel-backup:has(#btn-import-settings:hover) :is(.bk-pc.from, .bk-arrow.in) { opacity: 0.25; }
+
+@container style(--component-style: sakura) { :root .bk-chip { background: var(--bg-panel); } }
+
+/* ---- motion ---- */
+@media (prefers-reduced-motion: no-preference) {
+    :root:not([data-reduce-motion]) #panel-backup {
+        .bk-chip { animation: bk-fly 8s linear infinite !important; animation-delay: calc(var(--n) * 0.36s) !important; }
+        .bk-file { animation: bk-file 8s ease-in-out infinite !important; }
+        .bk-pc.to .bk-mine { animation: bk-arrive 8s ease-in-out infinite !important; }
+        .bk-check { animation: bk-check 8s ease-in-out infinite !important; }
+        .bk-arrow { animation: bk-arrow 1.6s ease-in-out infinite alternate !important; }
+        .bk-pc { transition: opacity 0.2s ease !important; }
+    }
+}
+
+/* From this computer into the file, a pause, then out to the other computer. */
+@keyframes bk-fly {
+    0%, 3% { opacity: 0; transform: translate(-230px, 0) scale(0.5); }
+    6% { opacity: 1; transform: translate(-172px, -44px) scale(1); }
+    13% { opacity: 1; transform: translate(-74px, -88px) scale(1); }
+    20% { opacity: 1; transform: translate(-14px, -20px) scale(0.8); }
+    22%, 46% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+    48% { opacity: 1; transform: translate(14px, -20px) scale(0.8); }
+    55% { opacity: 1; transform: translate(74px, -88px) scale(1); }
+    62% { opacity: 1; transform: translate(172px, -44px) scale(1); }
+    65%, 100% { opacity: 0; transform: translate(230px, 0) scale(0.5); }
+}
+
+@keyframes bk-file {
+    0%, 18%, 38%, 46%, 64%, 100% { transform: scale(1); }
+    22%, 28%, 34% { transform: scale(1.09, 0.95); }
+    25%, 31% { transform: scale(0.97, 1.06); }
+    42% { transform: scale(1.12) rotate(-5deg); }
+}
+
+@keyframes bk-arrive {
+    0%, 60% { opacity: 0; }
+    82%, 96% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@keyframes bk-check {
+    0%, 82% { transform: scale(0); }
+    86% { transform: scale(1.25); }
+    88%, 96% { transform: scale(1); }
+    99%, 100% { transform: scale(0); }
+}
+
+@keyframes bk-arrow { from { transform: translateX(-3px); } to { transform: translateX(4px); } }

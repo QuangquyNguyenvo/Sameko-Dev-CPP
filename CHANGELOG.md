@@ -19,6 +19,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Settings › Discord follows your theme**: the preview card uses the theme's colours, and what is shared and never shared are two clear cards.
+- **Settings › Backup has a moving picture**: your settings go into one file and out to another computer, which turns into the same IDE, drawn in the theme you use. Reduce Motion keeps it still.
+- **Settings is easier to read**: settings are grouped by topic (Text, Suggestions, Cursor, Terminal…) in rows of one height, and all ten pages fit in the list on the left. A page opens at its top, and the search also finds the languages under Other Languages.
 - **The debugger is easier to start with**: F5 without a breakpoint now stops at the first line instead of running to the end, and **Start Debugging Here** in the editor's right-click menu stops at the line you clicked. Values are written at the end of the line of code: what the line that just ran changed (`sum: 3 → 7`) and what the next one uses. **Next line** is a large button with its name, the less used ones are behind **⋯**, and a bubble points at **Next line** until you have used it once. Variables are listed once they have a value, not with whatever was in memory. A program that reads input while the Input box is empty is pointed out, with a button to fill it in. The guide that covered the editor on the first run is gone.
 - **Shorter container values in the debugger**: `std::vector of length 6, capacity 6` now reads `vector (6)`, so a variable takes one line, and sizes are drawn quieter than real values.
 - **Libraries**: Electron 45.8.2, Monaco 0.58, DOMPurify 3.5.1, marked 18.4.2, electron-updater 6.8.11; electron-builder 26.18 for packaging.

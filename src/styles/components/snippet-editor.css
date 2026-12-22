@@ -324,7 +324,7 @@
 }
 
 .snippet-filter.active {
-    background: var(--editor-bg);
+    background: var(--bg-input);
     color: var(--text-primary);
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 80%, transparent);
 }

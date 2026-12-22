@@ -1,20 +1,18 @@
-/* Settings › Discord: a copy of the profile card Discord shows for the activity. It uses
- * Discord's own dark palette, since that is what people see, and the theme accent only for the
- * banner and the file badge. Nothing here animates (the panel can stay open while you work). */
-.discord-preview-heading span {
-    margin-left: 8px;
-    color: var(--text-muted);
-    font-family: 'Nunito', sans-serif;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0;
-    text-transform: none;
+/* Settings › Discord: the profile card Discord shows for the activity, drawn in the theme's own
+ * colours like the rest of Settings. Nothing here animates (the panel can stay open while you work). */
+/* The cards reach the bottom of the page. */
+#settings-popup .settings-content:not(.searching) > #panel-discord.active {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
 }
+
+#settings-popup .settings-content:not(.searching) > #panel-discord.active > .discord-preview-wrap { flex: 1; margin-top: 0; }
 
 .discord-preview-wrap {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
+    align-items: stretch;
     gap: 18px;
     margin-top: 12px;
 }
@@ -24,80 +22,74 @@
     margin-top: 0;
 }
 
-/* What the presence contains, next to the card. */
+/* What the presence contains, next to the card: one card for each answer. */
+.dp-side {
+    display: flex;
+    flex: 1 1 230px;
+    flex-direction: column;
+    gap: 12px;
+}
+
 .dp-facts {
-    flex: 1 1 180px;
+    flex: 1 0 auto;
     margin: 0;
-    padding: 4px 0 0;
+    padding: 12px 18px 14px;
     list-style: none;
+    border: 2px solid var(--border);
+    border-radius: 24px;
+    background: var(--bg-panel);
     color: var(--text-primary);
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 700;
 }
 
-.dp-facts li {
-    position: relative;
-    padding: 4px 0 4px 22px;
+[data-theme-variant="dark"] .dp-facts { background: var(--bg-input); }
+
+.dp-facts li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+/* Mixed with the text colour so a pale theme green or red still reads. */
+.dp-facts li .ico {
+    flex: none;
+    color: color-mix(in srgb, var(--success, #23a55a) 72%, var(--text-primary));
 }
 
-.dp-facts li::before {
-    content: '';
-    position: absolute;
-    left: 4px;
-    top: 50%;
-    width: 9px;
-    height: 9px;
-    margin-top: -4.5px;
-    border-radius: 50%;
-    background: var(--success, #23a55a);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--success, #23a55a) 22%, transparent);
+/* Thicker marks; toolbar.css turns the outline of every icon off. */
+.dp-facts li .ico use {
+    stroke: currentColor !important;
+    stroke-width: 22px;
+    stroke-linejoin: round;
 }
 
-.dp-facts li.no::before {
-    background: var(--error, #f05a6e);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--error, #f05a6e) 22%, transparent);
-}
+.dp-facts.no li .ico { color: color-mix(in srgb, var(--error, #f05a6e) 78%, var(--text-primary)); }
 
 .dp-facts li.dp-facts-title {
-    margin-top: 6px;
-    padding-left: 0;
+    padding: 0 0 5px;
     color: var(--settings-section-color, var(--accent));
     font-family: 'Fredoka', sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-}
-
-.dp-facts li.dp-facts-title:first-child {
-    margin-top: 0;
-}
-
-.dp-facts li.dp-facts-title::before {
-    display: none;
+    font-size: 15px;
 }
 
 .discord-preview {
-    --dp-card: #232428;
-    --dp-inner: #111214;
-    --dp-text: #f2f3f5;
-    --dp-sub: #dbdee1;
-    --dp-dim: #b5bac1;
-    --dp-online: #23a55a;
+    --dp-card: var(--bg-panel);
+    --dp-inner: var(--bg-input);
+    --dp-text: var(--text-primary);
+    --dp-sub: color-mix(in srgb, var(--text-primary) 88%, transparent);
+    --dp-dim: color-mix(in srgb, var(--text-primary) 72%, transparent);
+    --dp-online: var(--success, #23a55a);
     position: relative;
+    display: flex;
+    flex-direction: column;
     max-width: 440px;
     margin-top: 12px;
     overflow: hidden;
-    border: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
-    border-radius: 18px;
+    border: 2px solid var(--border);
+    border-radius: 26px;
     background: var(--dp-card);
     color: var(--dp-text);
-    box-shadow: 6px 6px 0 var(--shadow-card, transparent);
     font-family: 'Nunito', 'Segoe UI', sans-serif;
 }
 
 .dp-banner {
-    height: 72px;
+    flex: 1 0 72px;
     background:
         radial-gradient(circle at 85% 20%, color-mix(in srgb, #fff 22%, transparent) 0 18%, transparent 19%),
         linear-gradient(120deg, var(--accent), color-mix(in srgb, var(--accent) 35%, #5865f2));
@@ -157,7 +149,7 @@
 .dp-activity {
     margin: 14px 12px 12px;
     padding: 12px 14px 14px;
-    border-radius: 12px;
+    border-radius: 18px;
     background: var(--dp-inner);
 }
 
@@ -239,7 +231,7 @@
     align-items: center;
     gap: 5px;
     margin-top: 3px;
-    color: var(--dp-online);
+    color: color-mix(in srgb, var(--dp-online) 65%, var(--dp-text));
     font-size: 12.5px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;

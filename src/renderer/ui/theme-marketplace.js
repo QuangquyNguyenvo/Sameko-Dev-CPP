@@ -298,6 +298,17 @@ const ThemeMarketplace = {
             </span>`;
     },
 
+    /** Settings › Backup: this computer with the theme in use; the other one turns from another theme into it. */
+    renderBackupScreens() {
+        const active = App.settings.appearance.theme;
+        const draw = (id, className) => this._renderPreview(this._previewColors(id), className);
+        const other = ThemeManager.getEffectiveTheme(active)?.type === 'light' ? 'kawaii-dark' : 'kawaii-light';
+        const [from, to] = document.querySelectorAll('#panel-backup .bk-screen');
+        from.innerHTML = draw(active, 'bk-mine');
+        to.querySelectorAll('.tp').forEach(el => el.remove());
+        to.insertAdjacentHTML('afterbegin', draw(other, 'bk-other') + draw(active, 'bk-mine'));
+    },
+
     /** The check shown next to the active theme's name. */
     _activeMark() {
         return '<span class="theme-active-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span>';

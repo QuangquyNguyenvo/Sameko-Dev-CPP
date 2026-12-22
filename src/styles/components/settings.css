@@ -1,0 +1,112 @@
+/* Settings dialog: what differs from the shared .settings-* look in theme-layout.css, which the
+ * Theme Customizer uses too. Everything here is under #settings-popup. */
+
+/* All ten pages fit in the list without scrolling. */
+#settings-popup .settings-header { padding: 15px 28px; }
+#settings-popup .settings-footer { padding: 13px 24px; }
+
+#settings-popup .settings-sidebar {
+    flex: none;
+    box-sizing: border-box;
+    max-height: none;
+    padding: 10px 12px;
+    gap: 2px;
+    justify-content: space-between;
+}
+
+#settings-popup .settings-tab {
+    flex: none;
+    height: 45px;
+    padding: 0 14px;
+}
+
+/* Solid in light themes too, like the Save button. */
+html:not([data-theme-variant="dark"]) #settings-popup:not(:has(.searching)) .settings-tab.active,
+html:not([data-theme-variant="dark"]) #settings-popup:not(:has(.searching)) .settings-tab.active svg {
+    background: var(--accent) !important;
+    color: var(--button-text-on-accent, #fff) !important;
+}
+
+/* A page made of groups starts with its first group's title; a search shows several pages, so
+ * there each page is named. */
+#settings-popup .settings-content:not(.searching) .settings-panel:has(> .setting-section) > h3 { display: none; }
+
+#settings-popup .settings-panel h4 {
+    margin: 0 0 12px;
+    padding-bottom: 9px;
+    border-bottom: 2px solid var(--border);
+    color: var(--settings-section-color);
+    font-family: 'Fredoka', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+#settings-popup .theme-section-header h4 { margin: 0; padding: 0; border: none; }
+#settings-popup .setting-section + .setting-section { margin-top: 24px; }
+
+/* One card for each group, its settings one under another at one height. */
+#settings-popup .setting-card,
+#settings-popup .languages-card {
+    padding: 6px 0;
+    border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+    border-radius: 22px;
+    background: var(--bg-panel);
+}
+
+[data-theme-variant="dark"] #settings-popup :is(.setting-card, .languages-card) {
+    border-color: var(--border);
+    background: var(--bg-input);
+}
+
+#settings-popup .setting-card > .setting-row {
+    box-sizing: border-box;
+    gap: 16px;
+    min-height: 46px;
+    margin: 0;
+    padding: 4px 20px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+}
+
+#settings-popup .language-row { padding: 5px 20px; border: none; }
+#settings-popup .languages-foot { margin: 0; padding: 6px 20px; border: none; }
+
+#settings-popup #panel-snippets .setting-card,
+#settings-popup #panel-discord .setting-card { margin-bottom: 14px; }
+
+#settings-popup .setting-row > label:first-child { flex: none; font-size: 14px; }
+
+#settings-popup .setting-card :is(select, input[type="text"], input[type="number"]) {
+    box-sizing: border-box;
+    height: 34px;
+    padding: 0 14px;
+    font-weight: 600;
+}
+
+#settings-popup .setting-card input[type="number"] { width: 72px; padding: 0 8px; text-align: center; }
+#settings-popup .setting-card .setting-wide { width: 340px; }
+
+/* The knob of a switch that is on was the colour of the switch in light themes. */
+html:not([data-theme-variant="dark"]) #settings-popup .switch input:checked + .slider::before {
+    background: var(--button-text-on-accent, #fff);
+    box-shadow: none;
+}
+
+#settings-popup :is(#btn-clear-pch, #btn-detect-languages) {
+    width: auto;
+    height: 34px;
+    padding: 0 16px;
+    border-radius: 17px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+@media (max-width: 840px) {
+    #settings-popup .setting-card .setting-wide { width: 200px; }
+}
+
+#settings-popup #panel-about .action-btn { font-family: inherit; font-weight: 700; }

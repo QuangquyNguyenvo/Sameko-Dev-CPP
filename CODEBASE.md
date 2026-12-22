@@ -181,6 +181,10 @@ such as Monaco and the Layouts popover, load through `loadScript()`.
   `data-theme` and `data-theme-variant` (light/dark) and applies the Monaco theme.
 - **Persistence:** custom themes and builtin background overrides share `userData/state/themes.json`
   through `electronAPI.stateRead/stateWrite`; old localStorage keys migrate after a successful write.
+- **Settings dialog:** pages of `.setting-section` (an `h4` and a `.setting-card` of `.setting-row`s) in
+  `index.html`, styled in `styles/components/settings.css` under `#settings-popup` only; a page's `h3`
+  shows while searching. The moving picture of Backup is `settings-scenes.css` over the theme cards' drawing
+  (`animations.css` stops other motion in dialogs). Tests: `test/gui/settings.js`.
 - **Customizer:** a separate draft owns history and validation. The dialog reuses the Settings
   popup's classes (`.settings-*`, `.setting-row`, `.btn-save`); its Shadow DOM preview is a scaled
   copy of the islands layout fed with all `ThemeTokens`. Editing never changes the active Monaco theme.
