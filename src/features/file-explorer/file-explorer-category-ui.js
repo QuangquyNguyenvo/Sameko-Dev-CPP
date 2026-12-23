@@ -524,7 +524,10 @@ Object.assign(FileExplorer, {
                         if (!await this.removeFromDisk(cat.folderPath, true)) { menu.remove(); return; }
                         this.forgetContestFolder(cat.folderPath);
                     } catch (err) {
-                        console.warn('[FileExplorer] Could not delete collection folder:', err);
+                        // The folder is still there, so its collection stays too.
+                        menu.remove();
+                        showToast('Failed to delete folder: ' + String(err && err.message || err).replace(/^Error invoking remote method '[^']*': (Error: )?/, ''), 'error');
+                        return;
                     }
                 }
                 this.deleteCategory(catId);

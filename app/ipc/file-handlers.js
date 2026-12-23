@@ -44,10 +44,12 @@ async function removeFromDisk(target, folder, { permanent = false } = {}) {
     // A missing item fails here with ENOENT, which callers treat as already deleted.
     await fsp.lstat(target);
     if (!permanent) {
+        const rewatch = folder ? releaseWatchersIn(target) : () => { };
         try {
             await shell.trashItem(path.resolve(target));
             return;
         } catch (error) {
+            rewatch();
             throw new Error(`TRASH_FAILED: ${error.message}`);
         }
     }
@@ -268,6 +270,23 @@ function stopWatcher(filePath) {
         entry.watcher.close();
         fileWatchers.delete(filePath);
     }
+}
+
+/**
+ * Close the app's own watchers below `folder`. On Windows a watcher holds the folder its file
+ * is in, and shell.trashItem never answers for a folder that holds one (a file open in a tab).
+ * @returns {() => void} watches them again, for a folder that stayed
+ */
+function releaseWatchersIn(folder) {
+    const fold = (p) => (process.platform === 'linux' ? path.resolve(p) : path.resolve(p).toLowerCase());
+    const prefix = fold(folder) + path.sep;
+    const files = [...fileWatchers.keys()].filter((file) => fold(file).startsWith(prefix));
+    files.forEach(stopWatcher);
+    const resumeFolders = require('../services/folder-watch').pauseBelow(folder);
+    return () => {
+        for (const file of files) if (watchWanted.has(file) && !writesInFlight.has(file)) startWatcher(file);
+        resumeFolders();
+    };
 }
 
 function updateFileWatcherMtime(filePath) {

@@ -22,7 +22,7 @@ async function main() {
     for (const name of ['2.cpp', '10.cpp', '1.cpp', 'notes.md', 'prog.exe', 'week1/a.cpp', 'week1/b.cpp']) fs.writeFileSync(file(name), 'int main() {}\n');
     const P = dir.split(path.sep).join('/');
 
-    const { page, pageErrors, close } = await launchApp({ settings: { appearance: { theme: 'kawaii-dark', language: 'en' } } });
+    const { app, page, pageErrors, close } = await launchApp({ settings: { appearance: { theme: 'kawaii-dark', language: 'en' } } });
     page.setDefaultTimeout(8000);
     const tree = page.locator('#explorer-tree');
     /** Names of the rows in FILES, top to bottom. */
@@ -164,7 +164,8 @@ async function main() {
             await nameBox.fill('sets');
             await nameBox.press('Enter');
             await row('in.cpp').waitFor({ state: 'visible' });
-            assert.ok((await tabPaths()).includes('sets/in.cpp'), String(await tabPaths()));
+            // The row can show a moment before the tab follows.
+            await page.waitForFunction(() => App.tabs.some(tab => tab.path?.replace(/\\/g, '/').endsWith('/sets/in.cpp')));
             // The buttons on a folder's row work in that folder.
             await row('sets').hover();
             await page.locator('.explorer-row-actions [data-row-action="file"]').click();
@@ -196,6 +197,39 @@ async function main() {
             await page.locator('#confirm-dialog-confirm').click();
             await page.waitForFunction(() => !FileExplorer.rows().some(el => el.dataset.path?.endsWith('/fresh.cpp')));
             assert.equal(fs.existsSync(file('fresh.cpp')), false);
+        });
+
+        await t.check('a folder is deleted while a file deep inside it is open', async () => {
+            // The app watches an open file; on Windows that handle left the Recycle Bin waiting for ever.
+            fs.mkdirSync(file('old', 'deep'), { recursive: true });
+            fs.writeFileSync(file('old', 'deep', 'open.cpp'), 'int main() {}\n');
+            await page.evaluate(p => openFileFromPath(p), P + '/old/deep/open.cpp');
+            await page.evaluate(p => { FileExplorer.confirmDeleteFolder(p); }, P + '/old');
+            await page.locator('#confirm-dialog-confirm').click();
+            for (let i = 0; i < 50 && fs.existsSync(file('old')); i++) await page.waitForTimeout(100);
+            assert.equal(fs.existsSync(file('old')), false);
+        });
+
+        await t.check('what the Recycle Bin refuses is deleted for good only after a second yes', async () => {
+            fs.mkdirSync(file('drive'));
+            fs.writeFileSync(file('drive', 'x.cpp'), '');
+            await app.evaluate(({ shell }) => { global.realTrash = shell.trashItem; shell.trashItem = async () => { throw new Error('no bin'); }; });
+            const askTwice = async (answer) => {
+                await page.evaluate(p => { window.deleting = FileExplorer.confirmDeleteFolder(p); }, P + '/drive');
+                await page.locator('#confirm-dialog-confirm').click();
+                await page.waitForFunction(() => /Delete it permanently\?/.test(document.body.innerText));
+                assert.equal(fs.existsSync(file('drive', 'x.cpp')), true, 'nothing is deleted before the answer');
+                await page.locator(answer).click();
+                await page.evaluate(() => window.deleting);
+            };
+            try {
+                await askTwice('#confirm-dialog-cancel');
+                assert.equal(fs.existsSync(file('drive', 'x.cpp')), true);
+                await askTwice('#confirm-dialog-confirm');
+                assert.equal(fs.existsSync(file('drive')), false);
+            } finally {
+                await app.evaluate(({ shell }) => { shell.trashItem = global.realTrash; });
+            }
         });
 
         await t.check('a pinned file shows above the tree', async () => {
