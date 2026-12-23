@@ -612,8 +612,8 @@ The source code of Sameko Dev C++ is licensed under the **MIT License**, see [LI
   <p><i>"Have a bubbly day!"</i></p>
   <br />
   <p>
-    <a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues">Report Bug</a> •
-    <a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues">Request Feature</a>
+    <a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/new?template=bug_report.yml">Report Bug</a> •
+    <a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/new?template=feature_request.yml">Request Feature</a>
   </p>
 </div>
 

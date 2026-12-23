@@ -1,0 +1,24 @@
+name: 💬 Question
+description: How to do something in Sameko
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [user guide](https://sameko.dev/wiki) may already have the answer. It is also in [Tiếng Việt](https://sameko.dev/wiki-vi) and [中文](https://sameko.dev/wiki-zh).
+  - type: textarea
+    id: question
+    attributes:
+      label: What would you like to do?
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried?
+  - type: input
+    id: version
+    attributes:
+      label: Sameko version and system
+      description: The version is in Settings → About.
+      placeholder: 1.6.2, Windows 11

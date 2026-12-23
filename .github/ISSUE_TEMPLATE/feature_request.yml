@@ -1,0 +1,37 @@
+name: ✨ Feature request
+description: Something new, or a better way to do something
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea? I'd love to hear it! ✨ Write in **English, Tiếng Việt or 中文**, whichever is easier. One idea per issue, please.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is hard or missing today?
+      description: Say what you are doing when you need it.
+      placeholder: During a contest I open ten files, and I lose my place when I switch between them.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like instead?
+      description: A rough sketch or a screenshot is welcome.
+      placeholder: A shortcut that jumps back to the last place I edited.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What do you do for now?
+      description: A workaround, or another app that does this well.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I searched the [open and closed issues](https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues?q=is%3Aissue) and did not find this idea.
+          required: true
+        - label: I would like to build this myself.

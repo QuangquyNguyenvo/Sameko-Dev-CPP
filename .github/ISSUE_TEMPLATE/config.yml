@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 📖 User guide
+    url: https://sameko.dev/wiki
+    about: How everything works, in English, Tiếng Việt and 中文
+  - name: 🔒 Security problem
+    url: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/blob/main/CONTRIBUTING.md#report-a-bug
+    about: Please email me instead of opening a public issue

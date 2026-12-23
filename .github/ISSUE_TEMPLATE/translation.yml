@@ -1,0 +1,37 @@
+name: 🌏 Text or translation
+description: A typo, a wrong translation or text that is still in English
+labels: [documentation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reading so carefully! 🌏 To fix it yourself, edit [`vi.js` or `zh-CN.js`](https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/tree/main/src/renderer/locales) and open a pull request.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options:
+        - Tiếng Việt
+        - 简体中文
+        - English
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where is it?
+      description: A page of the app, the website or the README. A screenshot is enough.
+    validations:
+      required: true
+  - type: input
+    id: now
+    attributes:
+      label: What it says now
+      placeholder: 管理员资格
+    validations:
+      required: true
+  - type: input
+    id: better
+    attributes:
+      label: What it should say
+      placeholder: 管理员权限

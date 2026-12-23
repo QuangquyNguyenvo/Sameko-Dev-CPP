@@ -1,0 +1,87 @@
+name: 🐞 Bug report
+description: Something is broken or behaves in a strange way
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping Sameko get better! 🐟 Write in **English, Tiếng Việt or 中文**, whichever is easier.
+
+        Please [update to the latest version](https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/latest) first. The bug may already be fixed.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: Copy the error message if there is one. You can drag screenshots or a video in here.
+      placeholder: The menu opens, but none of its buttons work and it does not close.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I make it happen?
+      description: Start from opening the app. If it only happens sometimes, say how often.
+      placeholder: |
+        1. Open a contest folder
+        2. Right-click a file in the explorer
+        3. Click Rename
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      placeholder: A box to type the new name.
+  - type: input
+    id: version
+    attributes:
+      label: Sameko version
+      description: It is in Settings → About.
+      placeholder: 1.6.2
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+        - macOS (Apple Silicon)
+        - Another one
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where is it?
+      options:
+        - Editor and code completion
+        - Build and run
+        - Tests and judging
+        - Debugger
+        - Explorer and contests
+        - Terminal
+        - Themes and settings
+        - Browser extension
+        - Install and update
+        - Somewhere else
+  - type: textarea
+    id: code
+    attributes:
+      label: Code and input
+      description: Only if the bug depends on them. The smallest program that still shows it is best.
+      render: cpp
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Your Linux distribution, your own compiler, the version where it still worked...
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I searched the [open and closed issues](https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues?q=is%3Aissue) and did not find this bug.
+          required: true
