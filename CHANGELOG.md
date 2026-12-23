@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [1.6.2] - 2026-12-22
+## [1.6.2] - 2026-12-23
 
 A real terminal, pictures of your variables in the debugger, a contest clock, and a tidier explorer and Settings.
 
@@ -21,6 +21,7 @@ A real terminal, pictures of your variables in the debugger, a contest clock, an
 
 ### Changed
 
+- **Delete in the explorer goes to the Recycle Bin** (the Trash on macOS and Linux) (#109, by @hareeshmacha): files, folders, contest folders, problems and a collection's folder can be restored; they used to be erased for good. When the bin refuses one, as on a network drive, the app asks before deleting it permanently.
 - **Settings › Discord follows your theme**: the preview card uses the theme's colours, and what is shared and never shared are two clear cards.
 - **Settings › Backup has a moving picture**: your settings go into one file and out to another computer, which turns into the same IDE, drawn in the theme you use. Reduce Motion keeps it still.
 - **Settings is easier to read**: settings are grouped by topic (Text, Suggestions, Cursor, Terminal…) in rows of one height, and all ten pages fit in the list on the left. A page opens at its top, and the search also finds the languages under Other Languages.
@@ -47,6 +48,7 @@ A real terminal, pictures of your variables in the debugger, a contest clock, an
 - **The "+" in a contest's header adds the next problem**: it suggests the ID after the last one (E → F, Z → AA, A1 → A2), creates that file and opens it. It used to open New Contest Category and make a contest folder inside the contest.
 - **Long file names in the explorer show in full on hover** when the row cuts them short.
 - **More of the app speaks Vietnamese and Chinese**: about 70 texts were still English in the explorer's menus, its contest and collection dialogs, problem results and Competitive Companion messages.
+- **A collection whose folder could not be deleted stays in the list** and the failure is shown; it used to disappear while its folder was still on disk.
 - **Rename on an approach works**: it used the browser's `prompt()`, which Electron does not have, so the new name was never asked for.
 
 ### Security
