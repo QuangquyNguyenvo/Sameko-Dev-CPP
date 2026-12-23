@@ -208,6 +208,93 @@ async function pictures(page, profile, { name, code, at, pictures: names, steps,
     await sleep(1200);
 }
 
+// One of every container the debugger draws, with one change to each between the two stops.
+const GALLERY_CODE = `#include <bits/stdc++.h>
+using namespace std;
+
+struct Node { int val; Node *next; };
+struct Tree { int val; Tree *left, *right; };
+struct Trie { Trie *ch[26] = {}; bool end = false; };
+
+int main() {
+    vector<vector<int>> adj = {{}, {2, 3}, {1, 4, 5}, {1, 5, 6}, {2, 7}, {2, 3, 7}, {3}, {4, 5}};
+    vector<int> dist = {-1, 0, 1, 1, 2, 2, 2, -1};
+    Tree *root = new Tree{8, new Tree{3, new Tree{1}, new Tree{6}}, new Tree{10, nullptr, new Tree{14}}};
+    Trie *trie = new Trie;
+    auto add = [&](string w) {
+        Trie *x = trie;
+        for (char c : w) { if (!x->ch[c - 'a']) x->ch[c - 'a'] = new Trie; x = x->ch[c - 'a']; }
+        x->end = true;
+    };
+    for (string w : {"cat", "car", "do"}) add(w);
+    string a = "SAMEKO", b = "SMOKE";
+    vector<vector<int>> dp(a.size() + 1, vector<int>(b.size() + 1));
+    auto fill = [&](int i, int j) { dp[i][j] = a[i - 1] == b[j - 1] ? dp[i - 1][j - 1] + 1 : max(dp[i - 1][j], dp[i][j - 1]); };
+    for (int i = 1; i < 6; i++) for (int j = 1; j < 6; j++) fill(i, j);
+    Node *head = new Node{4, new Node{8, new Node{15, new Node{16}}}}, *cur = head->next;
+    stack<int> st({3, 7, 12});
+    queue<int> q({5, 2, 9, 4});
+    priority_queue<int> pq(less<int>(), {20, 11, 6, 3});
+    map<string, int> cnt = {{"cat", 2}, {"dog", 1}, {"fox", 5}};
+    set<int> seen = {1, 4, 9, 16};
+    vector<int> v = {7, 3, 9, 1, 5, 8};
+    int ready = 1;
+    dist[7] = 3;
+    root->right->left = new Tree{9};
+    add("dot");
+    for (int j = 1; j < 4; j++) fill(6, j);
+    cur = cur->next;
+    st.push(18);
+    q.push(6);
+    pq.push(15);
+    cnt["dog"]++;
+    seen.insert(12);
+    swap(v[1], v[3]);
+    return 0;
+}
+`;
+// Three columns of pictures: what takes the most room on top.
+const GALLERY = [['adj', 'st', 'q'], ['root', 'dp', 'pq'], ['trie', 'head', 'v', 'cnt', 'seen']];
+
+/** Every picture side by side, copied out of the debugger panel, at twice the size. */
+async function gallery(page, profile) {
+    const line = GALLERY_CODE.split('\n').findIndex(l => l.includes('return 0;')) + 1;
+    await pictures(page, profile, { name: 'containers.cpp', code: GALLERY_CODE, at: 'int ready', pictures: GALLERY.flat(), steps: 0, values: 'dist' });
+    await page.evaluate(l => { getActiveEditor().setPosition({ lineNumber: l, column: 1 }); Debugger.toggleBreakpointAtCursor(); }, line);
+    await sleep(800);
+    await page.evaluate(() => Debugger.continue());
+    await page.waitForFunction(() => window.stops >= 2);
+    await sleep(2500);
+    await page.evaluate(columns => {
+        const cards = new Map([...document.querySelectorAll('.dbg-pic')].map(c => [c.querySelector('.dbg-pic-name').textContent, c]));
+        const sheet = document.createElement('div');
+        sheet.id = 'listing-gallery';
+        for (const names of columns) {
+            const column = document.createElement('div');
+            for (const name of names) column.append(cards.get(name).cloneNode(true));
+            sheet.append(column);
+        }
+        const style = document.createElement('style');
+        style.textContent = `
+            #listing-gallery { position: fixed; z-index: 99999; top: 0; left: 0; display: flex; gap: 14px; width: 1120px; padding: 18px; box-sizing: border-box; zoom: 2; background: color-mix(in srgb, var(--accent) 13%, #14183a); }
+            #listing-gallery > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+            #listing-gallery .dbg-pic { margin: 0; padding: 10px 14px 14px; flex: 1 0 auto; display: flex; flex-direction: column; }
+            #listing-gallery .dbg-pic:first-child { flex: none; }
+            #listing-gallery .dbg-pic-body { flex: 1; display: grid; align-content: center; }
+            #listing-gallery :is(.dbg-pic-boxes:not([data-shape="stack"]), .dbg-pic-list) { justify-content: center; }
+            #listing-gallery .dbg-pic-table { margin: 0 auto; }
+            #listing-gallery .dbg-pic-head { padding-right: 0; }
+            #listing-gallery .dbg-pic-name { font-size: 17px; }
+            #listing-gallery .dbg-pic-kind { font-size: 14px; }
+            #listing-gallery :is(.dbg-pic-views, .dbg-pic-values, .dbg-pic-large, .dbg-pic-close, .test-graph-tools) { display: none; }
+            #listing-gallery .test-graph { height: 250px; }`;
+        document.head.append(style);
+        document.body.append(sheet);
+    }, GALLERY);
+    await page.setViewportSize({ width: 2240, height: 1800 });
+    return page.locator('#listing-gallery');
+}
+
 /** A contest with its clock running and a few problems solved. */
 async function contest(page, profile) {
     const dir = path.join(profile, 'Weekly Round 12');
@@ -248,6 +335,7 @@ async function terminal(page, profile) {
 }
 
 const SCENES = {
+    'debug-gallery': { theme: 'kawaii-dark', run: gallery },
     'contest-clock': { theme: 'kawaii-dark', run: contest },
     'terminal': { theme: 'kawaii-dark', run: terminal },
     'debug-pictures': { theme: 'kawaii-dark', run: (p, d) => pictures(p, d, { name: 'bfs.cpp', code: PICTURE_CODE, at: 'dist[1] = 0', pictures: ['adj'], steps: 27, values: 'dist' }) },
@@ -288,14 +376,14 @@ async function shoot(name, out) {
         page.setDefaultTimeout(30000);
         await page.setViewportSize(SIZE);
         await page.waitForFunction(id => ThemeManager.themes.has(id), theme);
-        await run(page, profile);
+        const part = await run(page, profile);   // a locator: only that
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
         await sleep(2500);
         await page.mouse.move(0, 0);
         const file = path.join(out, `${name}.png`);
         // The debuggee's console takes the foreground, and an occluded window does not paint.
         await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(x => x.webContents.getURL().includes('index.html')); w.restore(); w.show(); w.setAlwaysOnTop(true); w.moveTop(); w.focus(); });
-        await page.screenshot({ path: file, animations: 'disabled', caret: 'hide', scale: 'css' });
+        await (part || page).screenshot({ path: file, animations: 'disabled', caret: 'hide', scale: 'css' });
         console.log(file + (pageErrors.length ? '  page errors: ' + pageErrors.join(' | ') : ''));
     } finally {
         await close();

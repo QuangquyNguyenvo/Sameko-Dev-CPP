@@ -143,7 +143,7 @@
 - 🧹 **AStyle formatting** for C and C++, with 13 styles and optional format on `Ctrl+S`.
 - ✂️ **Snippets and templates:** write your own, import them from files, and edit or hide the built-ins.
 - 💾 **Auto-save, session restore and local history** protect your work, and Sameko notices changes made outside the editor.
-- 🎨 **Eleven built-in themes**, including Catppuccin Mocha, Gruvbox Dark, Crimson and Event Horizon. Build your own, add an image or video background, and share it.
+- 🎨 **Twelve built-in themes**, including Catppuccin Mocha, Gruvbox Dark, Crimson and Event Horizon. Build your own, add an image or video background, and share it.
 - 🔎 **Searchable settings and shortcuts**, with customizable keybindings.
 
 </details>
@@ -160,18 +160,88 @@ Explore the [user guide](https://sameko.dev/wiki) for more features and instruct
 
 <div align="center">
   <img src="src/assets/screenshots/preview.webp" alt="Sameko Dev C++ demo: get a problem, solve it, run the tests, debug and submit" width="100%" />
-  <br /><br />
-  <img src="src/assets/screenshots/welcome.png" alt="Welcome screen in the Kawaii Dark theme" width="48%" />
-  <img src="src/assets/screenshots/themes.webp" alt="Nine more built-in themes" width="48%" />
-  <br />
-  <img src="src/assets/screenshots/editor.png" alt="Run All Tests with AC verdicts, time and memory" width="48%" />
-  <img src="src/assets/screenshots/debugger.webp" alt="Debugger drawing a graph beside the code, with the distance of each node" width="48%" />
-  <br />
-  <img src="src/assets/screenshots/graph.webp" alt="Graph Preview drawing a weighted directed graph" width="48%" />
-  <img src="src/assets/screenshots/customizer.png" alt="Theme Customizer on the UI Colors tab" width="48%" />
-  <br />
-  <img src="src/assets/screenshots/debugger-table.webp" alt="Debugger drawing a dp table as it fills up" width="48%" />
-  <img src="src/assets/screenshots/contest-clock.webp" alt="Contest clock with the solved problems in the explorer" width="48%" />
+</div>
+
+<br />
+
+#### See your data structures while you debug
+
+Press the picture button beside a variable and the debugger draws it. The picture is redrawn at every step, with the last change outlined.
+
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Graphs** from an adjacency list, with `dist` or any other array written beside the nodes<br />
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Trees, tries and linked lists**, followed through your own pointers (Windows and Linux)<br />
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**dp tables** colored by value, so you can watch them fill up<br />
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**STL containers** in their own shapes: a stack with its `top`, a queue with `front` and `back`
+
+<br />
+
+<img src="src/assets/screenshots/debugger-containers.webp" alt="What the debugger draws: a graph, a binary tree, a trie, a stack, a dp table, a linked list, a vector, a map, a set, a queue and a priority_queue, with the last change outlined" width="100%" />
+
+<br /><br />
+
+<img src="src/assets/screenshots/debugger.webp" alt="Debugger paused in a BFS, with the graph drawn in the panel beside the code" align="left" width="55%" />
+
+#### Debug without a manual
+
+The pictures sit right beside your code.
+
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Next line** is one big button<br />
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Values** appear at the end of each line<br />
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Back** shows an earlier step again<br clear="all" />
+
+<br />
+
+<img src="src/assets/screenshots/editor.png" alt="Run All Tests with AC verdicts, time and memory" align="right" width="55%" />
+
+#### Test like a judge
+
+Run every sample at once and see what fails before you submit.
+
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**AC, WA, TLE, MLE and RE** verdicts<br />
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Time and memory** for each test<br />
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Stress tests** that find a failing case<br clear="all" />
+
+<br />
+
+<img src="src/assets/screenshots/graph.webp" alt="Graph Preview drawing a weighted directed graph" align="left" width="55%" />
+
+#### Turn input into a graph
+
+Paste the input of a graph problem and see it drawn.
+
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Edge lists, adjacency lists and matrices**<br />
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Edit with the mouse**: nodes, edges, weights<br />
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Save the result** as a new test<br clear="all" />
+
+<br />
+
+<img src="src/assets/screenshots/contest-clock.webp" alt="Contest clock with the solved problems in the explorer" align="right" width="55%" />
+
+#### Practice with a contest clock
+
+Time yourself on a contest or a single problem.
+
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Warnings** at 15 and 5 minutes<br />
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Solve times** noted for each problem<br />
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Upsolve list** of what you did not finish<br clear="all" />
+
+<br />
+
+<img src="src/assets/screenshots/customizer.png" alt="Theme Customizer on the UI Colors tab" align="left" width="55%" />
+
+#### Make it yours
+
+Start from one of 12 themes, or build your own.
+
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Live preview** of every color<br />
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Your own image or video** as the background<br />
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Share a theme** as one file<br clear="all" />
+
+<br />
+
+<div align="center">
+  <img src="src/assets/screenshots/welcome.png" alt="Welcome screen in the Kawaii Dark theme" width="49%" />
+  <img src="src/assets/screenshots/themes.webp" alt="Nine more built-in themes" width="49%" />
 </div>
 
 <br />
