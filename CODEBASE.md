@@ -45,6 +45,9 @@ and `window.open` are denied in `app/windows/main-window.js`.
 |---|---|
 | `main.js` | Entry point: lifecycle, splash, IPC registration, service init. |
 | `core/app-lifecycle.js` | `initializeApp()` (creates user-data and temp dirs), `setupAppEvents()`. |
+| `core/app-protocol.js` | Serves the page and local media over `app://` (see Startup above). |
+| `core/portable.js` | The zip build keeps its user data in `data\` next to the exe (§8 "Persistence"). |
+| `core/url-scheme.js` | `samekodev://` links from the browser extension: they only start or focus the app. |
 | `windows/main-window.js` | Main `BrowserWindow`, native macOS window buttons, navigation guards and saved window bounds. |
 | `windows/splash-window.js` | Splash shown while the main window loads (`src/splash.html`). |
 
@@ -78,6 +81,7 @@ and `window.open` are denied in `app/windows/main-window.js`.
 | `debugger/value-tree.js` | gdb's printed value as plain data, and numbers read from raw memory, for the debugger's pictures (`readTree` in both sessions). |
 | `debugger/mi-parser.js` | Pure GDB/MI output parser (unit-tested by `test/e2e/debugger.js --unit`). |
 | `syntax/clangd-service.js` | clangd child process, JSON-RPC over stdio. |
+| `syntax/gcc-include-cache.js` | GCC's include paths for clangd, kept in `userData` between starts. |
 | `syntax/gcc-checker.js` | `g++ -fsyntax-only` check, the fallback when clangd is unavailable. |
 | `competitive/companion-server.js` | HTTP listener for Competitive Companion on `127.0.0.1:27121`, configured by `COMPETITIVE_COMPANION`. |
 | `competitive/batch-tester.js`, `competitive/interactor.js`, `competitive/test-files.js` | Test execution, interactive judging and file-backed test cases. |
@@ -100,6 +104,7 @@ and `window.open` are denied in `app/windows/main-window.js`.
 | `judge.js` | `normalizeOutput()`, `compareOutputs()`; also loaded by `preload.js` so both sides judge alike. |
 | `exit-codes.js` | `describeExit(code, signal)`: name and usual cause of a crash code (0xC00000FD stack overflow, 0xC0000409 abort/assert/uncaught exception…), `describeStartError(winError)`: why Windows would not start a program (antivirus, policy). English; the renderer translates. |
 | `theme-assets.js` | Theme backgrounds in `userData/theme-assets/`: names, `app://app/@asset/` URLs, lookup, copying missing ones along. |
+| `local-media.js` | `resolveLocalMedia()`: the real path of a picture, video or sound the page asks for; on Windows never through a link to a network share. |
 | `types.js`, `validators.js` | JSDoc types; input validation. |
 
 ## 3. `preload.js`
@@ -119,21 +124,22 @@ syntax/clangd, local history, Discord RPC, and the interactive terminal (`shellC
 | `vendor/monaco/` | Generated, gitignored Monaco ESM bundle. `scripts/build-monaco.js` runs for app startup, GUI test selections and platform builds. `vim.js` (monaco-vim) is a second entry sharing its chunks and loads when Vim Mode is enabled. |
 | `renderer/ui/` | `theme-manager.js` (logic) + `theme-manager-builtins.js` (builtin theme data, `_getHardcodedThemes()`), `theme-tokens.js`, `theme-customizer.js` (draft/history/save), `theme-customizer-view.js` (controls/scoped IDE preview), `theme-marketplace.js`, `confirm-dialog.js`, `motion.js`, `dock-model.js` (panel layouts as plain data: presets, moves, repair), `layout-picker.js` (Layouts popover, loaded on first use), `settings-profile.js` (Settings › Backup: Export / Import to one JSON file, loaded on first use). |
 | `styles/` | `base.css` (imports `animations.css` and fonts), `components/*.css`, `themes/theme.css` + `themes/theme-{layout,editor,dock,tests,explorer,contest,categories}.css` (the app stylesheet, one cascade in eight files, linked in that order), `themes/themes.css` + `themes/themes-{dark-panels,sakura,marketplace}.css` (theme-variant styling, same arrangement). `components/toolbar.css` and `components/islands.css` load after `themes.css`: the header buttons, and the floating-card layout (header islands, editor / panel / status bar cards, Run split button) for every theme. `components/panel-layout.css` is the dock grid, dividers, drag preview, file tabs on the editor and the icon bar; `layout-picker.css` loads with its script. |
-| `assets/` | Fonts, icons, backgrounds (five looping `.webm` + one `.jpg`), screenshots (README only). |
+| `assets/` | Fonts, icons, backgrounds (one looping `.webm` per theme with a background, their stills in `posters/` and `thumbs/`, one `.jpg`), screenshots (README and release notes only). |
 
 ### Loaded scripts, in order (`index.html`)
 
 1. `renderer/boot.js`, `renderer/i18n.js`, `renderer/locales/vi.js`, `renderer/locales/zh-CN.js`.
-2. `features/suggestions/` loads `cpp-suggestions.js`, `cpp-language-tools.js` and `function-prototypes.js`, then `features/snippets/snippet-editor.js` loads.
+2. `features/suggestions/` loads `cpp-suggestions.js`, `cpp-language-tools.js` and `function-prototypes.js`, then `features/snippets/` loads `vscode-snippets.js` and `snippet-editor.js`.
 3. `renderer/ui/` loads `theme-tokens.js`, `theme-manager.js`, `theme-manager-builtins.js`, `theme-marketplace.js`, `theme-customizer-view.js`, `theme-customizer.js`, `confirm-dialog.js`, `dock-model.js` and `motion.js`.
 4. `features/local-history/history-manager.js`, then `features/file-explorer/` loads `file-explorer.js`, `find-in-files.js`, `quick-open.js` and the parts `file-explorer-{tree,nav,menus,edit,approaches,contest,clock,categories,category-ui}.js`.
-5. `features/terminal/terminal-manager.js`, `features/markdown/markdown-preview.js`, `features/debugger/debugger-ui.js`, then `renderer/keymaps.js` and the app scripts in §9. `features/terminal/shell-terminal.js` loads right after `renderer/app/terminal-input.js` (it needs its globals and the panel markup).
+5. `features/terminal/terminal-manager.js`, `features/markdown/markdown-preview.js`, then `features/debugger/` loads `debug-pictures.js`, `debug-inline.js` and `debugger-ui.js`, then `renderer/keymaps.js` and the app scripts in §9. `features/terminal/shell-terminal.js` loads right after `renderer/app/terminal-input.js` (it needs its globals and the panel markup).
 
 | Feature | File | Global |
 |---|---|---|
 | Completion + hover (clangd, snippets) | `features/suggestions/cpp-suggestions.js` | `registerCppIntellisense` |
 | C/C++ editor actions and function prototypes | `features/suggestions/cpp-language-tools.js`, `features/suggestions/function-prototypes.js` | `CppLanguageTools`, `FunctionPrototypes` |
 | Snippets: settings list, per-language `lang` (none = C/C++), suggestions outside C/C++ | `features/snippets/snippet-editor.js` | `renderSnippetsList`, `editSnippet`, `snippetAppliesTo`, `registerSnippetCompletions` |
+| Import of VS Code snippet files | `features/snippets/vscode-snippets.js` | `VsCodeSnippets` |
 | Local history / checkpoints | `features/local-history/history-manager.js` | `LocalHistory` |
 | Explorer, categories, contest mode | `features/file-explorer/file-explorer.js` (state, persistence, directory loading, contest/approach metadata) + `file-explorer-tree.js` (render), `-menus.js` (notes, dialogs, delete/open, file icons), `-edit.js` (naming in place, opening folders and the folder menu, following the open file, file and folder menus), `-approaches.js`, `-contest.js`, `-categories.js`, `-category-ui.js`, `-nav.js` (the tree's listeners, keyboard, moving files, following the disk through `app/services/folder-watch.js`); each part is `Object.assign(FileExplorer, {…})` | `FileExplorer` |
 | Workspace search and opening files by name | `features/file-explorer/find-in-files.js`, `features/file-explorer/quick-open.js` | `FindInFiles`, `QuickOpen` |
@@ -170,11 +176,11 @@ such as Monaco and the Layouts popover, load through `loadScript()`.
 - Installer: `package.json` › `build.nsis.installerLanguages` + the `LangString`s in `installer/installer.nsh`.
 
 ### Theme system
-- **Data:** `ThemeManager._getHardcodedThemes()` (in `theme-manager-builtins.js`) defines the eleven builtin themes (`kawaii-dark`,
+- **Data:** `ThemeManager._getHardcodedThemes()` (in `theme-manager-builtins.js`) defines the twelve builtin themes (`kawaii-dark`,
   `kawaii-light`, `sakura`, `dracula`, `monokai`, `nord`,
-  `catppuccin-mocha`, `gruvbox-dark`, `crimson`, `event-horizon`, `pixel-night`) inline; the list of ids is
-  `ThemeManager.builtinThemeIds`. Every builtin has a background picture or video; a theme with
-  `appBackground: ''` shows the fallback gradient (editorBg -> bgOceanDark).
+  `catppuccin-mocha`, `gruvbox-dark`, `crimson`, `event-horizon`, `pixel-night`, `plain-dark`) inline; the list of ids is
+  `ThemeManager.builtinThemeIds`. Every builtin but `plain-dark` has a background video; a theme without
+  `appBackground` shows the fallback gradient (editorBg -> bgOceanDark).
 - **Tokens:** `ThemeTokens` maps each token to a CSS variable and type, holds defaults
   (`fillDefaults`) and is the single apply path (`applyToElement` / `applyValue` / `applySyntax`).
 - **Apply:** `ThemeManager.setTheme(id, {editorScheme})` sets the variables on `:root`, sets
@@ -195,7 +201,8 @@ such as Monaco and the Layouts popover, load through `loadScript()`.
 | Path | What it is |
 |---|---|
 | `Sameko-GCC/` | Bundled toolchain (gitignored). Copied into the Windows build as an extra resource. |
-| `scripts/` | `clean.js`, `build-appimage.js`, `build-icons.js`, `check-toolchain-deps.js`, `patch-toolchain-utf8.js` (gives binutils the UTF-8 code page, §6). |
+| `scripts/` | Build: `build-monaco.js`, `build-win.js`, `build-setup.js` (themed setup window), `build-appimage.js`, `toolchain-package.js`, `split-update-asset.js` (the updater's own copy of the installer), `build-installer-art.js`, `pack-extension.js`. Toolchain: `check-toolchain-deps.js`, `patch-toolchain-utf8.js` (gives binutils the UTF-8 code page, §6). Assets: `build-icons.js`, `make-theme-thumbs.js`, `subset-zh-font.py`. Screenshots: `dev-preview.js` (one seeded screen), `listing-shots.js` (README, website and store pages). Website: `build-changelog.js`, `indexnow.js`. `clean.js` deletes user data or build output. |
+| `.github/` | Issue forms, the pull request form, and the workflows: `linux-build.yml` and `mac-build.yml` (run the tests, then attach their packages to a published release), `mac-check.yml` (screenshots from a real Mac), `virustotal.yml` (scan links in the release notes), `winget.yml`. |
 | `test/` | Every test suite (`test/README.md`). `run.js` is the runner and its `SUITES` list (`npm test`, `node test/run.js <group or word>`); `unit/` plain Node (theme tokens/manager/customizer state, judge rules, crash names, OJ bridge), `gui/` the real app on a temp profile (`app.js` boot, editor state, Build & Run; `theme-customizer.js`; `checker.js`), `e2e/debugger.js` (`--unit` MI parser / `--e2e` gdb), `helpers/app.js` launch + PASS/FAIL for new gui suites. |
 | `docs/` | The sameko.dev website (landing page and wiki). Not part of the app. |
 | `plans/` | Gitignored working plans. |
@@ -631,7 +638,7 @@ meanwhile cannot mix two files.
 | Debugger | `app/services/debugger/`, `app/ipc/debug-handlers.js`, `src/features/debugger/debugger-ui.js` |
 | IntelliSense | `app/services/syntax/clangd-service.js`, `src/features/suggestions/cpp-suggestions.js` |
 | An IPC channel | `app/shared/constants.js` → `app/ipc/*-handlers.js` → `preload.js` |
-| Window, splash, dev server | `app/windows/` |
+| Window, splash | `app/windows/` |
 | Competitive Companion / judging | `app/services/competitive/`, `app/ipc/competitive-handlers.js`, `app/shared/judge.js` |
 | Submit to OJ / Sameko browser extension | `extension/` (contract: `extension/PROTOCOL.md`), `app/services/competitive/extension-bridge.js`, `src/renderer/app/oj-submit.js`; C/C++ headers pasted into one file before a submit: `app/services/competitive/source-bundler.js` (called from the `oj-submit` handler in `app/ipc/competitive-handlers.js`) |
 | Formatting | `app/services/formatter/`, `app/ipc/format-handlers.js` |
