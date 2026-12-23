@@ -34,6 +34,29 @@ const OTHER_SOURCE_EXTENSIONS = OTHER_LANGUAGE_FILTERS.flatMap(f => f.extensions
 const TEXT_EXTENSIONS = ['txt', 'md', 'inp', 'in', 'out', 'ans', 'ok', 'log', 'csv', 'json'];
 const ALL_FILES = { name: 'All Files', extensions: ['*'] };
 
+/**
+ * Delete from the explorer: into the Recycle Bin (the Trash on macOS and Linux), so a
+ * mistake can be undone. `permanent` is sent only after the user agreed to it because
+ * the bin refused the item (a network drive, a Linux desktop without a trash); the
+ * refusal comes back as an error whose message starts with TRASH_FAILED.
+ */
+async function removeFromDisk(target, folder, { permanent = false } = {}) {
+    // A missing item fails here with ENOENT, which callers treat as already deleted.
+    await fsp.lstat(target);
+    if (!permanent) {
+        const rewatch = folder ? releaseWatchersIn(target) : () => { };
+        try {
+            await shell.trashItem(path.resolve(target));
+            return;
+        } catch (error) {
+            rewatch();
+            throw new Error(`TRASH_FAILED: ${error.message}`);
+        }
+    }
+    if (folder) await fsp.rm(target, { recursive: true, force: true });
+    else await fsp.unlink(target);
+}
+
 /** Save filters with the one matching the file's extension first (the dialog selects it). */
 function saveFilters(defaultPath) {
     const filters = [
@@ -249,6 +272,23 @@ function stopWatcher(filePath) {
     }
 }
 
+/**
+ * Close the app's own watchers below `folder`. On Windows a watcher holds the folder its file
+ * is in, and shell.trashItem never answers for a folder that holds one (a file open in a tab).
+ * @returns {() => void} watches them again, for a folder that stayed
+ */
+function releaseWatchersIn(folder) {
+    const fold = (p) => (process.platform === 'linux' ? path.resolve(p) : path.resolve(p).toLowerCase());
+    const prefix = fold(folder) + path.sep;
+    const files = [...fileWatchers.keys()].filter((file) => fold(file).startsWith(prefix));
+    files.forEach(stopWatcher);
+    const resumeFolders = require('../services/folder-watch').pauseBelow(folder);
+    return () => {
+        for (const file of files) if (watchWanted.has(file) && !writesInFlight.has(file)) startWatcher(file);
+        resumeFolders();
+    };
+}
+
 function updateFileWatcherMtime(filePath) {
     const entry = fileWatchers.get(filePath);
     if (entry) {
@@ -388,9 +428,9 @@ function registerHandlers() {
         return require('../services/file-search').listFiles(folder);
     });
 
-    ipcMain.handle(IPC.FILE.DELETE, async (event, filePath) => {
+    ipcMain.handle(IPC.FILE.DELETE, async (event, filePath, options) => {
         try {
-            await fsp.unlink(filePath);
+            await removeFromDisk(filePath, false, options);
             return { success: true };
         } catch (error) {
             throw new Error(`Cannot delete file: ${error.message}`);
@@ -455,11 +495,13 @@ function registerHandlers() {
         return { success: true };
     });
 
-    ipcMain.handle('delete-folder', async (event, folderPath) => {
+    ipcMain.handle('delete-folder', async (event, folderPath, options) => {
         try {
-            await fsp.rm(folderPath, { recursive: true, force: true });
+            await removeFromDisk(folderPath, true, options);
             return { success: true };
         } catch (error) {
+            // A folder that is already gone counts as deleted, as it did with rm({ force }).
+            if (error.code === 'ENOENT') return { success: true };
             throw new Error(`Cannot delete folder: ${error.message}`);
         }
     });

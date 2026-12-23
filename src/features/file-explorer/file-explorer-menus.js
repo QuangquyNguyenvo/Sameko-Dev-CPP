@@ -360,7 +360,31 @@ Object.assign(FileExplorer, {
     },
 
     async confirmDelete(filePath) {
-        if (await this.confirmRemoval('Delete File', I18n.t('Delete {0}? This cannot be undone.', this.baseOf(filePath)))) await this.deleteFile(filePath);
+        if (await this.confirmRemoval('Delete File', I18n.t('Delete {0}? It goes to the {1}.', this.baseOf(filePath), this.trashName()))) await this.deleteFile(filePath);
+    },
+
+    /** What the system calls the bin deleted items go to. */
+    trashName() {
+        return I18n.t(/win/i.test(navigator.platform || '') ? 'Recycle Bin' : 'Trash');
+    },
+
+    /**
+     * Delete a file or folder into the Recycle Bin. When the bin refuses it (a network
+     * drive, a Linux desktop without a trash), asks whether to delete it for good.
+     * False when the user said no; any other failure throws.
+     */
+    async removeFromDisk(target, folder = false) {
+        const remove = folder ? window.electronAPI.deleteFolder : window.electronAPI.deleteFile;
+        try {
+            await remove(target);
+            return true;
+        } catch (err) {
+            if (!/TRASH_FAILED/.test(String(err && err.message || err))) throw err;
+        }
+        const question = I18n.t('{0} cannot be moved to the {1}. Delete it permanently? This cannot be undone.', this.baseOf(target), this.trashName());
+        if (!await this.ask(question, 'Delete', true)) return false;
+        await remove(target, { permanent: true });
+        return true;
     },
 
     confirmRemoval(title, message) {
@@ -381,10 +405,10 @@ Object.assign(FileExplorer, {
         const protectedRoots = [this.currentFolder, this.contestFolder].filter(Boolean)
             .map(p => pathKey(p).replace(/\/+$/, ''));
         if (protectedRoots.includes(key)) return;
-        if (!await this.confirmRemoval('Delete Folder', I18n.t('Delete {0} and everything in it? This cannot be undone.', this.baseOf(folderPath)))) return;
+        if (!await this.confirmRemoval('Delete Folder', I18n.t('Delete {0} and everything in it? It goes to the {1}.', this.baseOf(folderPath), this.trashName()))) return;
         if (!window.electronAPI || !window.electronAPI.deleteFolder) return;
         try {
-            await window.electronAPI.deleteFolder(folderPath);
+            if (!await this.removeFromDisk(folderPath, true)) return;
         } catch (err) {
             showToast('Failed to delete folder: ' + String(err && err.message || err).replace(/^Error invoking remote method '[^']*': (Error: )?/, ''), 'error');
             return;
@@ -402,7 +426,7 @@ Object.assign(FileExplorer, {
     async deleteFile(filePath) {
         try {
             if (window.electronAPI && window.electronAPI.deleteFile) {
-                await window.electronAPI.deleteFile(filePath);
+                if (!await this.removeFromDisk(filePath)) return;
                 if (this.removeUpsolve(filePath)) this.saveState();
                 this.refreshTree();
             } else {

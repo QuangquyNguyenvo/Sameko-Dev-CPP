@@ -20,6 +20,7 @@ let watchers = [];
 let shown = new Set();
 let key = '';
 let timer = null;
+let current = null;   // the arguments of the last watch()
 
 const norm = (p) => {
     const full = path.resolve(p);
@@ -33,6 +34,7 @@ function stop() {
     watchers = [];
     shown = new Set();
     key = '';
+    current = null;
 }
 
 /**
@@ -48,6 +50,7 @@ function watch(root, folders, notify) {
     if (!same) stop();
     shown = new Set(list);
     key = next;
+    current = list.length ? { root, folders, notify } : null;
     if (same || !list.length) return;
 
     const changed = (folder) => (type, name) => {
@@ -70,4 +73,15 @@ function watch(root, folders, notify) {
     }
 }
 
-module.exports = { watch, stop };
+/**
+ * Stops watching when the opened folder is somewhere below `folder`, which is about to be moved.
+ * @returns {() => void} watches again, unless another folder is watched by then
+ */
+function pauseBelow(folder) {
+    if (!current || !norm(current.root).startsWith(norm(folder) + path.sep)) return () => { };
+    const { root, folders, notify } = current;
+    stop();
+    return () => { if (!current) watch(root, folders, notify); };
+}
+
+module.exports = { watch, stop, pauseBelow };
