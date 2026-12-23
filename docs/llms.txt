@@ -1,13 +1,14 @@
 # Sameko Dev C++
 
-> Sameko Dev C++ is a free, open-source (MIT) C++ IDE for Windows, Linux and macOS (beta), built on Electron and the Monaco editor. On Windows it bundles GCC 16.1.0 (MinGW), clangd and GDB, so you can write, compile, run and debug C++ without installing a compiler. The Linux AppImage and the macOS beta (Apple Silicon) use the compiler, debugger and clangd installed on the system. Current version: 1.6.1 (released 2026-12-08).
+> Sameko Dev C++ is a free, open-source (MIT) C++ IDE for Windows, Linux and macOS (beta), built on Electron and the Monaco editor. On Windows it bundles GCC 16.1.0 (MinGW), clangd and GDB, so you can write, compile, run and debug C++ without installing a compiler. The Linux AppImage and the macOS beta (Apple Silicon) use the compiler, debugger and clangd installed on the system. Current version: 1.6.2 (released 2026-12-23).
 
 It is aimed at beginners, students and competitive programmers. Key facts:
 
 - C++98 through C++26 (C++17 by default), chosen in Settings → Compiler.
 - Live diagnostics from clangd (about 100–130 ms), with g++ -fsyntax-only as fallback.
-- GDB debugger (LLDB on macOS) with breakpoints, watchpoints, array and vector views, threads, call stack, and changing a value while paused.
+- GDB debugger (LLDB on macOS) with breakpoints, watchpoints, pictures of variables (graphs, trees, tables, stacks, queues, linked lists) redrawn at every step, threads, call stack, and changing a value while paused.
 - Judge-style "Run All Tests" (-O2, AC/WA/TLE/MLE/RE, real wall time and peak memory), stress testing with a generator and brute force, testlib checkers and interactors, and problems that read and write files such as BAI.INP / BAI.OUT.
+- Real terminal tabs (PowerShell, cmd, bash, zsh) beside the program output, and a contest clock with an Upsolve list of unsolved problems.
 - Graph Preview: draws a test input as a graph (edge lists, adjacency lists, adjacency matrices, trees), edited with the mouse.
 - Competitive Companion integration to import problems and tests from online judges.
 - Submit from the app (Ctrl+Alt+S) through the Sameko Companion browser extension (also on Firefox Add-ons): Codeforces, AtCoder, CSES, QOJ.ac, VNOI, LQDOJ, HNOJ, LTOJ and 28tech.

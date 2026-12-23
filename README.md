@@ -165,10 +165,13 @@ Explore the [user guide](https://sameko.dev/wiki) for more features and instruct
   <img src="src/assets/screenshots/themes.webp" alt="Nine more built-in themes" width="48%" />
   <br />
   <img src="src/assets/screenshots/editor.png" alt="Run All Tests with AC verdicts, time and memory" width="48%" />
-  <img src="src/assets/screenshots/debugger.webp" alt="Debugger paused on a line, with variables, watches and the call stack" width="48%" />
+  <img src="src/assets/screenshots/debugger.webp" alt="Debugger drawing a graph beside the code, with the distance of each node" width="48%" />
   <br />
   <img src="src/assets/screenshots/graph.webp" alt="Graph Preview drawing a weighted directed graph" width="48%" />
   <img src="src/assets/screenshots/customizer.png" alt="Theme Customizer on the UI Colors tab" width="48%" />
+  <br />
+  <img src="src/assets/screenshots/debugger-table.webp" alt="Debugger drawing a dp table as it fills up" width="48%" />
+  <img src="src/assets/screenshots/contest-clock.webp" alt="Contest clock with the solved problems in the explorer" width="48%" />
 </div>
 
 <br />

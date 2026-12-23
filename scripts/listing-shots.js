@@ -136,7 +136,123 @@ async function debug(page, profile) {
     await sleep(1500);
 }
 
+// BFS paused half way: the graph with the distances beside its nodes.
+const PICTURE_CODE = `#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    int n = 7;
+    vector<vector<int>> adj = {{}, {2, 3}, {1, 4, 5}, {1, 6, 7}, {2}, {2}, {3}, {3}};
+    vector<int> dist(n + 1, -1);
+    queue<int> q;
+    dist[1] = 0;
+    q.push(1);
+    while (!q.empty()) {
+        int u = q.front();
+        q.pop();
+        for (int i = 0; i < adj[u].size(); i++) {
+            int v = adj[u][i];
+            if (dist[v] != -1) continue;
+            dist[v] = dist[u] + 1;
+            q.push(v);
+        }
+    }
+    for (int i = 1; i <= n; i++) cout << dist[i] << ' ';
+}
+`;
+// Longest common subsequence: the dp table filling up.
+const TABLE_CODE = `#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    string a = "SAMEKO", b = "SMOKE";
+    int n = a.size(), m = b.size();
+    vector<vector<int>> dp(n + 1, vector<int>(m + 1));
+    for (int i = 1; i <= n; i++) {
+        for (int j = 1; j <= m; j++) {
+            if (a[i - 1] == b[j - 1]) dp[i][j] = dp[i - 1][j - 1] + 1;
+            else dp[i][j] = max(dp[i - 1][j], dp[i][j - 1]);
+        }
+    }
+    cout << dp[n][m];
+}
+`;
+
+/** Paused in the debugger with the variables in `pictures` drawn, after `steps` more lines. */
+async function pictures(page, profile, { name, code, at, pictures: names, steps, values }) {
+    const file = path.join(profile, name);
+    fs.writeFileSync(file, code);
+    await page.evaluate(async p => {
+        localStorage.setItem('sameko-debug-guide-seen', '1');
+        window.stops = 0;
+        window.electronAPI.onDebugStopped(() => window.stops++);
+        await openFileFromPath(p);
+    }, file);
+    const line = code.split('\n').findIndex(l => l.includes(at)) + 1;
+    await page.evaluate(l => { getActiveEditor().setPosition({ lineNumber: l, column: 1 }); Debugger.toggleBreakpointAtCursor(); Debugger.start(); }, line);
+    await page.waitForFunction(() => window.stops >= 1, null, { timeout: 60000 });
+    for (const expr of names) {
+        await page.locator(`.sdbg-picture[data-expr="${expr}"]`).click();
+        await sleep(500);
+    }
+    if (values) {
+        await page.locator('.dbg-pic input').first().fill(values);
+        await page.keyboard.press('Enter');
+    }
+    for (let i = 0; i < steps; i++) {
+        const before = await page.evaluate(() => window.stops);
+        await page.evaluate(() => Debugger.stepOver());
+        await page.waitForFunction(n => window.stops > n, before);
+        await sleep(250);
+    }
+    await sleep(1200);
+}
+
+/** A contest with its clock running and a few problems solved. */
+async function contest(page, profile) {
+    const dir = path.join(profile, 'Weekly Round 12');
+    fs.mkdirSync(dir);
+    const names = { A: 'Two Fish', B: 'Coral Paths', C: 'Shortest Routes', D: 'Tide Tables', E: 'Harbor Lights' };
+    const problems = Object.entries(names).map(([id, label]) => ({ id, label, status: 'todo', timeSpentMs: 0, approaches: [], fileName: `${id}.cpp` }));
+    for (const { fileName } of problems) fs.writeFileSync(path.join(dir, fileName), CODE);
+    fs.writeFileSync(path.join(dir, '.sameko'), JSON.stringify({ name: 'Weekly Round 12', problems }));
+    const slash = dir.split(path.sep).join('/');
+    await page.evaluate(async d => { await FileExplorer.openFolder(d); FileExplorer.open(); }, slash);
+    await page.locator('#btn-explorer-clock').click();
+    await page.locator('#cp-clock-length').fill('2:30');
+    await page.locator('#cp-clock-length').press('Enter');
+    await page.locator('.cp-clock.running').waitFor();
+    for (const [minutes, id, code] of [[9, 'A', 'AC'], [21, 'B', 'AC'], [16, 'D', 'WA']]) {
+        await page.evaluate(([m, file, c]) => { FileExplorer.runningClock.startedAt -= m * 60000; return FileExplorer.notifyOjVerdict(file, c); }, [minutes, `${slash}/${id}.cpp`, code]);
+        await sleep(400);
+    }
+    await page.evaluate(f => openFileFromPath(f), `${slash}/C.cpp`);
+    await sleep(600);
+    await page.locator('#status-clock').click();
+    await page.locator('.cp-timer').waitFor();
+}
+
+/** A shell tab beside OUTPUT. The prompt is a short one: the real one shows the user's folders. */
+async function terminal(page, profile) {
+    await openSample(page, profile);
+    const id = await page.evaluate(async () => { Dock.show('terminal'); await ShellTerminal.newTerminal(); return ShellTerminal.activeId; });
+    const lines = () => page.evaluate(i => ShellTerminal.getLines(i).map(l => l.text).join('\n'), id);
+    const ready = async end => { for (let i = 0; i < 100 && !(await lines()).trimEnd().endsWith(end); i++) await sleep(200); };
+    await ready('>');
+    await page.keyboard.type("function prompt { 'PS contest> ' }; cls\r");
+    await ready('PS contest>');
+    for (const command of ['git --version', '1..5 | % { "$_ $(Get-Random -Maximum 100)" }']) {
+        await page.keyboard.type(command + '\r');
+        await sleep(1500);
+    }
+}
+
 const SCENES = {
+    'contest-clock': { theme: 'kawaii-dark', run: contest },
+    'terminal': { theme: 'kawaii-dark', run: terminal },
+    'debug-pictures': { theme: 'kawaii-dark', run: (p, d) => pictures(p, d, { name: 'bfs.cpp', code: PICTURE_CODE, at: 'dist[1] = 0', pictures: ['adj'], steps: 27, values: 'dist' }) },
+    'debug-zh': { theme: 'kawaii-dark', language: 'zh-CN', run: (p, d) => pictures(p, d, { name: 'bfs.cpp', code: PICTURE_CODE, at: 'dist[1] = 0', pictures: ['adj'], steps: 27, values: 'dist' }) },
+    'debug-table': { theme: 'kawaii-dark', run: (p, d) => pictures(p, d, { name: 'lcs.cpp', code: TABLE_CODE, at: 'for (int i = 1', pictures: ['dp'], steps: 60 }) },
     'debugger': { theme: 'kawaii-dark', run: debug },
     'welcome-kawaii-dark': { theme: 'kawaii-dark', run: async () => {} },
     'welcome-zh': { theme: 'kawaii-dark', language: 'zh-CN', run: async () => {} },

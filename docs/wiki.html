@@ -58,7 +58,7 @@
                 "@id": "https://sameko.dev/wiki#article",
                 "headline": "Sameko Dev C++ Documentation: Installation, GCC 16 Compiler Setup and IDE Guide",
                 "alternativeHeadline": "Build with less friction.",
-                "dateModified": "2026-12-09",
+                "dateModified": "2026-12-23",
                 "description": "Install Sameko Dev C++ on Windows, Linux or macOS, set up GCC 16 and C++26, then use tests, the debugger, snippets, themes and Competitive Companion.",
                 "url": "https://sameko.dev/wiki",
                 "inLanguage": "en",
@@ -152,7 +152,7 @@
             </div>
             <div class="wiki-hero-wave" aria-hidden="true"></div>
             <div class="wiki-hero-copy" data-reveal>
-                <a class="wiki-release-pill" href="/changelog"><b>v1.6.1</b> Changelog &rarr;</a>
+                <a class="wiki-release-pill" href="/changelog"><b>v1.6.2</b> Changelog &rarr;</a>
                 <h1 id="wiki-hero-title">Sameko <span class="hl">Wiki<svg class="hl__squiggle" viewBox="0 0 220 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 14C24 4 40 22 60 13S96 4 116 13s36 9 56 0 32-7 44-2"/></svg><svg class="hl__shine" viewBox="0 0 40 40" aria-hidden="true"><path pathLength="1" d="M9 31 4 22M20 26 19 12M31 29l7-9"/></svg></span></h1>
                 <p>How to install Sameko on your computer, and how to use each feature.</p>
                 <form class="wiki-search" id="wiki-search-form" role="search">
@@ -622,7 +622,7 @@ int main() {
                     <section id="debugger">
                         <span class="wiki-eyebrow">Inspect, pause, understand</span>
                         <h2>Debugger</h2>
-                        <p>Click in the gutter left of a line number to set a breakpoint, then press <kbd>F5</kbd>. Sameko builds with debug info and opens the Debug panel. It uses the bundled GDB on Windows, your system's <code>gdb</code> on Linux, and LLDB on Mac.</p>
+                        <p>Click in the gutter left of a line number to set a breakpoint, then press <kbd>F5</kbd>. Without a breakpoint, it stops at the first line. Sameko builds with debug info and opens the Debug panel. It uses the bundled GDB on Windows, your system's <code>gdb</code> on Linux, and LLDB on Mac.</p>
 
                         <div class="wiki-update-grid">
                             <article class="wiki-update-card">
@@ -634,8 +634,8 @@ int main() {
                                 <p>Local variables, watches, STL containers, the call stack, and values on hover.</p>
                             </article>
                             <article class="wiki-update-card">
-                                <strong>Watch arrays change</strong>
-                                <p>Add a vector or array to Watch: the cells that changed since the last step light up.</p>
+                                <strong>See your data as pictures</strong>
+                                <p>Press the picture button beside a container to draw it as a graph, a tree or a table. It redraws at every step and marks what changed.</p>
                             </article>
                             <article class="wiki-update-card">
                                 <strong>Watchpoints</strong>

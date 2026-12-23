@@ -8,7 +8,7 @@
     <script src="assets/js/theme-init.js"></script>
     <link rel="stylesheet" href="assets/css/fonts.css">
     <title>Changelog | Sameko Dev C++ Release Notes</title>
-    <meta name="description" content="Every Sameko Dev C++ release, newest first: what was added, changed and fixed in each version. Latest: 1.6.1, released 8 December 2026.">
+    <meta name="description" content="Every Sameko Dev C++ release, newest first: what was added, changed and fixed in each version. Latest: 1.6.2, released 23 December 2026.">
     <meta name="author" content="QuangquyNguyenvo">
     <meta name="theme-color" content="#88c9ea">
     <meta name="robots" content="index, follow">
@@ -19,14 +19,14 @@
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://sameko.dev/changelog">
     <meta property="og:title" content="Changelog | Sameko Dev C++ Release Notes">
-    <meta property="og:description" content="Every Sameko Dev C++ release, newest first: what was added, changed and fixed in each version. Latest: 1.6.1, released 8 December 2026.">
+    <meta property="og:description" content="Every Sameko Dev C++ release, newest first: what was added, changed and fixed in each version. Latest: 1.6.2, released 23 December 2026.">
     <meta property="og:image" content="https://sameko.dev/assets/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:site_name" content="Sameko Dev C++">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Changelog | Sameko Dev C++ Release Notes">
-    <meta name="twitter:description" content="Every Sameko Dev C++ release, newest first: what was added, changed and fixed in each version. Latest: 1.6.1, released 8 December 2026.">
+    <meta name="twitter:description" content="Every Sameko Dev C++ release, newest first: what was added, changed and fixed in each version. Latest: 1.6.2, released 23 December 2026.">
     <meta name="twitter:image" content="https://sameko.dev/assets/og-image.png">
     <script type="application/ld+json">
 {
@@ -37,7 +37,7 @@
       "@id": "https://sameko.dev/changelog#page",
       "url": "https://sameko.dev/changelog",
       "name": "Changelog | Sameko Dev C++ Release Notes",
-      "description": "Every Sameko Dev C++ release, newest first: what was added, changed and fixed in each version. Latest: 1.6.1, released 8 December 2026.",
+      "description": "Every Sameko Dev C++ release, newest first: what was added, changed and fixed in each version. Latest: 1.6.2, released 23 December 2026.",
       "inLanguage": "en",
       "isPartOf": {
         "@id": "https://sameko.dev/#website"
@@ -45,7 +45,7 @@
       "about": {
         "@id": "https://sameko.dev/#software"
       },
-      "dateModified": "2026-12-08"
+      "dateModified": "2026-12-23"
     },
     {
       "@type": "BreadcrumbList",
@@ -114,7 +114,7 @@
                 <div class="band__head">
                     <span class="eyebrow">Changelog</span>
                     <h1 class="h-display">What changed, <span class="hl">and when.</span></h1>
-                    <p class="lede">Every version of Sameko Dev C++, newest first. The latest is <a href="#v1-6-1">1.6.1</a>, released 8 December 2026.</p>
+                    <p class="lede">Every version of Sameko Dev C++, newest first. The latest is <a href="#v1-6-2">1.6.2</a>, released 23 December 2026.</p>
                 </div>
             </div>
         </header>
@@ -124,7 +124,8 @@
                 <aside class="log__nav" aria-label="Versions">
                     <p class="log__nav-title">Versions</p>
                     <ol>
-                        <li><a href="#v1-6-1"><b>1.6.1</b><i>Latest</i><span>2026-12</span></a></li>
+                        <li><a href="#v1-6-2"><b>1.6.2</b><i>Latest</i><span>2026-12</span></a></li>
+                        <li><a href="#v1-6-1"><b>1.6.1</b><span>2026-12</span></a></li>
                         <li><a href="#v1-6-0"><b>1.6.0</b><span>2026-12</span></a></li>
                         <li><a href="#v1-5-2"><b>1.5.2</b><span>2026-11</span></a></li>
                         <li><a href="#v1-5-1"><b>1.5.1</b><span>2026-11</span></a></li>
@@ -149,15 +150,89 @@
                     </ol>
                 </aside>
                 <div class="log__list">
-                    <article class="rel rel--latest" id="v1-6-1">
+                    <article class="rel rel--latest" id="v1-6-2">
+                        <header class="rel__head">
+                            <h2 class="rel__version"><a href="#v1-6-2">v1.6.2</a></h2>
+                            <span class="rel__tag">Latest</span>
+                            <time class="rel__date" datetime="2026-12-23">23 December 2026</time>
+                            <a class="rel__gh" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/tag/v1.6.2" target="_blank" rel="noopener">Downloads on GitHub</a>
+                        </header>
+                        <div class="rel__intro"><p>A real terminal, pictures of your variables in the debugger, a contest clock, and a tidier explorer and Settings.</p>
+</div>
+                        <section class="rel__sec rel__sec--added">
+                            <h3><span class="rel__chip">Added</span></h3>
+                            <ul>
+<li><strong>A real terminal</strong> in the TERMINAL panel (<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/103">#103</a>, by <a target="_blank" rel="noopener" href="https://github.com/wudream813">@wudream813</a>). The panel now has tabs: <strong>OUTPUT</strong> keeps the program&#39;s output and its stdin box exactly as before, and the <strong>+</strong> button (or <code>Ctrl+Shift+` </code>) opens as many real, PTY-backed shell tabs as you need. Commands run in a genuine pseudoterminal, so the shell gets line editing, Tab completion, ANSI colours and <code>Ctrl+C</code> like a normal console. <code>Ctrl</code>+letter keys belong to the shell there (<code>Ctrl+D</code>, <code>Ctrl+P</code>, <code>Ctrl+K</code>…), <code>Ctrl+C</code> and right-click copy a selection, <code>Ctrl+V</code> and right-click paste, each line run once, and a long paste arrives whole. A command that floods its output waits until it is drawn, so the app stays quick. On macOS the shell starts as a login shell, so tools installed with Homebrew are found. A tab&#39;s × closes it, the clear button clears whichever page is on screen, and the shells follow the active theme.</li>
+<li><strong>Settings › Execution › Shell Path / Terminal Working Directory / Terminal Font Size</strong> (#103, by @wudream813): choose the shell (PowerShell, cmd, bash, zsh…), where a new terminal starts (the file&#39;s folder, the open folder, or home), and the font size of the shell tabs. The PTY comes from <code>[@lydell](https://github.com/lydell)/node-pty</code> 1.1.0, whose prebuilt binaries cover Windows (ConPTY), Linux and macOS, so nothing has to be compiled and the app keeps <code>npmRebuild: false</code>.</li>
+<li><strong>Pictures of variables in the debugger</strong>: the new button on a container in Variables or Watch draws it as a graph (<code>vector&lt;vector&lt;int&gt;&gt; adj</code>), a tree (<code>parent[]</code>) or a coloured table (<code>dp[i][j]</code>), redrawn at every step with what changed marked. The app picks the kind of picture and you can switch it; type <code>dist</code> in the box beside it to see those values next to the nodes. Every container has its own shape: a stack is a cup with its <code>top</code>, a queue a pipe with <code>front</code> and <code>back</code>, a priority_queue is in the order it comes out, maps are key and value, and vectors show the index under each value. Each kind has its own colour from your theme; click the type name on a picture to choose another. The arrows in a picture&#39;s corner enlarge it over the window, for a large graph or tree. Back shows the pictures as they were. Pointers are followed too: a linked list is drawn as boxes and arrows with <code>head</code>, <code>cur</code> and <code>prev</code> under the nodes they stand on, and binary trees and tries as trees; doubly linked and circular lists and smart pointers work the same (Windows and Linux). Large arrays show their first 100 × 100 cells, so stepping stays quick.</li>
+<li><strong>Timer and contest clock</strong>: the clock button at the top of the explorer starts a countdown, with or without a contest open: drag the end of the ring to set how long it lasts, also for a contest that already began. It stays in the status bar, where a click shows it large with a ring that empties, goes on after a restart, warns at 15 and 5 minutes (turning yellow, then red), and notes when each problem was solved.</li>
+<li><strong>A cleaner explorer</strong>: larger, bolder names; problem names and contest names are no longer cut short by labels (a failed verdict is a short code: WA, TLE, RE); collections look like folders; FILES stays folded while it only repeats a contest&#39;s problems.</li>
+<li><strong>UPSOLVE</strong> in the explorer: when the clock ends, the problems you did not solve are listed there, across all contests. One leaves the list when the judge accepts it, when you mark it Accepted, or with ✕; right-click a problem to add it yourself.</li>
+<li><strong>Binary view in the debugger</strong>: double-click a number in Watch or Variables to cycle decimal, hex (<code>0x5</code>) and binary (<code>0b101</code>) — handy for bitmasks. The row keeps that form as you step.</li>
+<li><strong>More compile-error explanations</strong>: the hint under a failed build now also covers a missing header (including <code>bits/stdc++.h</code> on non-GCC compilers), array subscripts on non-arrays, too many or too few arguments, non-constant array sizes, unknown type names, operators used with the wrong types, <code>.</code> on a non-class value, and stray copy-pasted characters.</li>
+</ul>
+
+                        </section>
+                        <section class="rel__sec rel__sec--changed">
+                            <h3><span class="rel__chip">Changed</span></h3>
+                            <ul>
+<li><strong>Delete in the explorer goes to the Recycle Bin</strong> (the Trash on macOS and Linux) (<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/109">#109</a>, by <a target="_blank" rel="noopener" href="https://github.com/hareeshmacha">@hareeshmacha</a>): files, folders, contest folders, problems and a collection&#39;s folder can be restored; they used to be erased for good. When the bin refuses one, as on a network drive, the app asks before deleting it permanently.</li>
+<li><strong>Settings › Discord follows your theme</strong>: the preview card uses the theme&#39;s colours, and what is shared and never shared are two clear cards.</li>
+<li><strong>Settings › Backup has a moving picture</strong>: your settings go into one file and out to another computer, which turns into the same IDE, drawn in the theme you use. Reduce Motion keeps it still.</li>
+<li><strong>Settings is easier to read</strong>: settings are grouped by topic (Text, Suggestions, Cursor, Terminal…) in rows of one height, and all ten pages fit in the list on the left. A page opens at its top, and the search also finds the languages under Other Languages.</li>
+<li><strong>The debugger is easier to start with</strong>: F5 without a breakpoint now stops at the first line instead of running to the end, and <strong>Start Debugging Here</strong> in the editor&#39;s right-click menu stops at the line you clicked. Values are written at the end of the line of code: what the line that just ran changed (<code>sum: 3 → 7</code>) and what the next one uses. <strong>Next line</strong> is a large button with its name, the less used ones are behind <strong>⋯</strong>, and a bubble points at <strong>Next line</strong> until you have used it once. Variables are listed once they have a value, not with whatever was in memory. A program that reads input while the Input box is empty is pointed out, with a button to fill it in. The guide that covered the editor on the first run is gone.</li>
+<li><strong>Shorter container values in the debugger</strong>: <code>std::vector of length 6, capacity 6</code> now reads <code>vector (6)</code>, so a variable takes one line, and sizes are drawn quieter than real values.</li>
+<li><strong>Libraries</strong>: Electron 45.8.2, Monaco 0.58, DOMPurify 3.5.1, marked 18.4.2, electron-updater 6.8.11; electron-builder 26.18 for packaging.</li>
+</ul>
+
+                        </section>
+                        <section class="rel__sec rel__sec--fixed">
+                            <h3><span class="rel__chip">Fixed</span></h3>
+                            <ul>
+<li><strong>Vietnamese and other non-English text in the debugger</strong>: strings such as <code>&quot;Đường&quot;</code> were garbled on Windows.</li>
+<li><strong>Stepping past the end of <code>main</code> finishes the program</strong>: it used to stop once more inside Windows&#39; start-up code (<code>__tmainCRTStartup</code>), with no line to show.</li>
+<li><strong>Watch</strong> keeps room for its values in a small window; the pictures used to cover them.</li>
+<li><strong>The debugger on macOS</strong> writes container sizes as <code>vector (6)</code> instead of <code>size=6</code>, shows <code>a[i]</code> at the end of the line, the top of a long stack and the order of a priority_queue, and no longer skips a line when you step while values are still being read. Large tables are read about 15 times faster, and stepping past the end of <code>main</code> finishes the program.</li>
+<li><strong>The debugger on Linux</strong> starts at the first statement of <code>main</code>, as on Windows, instead of on the line <code>int main() {</code>, and stepping past the end no longer opens the C library&#39;s own code.</li>
+<li><strong>A program that floods its output no longer freezes the app</strong> (<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/105">#105</a>, reported by <a target="_blank" rel="noopener" href="https://github.com/yxm114514">@yxm114514</a>): pressing Stop after a <code>while (true)</code> loop that printed millions of lines held the window for seconds while the Output card laid the text out. It now lays out only what is near the screen, and the scrollbar stays put while you scroll.</li>
+<li><strong>Program output reaches the terminal as soon as it is printed</strong>: output used to wait for a 30 ms timer, which fires every ~47 ms on Windows, so a game redrawing at 60 frames a second showed about 21 and every reply to typed input came ~35 ms late. It now goes out at once, and the terminal takes it as fast as it can draw it, instead of at a fixed 1 MB/s. A program that prints a few MB no longer waits for the terminal for seconds, so its Time is its own again: 4.4 MB went from 4.7 s to 0.4 s.</li>
+<li><strong>Ctrl+C on the Output page</strong>: it copies the text selected in the output, and with nothing selected it stops the running program, as in a console. It used to stop the program only while the input box had the focus. Shell tabs work the same way.</li>
+<li><strong>Enter after a finished <code>#include</code> line starts a new line</strong>: once clangd was warm, typing <code>#include &lt;bits/stdc++.h&gt;</code> and pressing Enter could leave the cursor on the same line, because clangd&#39;s late suggestion <code>stdc++.h&gt;</code> matched what was typed and Enter took it. Enter now takes a suggestion only when it changes the text.</li>
+<li><strong>Google format style indents <code>case</code> labels</strong> (<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/104">#104</a>, reported by <a target="_blank" rel="noopener" href="https://github.com/JuggyBob">@JuggyBob</a>): Format Document now puts <code>case</code> one level inside <code>switch</code>, as Google&#39;s C++ style guide does. They used to stay flush with <code>switch</code>.</li>
+<li><strong>GNU and Linux format styles follow their real standards</strong>: GNU indents by 2 spaces, as the GNU coding standards do, instead of 4, which pushed code inside <code>if</code> and <code>while</code> 8 columns in. Linux indents with tabs, as the Linux kernel style does, instead of 4 spaces.</li>
+<li><strong>The Windows terminal prefers PowerShell 7</strong> (<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/107">#107</a>, by <a target="_blank" rel="noopener" href="https://github.com/Pelmeni6">@Pelmeni6</a>): when both are installed, a new shell tab starts <code>pwsh.exe</code> instead of Windows PowerShell 5.1. Windows PowerShell and <code>cmd</code> stay as fallbacks.</li>
+<li><strong>The file menu in a contest folder works again</strong> (<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/108">#108</a>, reported by <a target="_blank" rel="noopener" href="https://github.com/Pelmeni6">@Pelmeni6</a>): right-clicking a problem file opened a menu whose items did nothing and which could not be closed without restarting the app. Its items work again, and Esc now closes it and the other explorer menus.</li>
+<li><strong>Explorer menus and dialogs behave like the rest of the app</strong>: clicking Mark Status, Add to Collection or Change Color opens the submenu instead of closing the menu; submenus open to the left near the window&#39;s right edge instead of running off-screen; Esc closes the explorer&#39;s small dialogs (Add to collection, names, notes) wherever the focus is. Deleting a problem, an approach or a contest folder, replacing a file and clearing local history now ask in the app&#39;s own dialog instead of a system one, which could leave text boxes unable to take typing on Windows, and errors show as notifications.</li>
+<li><strong>The &quot;+&quot; in a contest&#39;s header adds the next problem</strong>: it suggests the ID after the last one (E → F, Z → AA, A1 → A2), creates that file and opens it. It used to open New Contest Category and make a contest folder inside the contest.</li>
+<li><strong>Long file names in the explorer show in full on hover</strong> when the row cuts them short.</li>
+<li><strong>More of the app speaks Vietnamese and Chinese</strong>: about 70 texts were still English in the explorer&#39;s menus, its contest and collection dialogs, problem results and Competitive Companion messages.</li>
+<li><strong>A collection whose folder could not be deleted stays in the list</strong> and the failure is shown; it used to disappear while its folder was still on disk.</li>
+<li><strong>Rename on an approach works</strong>: it used the browser&#39;s <code>prompt()</code>, which Electron does not have, so the new name was never asked for.</li>
+</ul>
+
+                        </section>
+                        <section class="rel__sec rel__sec--security">
+                            <h3><span class="rel__chip">Security</span></h3>
+                            <ul>
+<li><strong>Electron 45.8.2</strong> (was 44.9.3): a newer Chromium 156 with its security fixes, and Node.js 24.24.0, which carries the December 2026 Node.js security release (17 CVEs, 4 high).</li>
+<li><strong>DOMPurify 3.5.1</strong>, also the copy inside Monaco (3.4.17 let template expressions through <code>SAFE_FOR_TEMPLATES</code>).</li>
+<li><strong>An update that fails a check is no longer installed</strong>: the updater treated a signature error as a finished download.</li>
+<li><strong>The updater&#39;s semver</strong> is 7.8.6 (a crafted version range could hang it) and <strong>Discord Rich Presence&#39;s ws</strong> is 7.5.16 (a flood of pings could exhaust memory).</li>
+</ul>
+
+                        </section>
+                    </article>
+
+                    <article class="rel" id="v1-6-1">
                         <header class="rel__head">
                             <h2 class="rel__version"><a href="#v1-6-1">v1.6.1</a></h2>
-                            <span class="rel__tag">Latest</span>
                             <time class="rel__date" datetime="2026-12-08">8 December 2026</time>
                             <a class="rel__gh" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/tag/v1.6.1" target="_blank" rel="noopener">Downloads on GitHub</a>
                         </header>
                         <div class="rel__intro"><p>Code gets its theme&#39;s colours again, a flat Plain Dark theme, a Reduce Motion switch and fixes to word wrap, Settings and Competitive Companion imports.</p>
 </div>
+                        <details class="rel__more">
+                            <summary><span class="rel__open">Show all 20 changes</span><span class="rel__close">Hide changes</span></summary>
                         <section class="rel__sec rel__sec--added">
                             <h3><span class="rel__chip">Added</span></h3>
                             <ul>
@@ -190,6 +265,7 @@
 </ul>
 
                         </section>
+                        </details>
                     </article>
 
                     <article class="rel" id="v1-6-0">
@@ -1636,7 +1712,7 @@
                 <h2 class="h-section">Get the latest build.</h2>
                 <p class="lede">The installer updates itself. The portable zip is one download away.</p>
                 <div class="cta__actions">
-                    <a href="./#download-trigger" class="btn btn--primary btn--lg">Download 1.6.1</a>
+                    <a href="./#download-trigger" class="btn btn--primary btn--lg">Download 1.6.2</a>
                     <a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases" target="_blank" rel="noopener" class="btn btn--ghost btn--lg">All releases on GitHub</a>
                 </div>
             </div>

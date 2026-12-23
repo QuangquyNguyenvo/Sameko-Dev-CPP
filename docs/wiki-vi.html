@@ -58,7 +58,7 @@
                 "@id": "https://sameko.dev/wiki-vi#article",
                 "headline": "Tài liệu Sameko Dev C++: cài đặt, thiết lập compiler GCC 16 và hướng dẫn dùng IDE",
                 "alternativeHeadline": "Build bớt vướng víu.",
-                "dateModified": "2026-12-09",
+                "dateModified": "2026-12-23",
                 "description": "Cài Sameko Dev C++ trên Windows, Linux hoặc macOS, thiết lập GCC 16 và C++26, rồi dùng test, debugger, snippet, theme và Competitive Companion.",
                 "url": "https://sameko.dev/wiki-vi",
                 "inLanguage": "vi",
@@ -152,7 +152,7 @@
             </div>
             <div class="wiki-hero-wave" aria-hidden="true"></div>
             <div class="wiki-hero-copy" data-reveal>
-                <a class="wiki-release-pill" href="/changelog"><b>v1.6.1</b> Changelog &rarr;</a>
+                <a class="wiki-release-pill" href="/changelog"><b>v1.6.2</b> Changelog &rarr;</a>
                 <h1 id="wiki-hero-title">Sameko <span class="hl">Wiki<svg class="hl__squiggle" viewBox="0 0 220 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 14C24 4 40 22 60 13S96 4 116 13s36 9 56 0 32-7 44-2"/></svg><svg class="hl__shine" viewBox="0 0 40 40" aria-hidden="true"><path pathLength="1" d="M9 31 4 22M20 26 19 12M31 29l7-9"/></svg></span></h1>
                 <p>Cách cài Sameko vào máy và cách dùng từng tính năng.</p>
                 <form class="wiki-search" id="wiki-search-form" role="search">
@@ -622,7 +622,7 @@ int main() {
                     <section id="debugger">
                         <span class="wiki-eyebrow">Soi, dừng, hiểu</span>
                         <h2>Debugger</h2>
-                        <p>Bấm vào gutter bên trái số dòng để đặt breakpoint, rồi nhấn <kbd>F5</kbd>. Sameko build kèm thông tin debug và mở panel Debug. Trên Windows nó dùng GDB đi kèm, trên Linux dùng <code>gdb</code> của hệ thống, còn trên Mac dùng LLDB.</p>
+                        <p>Bấm vào gutter bên trái số dòng để đặt breakpoint, rồi nhấn <kbd>F5</kbd>. Nếu chưa đặt breakpoint, chương trình dừng ở dòng đầu tiên. Sameko build kèm thông tin debug và mở panel Debug. Trên Windows nó dùng GDB đi kèm, trên Linux dùng <code>gdb</code> của hệ thống, còn trên Mac dùng LLDB.</p>
 
                         <div class="wiki-update-grid">
                             <article class="wiki-update-card">
@@ -634,8 +634,8 @@ int main() {
                                 <p>Biến local, watch, container STL, Call Stack, và giá trị hiện khi rê chuột.</p>
                             </article>
                             <article class="wiki-update-card">
-                                <strong>Xem mảng thay đổi</strong>
-                                <p>Thêm vector hoặc mảng vào Watch: các ô thay đổi so với bước trước sẽ sáng lên.</p>
+                                <strong>Xem dữ liệu bằng hình</strong>
+                                <p>Bấm nút hình bên cạnh một container để vẽ nó thành đồ thị, cây hoặc bảng. Hình vẽ lại sau mỗi bước và đánh dấu chỗ vừa thay đổi.</p>
                             </article>
                             <article class="wiki-update-card">
                                 <strong>Watchpoint</strong>
