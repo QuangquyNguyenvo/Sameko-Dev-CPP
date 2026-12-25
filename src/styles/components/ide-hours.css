@@ -1,0 +1,107 @@
+.ide-hours-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 16px 16px;
+    color: var(--text-primary);
+    font-family: 'Nunito', sans-serif;
+    background: transparent;
+    scrollbar-width: thin;
+}
+
+.ide-hours-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 15px 18px;
+    border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border));
+    border-radius: 16px;
+    background: linear-gradient(135deg,
+        color-mix(in srgb, var(--accent) 18%, transparent),
+        color-mix(in srgb, var(--accent) 5%, transparent));
+    box-shadow: var(--shadow-soft, none);
+}
+
+.ide-hours-kicker {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+.ide-hours-total {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: clamp(30px, 5.5cqi, 42px);
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.ide-hours-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+}
+
+.ide-hours-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--bg-panel) 82%, transparent);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.ide-hours-card:hover {
+    border-color: var(--border-strong, var(--accent));
+    background: color-mix(in srgb, var(--bg-panel) 90%, var(--accent) 10%);
+}
+
+.ide-hours-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-secondary);
+}
+
+.ide-hours-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.ide-hours-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted, var(--text-secondary));
+}
+
+.ide-hours-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--success, var(--accent));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--success, var(--accent)) 18%, transparent);
+}
+
+.ide-hours-note {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-muted, var(--text-secondary));
+}

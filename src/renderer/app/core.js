@@ -251,6 +251,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initHeader();
     initMenus();
     initPanels();
+    if (typeof IdeHours !== 'undefined') IdeHours.init();
     initShortcuts();
     initTabsScroll();
     initSettings();
