@@ -97,6 +97,16 @@ test('verdict and limit helpers', () => {
     assert.strictEqual(A.parseMemoryKb('1024 KB'), 1024);
     assert.strictEqual(A.parseMemoryKb('256 megabytes'), 262144);
     assert.strictEqual(A.parseTimeMs(''), null);
+    // Codeforces with ?locale=ru
+    assert.strictEqual(A.parseTimeMs('1 секунда'), 1000);
+    assert.strictEqual(A.parseTimeMs('2 секунды'), 2000);
+    assert.strictEqual(A.parseTimeMs('5 секунд'), 5000);
+    assert.strictEqual(A.parseTimeMs('0.5 с'), 500);
+    assert.strictEqual(A.parseTimeMs('500 мс'), 500);
+    assert.strictEqual(A.parseTimeMs('500 миллисекунд'), 500);
+    assert.strictEqual(A.parseMemoryKb('256 мегабайт'), 262144);
+    assert.strictEqual(A.parseMemoryKb('1024 КБ'), 1024);
+    assert.strictEqual(A.parseMemoryKb('1 гигабайт'), 1048576);
 });
 
 test('manifest: files exist, every shipped adapter host is matched and permitted', () => {
