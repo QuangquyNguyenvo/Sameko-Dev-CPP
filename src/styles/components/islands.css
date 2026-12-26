@@ -1775,6 +1775,18 @@ body.performance-mode .main .editor-section {
     }
 }
 
+/* A see-through editor is ONE layer: the card. The pane and area inside it also paint the editor
+ * colour, and stacked they would add up to near-opaque. */
+@container not style(--editor-surface-opacity: 1) {
+    :root .editor-section > .editors-container {
+        background: color-mix(in srgb, var(--editor-bg) calc(var(--editor-surface-opacity) * 100%), transparent);
+    }
+
+    :root .editors-container :is(.editor-pane, .editor-area, .md-preview) {
+        background: transparent;
+    }
+}
+
 /* Debug panel (built by debugger-ui.js), alone in a column. */
 .dock-group.bare > #sameko-debug-panel {
     border: var(--island-line);

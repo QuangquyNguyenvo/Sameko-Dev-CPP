@@ -106,6 +106,7 @@
     /* Opacity Variables for Components */
     --terminal-opacity: 1;
     --panel-opacity: 1;
+    --editor-surface-opacity: 1;
 
     /* Effect Variables (Quality Mode) */
     --shadow-soft: 0 8px 16px rgba(136, 201, 234, 0.2);

@@ -49,6 +49,7 @@ assert.strictEqual(defaults.bgOpacity, 50);
 assert.strictEqual(defaults.editorBgOpacity, 15);
 assert.strictEqual(defaults.terminalOpacity, 100);
 assert.strictEqual(defaults.panelOpacity, 100);
+assert.strictEqual(defaults.editorSurfaceOpacity, 100);
 assert.strictEqual(defaults.welcomeBoxOpacity, 40);
 
 const inherited = ThemeTokens.fillDefaults({

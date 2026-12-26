@@ -682,6 +682,8 @@
     'OJ: Unable to start (port 27121 is already in use)': 'OJ: Không khởi động được (cổng 27121 đang bị chiếm)',
     'On Startup': 'Khi khởi động',
     'Opacity': 'Độ mờ đục',
+    'Editor opacity': 'Độ mờ đục editor',
+    'Image opacity': 'Độ mờ đục ảnh',
     'Open': 'Mở',
     'Open as Root Folder': 'Mở làm thư mục gốc',
     'Open CMD window for output.&#10;Fixes infinite loop crashes.&#10;Disables in-app terminal.': 'Mở cửa sổ CMD để xem output.&#10;Tránh treo app khi lặp vô hạn.&#10;Tắt terminal trong app.',

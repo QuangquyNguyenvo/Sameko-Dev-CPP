@@ -25,10 +25,14 @@
         { key: 'bgPosition', label: 'Position', type: 'text', fallback: 'center center' }
     ];
     var EDITOR_BACKGROUND_FIELDS = [
-        { key: 'editorBgOpacity', label: 'Opacity', min: 0, max: 100, step: 1, suffix: '%' },
+        { key: 'editorBgOpacity', label: 'Image opacity', min: 0, max: 100, step: 1, suffix: '%' },
         { key: 'editorBgBrightness', label: 'Brightness', min: 0, max: 200, step: 1, suffix: '%' },
         { key: 'editorBgBlur', label: 'Blur', min: 0, max: 30, step: 1, suffix: 'px' },
         { key: 'editorBgPosition', label: 'Position', type: 'text', fallback: 'center center' }
+    ];
+    /* Always in sight on the card: the picture's own effects are folded under it. */
+    var EDITOR_SURFACE_FIELDS = [
+        { key: 'editorSurfaceOpacity', label: 'Editor opacity', min: 0, max: 100, step: 1, suffix: '%' }
     ];
     var EFFECT_FIELDS = [
         { key: 'terminalOpacity', label: 'Terminal opacity', min: 0, max: 100, step: 1, suffix: '%' },
@@ -61,6 +65,7 @@
         editorBgPosition: { type: 'position', cssVar: '--editor-bg-position' },
         terminalOpacity: { type: 'opacity', cssVar: '--terminal-opacity' },
         panelOpacity: { type: 'opacity', cssVar: '--panel-opacity' },
+        editorSurfaceOpacity: { type: 'opacity', cssVar: '--editor-surface-opacity' },
         terminalBgBlur: { type: 'blur', cssVar: '--terminal-bg-blur' },
         welcomeBoxOpacity: { type: 'opacity', cssVar: '--welcome-box-opacity' },
         syntaxKeyword: { type: 'color', group: 'syntax', cssVar: '--syntax-keyword' },
@@ -418,7 +423,7 @@
             '.explorer-item.active{background:color-mix(in srgb,var(--accent) 20%,transparent);box-shadow:inset 3px 0 0 var(--accent);font-weight:800;}',
             '.main{display:flex;flex:1 1 auto;min-width:0;gap:10px;padding:2px 12px 12px 10px;}',
             '.editor-section{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;}',
-            '.editors-container{position:relative;flex:1 1 auto;min-height:0;border:var(--tcf-line);border-radius:22px;background:var(--editor-bg);overflow:hidden;}',
+            '.editors-container{position:relative;flex:1 1 auto;min-height:0;border:var(--tcf-line);border-radius:22px;background:color-mix(in srgb,var(--editor-bg) calc(var(--editor-surface-opacity,1) * 100%),transparent);overflow:hidden;}',
             '.editor-bg-layer{position:absolute;inset:calc(-1 * var(--editor-bg-blur,0px));z-index:0;background-image:var(--editor-bg-image,none);background-size:cover;background-position:var(--editor-bg-position,center center);background-repeat:no-repeat;opacity:var(--editor-bg-opacity,.15);filter:var(--editor-bg-filter,none);image-rendering:auto;pointer-events:none;}',
             '.editor-bg-layer.has-video{background-image:none;}.editor-bg-layer>.tcf-preview-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--editor-bg-position,center center);}',
             '.welcome-box-sample{display:var(--tcf-welcome-display,none);position:absolute;right:18px;bottom:18px;z-index:2;width:172px;padding:12px 14px;border:2px solid var(--welcome-btn-border,var(--border));border-radius:16px;background:rgb(from var(--welcome-box-bg,rgba(0,0,0,0)) r g b / calc(alpha * min(var(--welcome-box-opacity,0.4),0.4) / 0.4 + (1 - alpha) * max(0, var(--welcome-box-opacity,0.4) - 0.4) / 0.6));box-shadow:0 8px 20px color-mix(in srgb,var(--bg-ocean-dark,#0d1a25) 25%,transparent);color:var(--text-primary);font:600 18px/1.1 Fredoka,"Segoe UI",sans-serif;text-align:center;pointer-events:none;}',
@@ -1133,7 +1138,7 @@
         var list = this.element.querySelector('[data-tcf-background-list]');
         if (!list) return;
         list.appendChild(this._createBackgroundCard('app', 'Application background', 'appBackground', BACKGROUND_FIELDS));
-        list.appendChild(this._createBackgroundCard('editor', 'Editor background', 'editorBackground', EDITOR_BACKGROUND_FIELDS));
+        list.appendChild(this._createBackgroundCard('editor', 'Editor background', 'editorBackground', EDITOR_BACKGROUND_FIELDS, EDITOR_SURFACE_FIELDS));
         var effects = document.createElement('section');
         effects.className = 'setting-row tcf-background-card';
         effects.setAttribute('data-background-card', 'shared');
@@ -1142,7 +1147,7 @@
         this._backgroundBuilt = true;
     };
 
-    CustomizerView.prototype._createBackgroundCard = function (kind, title, imageKey, fields) {
+    CustomizerView.prototype._createBackgroundCard = function (kind, title, imageKey, fields, surfaceFields) {
         var card = document.createElement('section');
         card.className = 'setting-row tcf-background-card';
         card.setAttribute('data-background-card', kind);
@@ -1186,7 +1191,9 @@
         file.setAttribute('data-tcf-bg-file', 'true');
         file.setAttribute('data-key', imageKey);
         source.append(chooseFile, file);
-        card.append(source, this._createBackgroundDetails('Effects', fields));
+        card.append(source);
+        if (surfaceFields) card.append(this._createRangeGrid(surfaceFields));
+        card.append(this._createBackgroundDetails('Effects', fields));
         return card;
     };
 
@@ -1251,7 +1258,7 @@
         Array.prototype.forEach.call(this.element.querySelectorAll('[data-tcf-range]'), function (range) {
             var active = self.element.ownerDocument && self.element.ownerDocument.activeElement;
             var key = range.getAttribute('data-key');
-            var fallback = key.indexOf('Brightness') >= 0 ? 100 : key === 'bgOpacity' ? (isVideoAsset(asString(tokenValue(self._theme, 'appBackground'), '')) ? 100 : 50) : key === 'editorBgOpacity' ? 15 : key === 'welcomeBoxOpacity' ? 40 : key === 'terminalOpacity' || key === 'panelOpacity' ? 100 : 0;
+            var fallback = key.indexOf('Brightness') >= 0 ? 100 : key === 'bgOpacity' ? (isVideoAsset(asString(tokenValue(self._theme, 'appBackground'), '')) ? 100 : 50) : key === 'editorBgOpacity' ? 15 : key === 'welcomeBoxOpacity' ? 40 : key === 'terminalOpacity' || key === 'panelOpacity' || key === 'editorSurfaceOpacity' ? 100 : 0;
             if (range !== active || self._options.force) range.value = String(numericValue(self._theme, key, fallback));
             var output = range.parentElement && range.parentElement.querySelector('[data-tcf-range-value]');
             if (output) output.textContent = self._formatRange(key, range.value);
@@ -1467,7 +1474,7 @@
     CustomizerView.prototype._selectPreviewToken = function (key, target) {
         if (!key || !this.element) return;
         var backgroundKeys = ['bgOpacity', 'bgBrightness', 'bgBlur', 'bgPosition',
-            'editorBgOpacity', 'editorBgBrightness', 'editorBgBlur', 'editorBgPosition',
+            'editorBgOpacity', 'editorBgBrightness', 'editorBgBlur', 'editorBgPosition', 'editorSurfaceOpacity',
             'terminalOpacity', 'panelOpacity', 'terminalBgBlur', 'welcomeBoxOpacity'];
         var panel = backgroundKeys.indexOf(key) >= 0 ? 'backgrounds' : 'colors';
         if (this._invoke('selectPanel', this._controllerPanel(panel)) === false) return;

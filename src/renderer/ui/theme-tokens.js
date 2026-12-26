@@ -252,6 +252,8 @@ const ThemeTokens = {
         editorBgOpacity: { cssVar: '--editor-bg-opacity', type: 'opacity' },
         terminalOpacity: { cssVar: '--terminal-opacity', type: 'opacity' },
         panelOpacity: { cssVar: '--panel-opacity', type: 'opacity' },
+        // The editor card itself; editorBgOpacity is the picture drawn on it.
+        editorSurfaceOpacity: { cssVar: '--editor-surface-opacity', type: 'opacity' },
 
         // ============= BLUR =============
         bgBlur: { cssVar: '--app-bg-blur', type: 'blur' },
@@ -647,6 +649,7 @@ const ThemeTokens = {
         d('editorBgBlur',        0);
         d('terminalOpacity',     100);
         d('panelOpacity',        100);
+        d('editorSurfaceOpacity', 100);
         d('welcomeBoxOpacity',   40);
 
         // Derived color defaults — order matters (dependents after their sources)

@@ -352,6 +352,8 @@ function testSyntaxColorsReachMonaco() {
         }
     }
     assert.strictEqual(defined.get('saved-in-customizer').colors['editor.background'], '#011627d9');
+    // Clear, or the minimap is a solid patch on a see-through editor.
+    assert.strictEqual(defined.get('saved-in-customizer').colors['minimap.background'], '#01162700');
 
     // Plain names use the Variable colour, ; , < > the text colour; a theme's bracket pair colours
     // (written with or without '#') come before its Bracket colour, which is the outermost level

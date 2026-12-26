@@ -690,6 +690,8 @@
     'OJ: Unable to start (port 27121 is already in use)': 'OJ：无法启动（端口 27121 已被占用）',
     'On Startup': '启动时',
     'Opacity': '不透明度',
+    'Editor opacity': '编辑器不透明度',
+    'Image opacity': '图片不透明度',
     'Open': '打开',
     'Open as Root Folder': '作为根文件夹打开',
     'Open CMD window for output.&#10;Fixes infinite loop crashes.&#10;Disables in-app terminal.': '打开 CMD 窗口显示输出。&#10;可修复死循环导致的崩溃。&#10;会禁用应用内终端。',

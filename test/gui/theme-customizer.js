@@ -684,6 +684,33 @@ async function main() {
             assert.equal(result.maximum.editor, '1');
             assert.deepEqual(result.clean, { image: 'none', position: '50% 50%', blur: 'none' });
         });
+        await check('Editor opacity fades the editor card once, as in the preview, and is kept on save', async () => {
+            for (const theme of ['kawaii-dark', 'kawaii-light', 'sakura', 'plain-dark']) {
+                await page.evaluate(id => { ThemeCustomizer.open(id); ThemeCustomizer.selectPanel('backgrounds'); }, theme);
+                await page.locator('[data-tcf-range][data-key="editorSurfaceOpacity"]').fill('40');
+                const result = await page.evaluate(async id => {
+                    const alpha = element => {
+                        const pixel = document.createElement('canvas').getContext('2d');
+                        pixel.fillStyle = getComputedStyle(element).backgroundColor;
+                        pixel.fillRect(0, 0, 1, 1);
+                        return pixel.getImageData(0, 0, 1, 1).data[3];
+                    };
+                    const shadow = document.querySelector('.tcf-preview-host').shadowRoot;
+                    const preview = alpha(shadow.querySelector('.editors-container'));
+                    const saved = await ThemeCustomizer.save({ backgroundOnly: true });
+                    await ThemeCustomizer.close(true);
+                    const layers = ['.editor-section', '.editors-container', '.editor-pane', '.editor-area']
+                        .map(selector => alpha(document.querySelector(selector)));
+                    await ThemeCustomizer.open(id);
+                    const stored = ThemeCustomizer.workingTheme.colors.editorSurfaceOpacity;
+                    ThemeCustomizer.setToken('editorSurfaceOpacity', 100);
+                    await ThemeCustomizer.save({ backgroundOnly: true });
+                    await ThemeCustomizer.close(true);
+                    return { saved: !!saved, preview, layers, stored, solid: alpha(document.querySelector('.editor-area')) };
+                }, theme);
+                assert.deepEqual(result, { saved: true, preview: 102, layers: [0, 102, 0, 0], stored: 40, solid: 255 }, theme);
+            }
+        });
         assert.deepEqual(errors, [], 'Unexpected renderer errors');
         console.log(`${passed} theme GUI checks passed.`);
     } finally {

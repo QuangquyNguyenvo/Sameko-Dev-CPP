@@ -291,7 +291,7 @@ const ThemeManager = {
     BACKGROUND_OVERRIDE_KEYS: [
         'appBackground', 'bgOpacity', 'bgBrightness', 'bgBlur', 'bgPosition',
         'editorBackground', 'editorBgOpacity', 'editorBgBrightness',
-        'editorBgBlur', 'editorBgPosition',
+        'editorBgBlur', 'editorBgPosition', 'editorSurfaceOpacity',
         'terminalOpacity', 'panelOpacity', 'terminalBgBlur', 'welcomeBoxOpacity'
     ],
 
@@ -752,6 +752,10 @@ const ThemeManager = {
             const hex = this._monacoColor(value);
             if (hex) monacoTheme.colors[key] = hex; else delete monacoTheme.colors[key];
         }
+        // The minimap paints its own background: solid, it is a patch on a see-through editor or
+        // over an editor picture. Clear, it shows the editor card behind it; the colour itself is
+        // still what Monaco blends the small letters with.
+        monacoTheme.colors['minimap.background'] = (monacoTheme.colors['editor.background'] || '#1a2530').slice(0, 7) + '00';
         // Bracket pair colours (Monaco's defaults are gold, orchid and blue), used when performance
         // mode is off. A theme without its own takes the Bracket colour for the outermost level;
         // the Customizer's Bracket row also writes bracketPairs[0] when the theme has them. The
