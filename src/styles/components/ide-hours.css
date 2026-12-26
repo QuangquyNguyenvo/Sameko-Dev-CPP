@@ -1,107 +1,232 @@
+/* ===== HOURS TAB (src/renderer/app/ide-hours.js) =====
+ * A digital clock with the time used today, then today's 24 hours under a sky where the sun
+ * or the moon stands at the time it is now. The days are a small map
+ * at the end, the streak above it and the totals under it. The accent colour is
+ * only on data, and the text keeps the 13px of the panels beside it. */
 .ide-hours-body {
     flex: 1;
     min-height: 0;
     overflow: auto;
-    container-type: inline-size;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 14px 16px 16px;
-    color: var(--text-primary);
-    font-family: 'Nunito', sans-serif;
-    background: transparent;
-    scrollbar-width: thin;
-}
-
-.ide-hours-hero {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 15px 18px;
-    border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border));
-    border-radius: 16px;
-    background: linear-gradient(135deg,
-        color-mix(in srgb, var(--accent) 18%, transparent),
-        color-mix(in srgb, var(--accent) 5%, transparent));
-    box-shadow: var(--shadow-soft, none);
-}
-
-.ide-hours-kicker {
-    font-size: 11.5px;
+    container-type: size;
+    font-family: 'Nunito', 'Segoe UI', sans-serif;
+    font-size: 13px;
     font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
+    line-height: 20px;
     color: var(--text-secondary);
 }
 
-.ide-hours-total {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: clamp(30px, 5.5cqi, 42px);
-    font-weight: 700;
-    line-height: 1.1;
-    color: var(--text-primary);
-    font-variant-numeric: tabular-nums;
-}
-
-.ide-hours-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 10px;
-}
-
-.ide-hours-card {
+.ide-hours {
     display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-    padding: 12px 14px;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    background: color-mix(in srgb, var(--bg-panel) 82%, transparent);
-    transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-
-.ide-hours-card:hover {
-    border-color: var(--border-strong, var(--accent));
-    background: color-mix(in srgb, var(--bg-panel) 90%, var(--accent) 10%);
-}
-
-.ide-hours-label {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--text-secondary);
-}
-
-.ide-hours-value {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 19px;
-    font-weight: 700;
-    line-height: 1.2;
-    color: var(--text-primary);
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
-}
-
-.ide-hours-meta {
-    display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-muted, var(--text-secondary));
+    justify-content: center;
+    gap: 56px;
+    box-sizing: border-box;
+    min-height: 100%;
+    padding: 16px 32px;
 }
 
-.ide-hours-dot {
-    width: 7px;
+/* ---- The clock: today's time in lit segments, and how far that is into a usual day ---- */
+.ide-hours-today {
+    position: relative;
+    flex: none;
+    box-sizing: border-box;
+    width: 248px;
+    padding: 18px 24px 24px;
+    border: 5px solid color-mix(in srgb, var(--accent) 72%, var(--bg-panel));
+    border-radius: 28px;
+    background: color-mix(in srgb, var(--text-primary) 6%, var(--bg-panel));
+}
+
+/* Its feet. */
+.ide-hours-today::before,
+.ide-hours-today::after {
+    content: '';
+    position: absolute;
+    bottom: -12px;
+    width: 26px;
     height: 7px;
-    border-radius: 50%;
-    background: var(--success, var(--accent));
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--success, var(--accent)) 18%, transparent);
+    border-radius: 0 0 6px 6px;
+    background: color-mix(in srgb, var(--accent) 72%, var(--bg-panel));
 }
 
-.ide-hours-note {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--text-muted, var(--text-secondary));
+.ide-hours-today::before { left: 28px; }
+.ide-hours-today::after { right: 28px; }
+
+.ide-hours-title { display: block; }
+.ide-hours-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.ide-hours-led { display: block; width: 100%; margin: 12px 0 20px; overflow: visible; }
+.ide-hours-led path { display: none; fill: none; stroke: var(--accent); stroke-width: 4.6; stroke-linecap: round; }
+.ide-hours-led path.lit { display: inline; }
+.ide-hours-led .colon { fill: var(--accent); }
+
+.ide-hours-bar { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--text-primary) 10%, transparent); }
+.ide-hours-bar i { display: block; min-width: 8px; height: 100%; border-radius: 4px; background: var(--accent); }
+
+.ide-hours-streak { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; white-space: nowrap; color: var(--text-primary); }
+.ide-hours-streak svg { height: 16px; fill: var(--accent); }
+
+.ide-hours-line { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
+.ide-hours-line b { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+
+/* ---- Today's 24 hours ---- */
+.ide-hours-clock {
+    --sky: clamp(36px, 100cqb - 190px, 80px);
+    flex: 1;
+    min-width: 0;
+    overflow: clip;
+    overflow-clip-margin: 22px;
 }
+
+.ide-hours-sky { position: relative; height: var(--sky); margin: 20px 0; }
+.ide-hours-sky svg { position: absolute; }
+
+.ide-hours-sky .way {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+    stroke: color-mix(in srgb, var(--text-primary) 20%, transparent);
+    stroke-width: 2;
+    stroke-dasharray: 1 7;
+    stroke-linecap: round;
+}
+
+.ide-hours-sky .way path { vector-effect: non-scaling-stroke; }
+
+.ide-hours-body-light { position: absolute; width: 0; height: 0; }
+.ide-hours-body-light svg { width: 44px; height: 44px; margin: -22px; }
+.ide-hours-body-light .sun { fill: var(--accent); stroke: var(--accent); stroke-width: 4; stroke-linecap: round; }
+.ide-hours-body-light .moon { width: 34px; height: 34px; margin: -17px; fill: var(--accent); }
+.ide-hours-body-light .rays { transform-origin: 24px 24px; }
+.ide-hours-clock.night .sun, .ide-hours-clock:not(.night) .moon { display: none; }
+
+.ide-hours-sky .cloud { top: 8%; left: 18%; width: 52px; fill: color-mix(in srgb, var(--text-primary) 14%, transparent); }
+.ide-hours-sky .cloud.two { top: 46%; left: 72%; width: 38px; }
+.ide-hours-sky .star { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--text-primary) 70%, transparent); }
+.ide-hours-sky .star:nth-of-type(1) { top: 12%; left: 14%; }
+.ide-hours-sky .star:nth-of-type(2) { top: 58%; left: 34%; animation-delay: -0.8s; }
+.ide-hours-sky .star:nth-of-type(3) { top: 26%; left: 58%; animation-delay: -1.6s; }
+.ide-hours-sky .star:nth-of-type(4) { top: 64%; left: 66%; animation-delay: -2.2s; }
+.ide-hours-sky .star:nth-of-type(5) { top: 8%; left: 84%; animation-delay: -0.4s; }
+.ide-hours-clock.night .cloud, .ide-hours-clock:not(.night) .star { display: none; }
+
+.ide-hours-bars { display: flex; align-items: flex-end; gap: 4px; height: 76px; }
+
+.ide-hours-bars i {
+    flex: 1;
+    height: max(6px, 100% * var(--part, 0));
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--text-primary) 9%, transparent);
+}
+
+.ide-hours-bars i.used { background: color-mix(in srgb, var(--accent) 62%, transparent); }
+.ide-hours-bars i.now { background: var(--accent); }
+.ide-hours-axis { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; }
+
+/* ---- The days: newest week on the right, the oldest ones drop out when it is narrow ---- */
+.ide-hours-days {
+    --cell: 12px;
+    flex: none;
+    width: calc(18 * 16px - 4px);
+}
+
+.ide-hours-weeks {
+    display: flex;
+    flex-flow: row-reverse wrap;
+    justify-content: space-between;
+    gap: 32px 4px;
+    height: calc(20px + 7 * (var(--cell) + 4px));
+    overflow: hidden;
+}
+
+.ide-hours-week { display: flex; flex-direction: column; gap: 4px; width: var(--cell); }
+.ide-hours-week > span { height: 16px; font-size: 12px; line-height: 16px; white-space: nowrap; }
+.ide-hours-weeks > :first-child > span { display: flex; justify-content: flex-end; }
+
+.ide-hours-weeks i {
+    flex: none;
+    height: var(--cell);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+
+.ide-hours-weeks i[data-level="1"] { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.ide-hours-weeks i[data-level="2"] { background: color-mix(in srgb, var(--accent) 50%, transparent); }
+.ide-hours-weeks i[data-level="3"] { background: color-mix(in srgb, var(--accent) 86%, transparent); }
+.ide-hours-weeks i:hover { box-shadow: 0 0 0 2px var(--text-primary); }
+
+/* The totals, or the day pointed at. */
+.ide-hours-foot { height: 40px; margin-top: 12px; overflow: hidden; }
+.ide-hours-foot .day { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
+.ide-hours-foot .day:empty, .ide-hours-foot:has(.day:not(:empty)) > :not(.day) { display: none; }
+
+/* ---- Smaller panels ---- */
+@container (max-width: 900px) {
+    .ide-hours { gap: 40px; padding: 16px 24px; }
+    .ide-hours-today { width: 204px; padding: 14px 18px 18px; }
+    .ide-hours-led { margin: 8px 0 16px; }
+    .ide-hours-streak { margin-bottom: 4px; }
+    .ide-hours-foot { margin-top: 6px; }
+    .ide-hours-days { width: calc(9 * 16px - 4px); }
+}
+
+@container (max-width: 560px) {
+    .ide-hours { gap: 24px; }
+    .ide-hours-days { display: none; }
+    .ide-hours-today { width: 160px; }
+    .ide-hours-bars { gap: 2px; }
+}
+
+/* A tall column: today, then the days. */
+@container (max-width: 560px) and (min-height: 420px) {
+    .ide-hours { flex-direction: column; justify-content: flex-start; gap: 28px; padding: 20px; }
+    .ide-hours-days { --cell: 14px; display: block; width: 100%; }
+    .ide-hours-clock { --sky: 90px; flex: none; width: 100%; }
+    .ide-hours-today { width: 100%; padding: 20px 26px 26px; }
+    .ide-hours-led { margin: 12px 0 20px; }
+}
+
+@container (max-height: 200px) {
+    .ide-hours { padding-block: 8px; }
+    .ide-hours-title { display: none; }
+    .ide-hours-led { margin-top: 2px; }
+    .ide-hours-bars { height: 36px; }
+    .ide-hours-sky { height: 32px; margin: 16px 0 18px; }
+    .ide-hours-sky .cloud { width: 34px; }
+    .ide-hours-body-light svg { width: 34px; height: 34px; margin: -17px; }
+    .ide-hours-foot { display: none; }
+}
+
+@container (max-height: 175px) {
+    .ide-hours-streak { display: none; }
+}
+
+/* Too low for the squares: today only, on one line. */
+@container (max-height: 140px) {
+    .ide-hours-days, .ide-hours-clock, .ide-hours-bar, .ide-hours-today::before, .ide-hours-today::after { display: none; }
+    .ide-hours-today { display: flex; align-items: center; gap: 20px; width: auto; padding: 6px 16px; }
+    .ide-hours-led { width: 112px; margin: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    :root:not([data-reduce-motion]) .ide-hours-sky {
+        .rays { animation: ide-hours-turn 24s linear infinite; }
+        .moon { animation: ide-hours-rock 6s ease-in-out infinite alternate; }
+        .cloud { animation: ide-hours-drift 14s ease-in-out infinite alternate; }
+        .cloud.two { animation-duration: 19s; animation-direction: alternate-reverse; }
+        .star { animation: ide-hours-twinkle 2.4s ease-in-out infinite alternate; }
+    }
+
+    :root:not([data-reduce-motion]) .ide-hours-led .colon { animation: ide-hours-colon 2s step-end infinite; }
+
+    :root:not([data-reduce-motion]) .ide-hours-bars .now { animation: ide-hours-beat 1s ease-in-out infinite alternate; }
+}
+
+@keyframes ide-hours-colon { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes ide-hours-turn { to { transform: rotate(360deg); } }
+@keyframes ide-hours-rock { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+@keyframes ide-hours-drift { from { transform: translateX(-16px); } to { transform: translateX(28px); } }
+@keyframes ide-hours-twinkle { from { opacity: 0.25; } to { opacity: 1; } }
+@keyframes ide-hours-beat { from { opacity: 1; } to { opacity: 0.6; } }

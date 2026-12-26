@@ -32,19 +32,18 @@ const MODEL_SOURCE = fs.readFileSync(path.join(__dirname, '../../src/renderer/ui
 const TRACKER_SOURCE = fs.readFileSync(path.join(__dirname, '../../src/renderer/app/ide-hours.js'), 'utf8');
 
 function loadTracker({ stored = null, now = () => 0, readError = false, quiet = false } = {}) {
-    let clock = now;
     const writes = [];
     const syncWrites = [];
     const listeners = {};
     const intervals = new Map();
     let nextInterval = 1;
     let languageListener = null;
-    const elements = new Map(['ide-hours-total', 'ide-hours-history', 'ide-hours-active', 'ide-hours-sessions']
+    const elements = new Map(['ide-hours-total', 'ide-hours-today', 'ide-hours-streak']
         .map(id => [id, { id, textContent: '' }]));
 
     const context = vm.createContext({
         console: quiet ? { ...console, warn() { }, error() { }, log() { } } : console,
-        Date: { now: () => clock() },
+        Date: class extends Date { static now() { return now(); } },
         Math,
         window: {
             electronAPI: {
@@ -89,7 +88,7 @@ function loadTracker({ stored = null, now = () => 0, readError = false, quiet = 
         syncWrites,
         intervals,
         listeners,
-        setClock: fn => { clock = fn; },
+        heartbeat: () => [...intervals.values()].find(entry => entry.ms === 15000).fn(),
         fire: (event, arg) => listeners[event]?.(arg),
         changeLanguage: () => languageListener?.(),
         text: id => elements.get(id).textContent
@@ -186,13 +185,13 @@ async function main() {
         const css = fs.readFileSync(cssPath, 'utf8');
         assert.equal(/#[0-9a-f]{3,8}\b/i.test(css), false, 'no literal hex colors');
         assert.equal(/\b(?:rgba?|hsla?)\(/i.test(css), false, 'no literal rgb/hsl colors');
-        for (const token of ['--text-primary', '--text-secondary', '--border', '--accent', '--bg-panel']) {
+        for (const token of ['--text-primary', '--text-secondary', '--accent']) {
             assert.ok(css.includes(`var(${token}`), token);
         }
         for (const file of ['vi.js', 'zh-CN.js']) {
             const locale = fs.readFileSync(path.join(__dirname, '../../src/renderer/locales', file), 'utf8');
-            for (const key of ['Time in IDE', 'HOURS', 'Total time spent in the IDE', 'Total time in IDE', 'Completed', 'This session', 'Live', '1 session', '{0} sessions',
-                'Counts time while Sameko Dev C++ is open; time between launches is left out.']) {
+            for (const key of ['Time in IDE', 'HOURS', 'Total time spent in the IDE', 'Today', 'Best: {0}', '1 day in a row', '{0} days in a row',
+                'Last 7 days', 'Total', 'A usual day: {0}']) {
                 assert.ok(locale.includes(`'${key}'`), `${file} ${key}`);
             }
         }
@@ -201,13 +200,6 @@ async function main() {
     await check('safe output for empty, zero and invalid values', () => {
         const empty = M.summarize(null, 0);
         assert.deepEqual(empty, { totalMs: 0, historyMs: 0, activeMs: 0, sessions: 0, active: false, empty: true });
-        assert.equal(M.formatHours(empty.totalMs), '0h');
-        assert.equal(M.formatHours(0), '0h');
-        assert.equal(M.formatHours(30 * 1000), '0h');
-        assert.equal(M.formatHours(NaN), '—');
-        assert.equal(M.formatHours(Infinity), '—');
-        assert.equal(M.formatHours(-1), '—');
-        assert.equal(M.formatHours(null), '—');
         assert.equal(M.formatDuration(0), '0m');
         assert.equal(M.formatDuration(NaN), '—');
         assert.equal(M.formatActive(0), '0s');
@@ -215,11 +207,6 @@ async function main() {
     });
 
     await check('formats hours, durations and the live session', () => {
-        assert.equal(M.formatHours(1 * MIN), '<0.1h');
-        assert.equal(M.formatHours(6 * MIN), '0.1h');
-        assert.equal(M.formatHours(30 * MIN), '0.5h');
-        assert.equal(M.formatHours(5 * HOUR), '5h');
-        assert.equal(M.formatHours(12 * HOUR + 30 * MIN), '12.5h');
         assert.equal(M.formatDuration(30 * 1000), '<1m');
         assert.equal(M.formatDuration(7 * MIN), '7m');
         assert.equal(M.formatDuration(2 * HOUR), '2h');
@@ -230,23 +217,20 @@ async function main() {
     });
 
     await check('first launch starts tracking and saves the active session', async () => {
-        let now = 1_700_000_000_000;
+        let now = new Date(2026, 0, 5, 9).getTime();
         const t = loadTracker({ now: () => now });
         await t.IdeHours.init();
         assert.equal(t.writes.length, 1);
         assert.equal(t.writes[0].history.length, 0);
         assert.equal(t.writes[0].active.startedAt, now);
         assert.equal(t.writes[0].active.lastSeenAt, now);
-        assert.equal(t.text('ide-hours-total'), '0h');
-        assert.equal(t.text('ide-hours-history'), '0m');
-        assert.equal(t.text('ide-hours-active'), '0s');
-        assert.equal(t.text('ide-hours-sessions'), '0 sessions');
+        assert.equal(t.text('ide-hours-total'), '0m');
+        assert.equal(t.text('ide-hours-today'), '0:00');
 
-        now += 2 * HOUR;
+        for (const end = now + 2 * HOUR; now < end;) { now += 15000; t.heartbeat(); }
         t.IdeHours.onShown();
         assert.equal(t.text('ide-hours-total'), '2h');
-        assert.equal(t.text('ide-hours-active'), '2h');
-        assert.equal(t.text('ide-hours-history'), '0m');
+        assert.equal(t.text('ide-hours-today'), '2:00:00');
         assert.equal(t.intervals.size, 2);
         t.IdeHours.onHidden();
         assert.equal(t.intervals.size, 1);
@@ -262,7 +246,7 @@ async function main() {
         let now = 5_000_000;
         const t1 = loadTracker({ now: () => now });
         await t1.IdeHours.init();
-        now += 2 * HOUR;
+        for (const end = now + 2 * HOUR; now < end;) { now += 15000; t1.heartbeat(); }
         t1.fire('beforeunload');
         assert.equal(t1.syncWrites.length, 1);
         const saved = t1.syncWrites[0];
@@ -277,17 +261,12 @@ async function main() {
         assert.equal(t2.writes[0].history.length, 1);
         assert.equal(t2.writes[0].active.startedAt, now);
         assert.equal(t2.text('ide-hours-total'), '2h');
-        assert.equal(t2.text('ide-hours-history'), '2h');
-        assert.equal(t2.text('ide-hours-active'), '0s');
-        assert.equal(t2.text('ide-hours-sessions'), '1 session');
 
-        now += 30 * MIN;
+        for (const end = now + 30 * MIN; now < end;) { now += 15000; t2.heartbeat(); }
         t2.IdeHours.render();
-        assert.equal(t2.text('ide-hours-total'), '2.5h');
-        assert.equal(t2.text('ide-hours-active'), '30m');
-        assert.equal(t2.text('ide-hours-sessions'), '1 session');
+        assert.equal(t2.text('ide-hours-total'), '2h 30m');
         t2.changeLanguage();
-        assert.equal(t2.text('ide-hours-total'), '2.5h');
+        assert.equal(t2.text('ide-hours-total'), '2h 30m');
     });
 
     await check('a crash recovers the previous session up to its last heartbeat, not the idle gap', async () => {
@@ -301,8 +280,65 @@ async function main() {
         assert.equal(t.writes[0].history[0].endedAt, HOUR);
         assert.equal(t.writes[0].active.startedAt, 10 * HOUR);
         assert.equal(t.text('ide-hours-total'), '1h');
-        assert.equal(t.text('ide-hours-history'), '1h');
-        assert.equal(t.text('ide-hours-sessions'), '1 session');
+    });
+
+    await check('time the computer sleeps, or a clock set back, is not counted', async () => {
+        let now = new Date(2026, 0, 5, 9).getTime();
+        const t = loadTracker({ now: () => now });
+        await t.IdeHours.init();
+        const work = ms => { for (const end = now + ms; now < end;) { now += 15000; t.heartbeat(); } };
+        work(10 * MIN);
+        now += 8 * HOUR;
+        t.IdeHours.render();
+        assert.equal(t.text('ide-hours-today'), '10:00');
+        work(5 * MIN);
+        assert.equal(t.writes.at(-1).active.lastSeenAt - t.writes.at(-1).active.startedAt, 15 * MIN);
+        now -= 3 * HOUR;
+        t.heartbeat();
+        work(5 * MIN);
+        now += MIN;
+        t.heartbeat();
+        t.IdeHours.render();
+        assert.equal(t.text('ide-hours-today'), '21:00', 'a hidden window beats once a minute');
+        now += 8 * HOUR;
+        t.fire('beforeunload');
+        assert.equal(t.syncWrites[0].history[0].durationMs, 21 * MIN);
+    });
+
+    await check('a sleep past midnight starts a new session, so each day keeps its hours', async () => {
+        let now = new Date(2026, 0, 5, 22).getTime();
+        const t = loadTracker({ now: () => now });
+        await t.IdeHours.init();
+        const work = ms => { for (const end = now + ms; now < end;) { now += 15000; t.heartbeat(); } };
+        work(HOUR);
+        now += 9 * HOUR;
+        t.heartbeat();
+        work(30 * MIN);
+        const saved = t.writes.at(-1);
+        assert.equal(saved.history[0].durationMs, HOUR);
+        assert.deepEqual(M.stats(saved, now).days.slice(-2).map(day => day.ms), [HOUR, 30 * MIN]);
+    });
+
+    await check('days are local, split at midnight and leave out older or undated time', () => {
+        const at = (day, hour) => new Date(2026, 0, day, hour).getTime();
+        const stats = M.stats({
+            history: [session(at(4, 23), 3 * HOUR, 'night'), session(at(1, 9), HOUR, 'old'), session(at(9, 9), 30 * MIN, 'eve'), { id: 'undated', durationMs: 5 * HOUR }],
+            active: { id: 'live', startedAt: at(10, 8), lastSeenAt: at(10, 8) }
+        }, at(10, 10), 7);
+        assert.equal(stats.days[0].start, at(4, 0));
+        assert.deepEqual(stats.days.map(day => day.ms / HOUR), [1, 2, 0, 0, 0, 0.5, 2]);
+        assert.equal(stats.todayMs, 2 * HOUR);
+        assert.deepEqual(stats.hours.map((ms, hour) => (ms ? `${hour}:${ms / MIN}` : '')).filter(Boolean), ['8:60', '9:60']);
+        assert.equal(stats.weekMs, 5.5 * HOUR);
+        assert.equal(stats.averageMs, 1.125 * HOUR, 'over the four earlier days it was used');
+        assert.equal(stats.streak, 2);
+        assert.equal(stats.bestStreak, 2);
+        const gap = M.stats([1, 2, 3, 7, 10].map(day => session(at(day, 9), HOUR, `d${day}`)), at(10, 12));
+        assert.deepEqual([gap.streak, gap.bestStreak], [1, 3]);
+        const none = M.stats(null, at(10, 10));
+        assert.deepEqual([none.days.length, none.averageMs, none.streak, none.bestStreak], [7, 0, 0, 0]);
+        assert.equal(M.formatClock(0), '0:00');
+        assert.equal(M.formatClock(2 * HOUR + 5 * MIN + 7000), '2:05:07');
     });
 
     await check('broken saved state and a failed read leave a clean session', async () => {
@@ -311,12 +347,12 @@ async function main() {
             await t.IdeHours.init();
             assert.equal(t.writes[0].history.length, 0);
             assert.ok(t.writes[0].active.startedAt > 0 || t.writes[0].active.startedAt === 0);
-            assert.equal(t.text('ide-hours-total'), '0h');
+            assert.equal(t.text('ide-hours-total'), '0m');
         }
         const broken = loadTracker({ readError: true, quiet: true });
         await broken.IdeHours.init();
         assert.equal(broken.writes[0].history.length, 0);
-        assert.equal(broken.text('ide-hours-total'), '0h');
+        assert.equal(broken.text('ide-hours-total'), '0m');
     });
 
     console.log(`\n${passed} passed, ${failed} failed`);

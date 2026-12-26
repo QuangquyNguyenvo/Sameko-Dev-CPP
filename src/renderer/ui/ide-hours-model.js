@@ -219,14 +219,64 @@ const IdeHoursModel = (() => {
         };
     }
 
-    function formatHours(ms) {
-        const value = clampMs(ms);
-        if (value === null) return '—';
-        if (value < 60000) return '0h';
-        const hours = value / 3600000;
-        const rounded = Math.round(hours * 10) / 10;
-        if (rounded < 0.1) return '<0.1h';
-        return Number.isInteger(rounded) ? `${rounded}h` : `${rounded.toFixed(1)}h`;
+    /**
+     * What the tab shows: the last `count` local days (oldest first, the last one is today) and the
+     * figures made from them. A session over midnight is split; one with no date counts only in the
+     * total. The average is over the earlier days the IDE was used.
+     */
+    function stats(raw, now = Date.now(), count = 7) {
+        const { active } = summarize(raw, now);
+        const state = normalizeState(raw);
+        const spans = state.history
+            .filter(session => session.endedAt !== null)
+            .map(session => [session.endedAt - session.durationMs, session.endedAt]);
+        if (active) spans.push([state.active.startedAt, now]);
+
+        const dayStart = (time, offset = 0) => {
+            const date = new Date(time);
+            return new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset).getTime();
+        };
+        const perDay = new Map();
+        for (const [from, to] of spans) {
+            // The limit is for a broken record that claims to last for years.
+            for (let start = dayStart(from), i = 0; start < to && i < 400; i++) {
+                const end = dayStart(start, 1);
+                const ms = Math.min(to, end) - Math.max(from, start);
+                if (ms > 0) perDay.set(start, (perDay.get(start) || 0) + ms);
+                start = end;
+            }
+        }
+
+        const days = Array.from({ length: count }, (_, i) => {
+            const start = dayStart(now, i - count + 1);
+            return { start, ms: perDay.get(start) || 0 };
+        });
+        // Today, hour by hour.
+        const today = new Date(now);
+        const hours = Array.from({ length: 24 }, (_, hour) => {
+            const at = add => new Date(today.getFullYear(), today.getMonth(), today.getDate(), hour + add).getTime();
+            return spans.reduce((ms, [from, to]) => ms + Math.max(0, Math.min(to, at(1)) - Math.max(from, at(0))), 0);
+        });
+        const used = [...perDay].filter(([start]) => start < dayStart(now)).map(([, ms]) => ms);
+        const sum = list => list.reduce((total, ms) => total + ms, 0);
+        let streak = 0;
+        while (perDay.has(dayStart(now, -streak))) streak++;
+        let bestStreak = 0;
+        for (const start of perDay.keys()) {
+            if (perDay.has(dayStart(start, -1))) continue;
+            let length = 1;
+            while (perDay.has(dayStart(start, length))) length++;
+            bestStreak = Math.max(bestStreak, length);
+        }
+        return {
+            days,
+            hours,
+            todayMs: perDay.get(dayStart(now)) || 0,
+            weekMs: sum(days.slice(-7).map(day => day.ms)),
+            averageMs: used.length ? sum(used) / used.length : 0,
+            streak,
+            bestStreak
+        };
     }
 
     function formatDuration(ms) {
@@ -254,12 +304,24 @@ const IdeHoursModel = (() => {
         return `${seconds}s`;
     }
 
+    /** A running clock: 4:07, 2:35:12. */
+    function formatClock(ms) {
+        const value = clampMs(ms);
+        if (value === null) return '—';
+        const seconds = Math.floor(value / 1000);
+        const two = number => String(number).padStart(2, '0');
+        const hours = Math.floor(seconds / 3600);
+        const minutes = Math.floor(seconds / 60) % 60;
+        return `${hours ? `${hours}:${two(minutes)}` : minutes}:${two(seconds % 60)}`;
+    }
+
     return {
         UNIT_MS,
         toNumber,
         normalizeState,
         summarize,
-        formatHours,
+        stats,
+        formatClock,
         formatDuration,
         formatActive
     };
