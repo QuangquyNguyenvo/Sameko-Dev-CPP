@@ -54,7 +54,7 @@ async function main() {
     const BOTTOM = '.dock-group[data-zone="bottom"]';
     const EDITOR = '.content-wrapper > .main';
     // Everything in one row of tabs below, I/O in a closed column, file tabs in the title bar.
-    await page.evaluate(() => { window.BELOW = DockModel.parse({ left: '!explorer', right: '!io|!debug', bottom: 'problems,terminal*,tests,stress' }); });
+    await page.evaluate(() => { window.BELOW = DockModel.parse({ left: '!explorer', right: '!io|!debug', bottom: 'problems,terminal*,tests,stress,hours' }); });
 
     try {
         await t.check('without a file only the welcome screen shows', async () => {
@@ -79,14 +79,14 @@ async function main() {
         await t.check('dragging I/O onto the bottom tabs opens it there, alone', async () => {
             await page.evaluate(() => Dock.show('problems'));
             await drag(page, '#io-section .io-panel-input .panel-title', BOTTOM, 0.5, 0.5);
-            assert.equal(await zone(page, 'bottom'), 'problems,tests,stress,io');
+            assert.equal(await zone(page, 'bottom'), 'problems,tests,stress,hours,io');
             assert.deepEqual(await onScreen(page), ['io', 'terminal']);
             assert.equal(await page.locator('#input-area').inputValue(), 'typed text');
             assert.equal(await page.locator('#output-area').isVisible(), true, 'Output shows in the bottom too');
         });
 
         await t.check('every bottom tab shows exactly its own panel', async () => {
-            for (const name of ['tests', 'stress', 'io', 'problems']) {
+            for (const name of ['tests', 'stress', 'hours', 'io', 'problems']) {
                 await page.locator(`.panel-title.${name}[data-panel]`).click();
                 assert.deepEqual(await onScreen(page), DOCK_ORDER.filter(view => view === name || view === 'terminal'));
             }
@@ -102,14 +102,14 @@ async function main() {
 
         await t.check('a tab dragged along the strip changes the order', async () => {
             await drag(page, '.panel-title.io[data-panel]', '.panel-title.problems', 0.1, 0.5);
-            assert.equal(await zone(page, 'bottom'), 'io,problems,tests,stress');
+            assert.equal(await zone(page, 'bottom'), 'io,problems,tests,stress,hours');
         });
 
         await t.check('a panel can stack under another, and sit side by side below', async () => {
             await drag(page, '.panel-title.tests', '#terminal-section', 0.5, 0.9);
             assert.equal(await zone(page, 'right'), 'terminal/tests|debug');
             await drag(page, '.panel-title.stress', BOTTOM, 0.93, 0.6);
-            assert.equal(await zone(page, 'bottom'), 'io,problems|stress');
+            assert.equal(await zone(page, 'bottom'), 'io,problems,hours|stress');
             assert.deepEqual(await onScreen(page), ['io', 'terminal', 'tests', 'stress']);
             // Its buttons went along.
             assert.equal(await page.locator('.dock-group[data-view="stress"] #btn-stress-run').isVisible(), true);
@@ -153,7 +153,7 @@ async function main() {
         await t.check('a panel moves from its right-click menu, and hides', async () => {
             await page.locator('.panel-title.tests').click({ button: 'right' });
             await page.locator('.tab-context-item', { hasText: 'Move to the bottom' }).click();
-            assert.equal(await zone(page, 'bottom'), 'problems,tests|stress');
+            assert.equal(await zone(page, 'bottom'), 'problems,hours,tests|stress');
             await page.locator('.panel-title.tests').click({ button: 'right' });
             await page.locator('.tab-context-item', { hasText: 'Hide this panel' }).click();
             assert.equal(await page.locator('.panel-title.tests').isVisible(), false);
@@ -266,7 +266,7 @@ async function main() {
             await page.evaluate(() => closeSettings());
 
             const all = await bar('clion');
-            assert.deepEqual(all, ['btn-toggle-explorer', 'btn-toggle-term', 'btn-toggle-problems', 'Tests', 'Stress', 'Debugger']);
+            assert.deepEqual(all, ['btn-toggle-explorer', 'btn-toggle-term', 'btn-toggle-problems', 'Tests', 'Stress', 'Time in IDE', 'Debugger']);
             assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#dock-rail-2 .toggle-btn')].map(button => button.id)), ['btn-toggle-io', 'btn-cc']);
             assert.equal(await page.locator('#panel-toggles').isVisible(), false, 'no line left over where the buttons were');
             await page.evaluate(() => { Dock.apply('vscode'); Dock.apply(window.BELOW, { keep: true }); });
@@ -289,7 +289,7 @@ async function main() {
             await page.locator('#dock-rail #btn-toggle-explorer').click();
             assert.deepEqual(await side(), explorer);
             // The bottom panels are not on this icon bar, so they keep their tabs.
-            assert.equal(await page.locator('#dock-bottom .panel-title:visible').count(), 4);
+            assert.equal(await page.locator('#dock-bottom .panel-title:visible').count(), 5);
             await page.evaluate(() => Dock.close('debug'));
         });
 
@@ -1005,6 +1005,6 @@ async function main() {
     t.finish();
 }
 
-const DOCK_ORDER = ['explorer', 'io', 'terminal', 'problems', 'tests', 'stress', 'debug'];
+const DOCK_ORDER = ['explorer', 'io', 'terminal', 'problems', 'tests', 'stress', 'hours', 'debug'];
 
 main().catch((err) => { console.error(err); process.exit(1); });

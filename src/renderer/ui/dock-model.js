@@ -35,6 +35,7 @@ const DockModel = (() => {
         problems: { name: 'Problems', title: 'PROBLEMS', icon: 'warning-circle-duo', home: 'bottom', width: 320, element: 'problems-list', toggle: 'btn-toggle-problems', badge: 'problem-count' },
         tests: { name: 'Tests', title: 'TESTS', icon: 'list-checks-duo', home: 'bottom', width: 360, element: 'tests-results-list', badge: 'test-results-count', actions: ['btn-test-graph', 'checker-pick', 'btn-run-all-tests', 'oj-submit-group'] },
         stress: { name: 'Stress', title: 'STRESS', icon: 'lightning-duo', home: 'bottom', width: 360, element: 'stress-body', actions: ['btn-stress-run'], hint: 'Stress test: compare your solution with a brute force on random tests' },
+        hours: { name: 'Time in IDE', title: 'HOURS', icon: 'timer-duo', home: 'bottom', width: 320, element: 'ide-hours-body', hint: 'Total time spent in the IDE' },
         debug: { name: 'Debugger', title: 'DEBUG', icon: 'bug-beetle-duo', home: 'right', width: 344, head: '.sdbg-head-bar', actions: ['sdbg-status', 'sdbg-help'], onDemand: true }
     };
     const VIEWS = Object.keys(PANELS);
@@ -61,12 +62,12 @@ const DockModel = (() => {
     const LEGACY_KEYS = ['showIO', 'showTerm', 'showProblems', 'ioDocked', 'terminalDocked'];
 
     const PRESETS = {
-        sameko: { name: 'Sameko', left: '!explorer', right: 'io|terminal|!debug', bottom: 'problems,tests,stress' },
-        contest: { name: 'Contest', left: '!explorer', right: 'tests,stress,debug/io@360', bottom: 'problems,terminal*' },
-        vscode: { name: 'VS Code', left: 'explorer,debug', right: '!io', bottom: 'problems,terminal*,tests,stress', tabs: 'editor', rail: 'left', railItems: 'side', run: 'editor', collapsed: false, height: 240, widths: { explorer: 300, debug: 300 } },
-        clion: { name: 'CLion', left: 'explorer', right: '!io', bottom: 'terminal,problems,tests,stress,debug', align: 'full', tabs: 'editor', rail: 'both', project: 'on', menu: 'button', search: 'icon', collapsed: false },
-        codeblocks: { name: 'Code::Blocks', left: 'explorer', right: '!io|debug', bottom: 'terminal,problems,tests,stress', align: 'right', tabs: 'editor', toolbar: 'codeblocks', search: 'off', run: 'toolbar', collapsed: false },
-        devcpp: { name: 'Dev-C++', left: 'explorer,debug', right: '!io', bottom: 'problems,terminal*,tests,stress', align: 'full', tabs: 'editor', toolbar: 'devcpp', search: 'off', run: 'toolbar', pinned: ['debug'], widths: { explorer: 290, debug: 290 } }
+        sameko: { name: 'Sameko', left: '!explorer', right: 'io|terminal|!debug', bottom: 'problems,tests,stress,hours' },
+        contest: { name: 'Contest', left: '!explorer', right: 'tests,stress,debug/io@360', bottom: 'problems,terminal*,hours' },
+        vscode: { name: 'VS Code', left: 'explorer,debug', right: '!io', bottom: 'problems,terminal*,tests,stress,hours', tabs: 'editor', rail: 'left', railItems: 'side', run: 'editor', collapsed: false, height: 240, widths: { explorer: 300, debug: 300 } },
+        clion: { name: 'CLion', left: 'explorer', right: '!io', bottom: 'terminal,problems,tests,stress,debug,hours', align: 'full', tabs: 'editor', rail: 'both', project: 'on', menu: 'button', search: 'icon', collapsed: false },
+        codeblocks: { name: 'Code::Blocks', left: 'explorer', right: '!io|debug', bottom: 'terminal,problems,tests,stress,hours', align: 'right', tabs: 'editor', toolbar: 'codeblocks', search: 'off', run: 'toolbar', collapsed: false },
+        devcpp: { name: 'Dev-C++', left: 'explorer,debug', right: '!io', bottom: 'problems,terminal*,tests,stress,hours', align: 'full', tabs: 'editor', toolbar: 'devcpp', search: 'off', run: 'toolbar', pinned: ['debug'], widths: { explorer: 290, debug: 290 } }
     };
 
     const clone = value => JSON.parse(JSON.stringify(value));
@@ -156,7 +157,7 @@ const DockModel = (() => {
         if (!LEGACY_KEYS.some(key => key in panels)) return parse(DEFAULT);
         const ioBelow = !!panels.ioDocked;
         const termBelow = panels.terminalDocked !== false;
-        const below = ['problems', ...(termBelow ? ['terminal*'] : []), ...(ioBelow ? ['io'] : []), 'tests', 'stress'];
+        const below = ['problems', ...(termBelow ? ['terminal*'] : []), ...(ioBelow ? ['io'] : []), 'tests', 'stress', 'hours'];
         const aside = [...(ioBelow ? [] : [`${panels.showIO ? '' : '!'}io`]),
             ...(termBelow ? [] : [`${panels.showTerm === false ? '!' : ''}terminal`]), '!debug'];
         const open = termBelow || ioBelow || panels.showProblems;

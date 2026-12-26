@@ -38,6 +38,7 @@
     <link rel="stylesheet" href="styles/components/settings-scenes.css">
     <link rel="stylesheet" href="styles/components/markdown-preview.css">
     <link rel="stylesheet" href="styles/components/stress-test.css">
+    <link rel="stylesheet" href="styles/components/ide-hours.css">
 <link rel="stylesheet" href="styles/components/debug-pictures.css">
     <link rel="stylesheet" href="styles/components/checker.css">
     <link rel="stylesheet" href="styles/components/oj-submit.css">
@@ -1652,6 +1653,26 @@
                 </div>
             </div>
 
+            <div class="ide-hours-body" id="ide-hours-body">
+                <div class="ide-hours-hero">
+                    <span class="ide-hours-kicker">Total time in IDE</span>
+                    <span class="ide-hours-total" id="ide-hours-total">0h</span>
+                </div>
+                <div class="ide-hours-grid">
+                    <div class="ide-hours-card">
+                        <span class="ide-hours-label">Completed</span>
+                        <span class="ide-hours-value" id="ide-hours-history">0m</span>
+                        <span class="ide-hours-meta" id="ide-hours-sessions">0 sessions</span>
+                    </div>
+                    <div class="ide-hours-card">
+                        <span class="ide-hours-label">This session</span>
+                        <span class="ide-hours-value" id="ide-hours-active">0s</span>
+                        <span class="ide-hours-meta"><span class="ide-hours-dot" aria-hidden="true"></span><span>Live</span></span>
+                    </div>
+                </div>
+                <p class="ide-hours-note">Counts time while Sameko Dev C++ is open; time between launches is left out.</p>
+            </div>
+
             <!-- Counters beside the PROBLEMS and TESTS tabs -->
             <span class="problem-count hidden" id="problem-count">0</span>
             <span class="test-count" id="test-results-count" style="display:none">0/0</span>
@@ -1749,6 +1770,7 @@
     <script src="renderer/ui/theme-customizer.js"></script>
     <script src="renderer/ui/confirm-dialog.js"></script>
     <script src="renderer/ui/dock-model.js"></script>
+    <script src="renderer/ui/ide-hours-model.js"></script>
 <script src="renderer/ui/motion.js"></script>
     <script src="features/local-history/history-manager.js"></script>
     <script src="features/file-explorer/file-explorer.js"></script>
@@ -1798,6 +1820,7 @@
     <script src="renderer/app/checker.js"></script>
     <script src="renderer/app/test-manager.js"></script>
     <script src="renderer/app/stress-test.js"></script>
+    <script src="renderer/app/ide-hours.js"></script>
     <script src="renderer/app/oj-submit.js"></script>
     <script src="renderer/app/terminal-input.js"></script>
     <script src="features/terminal/shell-terminal.js"></script>
