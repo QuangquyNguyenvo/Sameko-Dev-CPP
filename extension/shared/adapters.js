@@ -47,21 +47,22 @@
         return PENDING_PATTERN.test(String(text == null ? '' : text));
     }
 
-    /** "46 ms" → 46, "1.5 s" → 1500, "2 seconds" → 2000; null when there is no number. */
+    /** "46 ms" → 46, "1.5 s" → 1500, "2 seconds" / "2 секунды" → 2000; null when there is no number. */
     function parseTimeMs(text) {
-        const m = /(\d+(?:[.,]\d+)?)\s*(ms|milli\w*|s|sec\w*)?/i.exec(String(text || ''));
+        const m = /(\d+(?:[.,]\d+)?)\s*(ms|milli\w*|мс|миллисек|s|sec\w*|с)?/i.exec(String(text || ''));
         if (!m) return null;
         const n = parseFloat(m[1].replace(',', '.'));
         const unit = (m[2] || 'ms').toLowerCase();
-        return Math.round(unit.startsWith('ms') || unit.startsWith('milli') ? n : n * 1000);
+        return Math.round(/^(ms|milli|мс|милли)/.test(unit) ? n : n * 1000);
     }
 
-    /** "1024 KB" → 1024, "256 MB" → 262144, "1.5 MiB" → 1536; null when there is no number. */
+    /** "1024 KB" → 1024, "256 MB" / "256 мегабайт" → 262144, "1.5 MiB" → 1536; null when there is no number. */
     function parseMemoryKb(text) {
-        const m = /(\d+(?:[.,]\d+)?)\s*([kmg])?i?b?/i.exec(String(text || ''));
+        const m = /(\d+(?:[.,]\d+)?)\s*([kmgкмг])?i?b?/i.exec(String(text || ''));
         if (!m) return null;
         const n = parseFloat(m[1].replace(',', '.'));
-        const unit = (m[2] || 'k').toLowerCase();
+        const c = (m[2] || 'k').toLowerCase();
+        const unit = { к: 'k', м: 'm', г: 'g' }[c] || c;   // Codeforces in Russian
         return Math.round(unit === 'g' ? n * 1024 * 1024 : unit === 'm' ? n * 1024 : n);
     }
 
