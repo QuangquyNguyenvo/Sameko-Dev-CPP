@@ -286,8 +286,8 @@ async function main() {
                 await page.locator('.cp-contest-name', { hasText: 'Broken' }).waitFor();
             }
         });
-        await t.check('the stopwatch beside Run counts up, pauses, resumes, resets and is saved', async () => {
-            await page.evaluate(async d => { await FileExplorer.openFolder(d); if (FileExplorer.runningClock) await FileExplorer.endClock(); FileExplorer.resetStopwatch(); }, slash(other));
+        await t.check('the stopwatch beside Run counts up, pauses, resumes and resets', async () => {
+            await page.evaluate(async d => { await FileExplorer.openFolder(d); if (FileExplorer.runningClock) await FileExplorer.endClock(); resetStopwatch(); }, slash(other));
             const button = page.locator('#btn-header-clock');
             const time = page.locator('#header-clock-time');
             const pop = page.locator('.quick-clock-pop');
@@ -300,20 +300,16 @@ async function main() {
             await toggle.click();
             assert.equal(await toggle.textContent(), 'Pause');
             // Started 65 seconds ago, as if it had been running.
-            await page.evaluate(() => { FileExplorer.stopwatch.startedAt -= 65000; FileExplorer.paintQuickClock(); });
+            await page.evaluate(() => { ccProblem.stopwatch.startedAt -= 65000; renderStopwatch(); });
             assert.match(await time.textContent(), /^00:01:0[56]$/);
             assert.match(await pop.locator('[data-pane="stopwatch"] .quick-clock-digits').textContent(), /^00:01:0[56]$/);
             await shot('stopwatch-running');
             await toggle.click();
             assert.equal(await toggle.textContent(), 'Resume');
             assert.equal(await button.evaluate(el => el.classList.contains('paused')), true);
-            const saved = await page.evaluate(() => FileExplorer._stateDoc.state.stopwatch);
-            assert.equal(saved.startedAt, null);
-            assert.ok(saved.carriedMs >= 65000 && saved.carriedMs < 70000);
-            // A paused stopwatch stays paused after the state is read again; a bad one is set to zero.
-            const reread = await page.evaluate(() => [FileExplorer.validStopwatch(FileExplorer._stateDoc.state.stopwatch), FileExplorer.validStopwatch({ startedAt: 'x', carriedMs: -5 })]);
-            assert.deepEqual(reread[1], { startedAt: null, carriedMs: 0 });
-            assert.equal(reread[0].carriedMs, saved.carriedMs);
+            const paused = await page.evaluate(() => ccProblem.stopwatch);
+            assert.equal(paused.startedAt, 0);
+            assert.ok(paused.ms >= 65000 && paused.ms < 70000);
             await toggle.click();
             assert.equal(await toggle.textContent(), 'Pause');
             await pop.locator('[data-sw="reset"]').click();

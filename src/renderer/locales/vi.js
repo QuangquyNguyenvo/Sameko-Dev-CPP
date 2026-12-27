@@ -1619,7 +1619,6 @@
     'This debugger cannot switch threads.': 'Debugger này không chuyển luồng được.',
     "Problem options": "Tùy chọn bài",
     "Problem options: limits, input and output files, interactor, import and save tests": "Tùy chọn bài: giới hạn, file vào/ra, interactor, nạp và lưu test",
-    "Stopwatch: click to start or pause, right-click to reset": "Đồng hồ: bấm để chạy hoặc dừng, chuột phải để đặt lại",
     "Limits": "Giới hạn",
     "Time limit (ms)": "Giới hạn thời gian (ms)",
     "Memory limit (MB)": "Giới hạn bộ nhớ (MB)",
@@ -1987,7 +1986,7 @@
     'Total': 'Tổng',
     'A usual day: {0}': 'Ngày bình thường: {0}',
     'Today': 'Hôm nay',
-    // The Stopwatch and Timer button beside Run (file-explorer-stopwatch.js).
+    // The Stopwatch and Timer button beside Run (file-explorer-quick-clock.js).
     'Stopwatch and Timer': 'Bấm giờ và hẹn giờ',
     'Resume': 'Tiếp tục',
     'Custom…': 'Tùy chỉnh…',

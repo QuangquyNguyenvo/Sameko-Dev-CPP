@@ -129,7 +129,7 @@
                     </button>
                 </div>
 
-                <!-- Stopwatch and Timer (file-explorer-stopwatch.js): the time shows while one runs -->
+                <!-- Stopwatch and Timer (file-explorer-quick-clock.js): the time shows while one runs -->
                 <button class="toggle-btn header-clock" id="btn-header-clock" title="Stopwatch and Timer" aria-haspopup="dialog">
                     <svg class="ico" data-icon="timer" data-weight="duo" data-alt="fill"><use href="#i-timer-duo"/><use class="ico-alt" href="#i-timer-fill"/></svg>
                     <span class="header-clock-time" id="header-clock-time" translate="no"></span>
@@ -1708,12 +1708,6 @@
             </button>
             <!-- How each test's output is judged; only on the TESTS tab (renderer/app/checker.js). -->
             <span class="checker-pick" id="checker-pick">
-                <!-- Only once it has been started (Problem options). -->
-                <button type="button" class="test-stopwatch" id="test-stopwatch" aria-pressed="false" hidden
-                    title="Stopwatch: click to start or pause, right-click to reset">
-                    <svg class="ico" width="13" height="13" aria-hidden="true"><use href="#i-timer-duo"/></svg>
-                    <span translate="no">00:00</span>
-                </button>
                 <select class="checker-select" id="checker-select" aria-label="Checker"></select>
                 <button type="button" class="checker-new-btn" id="test-options"
                     title="Problem options: limits, input and output files, interactor, import and save tests"
@@ -1807,7 +1801,7 @@
     <script src="features/file-explorer/file-explorer-approaches.js"></script>
     <script src="features/file-explorer/file-explorer-contest.js"></script>
     <script src="features/file-explorer/file-explorer-clock.js"></script>
-    <script src="features/file-explorer/file-explorer-stopwatch.js"></script>
+    <script src="features/file-explorer/file-explorer-quick-clock.js"></script>
     <script src="features/file-explorer/file-explorer-categories.js"></script>
     <script src="features/file-explorer/file-explorer-category-ui.js"></script>
     <script src="features/terminal/terminal-manager.js"></script>

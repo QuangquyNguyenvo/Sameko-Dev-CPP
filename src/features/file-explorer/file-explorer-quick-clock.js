@@ -2,65 +2,24 @@
  * File Explorer — the quick clock beside Run: a stopwatch, and the explorer's clock as a timer.
  * Part of the FileExplorer object; loaded after file-explorer-clock.js (see index.html).
  *
- * The stopwatch is `stopwatch: { startedAt, carriedMs }` in the explorer's state: `startedAt` is
- * set while it runs, `carriedMs` holds the time of the runs before a pause, so it goes on after a
- * restart like the clock does. The Timer tab starts and shows the clock of file-explorer-clock.js,
- * so the app still has one countdown, with its notices, its status bar item and contest timing.
+ * The stopwatch belongs to the problem of the focused tab: problem.stopwatch, kept by
+ * test-manager.js, whose renderStopwatch() paints this button on every tab switch. The Timer tab
+ * starts and shows the clock of file-explorer-clock.js, so the app still has one countdown, with
+ * its notices, its status bar item and contest timing.
  */
 
 Object.assign(FileExplorer, {
-    stopwatch: { startedAt: null, carriedMs: 0 },
     quickClockTab: 'stopwatch',
-    _stopwatchTimer: null,
     QUICK_TIMER_MINUTES: [15, 30, 45, 60],
 
-    // ---------------------------------------------------------------- stopwatch
-
-    /** A stopwatch read from the state file, which anyone can edit. */
-    validStopwatch(sw) {
-        const carriedMs = Number.isFinite(sw?.carriedMs) && sw.carriedMs >= 0 && sw.carriedMs <= this.CLOCK_MAX_MS ? sw.carriedMs : 0;
-        const startedAt = Number.isFinite(sw?.startedAt) && sw.startedAt <= Date.now() ? sw.startedAt : null;
-        return { startedAt, carriedMs };
+    /** The focused problem's stopwatch. test-manager.js loads after the explorer's first paint. */
+    problemStopwatch() {
+        const watch = typeof stopwatchMs === 'function' ? ccProblem?.stopwatch : null;
+        return { running: !!watch?.startedAt, ms: watch ? stopwatchMs(watch) : 0 };
     },
 
-    stopwatchMs(now = Date.now()) {
-        const { startedAt, carriedMs } = this.stopwatch;
-        return Math.min(this.CLOCK_MAX_MS, carriedMs + (startedAt === null ? 0 : now - startedAt));
-    },
-
-    stopwatchRunning() { return this.stopwatch.startedAt !== null; },
-
-    /** After the saved state is loaded. */
-    resumeStopwatch() {
-        this.stopwatch = this.validStopwatch(this.stopwatch);
-        this.runStopwatch();
-    },
-
-    runStopwatch() {
-        clearInterval(this._stopwatchTimer);
-        if (this.stopwatchRunning()) this._stopwatchTimer = setInterval(() => this.paintQuickClock(), 1000);
-        this.paintQuickClock();
-    },
-
-    startStopwatch() {
-        if (this.stopwatchRunning()) return;
-        this.stopwatch = { startedAt: Date.now(), carriedMs: this.stopwatch.carriedMs };
-        this.saveState();
-        this.runStopwatch();
-    },
-
-    pauseStopwatch() {
-        if (!this.stopwatchRunning()) return;
-        this.stopwatch = { startedAt: null, carriedMs: this.stopwatchMs() };
-        this.saveState();
-        this.runStopwatch();
-    },
-
-    resetStopwatch() {
-        this.stopwatch = { startedAt: null, carriedMs: 0 };
-        this.saveState();
-        this.runStopwatch();
-    },
+    /** Whole seconds that have passed: clockText rounds up, as a countdown should. */
+    stopwatchText(ms) { return this.clockText(Math.floor(ms / 1000) * 1000); },
 
     // ---------------------------------------------------------------- the button beside Run
 
@@ -72,12 +31,12 @@ Object.assign(FileExplorer, {
         const button = document.getElementById('btn-header-clock');
         if (!button) return;
         const clock = this.runningClock;
-        const swMs = this.stopwatchMs();
+        const watch = this.problemStopwatch();
         let text = '';
         let low = false;
         let soon = false;
-        if (this.stopwatchRunning()) {
-            text = this.clockText(swMs);
+        if (watch.running) {
+            text = this.stopwatchText(watch.ms);
         } else if (clock) {
             const now = Date.now();
             const waiting = now < clock.startedAt;
@@ -86,13 +45,13 @@ Object.assign(FileExplorer, {
             const [soonAt, lowAt] = this.CLOCK_WARNINGS;
             low = !waiting && left <= lowAt * 60000;
             soon = !waiting && !low && left <= soonAt * 60000;
-        } else if (swMs > 0) {
-            text = this.clockText(swMs);
+        } else if (watch.ms > 0) {
+            text = this.stopwatchText(watch.ms);
         }
         const time = document.getElementById('header-clock-time');
         if (time.textContent !== text) time.textContent = text;
         button.classList.toggle('has-time', !!text);
-        button.classList.toggle('paused', !!text && !this.stopwatchRunning() && !clock);
+        button.classList.toggle('paused', !!text && !watch.running && !clock);
         button.classList.toggle('low', low);
         button.classList.toggle('soon', soon);
         this.paintQuickClockPopover();
@@ -116,7 +75,7 @@ Object.assign(FileExplorer, {
     openQuickClock() {
         const button = document.getElementById('btn-header-clock');
         // A running timer with the stopwatch at rest opens on the timer, where its time is.
-        if (this.runningClock && !this.stopwatchRunning() && this.stopwatchMs() === 0) this.quickClockTab = 'timer';
+        if (this.runningClock && !this.problemStopwatch().ms) this.quickClockTab = 'timer';
         const pop = document.createElement('div');
         pop.className = 'quick-clock-pop';
         pop.setAttribute('role', 'dialog');
@@ -127,6 +86,7 @@ Object.assign(FileExplorer, {
             <div class="quick-clock-tabs" role="tablist">${tab('stopwatch', 'Stopwatch')}${tab('timer', 'Timer')}</div>
             <div class="quick-clock-pane" data-pane="stopwatch" role="tabpanel">
                 <div class="quick-clock-digits" role="timer" translate="no"></div>
+                <p class="quick-clock-sum" translate="no"></p>
                 <div class="quick-clock-row">
                     <button type="button" class="note-dialog-btn note-dialog-save" data-sw="toggle"></button>
                     <button type="button" class="note-dialog-btn note-dialog-cancel" data-sw="reset">Reset</button>
@@ -154,8 +114,8 @@ Object.assign(FileExplorer, {
         for (const t of pop.querySelectorAll('[data-tab]')) {
             t.onclick = () => { this.quickClockTab = t.dataset.tab; this.paintQuickClockPopover(); };
         }
-        pop.querySelector('[data-sw="toggle"]').onclick = () => (this.stopwatchRunning() ? this.pauseStopwatch() : this.startStopwatch());
-        pop.querySelector('[data-sw="reset"]').onclick = () => this.resetStopwatch();
+        pop.querySelector('[data-sw="toggle"]').onclick = () => toggleStopwatch();
+        pop.querySelector('[data-sw="reset"]').onclick = () => resetStopwatch();
         for (const chip of pop.querySelectorAll('[data-minutes]')) chip.onclick = () => this.startQuickTimer(Number(chip.dataset.minutes));
         pop.querySelector('[data-timer="custom"]').onclick = () => { this.closeQuickClock(); this.promptClock(); };
         pop.querySelector('[data-timer="show"]').onclick = () => { this.closeQuickClock(); this.showTimer(); };
@@ -203,9 +163,16 @@ Object.assign(FileExplorer, {
         for (const pane of pop.querySelectorAll('[data-pane]')) pane.hidden = pane.dataset.pane !== this.quickClockTab;
 
         const sw = pop.querySelector('[data-pane="stopwatch"]');
-        sw.querySelector('.quick-clock-digits').textContent = this.clockText(this.stopwatchMs());
+        const watch = this.problemStopwatch();
+        sw.querySelector('.quick-clock-digits').textContent = this.stopwatchText(watch.ms);
+        // Whose time it is; without a file open there is no problem to time.
+        const tab = App.tabs.find(t => t.id === getPreferredTabId());
+        const name = tab?.name || '';
+        const whose = sw.querySelector('.quick-clock-sum');
+        if (whose.textContent !== name) whose.textContent = whose.title = name;
         const toggle = sw.querySelector('[data-sw="toggle"]');
-        const label = this.stopwatchRunning() ? 'Pause' : this.stopwatchMs() > 0 ? 'Resume' : 'Start';
+        toggle.disabled = !tab;
+        const label = watch.running ? 'Pause' : watch.ms > 0 ? 'Resume' : 'Start';
         if (toggle.dataset.label !== label) toggle.textContent = toggle.dataset.label = label;
 
         const timer = pop.querySelector('[data-pane="timer"]');

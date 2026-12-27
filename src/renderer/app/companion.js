@@ -410,6 +410,7 @@ async function importReceivedProblem(problem) {
         } else {
             // Replace all tests
             ccProblem = problem;
+            renderStopwatch();   // the new problem has its own time
         }
         ccTestIndex = -1;
     } else {

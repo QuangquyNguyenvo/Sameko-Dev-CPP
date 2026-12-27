@@ -1,4 +1,4 @@
-/* The Stopwatch and Timer button beside Run, and its popover (file-explorer-stopwatch.js).
+/* The Stopwatch and Timer button beside Run, and its popover (file-explorer-quick-clock.js).
  * The button is a header toggle; while a clock runs it widens into a pill with the time. */
 
 .header-clock {
@@ -99,6 +99,9 @@
 
 .quick-clock-sum {
     margin: -4px 0 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--text-muted);
     font-size: 12px;
     text-align: center;

@@ -423,9 +423,6 @@ async function openTestOptions() {
                 <div class="test-options-card">
                     <label class="test-options-row"><span>Hide passed tests</span>
                         <span class="switch"><input name="hideAC" type="checkbox"><span class="slider"></span></span></label>
-                    <div class="test-options-row"><span>Stopwatch</span>
-                        <output class="test-options-watch" translate="no"></output>
-                        <button type="button" class="test-tool-control" data-do="stopwatch"></button></div>
                     <div class="test-options-actions">
                         <button type="button" class="test-tool-control" data-do="enable">${icon('check')}<span>Turn all on</span></button>
                         <button type="button" class="test-tool-control" data-do="disable">${icon('eye-slash')}<span>Turn passed off</span></button>
@@ -455,13 +452,6 @@ async function openTestOptions() {
         ? I18n.t('Found in your code: {0}', [detected.input, detected.output].filter(Boolean).join(', '))
         : I18n.t('Leave empty to read them from freopen or fstream in your code.');
     field('hideAC').checked = !!problem.hideAC;
-    const stopwatchButton = dialog.querySelector('[data-do="stopwatch"]');
-    const paintStopwatchButton = () => {
-        stopwatchButton.textContent = I18n.t(problem.stopwatch?.startedAt ? 'Pause' : 'Start');
-        dialog.querySelector('.test-options-watch').textContent = formatStopwatch(stopwatchMs(problem.stopwatch));
-    };
-    paintStopwatchButton();
-    const stopwatchTick = setInterval(paintStopwatchButton, 1000);
 
     // The same choice as the select in the TESTS header, which a narrow card has no room for.
     const checker = dialog.querySelector('#test-options-checker');
@@ -509,10 +499,7 @@ async function openTestOptions() {
         else if (action === 'disable') disablePassedTests();
         else if (action === 'import') await importTestsFromFolder();
         else if (action === 'export') await exportTestsToFolder();
-        else if (action === 'stopwatch') {
-            toggleStopwatch();
-            paintStopwatchButton();
-        } else if (action === 'checker') {
+        else if (action === 'checker') {
             dialog.close();
             await createCheckerFile();
         } else if (action === 'delete') {
@@ -520,13 +507,14 @@ async function openTestOptions() {
             await deleteAllTestCases();
         }
     });
-    dialog.addEventListener('close', () => { clearInterval(stopwatchTick); apply(); dialog.remove(); });
+    dialog.addEventListener('close', () => { apply(); dialog.remove(); });
     document.body.appendChild(dialog);
     dialog.showModal();
 }
 
 // ---------------------------------------------------------------------------
-// Stopwatch: per problem, survives tab switches and restarts
+// Stopwatch: per problem, survives tab switches and restarts. Shown by the clock button beside
+// Run (file-explorer-quick-clock.js).
 // ---------------------------------------------------------------------------
 
 let stopwatchTimer = null;
@@ -536,29 +524,15 @@ function stopwatchMs(watch) {
     return (watch.ms || 0) + (watch.startedAt ? Math.max(0, Date.now() - watch.startedAt) : 0);
 }
 
-function formatStopwatch(ms) {
-    const total = Math.floor(ms / 1000);
-    const h = Math.floor(total / 3600);
-    const m = Math.floor(total / 60) % 60;
-    const s = total % 60;
-    const pad = n => String(n).padStart(2, '0');
-    return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
-}
-
+/** Paints the clock beside Run for the focused problem, every second while it runs. */
 function renderStopwatch() {
-    const button = document.getElementById('test-stopwatch');
-    if (!button) return;
-    const watch = ccProblem?.stopwatch;
-    const running = !!watch?.startedAt;
-    button.hidden = !running && !stopwatchMs(watch);
-    button.querySelector('span').textContent = formatStopwatch(stopwatchMs(watch));
-    button.classList.toggle('running', running);
-    button.setAttribute('aria-pressed', String(running));
+    const running = !!ccProblem?.stopwatch?.startedAt;
     if (running && !stopwatchTimer) stopwatchTimer = setInterval(renderStopwatch, 1000);
     if (!running && stopwatchTimer) {
         clearInterval(stopwatchTimer);
         stopwatchTimer = null;
     }
+    if (typeof FileExplorer !== 'undefined') FileExplorer.paintQuickClock();
 }
 
 function toggleStopwatch() {
@@ -625,14 +599,6 @@ function applyHeadComment(code, problem) {
 
 function initTestManager() {
     document.getElementById('test-options')?.addEventListener('click', openTestOptions);
-    const stopwatch = document.getElementById('test-stopwatch');
-    if (stopwatch) {
-        stopwatch.addEventListener('click', toggleStopwatch);
-        stopwatch.addEventListener('contextmenu', (e) => {
-            e.preventDefault();
-            resetStopwatch();
-        });
-    }
     renderStopwatch();
 }
 

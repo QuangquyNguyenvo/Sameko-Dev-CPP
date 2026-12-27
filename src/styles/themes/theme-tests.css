@@ -230,26 +230,6 @@
     display: none;
 }
 
-.test-stopwatch {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    height: 26px;
-    padding: 0 8px;
-    border: 1.5px solid var(--border);
-    border-radius: 8px;
-    background: var(--btn-bg, var(--bg-panel));
-    color: var(--text-secondary);
-    font-size: 12px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    cursor: pointer;
-}
-
-.test-stopwatch[hidden] {
-    display: none;
-}
-
 .checker-pick .checker-select {
     width: 132px;
     text-overflow: ellipsis;
@@ -257,11 +237,6 @@
 
 .test-count {
     white-space: nowrap;
-}
-
-.test-stopwatch.running {
-    border-color: var(--accent);
-    color: var(--accent);
 }
 
 /* Problem options: rows on soft cards, like Settings, with the pills of the other test dialogs. */
@@ -430,12 +405,6 @@
 .test-options-icon:hover { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 
 .test-options-row .switch { flex: none; cursor: pointer; }
-
-.test-options-watch {
-    color: var(--text-secondary);
-    font-variant-numeric: tabular-nums;
-    font-weight: 800;
-}
 
 .test-options-actions {
     display: grid;
