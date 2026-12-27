@@ -817,7 +817,51 @@ function registerEditorLanguageProviders(monaco) {
     if (typeof registerSnippetCompletions === 'function') registerSnippetCompletions(monaco);
 }
 
+/** Wheel travel that makes one zoom step on a touchpad; a mouse wheel notch is always one step. */
+const ZOOM_STEP_DELTA = 10;
+const WHEEL_NOTCH_DELTA = 50;
+
 function initCtrlWheelZoom() {
+    // A touchpad pinch arrives as dozens of small ctrl+wheel events: they add up to steps, and the
+    // editors are laid out once per frame instead of once per event. (#119)
+    let travel = 0;
+    let travelTarget = null;
+    let travelAt = 0;
+    const zoomSteps = (e, target) => {
+        if (!e.deltaY) return 0;
+        if (e.deltaMode !== 0 || Math.abs(e.deltaY) >= WHEEL_NOTCH_DELTA) {
+            travel = 0;
+            return e.deltaY > 0 ? -1 : 1;
+        }
+        if (target !== travelTarget || e.timeStamp - travelAt > 300 || travel * e.deltaY < 0) travel = 0;
+        travelTarget = target;
+        travelAt = e.timeStamp;
+        travel += e.deltaY;
+        const steps = Math.trunc(travel / ZOOM_STEP_DELTA);
+        travel -= steps * ZOOM_STEP_DELTA;
+        return -steps;
+    };
+
+    let editorFrame = 0;
+    const applyEditorZoom = () => {
+        editorFrame = 0;
+        const fontSize = App.settings.editor.fontSize;
+        if (App.editor) App.editor.updateOptions({ fontSize });
+        if (App.editor2) App.editor2.updateOptions({ fontSize });
+    };
+    let panelFrame = 0;
+    const applyPanelZoom = () => {
+        panelFrame = 0;
+        const size = App.settings.execution.panelFontSize;
+        document.documentElement.style.setProperty('--panel-font-size', size + 'px');
+        if (window.TerminalManager) TerminalManager.setFontSize(size);
+        if (!App.settings.terminal?.fontSize && window.ShellTerminal?.setFontSize) ShellTerminal.setFontSize(size);
+        // Update settings slider if visible
+        const slider = document.getElementById('set-panelFontSize');
+        const valSpan = document.getElementById('val-panelFontSize');
+        if (slider) slider.value = size;
+        if (valSpan) valSpan.textContent = size + 'px';
+    };
 
     window.addEventListener('wheel', e => {
         if (!e.ctrlKey) return;
@@ -830,7 +874,8 @@ function initCtrlWheelZoom() {
         e.preventDefault();
         e.stopPropagation();
 
-        const delta = e.deltaY > 0 ? -1 : 1;
+        const delta = zoomSteps(e, editorContainer ? 'editor' : 'panel');
+        if (!delta) return;
 
         if (editorContainer) {
             // Zoom editor font size
@@ -838,8 +883,7 @@ function initCtrlWheelZoom() {
             const newSize = Math.min(40, Math.max(8, currentSize + delta));
             if (newSize !== currentSize) {
                 App.settings.editor.fontSize = newSize;
-                if (App.editor) App.editor.updateOptions({ fontSize: newSize });
-                if (App.editor2) App.editor2.updateOptions({ fontSize: newSize });
+                editorFrame ||= requestAnimationFrame(applyEditorZoom);
                 saveSettingsSoon();
             }
         } else if (panelContainer) {
@@ -848,14 +892,7 @@ function initCtrlWheelZoom() {
             const newSize = Math.min(30, Math.max(8, currentSize + delta));
             if (newSize !== currentSize) {
                 App.settings.execution.panelFontSize = newSize;
-                document.documentElement.style.setProperty('--panel-font-size', newSize + 'px');
-                if (window.TerminalManager) TerminalManager.setFontSize(newSize);
-                if (!App.settings.terminal?.fontSize && window.ShellTerminal?.setFontSize) ShellTerminal.setFontSize(newSize);
-                // Update settings slider if visible
-                const slider = document.getElementById('set-panelFontSize');
-                const valSpan = document.getElementById('val-panelFontSize');
-                if (slider) slider.value = newSize;
-                if (valSpan) valSpan.textContent = newSize + 'px';
+                panelFrame ||= requestAnimationFrame(applyPanelZoom);
                 saveSettingsSoon();
             }
         }

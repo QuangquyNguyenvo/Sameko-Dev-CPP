@@ -451,6 +451,35 @@ async function main() {
         }
     });
 
+    await check('A touchpad pinch zooms by its travel, laying the editor out once per frame (#119)', async () => {
+        const result = await page.evaluate(async () => {
+            const frame = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+            const target = document.querySelector('#editor-container .monaco-editor');
+            const pinch = (deltaY, count) => {
+                for (let i = 0; i < count; i++) target.dispatchEvent(new WheelEvent('wheel', { deltaY, ctrlKey: true, bubbles: true, cancelable: true }));
+            };
+            const before = App.settings.editor.fontSize;
+            const update = App.editor.updateOptions;
+            let layouts = 0;
+            App.editor.updateOptions = function (options) { layouts++; return update.call(this, options); };
+            try {
+                pinch(-1, 40);
+                const zoomedIn = App.settings.editor.fontSize - before;
+                await frame();
+                const shown = App.editor.getOption(monaco.editor.EditorOption.fontSize) - before;
+                const once = layouts;
+                pinch(0, 5);
+                const still = App.settings.editor.fontSize - before;
+                pinch(1, 40);
+                await frame();
+                return { zoomedIn, shown, once, still, back: App.settings.editor.fontSize - before };
+            } finally {
+                delete App.editor.updateOptions;
+            }
+        });
+        assert.deepEqual(result, { zoomedIn: 4, shown: 4, once: 1, still: 4, back: 0 });
+    });
+
     await check('Alt+Z unwraps a text file on its own, and code by the setting', async () => {
         const input = path.join(profile, 'long-input.txt');
         fs.writeFileSync(input, Array.from({ length: 4000 }, (_, i) => i).join(' ') + '\n');
