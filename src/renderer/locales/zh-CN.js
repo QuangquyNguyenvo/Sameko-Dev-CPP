@@ -2015,4 +2015,10 @@
     'Total': '总计',
     'A usual day: {0}': '平时一天：{0}',
     'Today': '今天',
+    // The Stopwatch and Timer button beside Run (file-explorer-stopwatch.js).
+    'Stopwatch and Timer': '秒表和计时器',
+    'Resume': '继续',
+    'Custom…': '自定义…',
+    '{0} min': '{0} 分钟',
+    '{0} h': '{0} 小时',
 });

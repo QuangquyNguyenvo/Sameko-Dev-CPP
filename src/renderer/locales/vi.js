@@ -1987,4 +1987,10 @@
     'Total': 'Tổng',
     'A usual day: {0}': 'Ngày bình thường: {0}',
     'Today': 'Hôm nay',
+    // The Stopwatch and Timer button beside Run (file-explorer-stopwatch.js).
+    'Stopwatch and Timer': 'Bấm giờ và hẹn giờ',
+    'Resume': 'Tiếp tục',
+    'Custom…': 'Tùy chỉnh…',
+    '{0} min': '{0} phút',
+    '{0} h': '{0} giờ',
 });

@@ -3,7 +3,8 @@
 
 /*
  * The contest clock and the UPSOLVE list: starting, counting, solving, ending, what is left to
- * catch up on, and the clock outliving a change of folder and a restart of the state.
+ * catch up on, and the clock outliving a change of folder and a restart of the state. Then the
+ * Stopwatch and Timer button beside Run.
  *   SHOT_DIR=<dir> saves screenshots; SHOT_THEME picks the theme.
  */
 
@@ -284,6 +285,64 @@ async function main() {
                 await page.evaluate(async ([o, d]) => { FileExplorer.contestMeta = null; await FileExplorer.openFolder(o); await FileExplorer.openFolder(d); }, [slash(other), slash(dir)]);
                 await page.locator('.cp-contest-name', { hasText: 'Broken' }).waitFor();
             }
+        });
+        await t.check('the stopwatch beside Run counts up, pauses, resumes, resets and is saved', async () => {
+            await page.evaluate(async d => { await FileExplorer.openFolder(d); if (FileExplorer.runningClock) await FileExplorer.endClock(); FileExplorer.resetStopwatch(); }, slash(other));
+            const button = page.locator('#btn-header-clock');
+            const time = page.locator('#header-clock-time');
+            const pop = page.locator('.quick-clock-pop');
+            const toggle = pop.locator('[data-sw="toggle"]');
+            assert.equal(await time.textContent(), '');
+            await button.click();
+            await pop.waitFor();
+            assert.equal(await pop.locator('[data-tab="stopwatch"]').getAttribute('aria-selected'), 'true');
+            assert.equal(await toggle.textContent(), 'Start');
+            await toggle.click();
+            assert.equal(await toggle.textContent(), 'Pause');
+            // Started 65 seconds ago, as if it had been running.
+            await page.evaluate(() => { FileExplorer.stopwatch.startedAt -= 65000; FileExplorer.paintQuickClock(); });
+            assert.match(await time.textContent(), /^00:01:0[56]$/);
+            assert.match(await pop.locator('[data-pane="stopwatch"] .quick-clock-digits').textContent(), /^00:01:0[56]$/);
+            await shot('stopwatch-running');
+            await toggle.click();
+            assert.equal(await toggle.textContent(), 'Resume');
+            assert.equal(await button.evaluate(el => el.classList.contains('paused')), true);
+            const saved = await page.evaluate(() => FileExplorer._stateDoc.state.stopwatch);
+            assert.equal(saved.startedAt, null);
+            assert.ok(saved.carriedMs >= 65000 && saved.carriedMs < 70000);
+            // A paused stopwatch stays paused after the state is read again; a bad one is set to zero.
+            const reread = await page.evaluate(() => [FileExplorer.validStopwatch(FileExplorer._stateDoc.state.stopwatch), FileExplorer.validStopwatch({ startedAt: 'x', carriedMs: -5 })]);
+            assert.deepEqual(reread[1], { startedAt: null, carriedMs: 0 });
+            assert.equal(reread[0].carriedMs, saved.carriedMs);
+            await toggle.click();
+            assert.equal(await toggle.textContent(), 'Pause');
+            await pop.locator('[data-sw="reset"]').click();
+            assert.equal(await toggle.textContent(), 'Start');
+            assert.equal(await time.textContent(), '');
+            await page.keyboard.press('Escape');
+            await pop.waitFor({ state: 'detached' });
+        });
+        await t.check('the Timer tab starts the explorer\'s clock and ends it', async () => {
+            const button = page.locator('#btn-header-clock');
+            const pop = page.locator('.quick-clock-pop');
+            await button.click();
+            await pop.locator('[data-tab="timer"]').click();
+            await shot('timer-tab');
+            await pop.locator('[data-minutes="15"]').click();
+            await pop.waitFor({ state: 'detached' });
+            const clock = await page.evaluate(() => FileExplorer.runningClock);
+            assert.equal(clock.folder, '');
+            assert.equal(clock.durationMs, 900000);
+            assert.match(await page.locator('#header-clock-time').textContent(), /^00:1[45]:\d\d$/);
+            assert.equal(await status.isVisible(), true);
+            await button.click();
+            assert.equal(await pop.locator('[data-tab="timer"]').getAttribute('aria-selected'), 'true');
+            assert.equal(await pop.locator('[data-timer="end"]').isVisible(), true);
+            assert.equal(await pop.locator('[data-minutes="15"]').isVisible(), false);
+            await pop.locator('[data-timer="end"]').click();
+            await page.locator('#confirm-dialog-confirm').click();
+            await page.waitForFunction(() => !FileExplorer.runningClock);
+            assert.equal(await page.locator('#header-clock-time').textContent(), '');
         });
         await t.check('no page errors', async () => assert.deepEqual(pageErrors, []));
     } finally {

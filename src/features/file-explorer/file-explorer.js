@@ -248,6 +248,7 @@ const FileExplorer = {
         await this.loadStateDoc();
         this.loadState();
         this.resumeClock();
+        this.resumeStopwatch();
 
         // Setup event listeners
         this.setupEventListeners();
@@ -372,6 +373,7 @@ const FileExplorer = {
                 this.upsolve = (Array.isArray(state.upsolve) ? state.upsolve : []).filter(item => item && typeof item.path === 'string');
                 this.upsolveSectionCollapsed = !!state.upsolveSectionCollapsed;
                 this.runningClock = state.runningClock || null;
+                this.stopwatch = this.validStopwatch(state.stopwatch);
                 this.clockLength = this.parseClockDuration(String(state.clockLength || '')) ? state.clockLength : '';
             }
             this.loadCategoriesForFolder(this.currentFolder);
@@ -405,6 +407,7 @@ const FileExplorer = {
             upsolve: this.upsolve,
             upsolveSectionCollapsed: this.upsolveSectionCollapsed,
             runningClock: this.runningClock,
+            stopwatch: this.stopwatch,
             clockLength: this.clockLength,
         };
         this.saveCategoriesForFolder(this.currentFolder);
@@ -464,6 +467,7 @@ const FileExplorer = {
             this.openClockContest();
         });
         document.getElementById('btn-explorer-clock').addEventListener('click', () => this.promptClock());
+        this.bindQuickClock();
         document.getElementById('btn-explorer-new-file').addEventListener('click', () => this.promptNewFile());
         document.getElementById('btn-explorer-new-folder').addEventListener('click', () => this.promptNewFolder());
         document.getElementById('btn-explorer-collapse').addEventListener('click', () => this.collapseAll());
