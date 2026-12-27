@@ -340,6 +340,29 @@ async function main() {
             await page.waitForFunction(() => !FileExplorer.runningClock);
             assert.equal(await page.locator('#header-clock-time').textContent(), '');
         });
+        await t.check('a narrow window keeps the clock button, clear of Run', async () => {
+            const button = page.locator('#btn-header-clock');
+            const pop = page.locator('.quick-clock-pop');
+            const full = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+            for (const width of [840, 640]) {
+                await page.setViewportSize({ width, height: 700 });
+                assert.equal(await button.isVisible(), true, `at rest, ${width}px`);
+                await button.click();
+                await pop.locator('[data-tab="stopwatch"]').click();
+                await pop.locator('[data-sw="toggle"]').click();
+                await shot('narrow-' + width);
+                const box = await page.evaluate(() => {
+                    const rect = s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.right]; };
+                    return { clock: rect('#btn-header-clock'), time: rect('#header-clock-time'), run: rect('#btn-buildrun'), pop: rect('.quick-clock-pop') };
+                });
+                assert.ok(box.time[1] <= box.clock[1] && box.clock[1] <= box.run[0], JSON.stringify(box));
+                assert.ok(box.clock[0] >= 0 && box.run[1] <= width && box.pop[0] >= 0 && box.pop[1] <= width, JSON.stringify(box));
+                await pop.locator('[data-sw="reset"]').click();
+                await page.keyboard.press('Escape');
+                await pop.waitFor({ state: 'detached' });
+            }
+            await page.setViewportSize(full);
+        });
         await t.check('no page errors', async () => assert.deepEqual(pageErrors, []));
     } finally {
         await close();

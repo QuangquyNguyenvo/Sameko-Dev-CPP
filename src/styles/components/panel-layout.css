@@ -731,6 +731,7 @@ body:not([data-dock-tabs="editor"][data-dock-search="icon"]) #btn-header-find { 
 @media (max-width: 1320px) {
     .icon-tools > .icon-tool { width: 24px; }
     .icon-tools + .icon-tools { margin-left: 5px; padding-left: 5px; }
+    [data-dock-toolbar="codeblocks"] .header-bar .header-actions .toggle-btn:not(.has-time) { width: 30px; }
 }
 
 /* Its ends are as wide as what is in them, so that the space between them can be measured. */

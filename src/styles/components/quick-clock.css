@@ -36,13 +36,29 @@
     color: var(--cp-status-wa);
 }
 
-/* A narrow window (theme-dock.css hides the header toggles) keeps a running clock in view;
- * at rest the button folds away like the others. */
+/* A narrow window (theme-dock.css hides the header toggles) keeps the clock: it is the
+ * only way to the stopwatch. */
 @media (max-width: 850px) {
     /* !important: the rule there names two ids in :not() and outweighs any class here. */
-    .header-actions .toggle-btn.header-clock.has-time {
+    .header-actions .toggle-btn.header-clock {
         display: flex !important;
         height: 30px;
+    }
+}
+
+/* Beside a toolbar in the header (Layouts: Code::Blocks, Dev-C++) a time without room for it is left to
+ * the popover: the lit icon says a clock runs, and starting one does not push the toolbar into a row. */
+@media (max-width: 1499px) {
+    .toolbar-in-header[data-dock-toolbar="codeblocks"] .header-actions {
+        & .toggle-btn.header-clock.has-time.has-time { width: 32px; padding: 0; border-radius: 12px; color: var(--accent); }
+        & .header-clock-time { display: none; }
+    }
+}
+
+@media (max-width: 1099px) {
+    .toolbar-in-header[data-dock-toolbar="devcpp"] .header-actions {
+        & .toggle-btn.header-clock.has-time.has-time { width: 32px; padding: 0; border-radius: 12px; color: var(--accent); }
+        & .header-clock-time { display: none; }
     }
 }
 
