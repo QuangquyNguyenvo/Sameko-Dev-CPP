@@ -263,8 +263,16 @@ function memoryLimitOf(el) {
     return Number.isFinite(memoryLimitMB) && memoryLimitMB >= 0 ? memoryLimitMB : 256;
 }
 
+// Monaco's spacing when none is set. The slider stands on it, and saving it there keeps 0.
+const DEFAULT_LINE_HEIGHT = navigator.platform?.toLowerCase().includes('mac') ? 1.5 : 1.35;
+function lineHeightOf(el) {
+    const value = parseFloat(el.value);
+    return value === DEFAULT_LINE_HEIGHT || !(value >= 1 && value <= 2.5) ? 0 : value;
+}
+
 const EDITOR_FORM_FIELDS = [
     { id: 'set-fontSize', path: 'editor.fontSize', load: null, save: asInt },   // with its "px" label
+    { id: 'set-lineHeight', path: 'editor.lineHeight', load: null, save: lineHeightOf },   // with its "×" label
     { path: 'editor.fontFamily', load: null, save: () => normalizeFontFamilyInput(getSelectedFontFamily()) },   // select + custom box
     { id: 'set-tabSize', path: 'editor.tabSize', save: asInt },
     { id: 'set-indentWithTabs', path: 'editor.indentWithTabs', kind: 'check' },
@@ -444,6 +452,7 @@ function wireSettingsTabs() {
 
 function wireEditorControls() {
     bindRangeLabel(document.getElementById('set-fontSize'), 'val-fontSize', 'px');
+    bindRangeLabel(document.getElementById('set-lineHeight'), 'val-lineHeight', '×');
 
     const fontFamilySelect = document.getElementById('set-fontFamily');
     const fontFamilyCustom = document.getElementById('set-fontFamilyCustom');
@@ -1063,6 +1072,9 @@ function syncLanguagePicker() {
 function loadEditorPage() {
     document.getElementById('set-fontSize').value = App.settings.editor.fontSize;
     showRangeValue('val-fontSize', App.settings.editor.fontSize, 'px');
+    const lineHeight = document.getElementById('set-lineHeight');
+    lineHeight.value = App.settings.editor.lineHeight || DEFAULT_LINE_HEIGHT;
+    showRangeValue('val-lineHeight', lineHeight.value, '×');
     setFontFamilyInputs(App.settings.editor.fontFamily);
     loadFormFields(EDITOR_FORM_FIELDS);
     const vimSwitch = document.getElementById('set-vimMode');

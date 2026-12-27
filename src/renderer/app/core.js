@@ -18,6 +18,7 @@
 const DEFAULT_SETTINGS = {
     editor: {
         fontSize: 14,
+        lineHeight: 0,      // times the font size; 0 is Monaco's own spacing (DEFAULT_LINE_HEIGHT)
         fontFamily: "'JetBrains Mono', monospace",
         tabSize: 4,
         indentWithTabs: false, // New/empty files indent with tabs; other files keep their detected style
@@ -1119,6 +1120,7 @@ function editorCreateOptions(settings) {
         language: 'cpp',
         theme: settings.appearance.theme || 'kawaii-dark',
         fontSize: settings.editor.fontSize,
+        lineHeight: settings.editor.lineHeight || 0,
         fontFamily: settings.editor.fontFamily,
         fontLigatures: true,
         wordWrap: settings.editor.wordWrap ? 'on' : 'off',

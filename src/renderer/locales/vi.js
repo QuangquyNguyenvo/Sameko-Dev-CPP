@@ -530,6 +530,7 @@
     'Finished (exit': 'Đã xong (mã thoát',
     'Font Family': 'Font chữ',
     'Font Size': 'Cỡ chữ',
+    'Line Height': 'Độ cao dòng',
     'Font size for Input, Output, and Terminal panels': 'Cỡ chữ của các panel Input, Output và Terminal',
     'For low-end machines: turns off the minimap, bracket pair colors and cursor animation. The background and animations stay.': 'Bật khi máy chạy chậm: tắt minimap, tô màu cặp ngoặc và hiệu ứng con trỏ để editor nhẹ hơn. Hình nền và các hiệu ứng khác vẫn giữ.',
     'Format C/C++ files when you save with Ctrl+S. Auto Save does not format.': 'Tự format file C/C++ khi lưu bằng Ctrl+S. Tự động lưu thì không format.',

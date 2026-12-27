@@ -535,6 +535,7 @@
     'Finished (exit': '已结束（退出码',
     'Font Family': '字体',
     'Font Size': '字号',
+    'Line Height': '行高',
     'Font size for Input, Output, and Terminal panels': '输入、输出和终端面板的字号',
     'For low-end machines: turns off the minimap, bracket pair colors and cursor animation. The background and animations stay.': '适用于低配置电脑：关闭缩略图、括号对着色和光标动画。背景和动画保持不变。',
     'Format C/C++ files when you save with Ctrl+S. Auto Save does not format.': '使用 Ctrl+S 保存时格式化 C/C++ 文件。自动保存不会格式化。',

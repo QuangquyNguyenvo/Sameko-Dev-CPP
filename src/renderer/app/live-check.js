@@ -374,6 +374,7 @@ function applySettings() {
     const performanceMode = !!App.settings.appearance.performanceMode;
     const opts = {
         fontSize: App.settings.editor.fontSize,
+        lineHeight: App.settings.editor.lineHeight || 0,
         fontFamily: App.settings.editor.fontFamily,
         tabSize: App.settings.editor.tabSize,
         scrollBeyondLastLine: !!App.settings.editor.scrollBeyondLastLine,

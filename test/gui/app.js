@@ -480,6 +480,35 @@ async function main() {
         assert.deepEqual(result, { zoomedIn: 4, shown: 4, once: 1, still: 4, back: 0 });
     });
 
+    await check('Line Height follows the font size, reaches both editors and is saved (#117)', async () => {
+        const result = await page.evaluate(async () => {
+            const heights = () => [App.editor, App.editor2].filter(Boolean).map(e => e.getOption(monaco.editor.EditorOption.lineHeight));
+            const slider = document.getElementById('set-lineHeight');
+            if (!App.isSplit) openSplit();
+            const before = heights();
+            openSettings();
+            await saveSettingsAndClose();
+            const untouched = [App.settings.editor.lineHeight, heights()];
+            openSettings();
+            slider.value = '2';
+            slider.oninput();
+            const label = document.getElementById('val-lineHeight').textContent;
+            await saveSettingsAndClose();
+            const double = heights();
+            openSettings();
+            const reopened = slider.value;
+            slider.value = String(DEFAULT_LINE_HEIGHT);
+            await saveSettingsAndClose();
+            return { before, untouched, label, double, reopened, font: App.settings.editor.fontSize, after: heights(), saved: App.settings.editor.lineHeight };
+        });
+        assert.deepEqual(result.untouched, [0, result.before], 'saving without touching it changes nothing');
+        assert.equal(result.label, '2×');
+        assert.deepEqual(result.double, [result.font * 2, result.font * 2]);
+        assert.equal(result.reopened, '2');
+        assert.deepEqual(result.after, result.before);
+        assert.equal(result.saved, 0);
+    });
+
     await check('Alt+Z unwraps a text file on its own, and code by the setting', async () => {
         const input = path.join(profile, 'long-input.txt');
         fs.writeFileSync(input, Array.from({ length: 4000 }, (_, i) => i).join(' ') + '\n');
