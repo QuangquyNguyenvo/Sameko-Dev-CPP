@@ -392,6 +392,36 @@ async function main() {
             }
         });
 
+        await t.check('#115: a new contest and a problem added to it start from the custom template', async () => {
+            const parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sameko-rounds-')));
+            const custom = '// my own template\nint main() {}\n';
+            const read = name => fs.readFileSync(path.join(parent, 'Round', name), 'utf8');
+            const old = await page.evaluate(code => { const was = App.settings.template.code; App.settings.template.code = code; return was; }, custom);
+            try {
+                await page.evaluate(d => FileExplorer.openFolder(d), parent.split(path.sep).join('/'));
+                await page.evaluate(() => FileExplorer.promptAddProblem());
+                await page.locator('#cp-add-name').fill('Round');
+                await page.locator('#cp-add-last-id').fill('B');
+                await page.locator('.cp-wizard-dialog .note-dialog-save').click();
+                await page.locator('.cp-wizard-dialog').waitFor({ state: 'detached' });
+                assert.deepEqual([read('A.cpp'), read('B.cpp')], [custom, custom]);
+                // The header's "+" adds the next one; files already there keep their text.
+                fs.writeFileSync(path.join(parent, 'Round', 'A.cpp'), '// solved\n');
+                await page.evaluate(d => FileExplorer.openFolder(d), parent.split(path.sep).join('/') + '/Round');
+                await page.locator('[data-action="add-problem"]').click();
+                await page.locator('.note-dialog-overlay .input-dialog-field').press('Enter');
+                await page.locator('.cp-problem-row-item').nth(2).waitFor();
+                assert.equal(read('C.cpp'), custom);
+                assert.equal(read('A.cpp'), '// solved\n');
+            } finally {
+                await page.evaluate(code => { App.settings.template.code = code; FileExplorer.categories = []; FileExplorer.saveState(); }, old);
+                await page.evaluate(d => FileExplorer.openFolder(d), P);
+                await waitNames(['week1', 'week2', '1.cpp', '2.cpp', '10.cpp', 'notes.md']);
+                await page.evaluate(() => FileExplorer.toggleFolder(FileExplorer.rows()[0].dataset.path));
+                fs.rmSync(parent, { recursive: true, force: true });
+            }
+        });
+
         await t.check('a folder moves by dragging, never into itself', async () => {
             await page.evaluate(() => FileExplorer.refreshTree());
             const drag = (from, to) => page.evaluate(([a, b]) => {

@@ -562,11 +562,16 @@ Object.assign(FileExplorer, {
             // Times and statuses kept in memory go to .sameko first: the tree reloads it from disk.
             await this.saveContestMeta(folder, meta);
             const cut = folder.lastIndexOf('/');
-            const result = await window.electronAPI.createContest({ parentDir: folder.slice(0, cut), name: folder.slice(cut + 1), problemIds: [id] });
+            const result = await window.electronAPI.createContest({ parentDir: folder.slice(0, cut), name: folder.slice(cut + 1), problemIds: [id], contents: this.problemContents([id]) });
             if (!result || !result.success) { showToast('Failed: ' + ((result && result.error) || 'Unknown error'), 'error'); return; }
             await this.refreshTree();
             this.openFile(`${folder}/${id}.cpp`);
         });
+    },
+
+    /** Problem ID → text of its new .cpp file, from the user's template. */
+    problemContents(ids) {
+        return Object.fromEntries(ids.map(id => [id, this.newFileTemplate(id)]));
     },
 
     /** The ID after the last one: E → F, Z → AA, A1 → A2; A for an empty contest. */
@@ -649,6 +654,7 @@ Object.assign(FileExplorer, {
                     parentDir: parentFolder,
                     name: safeName,
                     problemIds,
+                    contents: this.problemContents(problemIds),
                     platform: this.contestMeta?.platform || 'Other'
                 });
 
@@ -1018,6 +1024,7 @@ Object.assign(FileExplorer, {
                     parentDir,
                     name,
                     problemIds,
+                    contents: this.problemContents(problemIds),
                     platform
                 });
 

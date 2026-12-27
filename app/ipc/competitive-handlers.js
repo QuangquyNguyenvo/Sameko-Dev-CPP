@@ -148,9 +148,10 @@ function registerHandlers() {
     });
 
     /**
-     * Create a new contest folder with problem files and .sameko metadata
+     * Create a new contest folder with problem files and .sameko metadata.
+     * contents: problem ID → text of its new file (the user's template, filled in by the renderer).
      */
-    ipcMain.handle('create-contest', async (event, { parentDir, name, problemIds, platform }) => {
+    ipcMain.handle('create-contest', async (event, { parentDir, name, problemIds, platform, contents = {} }) => {
         try {
             const contestDir = path.join(parentDir, name);
             const samekoPath = path.join(contestDir, '.sameko');
@@ -175,26 +176,13 @@ function registerHandlers() {
             }
 
             // Create .cpp files for each problem
-            const cppTemplate = (id) => `#include <bits/stdc++.h>
-using namespace std;
-
-int main() {
-    ios_base::sync_with_stdio(false);
-    cin.tie(NULL);
-
-    // TODO: solve ${id}
-
-    return 0;
-}
-`;
-
             const problems = existing && Array.isArray(existing.problems) ? existing.problems : [];
             const known = new Set(problems.map(p => p && p.id));
             const added = [];
             for (const id of problemIds) {
                 const filePath = path.join(contestDir, `${id}.cpp`);
                 if (!fs.existsSync(filePath)) {
-                    fs.writeFileSync(filePath, cppTemplate(id), 'utf-8');
+                    fs.writeFileSync(filePath, contents[id] ?? '', 'utf-8');
                 }
                 if (known.has(id)) continue;
                 known.add(id);
