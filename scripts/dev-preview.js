@@ -96,7 +96,7 @@ async function openTerminal(page, profile) {
     await page.waitForTimeout(800);
 }
 
-/** The marketplace on its first page, the community's, with theme-store/ served from this computer. */
+/** The marketplace on its first page, the community's, with the server running on this computer. */
 async function openMarketplace(page) {
     await page.evaluate(() => ThemeMarketplace.openMarketplace());
     await page.locator('[data-store-id] img.tp-wall').first().waitFor();
@@ -148,7 +148,6 @@ Without --screenshot the app stays open for interaction. Preview uses a temporar
     execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build-monaco.js'), '--if-stale'],
         { cwd: ROOT, stdio: ['ignore', 'inherit', 'inherit'] });
     const theme = values.theme;
-    const store = scenario === 'marketplace' ? await require('../test/helpers/theme-store-server').startThemeStore() : null;
     // Share would send a try-out to sameko.dev otherwise.
     const server = ['marketplace', 'theme-customizer'].includes(scenario) ? await require('../test/helpers/theme-server').startThemeServer() : null;
     const { page, profile, pageErrors, close } = await launchApp({
@@ -176,7 +175,6 @@ Without --screenshot the app stays open for interaction. Preview uses a temporar
         }
     } finally {
         await close();
-        await store?.close();
         await server?.close();
     }
 }

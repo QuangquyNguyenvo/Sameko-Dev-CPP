@@ -1,7 +1,6 @@
 name: 🚩 Report a theme
 description: A theme that should not be here
 title: "Report: "
-labels: [report]
 body:
   - type: input
     id: theme

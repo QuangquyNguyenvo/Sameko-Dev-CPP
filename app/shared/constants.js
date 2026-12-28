@@ -187,14 +187,12 @@ const COMPETITIVE_COMPANION = {
 };
 
 /**
- * Community themes (services/theme-store.js): the repository of the approved ones, made from
- * theme-store/, the GitHub Pages site it publishes them on, and the server people send theirs to
- * (theme-server/).
+ * Community themes (services/theme-store.js): the server that has the approved ones and takes in
+ * those people share (theme-server/), and the form for reporting one.
  */
 const THEME_STORE = {
-    REPO: 'QuangquyNguyenvo/sameko-themes',
-    URL: 'https://quangquynguyenvo.github.io/sameko-themes/',
     SERVER: 'https://sameko.dev/api/themes',
+    REPORT: 'https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/new?template=report-theme.yml&theme=',
 };
 
 /**

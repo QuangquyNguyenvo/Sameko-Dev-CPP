@@ -2068,7 +2068,6 @@
     'The video is too large to share. Pick a shorter one.': '视频太大，无法分享。请选择更短的视频。',
     'Thank you! It appears in Community once someone has looked at it.': '谢谢！审核通过后，它就会出现在社区中。',
     'You sent this theme. Someone will look at it soon.': '你已发送此主题，很快会有人审核。',
-    'Your theme was approved. It appears in Community in a few minutes.': '你的主题已通过审核，几分钟后会出现在社区中。',
     'This theme is in Community. Share it again to update it.': '此主题已在社区中。再次分享即可更新。',
     'This theme was not taken: {0}': '此主题未被采用：{0}',
     'Someone already shared a theme with this name. Pick another one.': '已有人分享过同名主题。请换一个名字。',

@@ -23,6 +23,20 @@
         #enter .bar { align-items: stretch; }
         .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
         #top { margin-bottom: 24px; gap: 4px; }
+        .pages { margin-bottom: 24px; }
+        .pages button { padding: 10px 24px; border-color: var(--c-border); }
+        .pages button[aria-pressed="true"] { border-color: transparent; background: var(--c-text); color: var(--c-page); }
+        /* The published ones: small cards, for finding one to take down. */
+        #list.published { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; align-items: start; }
+        #list.published .empty { grid-column: 1 / -1; }
+        .published .card { margin: 0; padding: 14px; border-radius: 28px; }
+        .published .card h2 { margin-top: 12px; font-size: 20px; }
+        .published .by { margin: 2px 0 12px; }
+        .published .decide { margin: 0; gap: 8px; }
+        .published .decide button { flex: 1 1 auto; padding: 10px 16px; font-size: 16px; white-space: nowrap; }
+        .published .decide input { flex: 1 1 100%; padding-block: 10px; }
+        .cover { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; aspect-ratio: 16 / 9; border-radius: 18px; object-fit: cover; }
+        .cover i { width: 28px; height: 28px; border-radius: 50%; }
         .empty { margin: 18vh 0 0; font-size: 24px; font-weight: 700; text-align: center; }
         /* What came of it, over the page: the card it is about may be far down. */
         .say { position: fixed; z-index: 1; inset: auto 20px 20px; width: fit-content; max-width: 640px; margin: 0 auto; padding: 14px 26px; border-radius: 28px; background: var(--c-text); color: var(--c-page); font-weight: 700; cursor: pointer; }
@@ -87,6 +101,10 @@
             <h1 id="title">Themes waiting</h1>
             <button id="again" type="button">Refresh</button>
             <button id="leave" type="button">Forget key</button>
+        </div>
+        <div id="pages" class="bar pages" role="group" aria-label="Themes to show" hidden>
+            <button type="button" data-page="waiting" aria-pressed="true">Waiting</button>
+            <button type="button" data-page="published" aria-pressed="false">Published</button>
         </div>
         <p id="say" class="say" role="status"></p>
         <div id="list"></div>

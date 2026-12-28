@@ -9,9 +9,9 @@
  * another computer (a CSS url() in a colour would load a picture from a stranger's server every time
  * the theme is used).
  *
- * The same file runs in the app, before sharing and again before installing, on the server that
- * takes themes in (theme-server/), and in the themes repository (theme-store/tools), so it needs
- * neither Electron nor any package. What the server uses of it does without Node's Buffer too.
+ * The same file runs in the app, before sharing and again before installing, and on the server
+ * (theme-server/), so it needs neither Electron nor any package. What the server uses of it does
+ * without Node's Buffer too.
  */
 
 const FORMAT = 'sameko-theme';
@@ -21,7 +21,7 @@ const FORMAT_VERSION = 1;
 const KB = 1024;
 const MB = 1024 * KB;
 
-/** The pictures of a theme: their file names in the repository and their limits. */
+/** The pictures of a theme: the names a theme gives them and their limits. */
 const IMAGES = {
     appBackground: { file: 'app.webp', maxBytes: 4 * MB, maxSide: 2560 },
     editorBackground: { file: 'editor.webp', maxBytes: 3 * MB, maxSide: 2560 },

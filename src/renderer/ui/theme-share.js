@@ -329,7 +329,6 @@ const ThemeShare = (() => {
 
     const WORDS = {
         waiting: () => 'You sent this theme. Someone will look at it soon.',
-        publishing: () => 'Your theme was approved. It appears in Community in a few minutes.',
         published: () => 'This theme is in Community. Share it again to update it.',
         refused: note => I18n.t('This theme was not taken: {0}', note),
     };

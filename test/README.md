@@ -44,8 +44,7 @@ themes pass, and holds them against a slow, obvious version or a rule that is al
 prints its `SEED`; `SEED=<number> node test/unit/random-checks.js` repeats it.
 
 `npm run test:mutants` answers the other question: would the tests notice a mistake? It makes one small
-mistake at a time in the judge, the gate, the theme server or the themes repository's tools, in memory
-only, and runs the suites that should fail. Each line that says `MISSED` is a mistake nobody would have
+mistake at a time in the judge, the gate or the theme server, in memory only, and runs the suites that should fail. Each line that says `MISSED` is a mistake nobody would have
 seen: add the check that finds it. After a change in one of those files, add its likely mistakes to
 the list in `mutants.js`.
 
@@ -60,7 +59,7 @@ npm run dev:preview -- theme-customizer --theme kawaii-light --screenshot
 
 `theme-customizer` opens Backgrounds with the theme's built-in video and a sample editor image.
 `test-graph` opens a test row's editor with a directed, weighted graph. `marketplace` opens the
-community themes, read from `theme-store/` on this computer instead of the internet. All use the real
+community themes, from `theme-server/` running on this computer instead of the internet. All use the real
 app on a temporary profile. Leave off `--screenshot` to interact with the preview until
 you close it. With `--screenshot`, the command saves a 1440 × 900 PNG in your temp directory,
 prints its path, and closes the app. Keep the same scenario and theme for before/after shots.

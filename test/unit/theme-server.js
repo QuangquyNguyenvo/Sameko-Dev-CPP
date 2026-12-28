@@ -1,21 +1,21 @@
 'use strict';
 
-// theme-server/api.mjs, the server people send themes to: what it lets in, who may see or decide
-// what, and what is left of a theme afterwards. SQLite and a Map stand in for Cloudflare's stores.
+// theme-server/api.mjs, the server of the community themes: what it lets in, who may see or decide
+// what, what every app is given, and what is left of a theme afterwards. SQLite and a Map stand in for
+// Cloudflare's stores.
 
 const assert = require('assert');
 const crypto = require('crypto');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const { KEYS, makeEnv } = require('../helpers/theme-server');
 const packages = require('../../app/shared/theme-package');
-const { addApproved } = require('../../theme-store/tools/add');
-const { bundledBackgrounds, readTheme } = require('../../theme-store/tools/lib');
+const { gate, bundled, readSeed } = require('../../theme-server/seed');
 
 const WEBP = Buffer.from('UklGRjAAAABXRUJQVlA4ICQAAABwAQCdASoQABAABUB8JaACdAFAAAD+4cNztWx+Fbqqnr5TAAA=', 'base64');
 const KEY_FRAME = Uint8Array.from([0x82, 0x49, 0x83, 0x42, 0x00, 0x13, 0xf0, 0x0b, 0x30, 0, 0, 1]);   // 320 x 180
 const VIDEO = Buffer.from(packages.writeVideo({ width: 320, height: 180, duration: 70, frames: [{ time: 0, data: KEY_FRAME }, { time: 33, data: Uint8Array.from([0x86, 1, 2]) }] }));
+const OTHER = Buffer.from(WEBP); OTHER.writeUInt16LE(20, 26);   // 20 pixels wide
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
 const theme = ({ colors, ...over } = {}) => ({
     name: 'Trời Đêm', author: 'Bống', description: 'Xanh đậm', type: 'dark', tags: ['Anime'],
@@ -30,16 +30,13 @@ const [ALICE, BOB] = ['a', 'b'].map(letter => letter.repeat(64));
 
 let passed = 0;
 let failed = 0;
-const realFetch = globalThis.fetch;
 const realNow = Date.now;
 
 (async () => {
-    const { handle, LIMITS, STUCK } = await import('../../theme-server/api.mjs');
+    const { handle, LIMITS } = await import('../../theme-server/api.mjs');
 
     async function check(name, fn) {
         const env = makeEnv();
-        const github = [];
-        globalThis.fetch = async (url, options) => { github.push({ url, ...options }); return new Response(null, { status: env.githubStatus || 204 }); };
         const call = async (method, address, { key, bearer, body, headers = {}, ip = '1.2.3.4' } = {}) => {
             const isJson = body && !(body instanceof Uint8Array) && typeof body !== 'string';
             const response = await handle(new Request('https://sameko.dev/api/themes' + address, {
@@ -59,39 +56,53 @@ const realNow = Date.now;
             return answer.id;
         };
         const review = (method = 'GET', address = '', body) => call(method, '/review' + address, { bearer: KEYS.REVIEW_KEY, body });
-        const publish = (method, address, body) => call(method, '/publish' + address, { bearer: KEYS.PUBLISH_KEY, body });
+        const approve = async (id) => { const { status, state } = await review('POST', '/' + id, { approve: true }); assert.deepStrictEqual([status, state], [200, 'published']); };
+        /** The themes as the app reads them. */
+        const listed = async () => {
+            const { themes, dropped } = gate.readIndex((await call('GET', '/index.json')).bytes);
+            assert.strictEqual(dropped, 0, 'the app shows every one');
+            return themes;
+        };
+        const publicFiles = () => [...env.files.keys()].filter(name => name.startsWith('files/')).sort();
         const stateOf = async (id, key = ALICE) => (await call('GET', '/' + id, { key })).state;
-        try { await fn({ env, github, call, send, review, publish, stateOf }); passed++; console.log('  PASS  ' + name); }
+        try { await fn({ env, call, send, review, approve, listed, publicFiles, stateOf }); passed++; console.log('  PASS  ' + name); }
         catch (error) { failed++; console.log('  FAIL  ' + name + '\n        ' + String(error.stack).replace(/\n/g, '\n        ')); }
-        finally { globalThis.fetch = realFetch; Date.now = realNow; env.sqlite.close(); }
+        finally { Date.now = realNow; env.sqlite.close(); }
     }
 
-    await check('a theme is sent, seen, approved, fetched by the workflow and published; its pictures are then gone', async ({ env, github, call, send, review, publish, stateOf }) => {
+    await check('a theme is sent, looked at and approved; then every app gets it, pictures included', async ({ env, call, send, review, approve, listed, publicFiles, stateOf }) => {
         const id = await send(theme(PICTURED), PICTURES);
         assert.strictEqual(await stateOf(id), 'waiting');
         const [shown, ...more] = (await review()).themes;
         assert.deepStrictEqual([shown.id, shown.themeId, shown.name, shown.source, shown.isUpdate, more.length], [id, 'troi-dem', 'Trời Đêm', 'me', false, 0]);
         assert.match(shown.preview, /^<svg /);
         assert.ok((await review('GET', `/${id}/appBackground`)).bytes.equals(WEBP));
-        assert.strictEqual((await publish('GET', '/' + id)).status, 409, 'not approved yet');
+        assert.deepStrictEqual([await listed(), publicFiles()], [[], []], 'nothing of it is public yet');
+        assert.strictEqual((await call('GET', `/files/${sha256(WEBP)}.webp`)).status, 404);
 
-        assert.strictEqual((await review('POST', '/' + id, { approve: true })).state, 'publishing');
-        assert.strictEqual(github[0].url, 'https://api.github.com/repos/someone/themes/actions/workflows/approved.yml/dispatches');
-        assert.deepStrictEqual(JSON.parse(github[0].body), { ref: 'main', inputs: { theme: id } });
-
-        const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'sameko-approved-'));
-        const themes = path.join(folder, 'themes');
-        fs.writeFileSync(path.join(folder, 'theme.json'), (await publish('GET', '/' + id)).bytes);
-        for (const kind of Object.keys(PICTURES)) fs.writeFileSync(path.join(folder, kind), (await publish('GET', `/${id}/${kind}`)).bytes);
-        assert.deepStrictEqual(addApproved(folder, { dir: themes }), { id: 'troi-dem', problems: [] }, 'the repository takes what the server gives');
-        assert.deepStrictEqual(readTheme(themes, 'troi-dem').problems, []);
-        fs.rmSync(folder, { recursive: true });
-
-        assert.strictEqual((await publish('POST', '/' + id, { published: true })).status, 200);
+        await approve(id);
         assert.strictEqual(await stateOf(id), 'published');
-        assert.strictEqual(env.files.size, 0);
+        const [{ id: themeId, added, theme: got, images }, ...others] = await listed();
+        assert.deepStrictEqual([themeId, added, got.name, got.author, others.length], ['troi-dem', new Date().toISOString().slice(0, 10), 'Trời Đêm', 'Bống', 0]);
+        const file = await call('GET', `/files/${images.appBackground.sha256}.webp`);
+        assert.ok(file.bytes.equals(WEBP));
+        assert.deepStrictEqual(['content-type', 'x-content-type-options'].map(name => file.headers.get(name)), ['image/webp', 'nosniff']);
+        assert.match(file.headers.get('cache-control'), /immutable/);
+        assert.deepStrictEqual([...env.files.keys()], publicFiles(), 'the copies for the reviewer are gone');
         assert.deepStrictEqual((await review()).themes, []);
         assert.strictEqual((await call('GET', '/' + id, { key: BOB })).status, 404, 'only its sender may ask');
+        const answer = (await call('GET', '/index.json')).bytes.toString();
+        assert.ok(!answer.includes(sha256(ALICE)) && !answer.includes('"me"'), 'the list says nothing about the sender');
+    });
+
+    await check('the list is sent again only when it changed', async ({ call, send, approve }) => {
+        const tag = async (known) => { const { status, headers } = await call('GET', '/index.json', { headers: known ? { 'if-none-match': known } : {} }); return [status, headers.get('etag')]; };
+        const [, empty] = await tag();
+        await approve(await send());
+        const [status, first] = await tag(empty);
+        assert.deepStrictEqual([status, await tag(first), (await tag(`W/${first}`))[0]], [200, [304, first], 304]);
+        await approve(await send(theme({ colors: { accent: '#ffaacd' } })));
+        assert.strictEqual((await tag(first))[0], 200);
     });
 
     await check('a video as background', async ({ send, review }) => {
@@ -124,10 +135,14 @@ const realNow = Date.now;
     await check('a picture other than the announced kind and size is refused', async ({ env, call }) => {
         const { id } = await call('POST', '', { key: ALICE, body: { theme: theme(PICTURED), files: filesOf(PICTURES) } });
         const page = Buffer.from('<script>alert(1)</script>'.padEnd(WEBP.length, ' '));
+        const { id: posing } = await call('POST', '', { key: ALICE, body: { theme: theme({ ...PICTURED, name: 'Posing' }), files: { ...filesOf(PICTURES), thumb: { sha256: sha256(page), bytes: page.length } } } });
+        assert.strictEqual((await call('PUT', `/${posing}/thumb`, { key: ALICE, body: page })).status, 422);
         const put = (kind, body, key = ALICE) => call('PUT', `/${id}/${kind}`, { key, body });
-        assert.strictEqual((await put('thumb', page)).status, 422);
+        assert.strictEqual((await put('thumb', page)).status, 400);
         assert.strictEqual((await put('thumb', Buffer.concat([WEBP, WEBP]))).status, 413);
         assert.strictEqual((await put('thumb', WEBP.subarray(0, 20))).status, 400);
+        const other = Buffer.from(WEBP); other[40] ^= 1;
+        assert.strictEqual((await put('thumb', other)).status, 400, 'another picture than announced');
         assert.strictEqual((await put('editorBackground', WEBP)).status, 404);
         assert.strictEqual((await put('__proto__', WEBP)).status, 404);
         assert.strictEqual((await put('thumb', WEBP, BOB)).status, 404);
@@ -135,44 +150,83 @@ const realNow = Date.now;
         assert.deepStrictEqual((await call('GET', '/review', { bearer: KEYS.REVIEW_KEY })).themes, [], 'nobody is shown half a theme');
     });
 
-    await check('nobody but the reviewer sees or decides, and nobody but the workflow publishes', async ({ env, call, send }) => {
+    await check('nobody but the reviewer sees, decides or takes down', async ({ env, call, send, approve, listed }) => {
         const id = await send(theme(PICTURED), PICTURES);
-        const keys = [undefined, 'x'.repeat(40), KEYS.REVIEW_KEY.slice(1), KEYS.REVIEW_KEY + 'r'];
-        for (const [area, wrong] of [['review', [...keys, KEYS.PUBLISH_KEY]], ['publish', [...keys, KEYS.REVIEW_KEY]]]) {
-            for (const bearer of wrong) {
-                for (const [method, address] of [['GET', ''], ['GET', '/' + id], ['GET', `/${id}/thumb`], ['POST', '/' + id]]) {
-                    const answer = await call(method, `/${area}${address}`, { bearer, body: method === 'POST' ? { approve: true, published: true } : undefined });
-                    assert.strictEqual(answer.status, 401, `${method} ${area}${address} with ${bearer}`);
-                }
+        await approve(await send(theme({ name: 'Plain' })));
+        const tries = [['GET', ''], ['GET', `/${id}/thumb`], ['POST', '/' + id], ['POST', '/published/plain']];
+        for (const bearer of [undefined, 'x'.repeat(40), KEYS.REVIEW_KEY.slice(1), KEYS.REVIEW_KEY + 'r', ALICE]) {
+            for (const [method, address] of tries) {
+                const answer = await call(method, '/review' + address, { bearer, key: ALICE, body: method === 'POST' ? { approve: true, refuse: 'x' } : undefined });
+                assert.strictEqual(answer.status, 401, `${method} ${address} with ${bearer}`);
             }
         }
-        for (const secret of [undefined, '', 'short']) {
-            env.PUBLISH_KEY = secret;
-            assert.strictEqual((await call('GET', '/publish/' + id, { bearer: secret })).status, 401, 'a key that was never set opens nothing');
-        }
+        assert.deepStrictEqual((await listed()).map(entry => entry.id), ['plain']);
+        env.REVIEW_KEY = 'short';
+        assert.strictEqual((await call('GET', '/review', { bearer: 'short' })).status, 401, 'a key that is too short opens nothing');
         for (const key of [undefined, '', 'a', 'A'.repeat(64)]) assert.strictEqual((await call('GET', '/' + id, { key })).status, 401);
     });
 
-    await check('a published theme can be changed by its sender only', async ({ send, call, review, publish }) => {
-        const first = await send();
-        await review('POST', '/' + first, { approve: true });
-        await publish('POST', '/' + first, { published: true });
+    await check('a published theme can be changed by its sender only; its old pictures go, those still shown stay', async ({ env, send, call, review, approve, listed, publicFiles }) => {
+        await approve(await send(theme(PICTURED), PICTURES));
+        await approve(await send(theme({ ...PICTURED, name: 'Same picture' }), PICTURES));
+        env.sqlite.exec("UPDATE themes SET added = '2026-01-02' WHERE id = 'troi-dem'");
+        const [{ rev }] = (await listed()).filter(entry => entry.id === 'troi-dem');
         const other = await call('POST', '', { key: BOB, body: { theme: theme({ name: 'troi dem' }), files: {} } });
         assert.deepStrictEqual([other.status, other.reason], [409, 'taken']);
-        await send(theme({ description: 'Mới hơn' }));
+
+        const id = await send(theme({ description: 'Mới hơn', colors: { appBackground: 'app.webm' } }), { appBackground: VIDEO, thumb: WEBP });
         assert.strictEqual((await review()).themes[0].isUpdate, true);
+        assert.strictEqual((await listed()).at(-1).theme.description, 'Xanh đậm', 'the old version stays until then');
+        await approve(id);
+        const now = (await listed()).at(-1);
+        assert.deepStrictEqual([now.id, now.theme.description, now.added], ['troi-dem', 'Mới hơn', '2026-01-02'], 'an update does not jump to the front');
+        assert.notStrictEqual(now.rev, rev);
+        assert.deepStrictEqual(publicFiles(), [`files/${sha256(VIDEO)}.webm`, `files/${sha256(WEBP)}.webp`].sort());
+        await approve(await send(theme({ description: 'Không ảnh' })));
+        assert.deepStrictEqual(publicFiles(), [`files/${sha256(WEBP)}.webp`], 'another theme shows this one');
     });
 
-    await check('a newer version takes the place of the one that waits, never of one being published', async ({ env, send, review, stateOf }) => {
+    await check('two people with one name: the first one approved has it', async ({ send, review, approve, stateOf, listed }) => {
+        const [first, second] = [await send(), await send(theme({ author: 'Khác' }), {}, { key: BOB })];
+        await approve(first);
+        const answer = await review('POST', '/' + second, { approve: true });
+        assert.deepStrictEqual([answer.status, answer.reason, await stateOf(second, BOB)], [409, 'taken', 'waiting']);
+        assert.strictEqual((await listed())[0].theme.author, 'Bống');
+    });
+
+    await check('a theme taken down is gone for every app, its sender reads why, and the name is free', async ({ call, send, review, approve, listed, publicFiles, stateOf }) => {
+        const id = await send(theme(PICTURED), PICTURES);
+        await approve(id);
+        assert.strictEqual((await review('POST', '/' + id, { refuse: 'x' })).status, 409, 'it is no longer waiting');
+        assert.strictEqual(await stateOf(id), 'published');
+        assert.strictEqual((await review('POST', '/published/troi-dem', { refuse: ' ' })).status, 400);
+        assert.strictEqual((await listed()).length, 1);
+        assert.strictEqual((await review('POST', '/published/troi-dem', { refuse: 'Ảnh của người khác' })).status, 200);
+        assert.deepStrictEqual([await listed(), publicFiles()], [[], []]);
+        const { state, note } = await call('GET', '/' + id, { key: ALICE });
+        assert.deepStrictEqual([state, note], ['refused', 'Ảnh của người khác']);
+        assert.strictEqual((await review('POST', '/published/troi-dem', { refuse: 'x' })).status, 404);
+        const next = await send(theme(), {}, { key: BOB });
+        assert.strictEqual(await stateOf(next, BOB), 'waiting');
+    });
+
+    await check('without its pictures a theme is not approved', async ({ env, send, review, listed, stateOf }) => {
+        const id = await send(theme(PICTURED), PICTURES);
+        env.files.delete(`${id}/thumb`);
+        const answer = await review('POST', '/' + id, { approve: true });
+        assert.deepStrictEqual([answer.status, answer.reason, await stateOf(id), await listed()], [410, 'gone', 'waiting', []]);
+    });
+
+    await check('a newer version takes the place of the one that waits, not of the one published or somebody else\'s', async ({ env, send, approve, stateOf, listed }) => {
         const first = await send(theme(PICTURED), PICTURES);
         const second = await send(theme(PICTURED), PICTURES);
         assert.deepStrictEqual([await stateOf(first), await stateOf(second), env.files.size], ['replaced', 'waiting', 2]);
-        await review('POST', '/' + second, { approve: true });
-        const third = await send(theme(PICTURED), PICTURES);
-        assert.deepStrictEqual([await stateOf(second), await stateOf(third)], ['publishing', 'waiting']);
         const someoneElse = await send(theme(), {}, { key: BOB });
-        assert.strictEqual(await stateOf(third), 'waiting', 'the same name from another person replaces nothing');
+        assert.strictEqual(await stateOf(second), 'waiting', 'the same name from another person replaces nothing');
         assert.strictEqual(await stateOf(someoneElse, BOB), 'waiting');
+        await approve(second);
+        const third = await send(theme(PICTURED), PICTURES);
+        assert.deepStrictEqual([await stateOf(second), await stateOf(third), (await listed()).length], ['published', 'waiting', 1]);
     });
 
     await check('a refusal carries its reason to the sender; a theme is decided once', async ({ env, send, review, call }) => {
@@ -184,20 +238,20 @@ const realNow = Date.now;
         assert.strictEqual((await review('POST', '/' + id, { approve: true })).status, 409);
     });
 
-    await check('when GitHub does not answer, or the workflow fails, the theme can be approved again', async ({ env, github, send, review, stateOf }) => {
-        const id = await send();
-        env.githubStatus = 401;
-        const answer = await review('POST', '/' + id, { approve: true });
-        assert.deepStrictEqual([answer.status, answer.reason, await stateOf(id)], [502, 'github', 'waiting']);
-        env.githubStatus = 204;
-        assert.strictEqual((await review('POST', '/' + id, { approve: true })).status, 200);
-        assert.strictEqual((await review('POST', '/' + id, { approve: true })).status, 409, 'not while it runs');
-        Date.now = () => realNow() + STUCK + 1000;
-        assert.strictEqual((await review('POST', '/' + id, { approve: true })).status, 200);
-        assert.strictEqual(github.length, 3);
+    await check('two tabs decide at once: only one of them does', async ({ env, send, review, listed, publicFiles, stateOf }) => {
+        for (const other of [{ approve: true }, { refuse: 'Không' }]) {
+            const id = await send(theme({ ...PICTURED, name: other.approve ? 'Twice' : 'Both ways' }), other.approve ? PICTURES : { appBackground: OTHER, thumb: WEBP });
+            const { DB } = env;
+            // The other tab decides after this one has read the theme.
+            env.DB = { ...DB, batch: async (list) => { env.DB = DB; assert.strictEqual((await review('POST', '/' + id, other)).status, 200); return DB.batch(list); } };
+            assert.strictEqual((await review('POST', '/' + id, { approve: true })).status, 409);
+            assert.strictEqual(await stateOf(id), other.approve ? 'published' : 'refused');
+        }
+        assert.deepStrictEqual((await listed()).map(entry => entry.id), ['twice'], 'what was refused is not listed');
+        assert.deepStrictEqual(publicFiles(), [`files/${sha256(WEBP)}.webp`], 'nor are its pictures left');
     });
 
-    await check('limits: a day\'s themes from one network, from everybody, and what may wait', async ({ env, call }) => {
+    await check('limits: a day\'s themes from one network, from everybody, and what is stored', async ({ env, call, send, approve }) => {
         const post = (ip, over) => call('POST', '', { key: ALICE, ip, body: { theme: theme(), files: {} }, ...over });
         for (let n = 0; n < LIMITS.perPerson; n++) assert.strictEqual((await post(`2001:db8:0:1::${n + 1}`)).status, 201);
         assert.strictEqual((await post('2001:0db8::1:ffff:0:0:1')).reason, 'too-many', 'the same network, written another way');
@@ -208,8 +262,12 @@ const realNow = Date.now;
         assert.strictEqual((await post('9.9.9.9')).reason, 'full');
         Date.now = () => realNow() + 24 * 60 * 60 * 1000;
         assert.strictEqual((await post('9.9.9.9')).status, 201, 'the next day');
-        env.sqlite.exec(`UPDATE sent SET bytes = ${LIMITS.waitingBytes + 1} WHERE state = 'waiting'`);
-        assert.strictEqual((await post('9.9.9.9')).reason, 'full');
+        await approve(await send(theme({ name: 'Large' }), {}, { ip: '8.8.8.8' }));
+        for (const [table, which] of [['sent', "state = 'waiting'"], ['themes', "id = 'large'"]]) {
+            env.sqlite.exec(`UPDATE ${table} SET bytes = ${LIMITS.storedBytes + 1} WHERE ${which}`);
+            assert.strictEqual((await post('9.9.9.9')).reason, 'full', table);
+            env.sqlite.exec(`UPDATE ${table} SET bytes = 0`);
+        }
         assert.strictEqual(env.sqlite.prepare('SELECT COUNT(DISTINCT day) AS n FROM counts').get().n, 1, 'yesterday is forgotten');
     });
 
@@ -224,13 +282,32 @@ const realNow = Date.now;
     });
 
     await check('without its stores it says so, and an unknown address finds nothing', async ({ env, call }) => {
-        for (const [method, address] of [['DELETE', '/x'], ['GET', '/x/y/z/w'], ['POST', '/review'], ['GET', '']]) assert.ok([401, 404].includes((await call(method, address, { key: ALICE })).status), address);
+        env.files.set('files/x', WEBP);
+        for (const [method, address] of [['DELETE', '/x'], ['GET', '/x/y/z/w'], ['POST', '/review'], ['GET', ''], ['POST', '/index.json'], ['GET', '/files'], ['GET', '/files/x'], ['GET', '/files/..%2Freview'], ['GET', `/files/${'a'.repeat(64)}.html`]]) assert.ok([401, 404].includes((await call(method, address, { key: ALICE })).status), address);
         delete env.DB;
         assert.deepStrictEqual((await call('GET', '/x', { key: ALICE })).reason, 'not-set-up');
     });
 
     await check('it knows the backgrounds that come with the app', async () => {
-        assert.deepStrictEqual([...(await import('../../theme-server/bundled.mjs')).default].sort(), bundledBackgrounds().sort());
+        assert.deepStrictEqual([...(await import('../../theme-server/bundled.mjs')).default].sort(), [...bundled].sort());
+    });
+
+    await check('the themes it starts with are good, and nobody can replace one', async ({ env, call, listed }) => {
+        const { rows, files } = readSeed();
+        assert.ok(rows.length > 0);
+        for (const row of rows) env.sqlite.prepare(`INSERT INTO themes (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`).run(...Object.values(row));
+        const themes = await listed();
+        assert.strictEqual(themes.length, rows.length);
+        for (const { theme: { colors }, images } of themes) for (const { sha256: hash } of Object.values(images)) assert.ok(files.has(`files/${hash}.webp`) || files.has(`files/${hash}.webm`), colors.appBackground);
+        assert.strictEqual((await call('POST', '', { key: ALICE, body: { theme: theme({ name: themes[0].theme.name }), files: {} } })).reason, 'taken');
+    });
+
+    await check('the form for reporting a theme has the field the app fills in', async () => {
+        const { THEME_STORE } = require('../../app/shared/constants');
+        const { template } = Object.fromEntries(new URL(THEME_STORE.REPORT).searchParams);
+        const form = require('js-yaml').load(fs.readFileSync(path.join(__dirname, '../../.github/ISSUE_TEMPLATE', template), 'utf8'));
+        assert.ok(form.body.some(field => field.id === 'theme'));
+        assert.match(THEME_STORE.REPORT, /&theme=$/);
     });
 
     console.log(`\n${passed} passed, ${failed} failed`);

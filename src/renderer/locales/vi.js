@@ -2036,7 +2036,6 @@
     'The video is too large to share. Pick a shorter one.': 'Video quá lớn, không chia sẻ được. Chọn video ngắn hơn nhé.',
     'Thank you! It appears in Community once someone has looked at it.': 'Cảm ơn bạn! Theme sẽ lên Cộng đồng sau khi có người xem qua.',
     'You sent this theme. Someone will look at it soon.': 'Bạn đã gửi theme này. Sẽ sớm có người xem.',
-    'Your theme was approved. It appears in Community in a few minutes.': 'Theme của bạn đã được duyệt, vài phút nữa sẽ lên Cộng đồng.',
     'This theme is in Community. Share it again to update it.': 'Theme này đang có trong Cộng đồng. Chia sẻ lại để cập nhật.',
     'This theme was not taken: {0}': 'Theme này không được nhận: {0}',
     'Someone already shared a theme with this name. Pick another one.': 'Đã có người chia sẻ theme trùng tên này. Đặt tên khác nhé.',

@@ -100,7 +100,7 @@ check('"lines" forgives spaces at the end of a line and around it all, nothing e
 
 // ---------------------------------------------------------------- the gate
 const gate = packages.createThemePackage({ definitions, tags: Object.keys(tags), bundled: ['assets/backgrounds/a.webp'] });
-const GOOD = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'theme-store', 'themes', 'tokyo-night', 'theme.json'), 'utf8'));
+const GOOD = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'theme-server', 'themes', 'tokyo-night', 'theme.json'), 'utf8'));
 const NASTY = ['url(https://evil.test/x)', 'var(--x, url(https://evil.test))', '#fff;background:url(//evil.test)', '<img src=x onerror=alert(1)>', 'https://evil.test/a.png',
     ['#fff'], { toString: 1 }, null, 1e9, -1, NaN, true, 'rgba(0,0,0,.5) url(//evil.test)', '//evil.test', '#fff\n@import "//evil.test"', '#ffffff/**/', '#fffffff ', 'evil.test', 'evil\u202e', '../evil', 'app.webm\0'];
 const KEYS = ['evil', 'css', 'constructor', 'toString', 'images', '--evil', 'evil;}'];

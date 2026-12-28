@@ -1,15 +1,17 @@
-// sameko.dev/theme-review: the maintainer looks at the themes people sent in and decides about each.
+// sameko.dev/theme-review: the maintainer looks at the themes people sent in and decides about each,
+// and takes down a published one.
 // Everything shown was written by strangers: texts go in with textContent, pictures as blobs.
 // The key stays in this browser and is sent only to /api/themes (theme-server/api.mjs).
 (() => {
     const KEY = 'sameko-review-key';
     const CAPTIONS = { preview: 'Its colors', appBackground: 'The background', editorBackground: 'Behind the code', thumb: 'On its card: has to show the same picture' };
-    const REASONS = { 'no-key': 'This key is not the right one.', closed: 'This theme was decided already, or is being published.', github: 'GitHub did not take it. Check GITHUB_TOKEN, then try again.', gone: 'Its pictures are gone.', 'not-set-up': 'The server is not set up yet.' };
+    const REASONS = { 'no-key': 'This key is not the right one.', closed: 'This theme was decided already.', taken: 'Somebody else\u2019s theme has this name. Refuse it and ask for another name.', 'not-found': 'It is not there any more.', gone: 'Its pictures are gone.', 'not-set-up': 'The server is not set up yet.' };
     const NOT_SAID = 'Not said';
     const $ = id => document.getElementById(id);
     let hiding = 0;
     let loads = 0;    // the list that was asked for last
     let shown = [];   // addresses of the pictures on the page
+    let page = 'waiting';
 
     function make(tag, more = {}, ...children) {
         const node = Object.assign(document.createElement(tag), more);
@@ -72,7 +74,6 @@
         const by = make('p', { className: 'by' }, 'by ', make('b', { textContent: theme.author }), ` · ${theme.type} · sent ${new Date(theme.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`);
         const node = make('section', { className: 'card' }, make('h2', { textContent: theme.name }), by, looks, yes, no);
         if (theme.isUpdate) node.prepend(make('p', { className: 'note', textContent: 'New version of a published theme' }));
-        if (theme.state === 'publishing') node.prepend(make('p', { className: 'note', textContent: 'Being published. If it is still here after ten minutes, approve it again.' }));
 
         let isSeen = false;
         const lock = sending => {
@@ -98,7 +99,7 @@
         };
         yes.addEventListener('submit', event => {
             event.preventDefault();
-            decide({ approve: true }, `“${theme.name}” is being published. It shows up in the app in about ten minutes.`);
+            decide({ approve: true }, `“${theme.name}” is published. The app shows it from now on.`);
         });
         no.addEventListener('submit', event => {
             event.preventDefault();
@@ -126,11 +127,54 @@
         return node;
     }
 
+    /** A published theme: enough to recognise it, and the way to take it down. */
+    function publishedCard({ id, added, theme, images }) {
+        const { thumb } = images;
+        const cover = thumb ? make('img', { className: 'cover', src: `/api/themes/files/${thumb.sha256}.webp`, alt: '', loading: 'lazy' })
+            : make('div', { className: 'cover' }, ...['accent', 'textPrimary', 'textSecondary'].map(key => { const dot = make('i'); dot.style.background = theme.colors[key]; return dot; }));
+        if (!thumb) cover.style.background = theme.colors.bgPanel;
+        const start = make('button', { type: 'button', textContent: 'Take down…' });
+        const why = make('input', { maxLength: 300, required: true, placeholder: 'Reason, for the sender' });
+        why.setAttribute('aria-label', 'Reason for taking it down');
+        const sure = make('button', { type: 'submit', className: 'no', textContent: 'Take down' });
+        const back = make('button', { type: 'button', textContent: 'Back' });
+        const no = make('form', { className: 'bar decide', hidden: true }, why, sure, back);
+        const first = make('div', { className: 'bar decide' }, start);
+        const node = make('section', { className: 'card' }, cover, make('h2', { textContent: theme.name }),
+            make('p', { className: 'by' }, 'by ', make('b', { textContent: theme.author }), ` · ${new Date(added).toLocaleDateString([], { dateStyle: 'medium' })}`), first, no);
+        const turn = asking => { first.hidden = asking; no.hidden = !asking; (asking ? why : start).focus(); };
+        start.addEventListener('click', () => turn(true));
+        back.addEventListener('click', () => turn(false));
+        no.addEventListener('submit', async event => {
+            event.preventDefault();
+            why.value = why.value.trim();
+            if (!why.reportValidity()) return;
+            sure.disabled = back.disabled = true;
+            try {
+                await ask('/published/' + id, { refuse: why.value });
+                node.remove();
+                count();
+                say(`“${theme.name}” was taken down.`);
+            } catch (error) {
+                say(error.message, 'error');
+                sure.disabled = back.disabled = false;
+            }
+        });
+        return node;
+    }
+
+    /** What every app reads. The key was checked before. */
+    async function readPublished() {
+        const response = await fetch('/api/themes/index.json');
+        if (!response.ok) throw new Error('Something went wrong.');
+        return (await response.json()).themes;
+    }
+
     /** How many are left, in the title; and that there are none. */
     function count() {
         const left = $('list').querySelectorAll('.card').length;
-        $('title').textContent = left ? `${left} ${left === 1 ? 'theme' : 'themes'} waiting` : 'Themes waiting';
-        if (!left) $('list').replaceChildren(make('p', { className: 'empty', textContent: 'Nothing is waiting.' }));
+        $('title').textContent = left ? `${left} ${left === 1 ? 'theme' : 'themes'} ${page}` : `Themes ${page}`;
+        if (!left) $('list').replaceChildren(make('p', { className: 'empty', textContent: page === 'waiting' ? 'Nothing is waiting.' : 'Nothing is published yet.' }));
     }
 
     async function open() {
@@ -141,11 +185,13 @@
         say('Loading…');
         try {
             const { themes } = await (await ask()).json();
+            const published = page === 'published' && await readPublished();
             if (load !== loads) return;
             $('enter').hidden = true;
-            $('top').hidden = false;
+            $('top').hidden = $('pages').hidden = false;
             say('');
-            $('list').replaceChildren(...themes.map(card));
+            $('list').className = page;
+            $('list').replaceChildren(...published ? published.map(publishedCard) : themes.map(card));
             count();
         } catch (error) {
             if (load !== loads) return;
@@ -159,7 +205,7 @@
         localStorage.removeItem(KEY);
         $('list').replaceChildren();
         $('enter').hidden = false;
-        $('top').hidden = true;
+        $('top').hidden = $('pages').hidden = true;
         $('key').value = '';
         say('');
     }
@@ -167,6 +213,13 @@
     $('enter').addEventListener('submit', event => {
         event.preventDefault();
         localStorage.setItem(KEY, $('key').value.trim());
+        open();
+    });
+    $('pages').addEventListener('click', event => {
+        const next = event.target.closest('button')?.dataset.page;
+        if (!next || next === page) return;
+        page = next;
+        for (const button of $('pages').children) button.setAttribute('aria-pressed', String(button.dataset.page === page));
         open();
     });
     $('again').addEventListener('click', open);

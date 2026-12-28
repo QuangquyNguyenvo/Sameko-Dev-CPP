@@ -23,7 +23,7 @@ console.warn = (...args) => { warnings.push(args.join(' ')); };
 
 const gate = require('../../app/shared/theme-package');
 const { THEME_STORE } = require('../../app/shared/constants');
-const { startThemeServer } = require('../helpers/theme-server');
+const { KEYS, startThemeServer } = require('../helpers/theme-server');
 const servicePath = require.resolve('../../app/services/theme-store');
 const freshService = () => { delete require.cache[servicePath]; return require(servicePath); };
 
@@ -71,7 +71,7 @@ async function check(name, fn) {
 
 (async () => {
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-    process.env.SAMEKO_THEME_STORE = `http://127.0.0.1:${server.address().port}/store/`;
+    process.env.SAMEKO_THEME_SERVER = `http://127.0.0.1:${server.address().port}/store`;
 
     await check('loading the service asks for nothing', async () => {
         await new Promise(resolve => setTimeout(resolve, 100));
@@ -232,20 +232,23 @@ async function check(name, fn) {
         } finally { await server.close(); }
     });
 
-    await check('a video is sent as the one kind of WebM, and installs as a video', async (store) => {
+    await check('a video is sent as the one kind of WebM and, once approved, comes back from the server as a video', async (store) => {
         const server = await startThemeServer();
         const frames = [{ time: 0, data: Uint8Array.from([0x82, 0x49, 0x83, 0x42, 0x00, 0x13, 0xf0, 0x0b, 0x30, 0, 0, 1]) }, { time: 40, data: Uint8Array.from([0x86, 1, 2]) }];
         try {
             const { id } = await store.send(theme('Moving', 'app.webm'), { appBackground: { width: 320, height: 180, duration: 80, frames }, thumb: new Uint8Array(THUMB) }, '');
             const bytes = Buffer.from(server.env.files.get(`${id}/appBackground`));
             assert.deepStrictEqual(gate.checkVideo(bytes), { width: 320, height: 180, duration: 80 });
-            const entry = JSON.parse(JSON.stringify(pictured));
-            entry.theme.colors.appBackground = 'app.webm';
-            entry.images.appBackground = listed(bytes);
-            routes['/store/index.json'] = send(indexOf(entry));
-            routes[`/store/files/${sha256(bytes)}.webm`] = send(bytes);
-            await store.list();
-            assert.match((await store.install('pictured')).theme.colors.appBackground, /^app:\/\/app\/@asset\/[0-9a-f]{40}\.webm$/);
+            const ids = async () => (await store.list()).themes.map(entry => entry.id);
+            assert.ok(!(await ids()).includes('moving'), 'nobody sees it before that');
+            const approved = await fetch(`${process.env.SAMEKO_THEME_SERVER}/review/${id}`, { method: 'POST', headers: { authorization: `Bearer ${KEYS.REVIEW_KEY}`, 'content-type': 'application/json' }, body: '{"approve":true}' });
+            assert.strictEqual(approved.status, 200);
+            assert.strictEqual((await ids())[0], 'moving', 'the newest comes first');
+            const { colors } = (await store.install('moving')).theme;
+            assert.match(colors.appBackground, /^app:\/\/app\/@asset\/[0-9a-f]{40}\.webm$/);
+            assert.ok(fs.readFileSync(path.join(userData, 'theme-assets', colors.appBackground.split('/').pop())).equals(bytes));
+            assert.strictEqual(await store.thumb('moving'), 'data:image/webp;base64,' + THUMB.toString('base64'));
+            assert.strictEqual((await store.sent(id)).state, 'published');
         } finally { await server.close(); }
     });
 
@@ -255,7 +258,7 @@ async function check(name, fn) {
         try {
             await assert.rejects(store.send({ ...theme('x'), name: '' }, {}, ''), error => error.reason === 'problems' && error.problems.length === 1);
             assert.strictEqual(server.requests.length, 0, 'the check here comes first');
-            server.env.sqlite.prepare('INSERT INTO owners VALUES (?, ?)').run('hoa-dao', 'somebody');
+            server.env.sqlite.exec("UPDATE themes SET id = 'hoa-dao' WHERE id = 'everforest'");
             await assert.rejects(store.send(theme('Hoa Đào'), {}, ''), error => error.reason === 'taken');
             let broken = 0;
             electron.net.fetch = (url, options) => (options.method === 'PUT' && !broken++ ? Promise.reject(new Error('reset')) : fetch(url, options));
@@ -266,21 +269,20 @@ async function check(name, fn) {
         } finally { electron.net.fetch = real; await server.close(); }
     });
 
-    await check('the pages it opens are only those of the themes repository', async (store) => {
-        assert.strictEqual(store.pageUrl('report', 'plain'), `https://github.com/${THEME_STORE.REPO}/issues/new?template=report-theme.yml&theme=plain`);
+    await check('the only page it opens is the form for reporting a theme', async (store) => {
+        assert.strictEqual(store.pageUrl('report', 'plain'), THEME_STORE.REPORT + 'plain');
         for (const [page, id] of [['submit'], ['report', '../x'], ['report', 'a&b=c'], ['report', ['plain']], ['https://evil.example'], ['constructor'], [undefined]]) {
             assert.strictEqual(store.pageUrl(page, id), null);
         }
     });
 
-    await check('an installed app reads only its own store', async (store) => {
+    await check('an installed app asks only its own server', async (store) => {
         electron.app.isPackaged = true;
         const asked = [];
         const real = electron.net.fetch;
         electron.net.fetch = async (url) => { asked.push(url); throw new Error('offline'); };
         try { await store.list(); } finally { electron.app.isPackaged = false; electron.net.fetch = real; }
-        assert.deepStrictEqual(asked, [THEME_STORE.URL + 'index.json']);
-        assert.ok(/^https:\/\/[^/]+\/.*\/$/.test(THEME_STORE.URL));
+        assert.deepStrictEqual(asked, ['https://sameko.dev/api/themes/index.json']);
     });
 
     server.closeAllConnections();

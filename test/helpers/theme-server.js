@@ -1,18 +1,20 @@
 'use strict';
 
 /**
- * The server that takes themes in (theme-server/api.mjs) on this computer, for the unit and gui
+ * The server of the community themes (theme-server/api.mjs) on this computer, for the unit and gui
  * suites: SQLite stands in for Cloudflare D1 and a Map for KV. startThemeServer() also puts it behind
- * a real address; a development build reads that from SAMEKO_THEME_SERVER.
+ * a real address and gives it the themes it starts with; a development build reads the address from
+ * SAMEKO_THEME_SERVER.
  */
 
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
+const { readSeed } = require('../../theme-server/seed');
 
 const SERVER = path.join(__dirname, '..', '..', 'theme-server');
-const KEYS = { REVIEW_KEY: 'r'.repeat(40), PUBLISH_KEY: 'p'.repeat(40), GITHUB_TOKEN: 'github-token', THEMES_REPO: 'someone/themes' };
+const KEYS = { REVIEW_KEY: 'r'.repeat(40) };
 
 /** What the server finds in `env` on Cloudflare. */
 function makeEnv() {
@@ -41,13 +43,31 @@ function makeEnv() {
     };
 }
 
-/** @returns {Promise<{env: object, requests: string[], close: () => Promise<void>}>} */
+/** Put the themes the community starts with in. */
+function addSeed({ sqlite, files }) {
+    const { rows, files: pictures } = readSeed();
+    for (const row of rows) sqlite.prepare(`INSERT INTO themes (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`).run(...Object.values(row));
+    for (const [name, bytes] of pictures) files.set(name, new Uint8Array(bytes));
+}
+
+/**
+ * `down` answers nothing but 503, `list` is said in place of the real list, and an answer waits for
+ * the promise that hold() gives for its address.
+ * @returns {Promise<{env: object, requests: string[], down: boolean, list: string|null,
+ *   hold: ((url: string) => Promise|undefined)|null, close: () => Promise<void>}>}
+ */
 async function startThemeServer() {
     const { handle } = await import('../../theme-server/api.mjs');
     const env = makeEnv();
+    addSeed(env);
     const requests = [];
+    const running = { env, requests, down: false, list: null, hold: null };
+    const before = process.env.SAMEKO_THEME_SERVER;
     const server = http.createServer(async (req, res) => {
         requests.push(`${req.method} ${req.url}`);
+        await running.hold?.(req.url);
+        if (running.down) { res.writeHead(503).end(); return; }
+        if (running.list !== null && req.url.endsWith('/index.json')) { res.end(running.list); return; }
         const parts = [];
         for await (const part of req) parts.push(part);
         const body = ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(parts);
@@ -57,15 +77,14 @@ async function startThemeServer() {
     });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     process.env.SAMEKO_THEME_SERVER = `http://127.0.0.1:${server.address().port}/api/themes`;
-    return {
-        env, requests,
+    return Object.assign(running, {
         close: async () => {
-            delete process.env.SAMEKO_THEME_SERVER;
+            if (before === undefined) delete process.env.SAMEKO_THEME_SERVER; else process.env.SAMEKO_THEME_SERVER = before;
             server.closeAllConnections();
             await new Promise(resolve => server.close(resolve));
             env.sqlite.close();
         },
-    };
+    });
 }
 
 module.exports = { KEYS, makeEnv, startThemeServer };

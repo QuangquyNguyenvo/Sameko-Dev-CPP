@@ -1,13 +1,12 @@
 'use strict';
 
 /**
- * Community themes: the list of approved ones, their pictures, and the themes people share, sent to
- * the server that takes them in (theme-server/) or saved as a file.
+ * Community themes: the list of approved ones, their pictures, and the themes people share, sent in or
+ * saved as a file. The server is theme-server/.
  *
- * The list and the pictures are static files that the themes repository (theme-store/) publishes
- * after a maintainer approved each theme. Nothing here trusts them for that: whatever arrives, or
+ * A maintainer approved every theme in the list. Nothing here trusts them for that: whatever arrives, or
  * comes back from the disk, goes through the gate (app/shared/theme-package.js), and a picture must
- * have the sha256 the list gives. So even a store in the wrong hands can only offer colours,
+ * have the sha256 the list gives. So even a server in the wrong hands can only offer colours,
  * pictures and a silent video.
  *
  * Nothing is requested until the person opens the community page, and nothing is sent until they
@@ -43,8 +42,7 @@ function packageGate() {
     return gate;
 }
 
-/** A development build may read another store, for trying one before it is published. */
-const storeUrl = () => (!app.isPackaged && process.env.SAMEKO_THEME_STORE) || THEME_STORE.URL;
+/** A development build may use another server, for trying things out. */
 const serverUrl = () => (!app.isPackaged && process.env.SAMEKO_THEME_SERVER) || THEME_STORE.SERVER;
 const cacheDir = () => path.join(app.getPath('userData'), 'theme-store');
 const listFile = () => path.join(cacheDir(), 'index.json');
@@ -57,7 +55,7 @@ async function download(name, maxBytes) {
     wait();
     try {
         // no-cache asks the server whether the copy Chromium kept is still the current one.
-        const response = await net.fetch(new URL(name, storeUrl()).href, { signal: stop.signal, credentials: 'omit', cache: 'no-cache' });
+        const response = await net.fetch(`${serverUrl()}/${name}`, { signal: stop.signal, credentials: 'omit', cache: 'no-cache' });
         if (response.status !== 200 || !response.body) throw new Error(`${name}: HTTP ${response.status}`);
         const parts = [];
         let size = 0;
@@ -270,10 +268,10 @@ async function sent(id) {
     return { state: String(state), note: String(note || '') };
 }
 
-/** The page of the themes repository for reporting a theme. */
+/** The form for reporting a theme. */
 function pageUrl(page, id) {
     if (page !== 'report' || !packages.isId(id)) return null;
-    return `https://github.com/${THEME_STORE.REPO}/issues/new?template=report-theme.yml&theme=${id}`;
+    return THEME_STORE.REPORT + id;
 }
 
 module.exports = { list, thumb, install, openPackage, makePackage, send, sent, pageUrl };

@@ -3,8 +3,7 @@
 /*
  * The Theme Marketplace in the real app: its community page, search, kinds and tags, putting a theme on
  * and undoing it, updating and deleting one, a store that is gone or turned hostile, and sharing a theme
- * and opening its file again. The store is theme-store/, served from this computer (helpers/theme-store-server.js),
- * and what is shared goes to theme-server/, running here too (helpers/theme-server.js).
+ * and opening its file again. The server is theme-server/, running on this computer (helpers/theme-server.js).
  *   node test/gui/theme-store.js
  */
 
@@ -13,9 +12,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { launchApp, checker, ROOT } = require('../helpers/app');
-const { startThemeStore } = require('../helpers/theme-store-server');
-const { startThemeServer } = require('../helpers/theme-server');
-const { gate, packages } = require('../../theme-store/tools/lib');
+const { KEYS, startThemeServer } = require('../helpers/theme-server');
+const { gate, packages } = require('../../theme-server/seed');
 
 const t = checker();
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
@@ -47,7 +45,6 @@ function gif(colors, hundredths) {
 }
 
 (async () => {
-    const store = await startThemeStore();
     const server = await startThemeServer();
     const { app, page, profile, pageErrors, close } = await launchApp({ settings: { appearance: { theme: 'kawaii-dark' } } });
     page.setDefaultTimeout(15000);
@@ -64,11 +61,11 @@ function gif(colors, hundredths) {
     const saveTo = (file) => app.evaluate((_, to) => { global.saveTo = to; }, file);
     const opened = () => app.evaluate(() => global.opened.splice(0));
 
-    const listFile = path.join(store.site, 'index.json');
-    const original = fs.readFileSync(listFile, 'utf8');
+    const original = await (await fetch(process.env.SAMEKO_THEME_SERVER + '/index.json')).text();
+    server.requests.length = 0;
     const themes = JSON.parse(original).themes;
-    /** Publish the original list with a change. */
-    const publish = (change) => { const list = JSON.parse(original); change(list, id => list.themes.find(theme => theme.id === id)); fs.writeFileSync(listFile, JSON.stringify(list)); };
+    /** What the server lists from now on: the original with a change. */
+    const publish = (change) => { const list = JSON.parse(original); change(list, id => list.themes.find(theme => theme.id === id)); server.list = JSON.stringify(list); };
     const recolour = (color) => publish((_, find) => { const entry = find('everforest'); entry.theme.colors.accent = color; entry.rev = sha256(color); });
 
     /** The community page after ten minutes: the list is read again. */
@@ -95,20 +92,20 @@ function gif(colors, hundredths) {
     const count = () => page.evaluate(() => ThemeManager.getThemeList().length);
 
     // ------------------------------------------------------------------ the page
-    await t.check('nothing is asked of the store until the marketplace is opened, nor by My themes', async () => {
+    await t.check('nothing is asked of the server until the marketplace is opened, nor by My themes', async () => {
         await page.evaluate(async () => { await ThemeMarketplace.showPage('mine'); ThemeMarketplace.openMarketplace(); });
         await page.waitForSelector('#marketplace-themes-list .mp-card.active');
         await page.evaluate(() => { ThemeMarketplace.closeMarketplace(); ThemeMarketplace._page = 'community'; });
-        assert.deepStrictEqual(store.requests, []);
+        assert.deepStrictEqual(server.requests, []);
     });
 
-    await t.check('it opens on the community; a store that cannot be reached says so, and can be tried again', async () => {
-        store.down = true;
+    await t.check('it opens on the community; a server that cannot be reached says so, and can be tried again', async () => {
+        server.down = true;
         await page.evaluate(() => ThemeMarketplace.openMarketplace());
         await page.waitForSelector('.store-empty');
         assert.match(await page.textContent('.store-empty'), /Could not reach the community themes/);
         assert.ok(await page.isHidden('.mp-filter'), 'there is nothing to narrow');
-        store.down = false;
+        server.down = false;
         await page.click('[data-action="retry"]');
         await page.waitForSelector('[data-store-id]');
         assert.ok(await page.isVisible('.mp-filter'));
@@ -250,12 +247,12 @@ function gif(colors, hundredths) {
     await t.check('a slow download does not take the place of a later choice', async () => {
         const { sha256: name } = themes.find(theme => theme.id === 'peach-hills').images.appBackground;
         let arrive;
-        store.hold = url => (url.includes(name) ? new Promise(resolve => { arrive = resolve; }) : undefined);
+        server.hold = url => (url.includes(name) ? new Promise(resolve => { arrive = resolve; }) : undefined);
         await page.click(main('peach-hills'));
         await does('peach-hills', 'wait');
         await wear('moonlit-tide');
         arrive();
-        store.hold = null;
+        server.hold = null;
         await does('peach-hills', 'use');
         assert.ok(await has('peach-hills'));
         assert.strictEqual(await active(), 'community--moonlit-tide');
@@ -315,7 +312,7 @@ function gif(colors, hundredths) {
     });
 
     await t.check('without a connection the list from last time stays, and installed themes work', async () => {
-        store.down = true;
+        server.down = true;
         try {
             await comeBack();
             await page.waitForSelector('.store-offline');
@@ -326,7 +323,7 @@ function gif(colors, hundredths) {
             assert.match(await said(), /^error: Could not get the theme/, 'its picture cannot be fetched');
             assert.ok(!await has('peach-hills'));
             assert.strictEqual(await active(), 'community--moonlit-tide');
-        } finally { store.down = false; }
+        } finally { server.down = false; }
     });
 
     await t.check('deleting asks first; then the window goes back to a theme of the app, and Escape still works', async () => {
@@ -376,24 +373,24 @@ function gif(colors, hundredths) {
         publish(() => { });
         await comeBack();
         const { sha256: name } = themes.find(theme => theme.id === 'peach-hills').images.appBackground;
-        const file = path.join(store.site, 'files', name + '.webp');
-        const good = fs.readFileSync(file);
+        const file = `files/${name}.webp`;
+        const good = Buffer.from(server.env.files.get(file));
         const before = await count();
         for (const bytes of [Buffer.from('<html><script>alert(1)</script></html>'), Buffer.concat([good, Buffer.from('more')]), Buffer.alloc(good.length)]) {
-            fs.writeFileSync(file, bytes);
+            server.env.files.set(file, new Uint8Array(bytes));
             await page.evaluate(() => ThemeMarketplace._say(''));
             await page.click(main('peach-hills'));
             assert.match(await said(), /^error: Could not get the theme/);
         }
         assert.strictEqual(await count(), before);
-        fs.writeFileSync(file, good);
+        server.env.files.set(file, new Uint8Array(good));
         await wear('peach-hills');
         await page.click(undo('peach-hills'));
         await does('peach-hills', 'use');
     });
 
     await t.check('a list that is no list, or from a newer app, breaks nothing', async () => {
-        fs.writeFileSync(listFile, '<html>moved</html>');
+        server.list = '<html>moved</html>';
         await comeBack();
         assert.strictEqual(await cards(), themes.length, 'the list from last time');
         publish(list => { list.formatVersion = 2; });
@@ -439,7 +436,7 @@ function gif(colors, hundredths) {
             own.colors.appBackground = (await electronAPI.saveThemeAsset(picture)).url;
             await ThemeManager.importTheme(JSON.stringify(own)).persistence;
             ThemeMarketplace.refreshCatalog();
-        }, 'data:image/webp;base64,' + fs.readFileSync(path.join(ROOT, 'theme-store', 'themes', 'peach-hills', 'app.webp')).toString('base64'));
+        }, 'data:image/webp;base64,' + fs.readFileSync(path.join(ROOT, 'theme-server', 'themes', 'peach-hills', 'app.webp')).toString('base64'));
         await page.click('#btn-share-theme');
         await page.waitForSelector('.ts-dialog');
         assert.strictEqual(await page.inputValue('[data-field="name"]'), 'Trời Đêm');
@@ -473,7 +470,7 @@ function gif(colors, hundredths) {
         await page.click(step(1), { force: true });
         const [row, ...more] = sentRows();
         assert.deepStrictEqual([row.theme_id, row.state, row.source, more.length, server.requests.length], ['troi-dem', 'waiting', 'Bống, example.com/me', 0, requests]);
-        assert.deepStrictEqual([...server.env.files.keys()].sort(), [`${row.id}/appBackground`, `${row.id}/thumb`]);
+        assert.deepStrictEqual([...server.env.files.keys()].filter(name => !name.startsWith('files/')).sort(), [`${row.id}/appBackground`, `${row.id}/thumb`]);
         await page.fill('[data-field="description"]', 'Ít chói');
         assert.strictEqual(await page.getAttribute(step(1), 'data-done'), 'false', 'after a change it can be sent again');
         await leave();
@@ -486,8 +483,8 @@ function gif(colors, hundredths) {
             await page.waitForFunction(() => document.querySelector('.ts-message')?.textContent);
             const text = await page.textContent('.ts-message');
             await page.fill('[data-field="description"]', 'Đã sửa');
-        assert.strictEqual(await page.textContent('.ts-message'), text, 'the reason stays while the person mends the theme');
-        assert.strictEqual(await page.locator('.ts-message *').count(), 0, 'a note is text');
+            assert.strictEqual(await page.textContent('.ts-message'), text, 'the reason stays while the person mends the theme');
+            assert.strictEqual(await page.locator('.ts-message *').count(), 0, 'a note is text');
             await leave();
             return text;
         };
@@ -496,12 +493,27 @@ function gif(colors, hundredths) {
         assert.match(await reopened('published'), /is in Community/);
     });
 
+    await t.check('once approved it is in Community, at the top, with its picture', async () => {
+        server.list = null;
+        const [{ id }] = sentRows();
+        server.env.sqlite.exec("UPDATE sent SET state = 'waiting', note = ''");
+        const answer = await fetch(`${process.env.SAMEKO_THEME_SERVER}/review/${id}`, { method: 'POST', headers: { authorization: `Bearer ${KEYS.REVIEW_KEY}`, 'content-type': 'application/json' }, body: '{"approve":true}' });
+        assert.strictEqual(answer.status, 200);
+        await comeBack();
+        await page.waitForSelector(`${card('troi-dem')} img.tp-wall`);
+        assert.strictEqual(await page.locator('[data-store-id]').first().getAttribute('data-store-id'), 'troi-dem');
+        await wear('troi-dem');
+        await page.click(undo('troi-dem'));
+        await does('troi-dem', 'use');
+        server.env.sqlite.exec("DELETE FROM themes WHERE id = 'troi-dem'; DELETE FROM sent");
+    });
+
     await t.check('what the server answers is said in plain words', async () => {
-        server.env.sqlite.prepare('INSERT INTO owners VALUES (?, ?)').run('troi-dem', 'somebody');
+        server.env.sqlite.exec("INSERT INTO themes SELECT 'troi-dem', 'somebody', rev, added, theme, images, bytes FROM themes WHERE id = 'everforest'");
         await share({});
         assert.match(await send(), /already shared a theme with this name/);
         assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.field), 'name');
-        server.env.sqlite.exec('DELETE FROM owners; UPDATE counts SET n = 99');
+        server.env.sqlite.exec("DELETE FROM themes WHERE id = 'troi-dem'; UPDATE counts SET n = 99");
         assert.match(await send(), /shared a lot today/);
         server.env.sqlite.exec('DELETE FROM counts');
         const { DB } = server.env;
@@ -730,7 +742,6 @@ function gif(colors, hundredths) {
     });
 
     await close();
-    await store.close();
     await server.close();
     t.finish();
 })().catch(error => { console.error(error); process.exit(1); });
