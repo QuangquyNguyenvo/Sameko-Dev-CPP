@@ -23,7 +23,7 @@ console.warn = (...args) => { warnings.push(args.join(' ')); };
 
 const gate = require('../../app/shared/theme-package');
 const { THEME_STORE } = require('../../app/shared/constants');
-const { KEYS, startThemeServer } = require('../helpers/theme-server');
+const { startThemeServer } = require('../helpers/theme-server');
 const servicePath = require.resolve('../../app/services/theme-store');
 const freshService = () => { delete require.cache[servicePath]; return require(servicePath); };
 
@@ -217,11 +217,12 @@ async function check(name, fn) {
         try {
             await assert.rejects(store.sent('0'.repeat(32)), /nothing was sent/);
             assert.deepStrictEqual([server.requests, files('state')], [[], []], 'no key is made by asking');
-            const { id } = await store.send(theme('Hoa Đào', 'app.webp'), { appBackground: new Uint8Array(WALLPAPER), thumb: new Uint8Array(THUMB) }, 'https://example.com/me');
-            assert.deepStrictEqual(await store.sent(id), { state: 'waiting', note: '' });
+            const { id, state } = await store.send(theme('Hoa Đào', 'app.webp'), { appBackground: new Uint8Array(WALLPAPER), thumb: new Uint8Array(THUMB) }, 'https://example.com/me');
+            assert.strictEqual(state, 'published');
+            assert.deepStrictEqual(await store.sent(id), { state: 'published', note: '' });
             const row = server.env.sqlite.prepare('SELECT * FROM sent').get();
             assert.strictEqual(row.source, 'https://example.com/me');
-            assert.ok(Buffer.from(server.env.files.get(`${id}/appBackground`)).equals(WALLPAPER));
+            assert.ok(Buffer.from(server.env.files.get(`files/${sha256(WALLPAPER)}.webp`)).equals(WALLPAPER));
 
             const again = freshService();
             await again.send(theme('Other'), {}, '');
@@ -232,17 +233,15 @@ async function check(name, fn) {
         } finally { await server.close(); }
     });
 
-    await check('a video is sent as the one kind of WebM and, once approved, comes back from the server as a video', async (store) => {
+    await check('a video is sent as the one kind of WebM and comes back from the server as a video', async (store) => {
         const server = await startThemeServer();
         const frames = [{ time: 0, data: Uint8Array.from([0x82, 0x49, 0x83, 0x42, 0x00, 0x13, 0xf0, 0x0b, 0x30, 0, 0, 1]) }, { time: 40, data: Uint8Array.from([0x86, 1, 2]) }];
         try {
-            const { id } = await store.send(theme('Moving', 'app.webm'), { appBackground: { width: 320, height: 180, duration: 80, frames }, thumb: new Uint8Array(THUMB) }, '');
-            const bytes = Buffer.from(server.env.files.get(`${id}/appBackground`));
-            assert.deepStrictEqual(gate.checkVideo(bytes), { width: 320, height: 180, duration: 80 });
             const ids = async () => (await store.list()).themes.map(entry => entry.id);
-            assert.ok(!(await ids()).includes('moving'), 'nobody sees it before that');
-            const approved = await fetch(`${process.env.SAMEKO_THEME_SERVER}/review/${id}`, { method: 'POST', headers: { authorization: `Bearer ${KEYS.REVIEW_KEY}`, 'content-type': 'application/json' }, body: '{"approve":true}' });
-            assert.strictEqual(approved.status, 200);
+            assert.ok(!(await ids()).includes('moving'));
+            const { id } = await store.send(theme('Moving', 'app.webm'), { appBackground: { width: 320, height: 180, duration: 80, frames }, thumb: new Uint8Array(THUMB) }, '');
+            const bytes = Buffer.from(server.env.files.get([...server.env.files.keys()].find(name => name.endsWith('.webm'))));
+            assert.deepStrictEqual(gate.checkVideo(bytes), { width: 320, height: 180, duration: 80 });
             assert.strictEqual((await ids())[0], 'moving', 'the newest comes first');
             const { colors } = (await store.install('moving')).theme;
             assert.match(colors.appBackground, /^app:\/\/app\/@asset\/[0-9a-f]{40}\.webm$/);
@@ -263,7 +262,7 @@ async function check(name, fn) {
             let broken = 0;
             electron.net.fetch = (url, options) => (options.method === 'PUT' && !broken++ ? Promise.reject(new Error('reset')) : fetch(url, options));
             const { id } = await store.send(theme('Once', 'app.webp'), { appBackground: new Uint8Array(WALLPAPER), thumb: new Uint8Array(THUMB) }, '');
-            assert.strictEqual((await store.sent(id)).state, 'waiting');
+            assert.strictEqual((await store.sent(id)).state, 'published');
             electron.net.fetch = () => Promise.reject(new Error('offline'));
             await assert.rejects(store.send(theme('Never'), {}, ''), error => error.reason === 'offline');
         } finally { electron.net.fetch = real; await server.close(); }

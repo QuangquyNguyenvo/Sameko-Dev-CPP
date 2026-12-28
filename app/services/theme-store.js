@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Community themes: the list of approved ones, their pictures, and the themes people share, sent in or
+ * Community themes: the list of published ones, their pictures, and the themes people share, sent in or
  * saved as a file. The server is theme-server/.
  *
- * A maintainer approved every theme in the list. Nothing here trusts them for that: whatever arrives, or
+ * Anybody can get a theme into that list. Nothing here trusts it: whatever arrives, or
  * comes back from the disk, goes through the gate (app/shared/theme-package.js), and a picture must
  * have the sha256 the list gives. So even a server in the wrong hands can only offer colours,
  * pictures and a silent video.
@@ -81,7 +81,7 @@ async function writeCache(file, bytes) {
 }
 
 /**
- * The approved themes, newest list first; without a connection, the ones from last time.
+ * The published themes, newest list first; without a connection, the ones from last time.
  * @returns {Promise<{themes?: object[], offline?: boolean, error?: 'offline'|'newer'}>}
  */
 function list() {
@@ -128,7 +128,7 @@ function entryOf(id) {
 
 function verify(bytes, kind, entry) {
     const expected = entry.images[kind];
-    if (bytes.length !== expected.bytes || sha256(bytes) !== expected.sha256) throw new Error('the picture is not the approved one');
+    if (bytes.length !== expected.bytes || sha256(bytes) !== expected.sha256) throw new Error('the picture is not the listed one');
     packages.checkPicture(bytes, kind, entry.theme);
     return bytes;
 }
@@ -234,11 +234,11 @@ async function ask(address, key, { method = 'GET', type, body } = {}) {
 }
 
 /**
- * Send a theme in. It is published once somebody has looked at it.
+ * Send a theme in. Its state is 'published', or 'waiting' when somebody has to look at it first.
  * @param {object} theme
  * @param {Object<string, Uint8Array|object>} images
  * @param {string} source where the picture is from
- * @returns {Promise<{id: string}>} for sent()
+ * @returns {Promise<{id: string, state: string}>} the id is for sent()
  */
 async function send(theme, images, source) {
     const pictures = filesOf(images);
@@ -248,14 +248,14 @@ async function send(theme, images, source) {
     const files = Object.fromEntries(Object.entries(pictures).map(([kind, bytes]) => [kind, { sha256: sha256(bytes), bytes: bytes.length }]));
 
     const key = await senderKey({ make: true });
-    const { id } = await ask('', key, { method: 'POST', type: 'application/json', body: JSON.stringify({ theme: checked, files, source: String(source || '') }) });
+    let { id, state } = await ask('', key, { method: 'POST', type: 'application/json', body: JSON.stringify({ theme: checked, files, source: String(source || '') }) });
     if (!isSentId(id)) throw Object.assign(new Error('not an answer of the server'), { reason: 'offline' });
     for (const [kind, bytes] of Object.entries(pictures)) {
         const put = () => ask(`/${id}/${kind}`, key, { method: 'PUT', type: 'application/octet-stream', body: bytes });
         // Starting over would count as another theme, so a line that broke once is tried again.
-        await put().catch(error => { if (error.status) throw error; return put(); });
+        ({ state } = await put().catch(error => { if (error.status) throw error; return put(); }));
     }
-    return { id };
+    return { id, state: String(state) };
 }
 
 const isSentId = (id) => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id);

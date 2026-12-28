@@ -460,17 +460,18 @@ function gif(colors, hundredths) {
     });
 
     await t.check('Share sends it to the server, says what became of it, and Escape closes the dialog alone', async () => {
+        server.list = null;   // the real one again
         await opened();
         await page.click(step(2));
         assert.deepStrictEqual(await opened(), [shared], 'the saved file is shown in its folder');
         await page.fill('[data-field="source"]', 'Bống, example.com/me');
-        assert.match(await send(), /Thank you! It appears in Community once someone has looked at it/);
+        assert.match(await send(), /Thank you! Your theme is in Community now/);
         assert.ok(await page.evaluate(() => document.activeElement === document.querySelector('.ts-send')), 'the focus stays there');
         const requests = server.requests.length;
         await page.click(step(1), { force: true });
         const [row, ...more] = sentRows();
-        assert.deepStrictEqual([row.theme_id, row.state, row.source, more.length, server.requests.length], ['troi-dem', 'waiting', 'Bống, example.com/me', 0, requests]);
-        assert.deepStrictEqual([...server.env.files.keys()].filter(name => !name.startsWith('files/')).sort(), [`${row.id}/appBackground`, `${row.id}/thumb`]);
+        assert.deepStrictEqual([row.theme_id, row.state, row.source, more.length, server.requests.length], ['troi-dem', 'published', 'Bống, example.com/me', 0, requests]);
+        assert.ok([...server.env.files.keys()].every(name => name.startsWith('files/')), 'nothing is left of the way there');
         await page.fill('[data-field="description"]', 'Ít chói');
         assert.strictEqual(await page.getAttribute(step(1), 'data-done'), 'false', 'after a change it can be sent again');
         await leave();
@@ -493,23 +494,24 @@ function gif(colors, hundredths) {
         assert.match(await reopened('published'), /is in Community/);
     });
 
-    await t.check('once approved it is in Community, at the top, with its picture', async () => {
-        server.list = null;
-        const [{ id }] = sentRows();
-        server.env.sqlite.exec("UPDATE sent SET state = 'waiting', note = ''");
-        const answer = await fetch(`${process.env.SAMEKO_THEME_SERVER}/review/${id}`, { method: 'POST', headers: { authorization: `Bearer ${KEYS.REVIEW_KEY}`, 'content-type': 'application/json' }, body: '{"approve":true}' });
-        assert.strictEqual(answer.status, 200);
-        await comeBack();
+    await t.check('it is in Community at once, at the top, with its picture; when it is taken down it is gone', async () => {
         await page.waitForSelector(`${card('troi-dem')} img.tp-wall`);
         assert.strictEqual(await page.locator('[data-store-id]').first().getAttribute('data-store-id'), 'troi-dem');
         await wear('troi-dem');
         await page.click(undo('troi-dem'));
         await does('troi-dem', 'use');
-        server.env.sqlite.exec("DELETE FROM themes WHERE id = 'troi-dem'; DELETE FROM sent");
+        const answer = await fetch(`${process.env.SAMEKO_THEME_SERVER}/review/published/troi-dem`, { method: 'POST', headers: { authorization: `Bearer ${KEYS.REVIEW_KEY}`, 'content-type': 'application/json' }, body: '{"refuse":"Too dark"}' });
+        assert.strictEqual(answer.status, 200);
+        await comeBack();
+        await page.waitForSelector(card('troi-dem'), { state: 'detached' });
+        await share({});
+        assert.match(await send(), /It appears in Community once someone has looked at it/, 'from then on somebody looks first');
+        await leave();
+        server.env.sqlite.exec('DELETE FROM watched; DELETE FROM sent');
     });
 
     await t.check('what the server answers is said in plain words', async () => {
-        server.env.sqlite.exec("INSERT INTO themes SELECT 'troi-dem', 'somebody', rev, added, theme, images, bytes FROM themes WHERE id = 'everforest'");
+        server.env.sqlite.exec("INSERT INTO themes SELECT 'troi-dem', 'somebody', rev, added, changed, theme, images, bytes, source FROM themes WHERE id = 'everforest'");
         await share({});
         assert.match(await send(), /already shared a theme with this name/);
         assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.field), 'name');
@@ -580,9 +582,10 @@ function gif(colors, hundredths) {
 
     /** What the server holds of the theme sent last. */
     const received = () => {
-        const { id, theme } = sentRows().at(-1);
-        const bytes = Buffer.from(server.env.files.get(`${id}/appBackground`) || []);
-        return { background: JSON.parse(theme).colors.appBackground, bytes };
+        const { theme, files } = sentRows().at(-1);
+        const { appBackground } = JSON.parse(theme).colors;
+        const bytes = Buffer.from(server.env.files.get(`files/${JSON.parse(files).appBackground?.sha256}.${appBackground.split('.').pop()}`) || []);
+        return { background: appBackground, bytes };
     };
     /** Play a video in the app: its size, its length, and whether it comes round again. */
     const play = (bytes) => page.evaluate(async data => {

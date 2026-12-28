@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **Community themes** in the Theme Marketplace: put on a theme somebody else made with one press, and undo it with another. Search by name, dark or light, and tags. **Share** sends your own theme straight from the app, without an account; its background can be a picture, a GIF or a short video. Someone looks at every theme before it appears.
+- **Community themes** in the Theme Marketplace: put on a theme somebody else made with one press, and undo it with another. Search by name, dark or light, and tags. **Share** sends your own theme straight from the app, without an account; its background can be a picture, a GIF or a short video. It is there for everyone right away; unsuitable themes are taken down.
 
 ## [1.6.2] - 2026-12-23
 

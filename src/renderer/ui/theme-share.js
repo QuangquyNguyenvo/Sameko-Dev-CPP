@@ -371,7 +371,7 @@ const ThemeShare = (() => {
     const REFUSALS = {
         taken: ['Someone already shared a theme with this name. Pick another one.', 'name'],
         'too-many': ['You shared a lot today. Try again tomorrow.'],
-        full: ['Too many themes are waiting right now. Try again in a few days.'],
+        full: ['Community cannot take more themes right now. Try again tomorrow.'],
         offline: ['Could not reach the server. Try again later, or save it as a file.'],
     };
 
@@ -429,7 +429,7 @@ const ThemeShare = (() => {
 
     async function send() {
         if (isSent) return;
-        const { id } = await run((packed, images) => {
+        const { id, state } = await run((packed, images) => {
             busy = 'Sending…';
             steps();
             return window.electronAPI.themeStoreSend(packed, images, $('[data-field="source"]').value);
@@ -438,7 +438,9 @@ const ThemeShare = (() => {
         isSent = true;
         standing = [hint];
         steps();
-        say('Thank you! It appears in Community once someone has looked at it.', 'done');
+        const isOut = state === 'published';
+        say(isOut ? 'Thank you! Your theme is in Community now.' : 'Thank you! It appears in Community once someone has looked at it.', 'done');
+        if (isOut) await ThemeStore.read();
     }
 
     function close() {
@@ -513,7 +515,7 @@ const ThemeShare = (() => {
                 </div>
                 <div class="ts-end">
                     <div class="ts-note" hidden>${icon(NOTE_ICONS.info)}<p class="ts-message" role="status"></p></div>
-                    <p class="ts-foot">Share only pictures you are allowed to share. Someone looks at every theme before it appears in Community.</p>
+                    <p class="ts-foot">Share only pictures you are allowed to share. Everyone sees your theme right away, and unsuitable ones are taken down.</p>
                     <button type="button" class="ts-step ts-file"></button>
                     <button type="button" class="ts-step ts-send"></button>
                 </div>

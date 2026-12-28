@@ -26,7 +26,8 @@ const theme = ({ colors, ...over } = {}) => ({
 const filesOf = (pictures) => Object.fromEntries(Object.entries(pictures).map(([kind, bytes]) => [kind, { sha256: sha256(bytes), bytes: bytes.length }]));
 const PICTURED = { colors: { appBackground: 'app.webp' } };
 const PICTURES = { appBackground: WEBP, thumb: WEBP };
-const [ALICE, BOB] = ['a', 'b'].map(letter => letter.repeat(64));
+// Alice and Bob had a theme taken down before, so theirs wait for the reviewer; Carol's and Dan's do not.
+const [ALICE, BOB, CAROL, DAN] = ['a', 'b', 'c', 'd'].map(letter => letter.repeat(64));
 
 let passed = 0;
 let failed = 0;
@@ -37,6 +38,7 @@ const realNow = Date.now;
 
     async function check(name, fn) {
         const env = makeEnv();
+        for (const key of [ALICE, BOB]) env.sqlite.prepare('INSERT INTO watched VALUES (?)').run(sha256(key));
         const call = async (method, address, { key, bearer, body, headers = {}, ip = '1.2.3.4' } = {}) => {
             const isJson = body && !(body instanceof Uint8Array) && typeof body !== 'string';
             const response = await handle(new Request('https://sameko.dev/api/themes' + address, {
@@ -93,6 +95,55 @@ const realNow = Date.now;
         assert.strictEqual((await call('GET', '/' + id, { key: BOB })).status, 404, 'only its sender may ask');
         const answer = (await call('GET', '/index.json')).bytes.toString();
         assert.ok(!answer.includes(sha256(ALICE)) && !answer.includes('"me"'), 'the list says nothing about the sender');
+    });
+
+    await check('a shared theme is there for every app at once', async ({ env, call, review, listed, publicFiles, stateOf }) => {
+        const plain = await call('POST', '', { key: CAROL, body: { theme: theme({ name: 'Plain' }), files: {}, source: 'x' } });
+        assert.deepStrictEqual([plain.status, plain.state], [201, 'published']);
+        const { id, state } = await call('POST', '', { key: CAROL, body: { theme: theme(PICTURED), files: filesOf(PICTURES), source: 'me' } });
+        const put = async (kind) => (await call('PUT', `/${id}/${kind}`, { key: CAROL, body: PICTURES[kind] })).state;
+        assert.deepStrictEqual([state, await put('thumb'), (await listed()).length], ['uploading', 'uploading', 1], 'not before all of it is here');
+        assert.deepStrictEqual([await put('appBackground'), await put('appBackground'), await stateOf(id, CAROL)], ['published', 'published', 'published'], 'a picture sent twice says the same');
+        assert.deepStrictEqual([(await listed()).map(entry => entry.id).sort(), [...env.files.keys()]], [['plain', 'troi-dem'], publicFiles()]);
+        const { themes, published } = await review();
+        assert.deepStrictEqual([themes, published.find(one => one.id === 'troi-dem').source], [[], 'me']);
+        assert.ok(Math.abs(published[0].changed - Date.now()) < 60000);
+    });
+
+    await check('after one of theirs was taken down or refused, a sender\'s themes wait', async ({ env, send, review, listed, stateOf }) => {
+        const options = { key: CAROL };
+        await send(theme(), {}, options);
+        await review('POST', '/published/troi-dem', { refuse: 'Không hợp' });
+        assert.strictEqual(await stateOf(await send(theme(), {}, options), CAROL), 'waiting', 'the same one again');
+        assert.strictEqual(await stateOf(await send(theme({ name: 'Another' }), {}, options), CAROL), 'waiting');
+        assert.deepStrictEqual(await listed(), []);
+        assert.strictEqual(await stateOf(await send(theme({ name: 'Mine' }), {}, { key: DAN }), DAN), 'published', 'others are not concerned');
+        const [{ id }] = (await review()).themes;
+        env.sqlite.exec('DELETE FROM watched');
+        await review('POST', '/' + id, { refuse: 'Không' });
+        assert.strictEqual(await stateOf(await send(theme({ name: 'Third' }), {}, options), CAROL), 'waiting', 'a refusal counts too');
+    });
+
+    await check('two people send one name at the same time: the second is told, and nothing of theirs stays', async ({ env, call, listed, stateOf }) => {
+        const start = async (key) => (await call('POST', '', { key, body: { theme: theme(PICTURED), files: filesOf(PICTURES) } })).id;
+        const [first, second] = [await start(CAROL), await start(DAN)];
+        const finish = async (id, key) => { await call('PUT', `/${id}/thumb`, { key, body: WEBP }); return call('PUT', `/${id}/appBackground`, { key, body: WEBP }); };
+        assert.strictEqual((await finish(first, CAROL)).state, 'published');
+        const answer = await finish(second, DAN);
+        assert.deepStrictEqual([answer.status, answer.reason, await stateOf(second, DAN)], [409, 'taken', 'replaced']);
+        assert.deepStrictEqual([(await listed()).length, [...env.files.keys()]], [1, [`files/${sha256(WEBP)}.webp`]]);
+    });
+
+    await check('when publishing fails on the way, the theme waits instead of being lost', async ({ env, call, stateOf, listed }) => {
+        const { DB } = env;
+        const real = console.error;
+        console.error = () => { };
+        let batches = 0;
+        env.DB = { ...DB, batch: (list) => (++batches === 3 ? Promise.reject(new Error('D1 is busy')) : DB.batch(list)) };
+        try {
+            const { id, state } = await call('POST', '', { key: CAROL, body: { theme: theme(), files: {} } });
+            assert.deepStrictEqual([state, await stateOf(id, CAROL), (await listed()).length], ['waiting', 'waiting', 0]);
+        } finally { console.error = real; }
     });
 
     await check('the list is sent again only when it changed', async ({ call, send, approve }) => {

@@ -1,8 +1,8 @@
 # The server of the community themes
 
-`sameko.dev/api/themes` receives the themes people share from the app and gives every app the approved
-ones. `sameko.dev/theme-review` (`docs/theme-review.html`) is where you decide about each. Everything
-is on Cloudflare: the themes in D1, their pictures in KV. `api.mjs` says how it works.
+`sameko.dev/api/themes` receives the themes people share from the app and lists them for every app at once.
+`sameko.dev/theme-review` (`docs/theme-review.html`) is where you take down what does not belong there.
+Everything is on Cloudflare: the themes in D1, their pictures in KV. `api.mjs` says how it works.
 
 ## Setting it up, once
 
@@ -25,14 +25,18 @@ In the Cloudflare dashboard:
    ```
 6. Deploy the website again: bindings and secrets only reach a new deployment.
 
-Then open `sameko.dev/theme-review` and type in `REVIEW_KEY`. "Nothing is waiting." means it works.
+Then open `sameko.dev/theme-review` and type in `REVIEW_KEY`. The six themes it starts with mean it works.
 
-## Approving, refusing, taking down
+## Taking a theme down
 
-The check has settled that a theme is safe. What is left to judge is the picture, the name and the looks.
-**Approve and publish** shows it in every app at once. **Refuse** needs a reason, which the sender reads
-in the app. A theme nobody decides about is dropped after 60 days. On the page **Published**, **Take
-down** removes one; whoever installed it keeps their copy.
+A shared theme is in every app right away. The check has settled that it is safe, but no program judges
+the picture and the name: look at **Published** now and then. The themes that came or changed last are
+at the top, with their real pictures. **Take down** needs a reason, which the sender reads in the app.
+Whoever installed the theme keeps their copy.
+
+From then on the themes of that sender appear under **Waiting** and are published only when you approve
+them. One nobody decides about is dropped after 60 days. The sender is a key on their computer, so
+somebody who deletes it is a new sender.
 
 ## What it keeps
 

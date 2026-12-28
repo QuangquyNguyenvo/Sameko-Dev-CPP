@@ -42,7 +42,7 @@ function readSeed() {
         }
         if (!gate.readListed(theme, images)) throw new Error(`${id}: the pictures do not fit the theme`);
         return {
-            id, sender: null, rev: sha256(JSON.stringify([theme, images])), added: ADDED,
+            id, sender: null, rev: sha256(JSON.stringify([theme, images])), added: ADDED, changed: Date.parse(ADDED),
             theme: JSON.stringify(theme), images: JSON.stringify(images), bytes: Object.values(images).reduce((sum, { bytes }) => sum + bytes, 0),
         };
     });
@@ -55,7 +55,7 @@ if (require.main === module) {
     const { rows, files } = readSeed();
     const quote = (value) => (value === null ? 'NULL' : typeof value === 'number' ? String(value) : `'${value.replace(/'/g, "''")}'`);
     const sql = rows.map(row => `INSERT INTO themes (${Object.keys(row).join(', ')}) VALUES (${Object.values(row).map(quote).join(', ')})
-ON CONFLICT (id) DO UPDATE SET rev = excluded.rev, theme = excluded.theme, images = excluded.images, bytes = excluded.bytes WHERE themes.sender IS NULL;\n`);
+ON CONFLICT (id) DO UPDATE SET rev = excluded.rev, changed = excluded.changed, theme = excluded.theme, images = excluded.images, bytes = excluded.bytes WHERE themes.sender IS NULL;\n`);
     fs.mkdirSync(out, { recursive: true });
     fs.writeFileSync(path.join(out, 'themes.sql'), sql.join(''));
     fs.writeFileSync(path.join(out, 'pictures.json'), JSON.stringify([...files].map(([key, bytes]) => ({ key, value: bytes.toString('base64'), base64: true }))));

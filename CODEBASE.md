@@ -89,7 +89,7 @@ and `window.open` are denied in `app/windows/main-window.js`.
 | `competitive/test-runs.js`, `competitive/test-output-store.js` | Stopping a run by its id; large test outputs kept on disk (temp folder, 512 MB, removed on exit). |
 | `competitive/checker.js` | testlib checkers: copies the bundled `app/assets/testlib/testlib.h` (0.9.41, MIT) to a temp folder that `executor.js` and clangd add with `-idirafter`, and `runChecker()` (`checker in out ans`, exit code = verdict). |
 | `file-search.js`, `folder-watch.js` | Workspace search (one worker per window, a new search ends the one before), the file list of the Explorer's filter, and Explorer folder-change notifications. |
-| `theme-store.js` | Community themes: reads the list of approved ones from `THEME_STORE.SERVER` when the marketplace is opened, never before; keeps the last list and its small pictures for when there is no connection; sends a theme there with this computer's own random key (`state/theme-sender.json`) and asks what became of it; opens and makes shared theme files. Whatever arrives goes through `app/shared/theme-package.js`, and a picture must have the listed sha256. A development build reads another store from `SAMEKO_THEME_STORE` and sends to another server with `SAMEKO_THEME_SERVER`. |
+| `theme-store.js` | Community themes: reads the list of published ones from `THEME_STORE.SERVER` when the marketplace is opened, never before; keeps the last list and its small pictures for when there is no connection; sends a theme there with this computer's own random key (`state/theme-sender.json`) and asks what became of it; opens and makes shared theme files. Whatever arrives goes through `app/shared/theme-package.js`, and a picture must have the listed sha256. A development build reads another store from `SAMEKO_THEME_STORE` and sends to another server with `SAMEKO_THEME_SERVER`. |
 | `formatter/astyle.js`, `formatter/styles.js` | AStyle wrapper; style presets. |
 | `terminal/pty-service.js`, `terminal/shell-config.js` | Interactive terminal sessions: one `@lydell/node-pty` process per shell tab (spawn, resize, write, kill, dispose on quit). `write` sends a paste in 16 KB pieces (up to 8 MB), on Linux and macOS with its own `fs.write` queue (`drainInput`), as node-pty's `write()` blocks the main thread there while the shell does not read; past 1 MB not yet drawn the pty is paused until `ack`; a failure is `{ ok:false, error, template, args }` so the renderer can translate it. `shell-config.js` holds the pure helpers (shell selection, working directory fallback, environment sanitising) and is unit-tested in plain Node. |
 | `auto-update-service.js`, `discord-rpc-service.js` | electron-updater (unsigned builds: `verifyUpdateCodeSignature` is off, and any updater error, a signature one included, is an `update-error`, never a finished download); Discord RPC. |
@@ -198,7 +198,7 @@ such as Monaco and the Layouts popover, load through `loadScript()`.
   popup's classes (`.settings-*`, `.setting-row`, `.btn-save`); its Shadow DOM preview is a scaled
   copy of the islands layout fed with all `ThemeTokens`. Editing never changes the active Monaco theme.
   `test/gui/theme-customizer.js` (part of `npm test`) covers editing, save/restart, backgrounds and portable export on an isolated profile.
-- **Community themes:** the marketplace opens on the approved themes, read from the server; the other
+- **Community themes:** the marketplace opens on the themes people shared, read from the server; the other
   page is this computer's. One press installs a theme and puts it on, and its card then has **Undo**, which also
   removes a theme that press installed (`ThemeMarketplace.wear()`, `takeOff()`). Search, dark/light and tags narrow both
   pages (`showOnly()`, `_filter()`). Tags come only from `ThemeTokens.tags`; a new one also needs `npm run icons` and its
@@ -206,8 +206,8 @@ such as Monaco and the Layouts popover, load through `loadScript()`.
   An installed one is an ordinary custom theme with the id `community--<id>`. **Share** encodes
   the pictures anew (a video or GIF as a short silent VP9 video, `encodeVideo()`) and sends the theme to
   `sameko.dev/api/themes` (`theme-server/`: D1 for the themes, KV for their pictures), or saves it as
-  `<name>.sameko-theme.json`. The maintainer approves it at `sameko.dev/theme-review`, and the same server lists it for
-  every app from then on. Try the marketplace with a local server: `npm run dev:preview -- marketplace`.
+  `<name>.sameko-theme.json`. The same server lists it for every app at once. The maintainer takes themes down at
+  `sameko.dev/theme-review`; whoever had one taken down waits there for approval from then on. Try the marketplace with a local server: `npm run dev:preview -- marketplace`.
   Tests: `test/unit/theme-{package,store,server}.js`, `test/gui/theme-store.js`.
 - **The gate refuses what it does not know:** a new kind of token, `componentStyle` or picture has to be allowed in
   `theme-package.js` before a theme that uses it can be shared. After a change there, to the tokens or to the bundled
@@ -222,7 +222,7 @@ such as Monaco and the Layouts popover, load through `loadScript()`.
 | `scripts/` | Build: `build-monaco.js`, `build-win.js`, `build-setup.js` (themed setup window), `build-appimage.js`, `toolchain-package.js`, `split-update-asset.js` (the updater's own copy of the installer), `build-installer-art.js`, `pack-extension.js`. Toolchain: `check-toolchain-deps.js`, `patch-toolchain-utf8.js` (gives binutils the UTF-8 code page, §6). Assets: `build-icons.js`, `make-theme-thumbs.js`, `subset-zh-font.py`. Screenshots: `dev-preview.js` (one seeded screen), `listing-shots.js` (README, website and store pages). Website: `build-changelog.js`, `indexnow.js`. `clean.js` deletes user data or build output. |
 | `.github/` | Issue forms, the pull request form, and the workflows: `linux-build.yml` and `mac-build.yml` (run the tests, then attach their packages to a published release), `mac-check.yml` (screenshots from a real Mac), `virustotal.yml` (scan links in the release notes), `winget.yml`. |
 | `test/` | Every test suite (`test/README.md`). `run.js` is the runner and its `SUITES` list (`npm test`, `node test/run.js <group or word>`); `unit/` plain Node (theme tokens/manager/customizer state, judge rules, crash names, OJ bridge), `gui/` the real app on a temp profile (`app.js` boot, editor state, Build & Run; `theme-customizer.js`; `checker.js`), `e2e/debugger.js` (`--unit` MI parser / `--e2e` gdb), `helpers/app.js` launch + PASS/FAIL for new gui suites. |
-| `theme-server/`, `functions/` | The website's Cloudflare functions. `theme-server/api.mjs` takes in the themes people share and lists the approved ones (`functions/api/themes/`); `theme-server/themes/` are those it starts with; its `README.md` says how it is set up. Not part of the app. |
+| `theme-server/`, `functions/` | The website's Cloudflare functions. `theme-server/api.mjs` takes in the themes people share and lists them (`functions/api/themes/`); `theme-server/themes/` are those it starts with; its `README.md` says how it is set up. Not part of the app. |
 | `docs/` | The sameko.dev website (landing page and wiki). Not part of the app. |
 | `plans/` | Gitignored working plans. |
 | `samekodevcpp/` | electron-builder output (gitignored). |
@@ -670,7 +670,7 @@ meanwhile cannot mix two files.
 | Explorer, terminal, debugger UI, checkpoints, completion | the loaded file under `src/features/` (see §4) |
 | Interactive terminal (real shell tabs) | `src/features/terminal/shell-terminal.js` + `src/styles/components/shell-terminal.css`, main side `app/services/terminal/`, `app/ipc/terminal-handlers.js`, `IPC.PTY` in `app/shared/constants.js` |
 | Theme colors / tokens / CSS | `theme-manager-builtins.js` (colors), `theme-manager.js` (logic) / `theme-tokens.js` / `src/styles/themes/*.css` |
-| Community themes, sharing a theme | `app/shared/theme-package.js` (what a theme may hold), `app/services/theme-store.js`, `src/renderer/ui/theme-store.js` and `theme-share.js`, `theme-server/api.mjs` and `docs/theme-review.html` (taking in, approving, listing) |
+| Community themes, sharing a theme | `app/shared/theme-package.js` (what a theme may hold), `app/services/theme-store.js`, `src/renderer/ui/theme-store.js` and `theme-share.js`, `theme-server/api.mjs` and `docs/theme-review.html` (taking in, listing, taking down) |
 | Limits, flags, ports | `app/shared/constants.js` |
 
 ## 11. Browser extension — `extension/`

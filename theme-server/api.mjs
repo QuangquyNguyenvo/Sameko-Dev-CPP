@@ -1,11 +1,12 @@
 /**
- * sameko.dev/api/themes: the community themes. It takes in the ones people share from the app, holds
- * them until the maintainer has looked at each, and gives the approved ones to every app. It is a
+ * sameko.dev/api/themes: the community themes. It takes in the ones people share from the app and lists
+ * them for every app at once; the maintainer takes down what does not belong there. It is a
  * Cloudflare Pages Function (functions/api/themes/[[path]].js) with a D1 database (schema.sql) for
  * the themes and a KV store for their pictures.
  *
- * What was sent in is served to nobody but the maintainer until it is approved. The app does not
- * trust the list for that: it checks every theme and picture again (app/services/theme-store.js).
+ * A theme waits for the maintainer only if its sender had one refused or taken down before (the table
+ * `watched`); until then it is served to nobody else. The gate below lets nothing in that could run, and
+ * the app does not trust the list for that: it checks all of it again (app/services/theme-store.js).
  *
  * Who may do what:
  *   anybody       reads the list (index.json) and the pictures it names (files/)
@@ -24,7 +25,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export const LIMITS = {
     perPerson: 5,                      // themes a day from one network
     perDay: 150,                       // from everybody: KV takes 1000 writes a day for free, a theme needs up to 6
-    storedBytes: 900 * 1024 * 1024,    // KV holds 1 GB for free, waiting and approved together
+    storedBytes: 900 * 1024 * 1024,    // KV holds 1 GB for free, waiting and published together
     json: 64 * 1024,
     source: 200,
     note: 300,
@@ -155,8 +156,8 @@ async function submit(request, env) {
     const id = newId();
     await env.DB.prepare("INSERT INTO sent (id, theme_id, sender, state, at, theme, files, bytes, source) VALUES (?, ?, ?, 'uploading', ?, ?, ?, ?, ?)")
         .bind(id, themeId, sender, now, JSON.stringify(theme), JSON.stringify(files), bytes, plain(body.source, LIMITS.source)).run();
-    if (!Object.keys(files).length) await arrived(env, id, themeId, sender);
-    return json({ id, themeId }, 201);
+    const state = Object.keys(files).length ? 'uploading' : await arrived(env, id, themeId, sender);
+    return json({ id, themeId, state }, 201);
 }
 
 async function upload(request, env, id, kind) {
@@ -164,7 +165,7 @@ async function upload(request, env, id, kind) {
     const sent = await row(env, id);
     if (sent.sender !== sender) throw new Refusal(404, 'not-found');
     if (!KINDS.includes(kind) || !sent.files[kind]) throw new Refusal(404, 'not-found');
-    if (sent.files[kind].here) return json({});
+    if (sent.files[kind].here) return json({ state: sent.state });
     if (sent.state !== 'uploading') throw new Refusal(409, 'closed');
     const bytes = await readBody(request, sent.files[kind].bytes);
     if (bytes.length !== sent.files[kind].bytes || await sha256(bytes) !== sent.files[kind].sha256) throw new Refusal(400, 'damaged');
@@ -172,11 +173,11 @@ async function upload(request, env, id, kind) {
     await env.FILES.put(`${id}/${kind}`, bytes, { expirationTtl: KEEP_FILES / 1000 });
     // In one statement: two pictures may arrive at the same time. `kind` is one of KINDS here.
     const { files } = await env.DB.prepare(`UPDATE sent SET files = json_set(files, '$.${kind}.here', 1) WHERE id = ? RETURNING files`).bind(id).first();
-    if (Object.values(JSON.parse(files)).every(file => file.here)) await arrived(env, id, sent.theme_id, sender);
-    return json({});
+    const isWhole = Object.values(JSON.parse(files)).every(file => file.here);
+    return json({ state: isWhole ? await arrived(env, id, sent.theme_id, sender) : 'uploading' });
 }
 
-/** All of it is here: it waits for the reviewer, in place of an earlier version that still does. */
+/** All of it is here: it is published, or waits in place of an earlier version that still does. The state it has then. */
 async function arrived(env, id, themeId, sender) {
     const { results } = await env.DB.prepare("SELECT id, files FROM sent WHERE theme_id = ? AND sender = ? AND id <> ? AND state IN ('uploading', 'waiting')")
         .bind(themeId, sender, id).all();
@@ -185,7 +186,22 @@ async function arrived(env, id, themeId, sender) {
         env.DB.prepare("UPDATE sent SET state = 'waiting', at = ? WHERE id = ? AND state = 'uploading'").bind(Date.now(), id),
     ]);
     for (const old of results) await dropFiles(env, old.id, JSON.parse(old.files));
+    if (await env.DB.prepare('SELECT 1 FROM watched WHERE sender = ?').bind(sender).first()) return 'waiting';
+    const sent = await row(env, id);
+    try {
+        await publish(env, sent);
+        return 'published';
+    } catch (error) {
+        if (error.message !== 'taken') { console.error(error); return 'waiting'; }   // the reviewer can still publish it
+        // Somebody else was quicker with this name.
+        await env.DB.prepare("UPDATE sent SET state = 'replaced' WHERE id = ? AND state = 'waiting'").bind(id).run();
+        await dropFiles(env, id, sent.files);
+        throw error;
+    }
 }
+
+/** From now on the themes of this sender wait for the reviewer: sending one again must not undo the decision. */
+const watch = (env, sender) => env.DB.prepare('INSERT OR IGNORE INTO watched (sender) VALUES (?)').bind(sender).run();
 
 async function status(request, env, id) {
     const sender = await senderOf(request);
@@ -194,7 +210,7 @@ async function status(request, env, id) {
     return json({ state, note });
 }
 
-// ---------------------------------------------------------------- the approved themes
+// ---------------------------------------------------------------- the published themes
 /** The list every app reads. The rows are JSON already; taking them apart would cost time for each reader. */
 async function list(request, env) {
     const { results } = await env.DB.prepare('SELECT id, rev, added, theme, images FROM themes ORDER BY added DESC, id').all();
@@ -207,7 +223,7 @@ async function list(request, env) {
 
 const picture = (bytes, type, cache = 'no-store') => new Response(bytes, { headers: { ...HEADERS, 'cache-control': cache, 'content-type': type, 'content-disposition': 'attachment' } });
 
-/** A picture of an approved theme. Its name is its content, so a copy of it never gets old. */
+/** A picture of a published theme. Its name is its content, so a copy of it never gets old. */
 async function publicFile(env, name) {
     const ext = /^[0-9a-f]{64}\.(webp|webm)$/.exec(name)?.[1];
     const bytes = ext && await env.FILES.get(`files/${name}`, { type: 'arrayBuffer' });
@@ -235,10 +251,13 @@ async function file(env, sent, kind) {
     return picture(bytes, TYPES[extOf(sent.theme, kind)]);
 }
 
-async function waiting(env) {
+/** What waits; and of the published ones what the list of the apps does not say. */
+async function overview(env) {
+    const { results: published } = await env.DB.prepare('SELECT id, changed, source FROM themes').all();
     const { results } = await env.DB.prepare(`SELECT sent.*, themes.id IS NOT NULL AS is_update FROM sent
         LEFT JOIN themes ON themes.id = sent.theme_id WHERE state = 'waiting' ORDER BY at LIMIT 50`).all();
     return json({
+        published,
         themes: results.map(({ id, theme_id: themeId, at, theme, files, source, is_update: isUpdate }) => {
             const parsed = JSON.parse(theme);
             const kinds = Object.keys(JSON.parse(files)).map(kind => ({ kind, video: extOf(parsed, kind) === 'webm' }));
@@ -258,16 +277,20 @@ function reasonIn({ refuse }) {
 async function decide(request, env, id) {
     const body = await readJson(request);
     const sent = await row(env, id);
-    if (body.approve === true) return approve(env, sent);
+    if (body.approve === true) {
+        await publish(env, sent);
+        return json({ state: 'published' });
+    }
     const refused = await env.DB.prepare("UPDATE sent SET state = 'refused', at = ?, note = ? WHERE id = ? AND state = 'waiting' RETURNING id")
         .bind(Date.now(), reasonIn(body), id).first();
     if (!refused) throw new Refusal(409, 'closed');
+    await watch(env, sent.sender);
     await dropFiles(env, id, sent.files);
     return json({ state: 'refused' });
 }
 
 /** From here on every app shows it. The pictures come first: a listed theme always has them. */
-async function approve(env, { id, theme_id: themeId, sender, state, theme, files }) {
+async function publish(env, { id, theme_id: themeId, sender, state, theme, files }) {
     if (state !== 'waiting') throw new Refusal(409, 'closed');
     const before = await env.DB.prepare('SELECT sender, theme, images FROM themes WHERE id = ?').bind(themeId).first();
     if (before && before.sender !== sender) throw new Refusal(409, 'taken');
@@ -282,10 +305,11 @@ async function approve(env, { id, theme_id: themeId, sender, state, theme, files
     const now = Date.now();
     // Both or neither, and only if it still waits: another tab may have decided meanwhile.
     const [, { results: [done] }] = await env.DB.batch([
-        env.DB.prepare(`INSERT INTO themes (id, sender, rev, added, theme, images, bytes)
-            SELECT theme_id, sender, ?, ?, theme, ?, bytes FROM sent WHERE id = ? AND state = 'waiting'
-            ON CONFLICT (id) DO UPDATE SET rev = excluded.rev, theme = excluded.theme, images = excluded.images, bytes = excluded.bytes
-            WHERE themes.sender = excluded.sender`).bind(rev, new Date(now).toISOString().slice(0, 10), JSON.stringify(images), id),
+        env.DB.prepare(`INSERT INTO themes (id, sender, rev, added, changed, theme, images, bytes, source)
+            SELECT theme_id, sender, ?, ?, ?, theme, ?, bytes, source FROM sent WHERE id = ? AND state = 'waiting'
+            ON CONFLICT (id) DO UPDATE SET rev = excluded.rev, changed = excluded.changed, theme = excluded.theme,
+                images = excluded.images, bytes = excluded.bytes, source = excluded.source
+            WHERE themes.sender = excluded.sender`).bind(rev, new Date(now).toISOString().slice(0, 10), now, JSON.stringify(images), id),
         env.DB.prepare(`UPDATE sent SET state = 'published', at = ? WHERE id = ? AND state = 'waiting'
             AND EXISTS (SELECT 1 FROM themes WHERE themes.id = sent.theme_id AND themes.sender = sent.sender) RETURNING id`).bind(now, id),
     ]);
@@ -295,7 +319,6 @@ async function approve(env, { id, theme_id: themeId, sender, state, theme, files
     }
     await dropFiles(env, id, files);
     if (before) await dropPublic(env, publicNames(JSON.parse(before.theme), JSON.parse(before.images)));
-    return json({ state: 'published' });
 }
 
 /** Whoever installed it keeps their copy. The name is free again. */
@@ -303,9 +326,10 @@ async function takeDown(request, env, themeId) {
     const note = reasonIn(await readJson(request));
     const [, { results: [gone] }] = await env.DB.batch([
         env.DB.prepare("UPDATE sent SET state = 'refused', at = ?, note = ? WHERE theme_id = ? AND state = 'published'").bind(Date.now(), note, themeId),
-        env.DB.prepare('DELETE FROM themes WHERE id = ? RETURNING theme, images').bind(themeId),
+        env.DB.prepare('DELETE FROM themes WHERE id = ? RETURNING sender, theme, images').bind(themeId),
     ]);
     if (!gone) throw new Refusal(404, 'not-found');
+    if (gone.sender) await watch(env, gone.sender);
     await dropPublic(env, publicNames(JSON.parse(gone.theme), JSON.parse(gone.images)));
     return json({});
 }
@@ -320,7 +344,7 @@ async function route(request, env) {
     if (is('GET', first, second) && first === 'files') return publicFile(env, second);
     if (first === 'review') {
         await requireKey(request, env.REVIEW_KEY);
-        if (is('GET', first)) return waiting(env);
+        if (is('GET', first)) return overview(env);
         if (is('POST', first, second, third) && second === 'published') return takeDown(request, env, third);
         if (is('GET', first, second, third)) return file(env, await row(env, second), third);
         if (is('POST', first, second)) return decide(request, env, second);

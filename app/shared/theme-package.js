@@ -489,7 +489,7 @@ function createThemePackage({ definitions, tags, bundled }) {
     }
 
     /**
-     * Read the list of approved themes. An entry with anything wrong is left out, so one bad theme
+     * Read the list of published themes. An entry with anything wrong is left out, so one bad theme
      * never hides the rest.
      * @param {string|Buffer} source
      * @returns {{themes: object[], dropped: number}}

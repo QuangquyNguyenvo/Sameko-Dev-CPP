@@ -1,5 +1,5 @@
-// sameko.dev/theme-review: the maintainer looks at the themes people sent in and decides about each,
-// and takes down a published one.
+// sameko.dev/theme-review: the maintainer looks through the published themes, those that came or changed
+// last first, and takes down what does not belong there. Themes of people who had one taken down wait here.
 // Everything shown was written by strangers: texts go in with textContent, pictures as blobs.
 // The key stays in this browser and is sent only to /api/themes (theme-server/api.mjs).
 (() => {
@@ -11,7 +11,7 @@
     let hiding = 0;
     let loads = 0;    // the list that was asked for last
     let shown = [];   // addresses of the pictures on the page
-    let page = 'waiting';
+    let page = 'published';
 
     function make(tag, more = {}, ...children) {
         const node = Object.assign(document.createElement(tag), more);
@@ -128,21 +128,26 @@
     }
 
     /** A published theme: enough to recognise it, and the way to take it down. */
-    function publishedCard({ id, added, theme, images }) {
-        const { thumb } = images;
-        const cover = thumb ? make('img', { className: 'cover', src: `/api/themes/files/${thumb.sha256}.webp`, alt: '', loading: 'lazy' })
-            : make('div', { className: 'cover' }, ...['accent', 'textPrimary', 'textSecondary'].map(key => { const dot = make('i'); dot.style.background = theme.colors[key]; return dot; }));
-        if (!thumb) cover.style.background = theme.colors.bgPanel;
+    function publishedCard({ id, changed, source, theme, images }) {
+        // All of its pictures: the small one may show something else than the one behind the window.
+        const [first, ...others] = ['appBackground', 'editorBackground', 'thumb'].filter(kind => images[kind]).map(kind => {
+            const isVideo = theme.colors[kind]?.endsWith('.webm');
+            const src = `/api/themes/files/${images[kind].sha256}.${isVideo ? 'webm' : 'webp'}`;
+            return isVideo ? make('video', { className: 'cover', src, controls: true, muted: true, loop: true, preload: 'metadata' }) : make('img', { className: 'cover', src, alt: CAPTIONS[kind], title: CAPTIONS[kind], loading: 'lazy' });
+        });
+        const cover = first || make('div', { className: 'cover' }, ...['accent', 'textPrimary', 'textSecondary'].map(key => { const dot = make('i'); dot.style.background = theme.colors[key]; return dot; }));
+        if (!first) cover.style.background = theme.colors.bgPanel;
         const start = make('button', { type: 'button', textContent: 'Take down…' });
         const why = make('input', { maxLength: 300, required: true, placeholder: 'Reason, for the sender' });
         why.setAttribute('aria-label', 'Reason for taking it down');
         const sure = make('button', { type: 'submit', className: 'no', textContent: 'Take down' });
         const back = make('button', { type: 'button', textContent: 'Back' });
         const no = make('form', { className: 'bar decide', hidden: true }, why, sure, back);
-        const first = make('div', { className: 'bar decide' }, start);
-        const node = make('section', { className: 'card' }, cover, make('h2', { textContent: theme.name }),
-            make('p', { className: 'by' }, 'by ', make('b', { textContent: theme.author }), ` · ${new Date(added).toLocaleDateString([], { dateStyle: 'medium' })}`), first, no);
-        const turn = asking => { first.hidden = asking; no.hidden = !asking; (asking ? why : start).focus(); };
+        const offer = make('div', { className: 'bar decide' }, start);
+        const more = [theme.description, source && `Picture from: ${source}`].filter(Boolean).map(textContent => make('p', { className: 'more', textContent }));
+        const node = make('section', { className: 'card' }, cover, ...others.length ? [make('div', { className: 'others' }, ...others)] : [], make('h2', { textContent: theme.name }),
+            make('p', { className: 'by' }, 'by ', make('b', { textContent: theme.author }), ` · ${new Date(changed).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`), ...more, offer, no);
+        const turn = asking => { offer.hidden = asking; no.hidden = !asking; (asking ? why : start).focus(); };
         start.addEventListener('click', () => turn(true));
         back.addEventListener('click', () => turn(false));
         no.addEventListener('submit', async event => {
@@ -163,11 +168,12 @@
         return node;
     }
 
-    /** What every app reads. The key was checked before. */
-    async function readPublished() {
+    /** What every app reads, with what only the reviewer is told; the last change first. */
+    async function readPublished(told) {
         const response = await fetch('/api/themes/index.json');
         if (!response.ok) throw new Error('Something went wrong.');
-        return (await response.json()).themes;
+        const known = new Map(told.map(one => [one.id, one]));
+        return (await response.json()).themes.map(theme => ({ changed: Date.parse(theme.added), ...theme, ...known.get(theme.id) })).sort((a, b) => b.changed - a.changed);
     }
 
     /** How many are left, in the title; and that there are none. */
@@ -184,12 +190,13 @@
         $('list').replaceChildren();
         say('Loading…');
         try {
-            const { themes } = await (await ask()).json();
-            const published = page === 'published' && await readPublished();
+            const { themes, published: told } = await (await ask()).json();
+            const published = page === 'published' && await readPublished(told);
             if (load !== loads) return;
             $('enter').hidden = true;
             $('top').hidden = $('pages').hidden = false;
             say('');
+            $('pages').querySelector('[data-page="waiting"]').textContent = themes.length ? `Waiting (${themes.length})` : 'Waiting';
             $('list').className = page;
             $('list').replaceChildren(...published ? published.map(publishedCard) : themes.map(card));
             count();

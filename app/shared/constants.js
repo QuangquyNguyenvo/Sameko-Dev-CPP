@@ -187,7 +187,7 @@ const COMPETITIVE_COMPANION = {
 };
 
 /**
- * Community themes (services/theme-store.js): the server that has the approved ones and takes in
+ * Community themes (services/theme-store.js): the server that lists them and takes in
  * those people share (theme-server/), and the form for reporting one.
  */
 const THEME_STORE = {

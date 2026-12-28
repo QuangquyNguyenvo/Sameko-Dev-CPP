@@ -12,7 +12,7 @@ const ThemeStore = (() => {
     /** The list is read again when the page is opened after this long. */
     const FRESH_MS = 10 * 60 * 1000;
 
-    let entries = [];           // the approved themes, newest first
+    let entries = [];           // the published themes, newest first
     let status = 'loading';     // loading | ready | offline | unreachable | newer
     let readAt = 0;
     let saved = null;
@@ -133,7 +133,7 @@ const ThemeStore = (() => {
     }
 
     function card({ id, theme, thumb }) {
-        // The approved picture is drawn when the card comes into view; its name in the theme is no address.
+        // The picture is drawn when the card comes into view; its name in the theme is no address.
         const drawing = ThemeMarketplace.drawingOf(thumb ? { ...theme, colors: { ...theme.colors, appBackground: '' } } : theme);
         return ThemeMarketplace._card({
             themeId: themeIdOf(id), name: theme.name, author: theme.author, about: theme.description, type: theme.type, tags: theme.tags, drawing,
@@ -248,7 +248,7 @@ const ThemeStore = (() => {
         ThemeMarketplace.refreshCatalog();
     }
 
-    return { open, refresh, close, mark, author, keepAuthor, sentAs, keepSent };
+    return { open, refresh, read, close, mark, author, keepAuthor, sentAs, keepSent };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = ThemeStore;
