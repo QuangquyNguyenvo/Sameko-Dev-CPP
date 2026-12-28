@@ -351,7 +351,7 @@ const SCENES = {
     'graph-weighted': { theme: 'kawaii-dark', run: (p, d) => graph(p, d, GRAPH, true) },
     'graph-matrix': { theme: 'kawaii-light', run: (p, d) => graph(p, d, MATRIX, false) },
     'graph-zh': { theme: 'kawaii-dark', language: 'zh-CN', run: (p, d) => graph(p, d, GRAPH, true) },
-    'marketplace': { theme: 'kawaii-dark', run: async (p, d) => { await openSample(p, d); await p.evaluate(() => ThemeMarketplace.openMarketplace()); } },
+    'marketplace': { theme: 'kawaii-dark', run: async (p, d) => { await openSample(p, d); await p.evaluate(async () => { await ThemeMarketplace.showPage('mine'); ThemeMarketplace.openMarketplace(); }); } },
     'customizer': { theme: 'kawaii-dark', run: customizer },
     'customizer-zh': { theme: 'kawaii-dark', language: 'zh-CN', run: customizer },
     'theme-event-horizon': { theme: 'event-horizon', run: runTests },

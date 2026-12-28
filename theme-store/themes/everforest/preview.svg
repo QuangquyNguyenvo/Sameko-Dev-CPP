@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 470" font-family="ui-monospace, Consolas, monospace">
+<rect x="0" y="0" width="760" height="470" rx="22" fill="#000000"/>
+<rect x="0" y="0" width="760" height="470" rx="22" fill="#232a2e"/>
+<rect x="12" y="12" width="736" height="40" rx="14" fill="#2f383e"/>
+<text x="30" y="37" font-size="15" fill="#ded2b8" font-weight="700">Everforest</text>
+<text x="624" y="37" font-size="13" fill="#c3bba3" text-anchor="end">Sameko</text>
+<rect x="640" y="19" width="96" height="26" rx="13" fill="#a7c080"/>
+<text x="688" y="37" font-size="13" fill="#232a2e" text-anchor="middle" font-weight="700">Run</text>
+<rect x="12" y="62" width="172" height="396" rx="14" fill="#232a2e"/>
+<rect x="12" y="62" width="172" height="396" rx="14" fill="#2f383e"/>
+<rect x="22" y="96" width="152" height="26" rx="10" fill="#a7c080"/>
+<text x="34" y="114" font-size="13" fill="#232a2e">main.cpp</text>
+<text x="28" y="84" font-size="13" fill="#ded2b8" font-weight="700">Files</text>
+<text x="34" y="144" font-size="13" fill="#c3bba3">brute.cpp</text>
+<text x="34" y="170" font-size="13" fill="#c3bba3">input.txt</text>
+<text x="34" y="196" font-size="13" fill="#9da9a0">notes.md</text>
+<circle cx="38" cy="400" r="11" fill="#a7c080" stroke="#a7c080"/>
+<circle cx="67" cy="400" r="11" fill="#bdd29b" stroke="#a7c080"/>
+<circle cx="96" cy="400" r="11" fill="#a7c080" stroke="#a7c080"/>
+<circle cx="125" cy="400" r="11" fill="#dbbc7f" stroke="#a7c080"/>
+<circle cx="154" cy="400" r="11" fill="#ec8f90" stroke="#a7c080"/>
+<circle cx="38" cy="429" r="11" fill="#475258" stroke="#a7c080"/>
+<circle cx="67" cy="429" r="11" fill="#ded2b8" stroke="#a7c080"/>
+<circle cx="96" cy="429" r="11" fill="#c3bba3" stroke="#a7c080"/>
+<circle cx="125" cy="429" r="11" fill="#9da9a0" stroke="#a7c080"/>
+<rect x="194" y="62" width="554" height="256" rx="14" fill="#232a2e"/>
+<rect x="194" y="62" width="554" height="256" rx="14" fill="#2b3339"/>
+<rect x="194" y="62" width="554" height="256" rx="14" fill="#2b3339"/>
+<text x="216" y="100" font-size="13" xml:space="preserve"><tspan fill="#ec8f90">#include </tspan><tspan fill="#83c092">&#60;bits/stdc++.h&#62;</tspan></text>
+<text x="216" y="121" font-size="13" xml:space="preserve"><tspan fill="#ec8f90">using namespace </tspan><tspan fill="#ded2b8">std</tspan><tspan fill="#ded2b8">;</tspan></text>
+<text x="216" y="142" font-size="13" xml:space="preserve"></text>
+<text x="216" y="163" font-size="13" xml:space="preserve"><tspan fill="#97a39a" font-style="italic">// the longest run of equal numbers</tspan></text>
+<text x="216" y="184" font-size="13" xml:space="preserve"><tspan fill="#dbbc7f">int </tspan><tspan fill="#a7c080">longest</tspan><tspan fill="#c3bba3">(</tspan><tspan fill="#dbbc7f">vector</tspan><tspan fill="#e69875">&#60;</tspan><tspan fill="#dbbc7f">int</tspan><tspan fill="#e69875">&#62;&#38; </tspan><tspan fill="#ded2b8">a</tspan><tspan fill="#c3bba3">) {</tspan></text>
+<text x="216" y="205" font-size="13" xml:space="preserve"><tspan fill="#dbbc7f">    int </tspan><tspan fill="#ded2b8">best </tspan><tspan fill="#e69875">= </tspan><tspan fill="#d699b6">0</tspan><tspan fill="#ded2b8">, </tspan><tspan fill="#ded2b8">run </tspan><tspan fill="#e69875">= </tspan><tspan fill="#d699b6">0</tspan><tspan fill="#ded2b8">;</tspan></text>
+<text x="216" y="226" font-size="13" xml:space="preserve"><tspan fill="#ec8f90">    for </tspan><tspan fill="#c3bba3">(</tspan><tspan fill="#dbbc7f">int </tspan><tspan fill="#ded2b8">i </tspan><tspan fill="#e69875">= </tspan><tspan fill="#d699b6">1</tspan><tspan fill="#ded2b8">; </tspan><tspan fill="#ded2b8">i </tspan><tspan fill="#e69875">&#60; </tspan><tspan fill="#ded2b8">n</tspan><tspan fill="#ded2b8">; </tspan><tspan fill="#ded2b8">i</tspan><tspan fill="#e69875">++</tspan><tspan fill="#c3bba3">)</tspan></text>
+<text x="216" y="247" font-size="13" xml:space="preserve"><tspan fill="#ded2b8">        best </tspan><tspan fill="#e69875">= </tspan><tspan fill="#a7c080">max</tspan><tspan fill="#c3bba3">(</tspan><tspan fill="#ded2b8">best</tspan><tspan fill="#ded2b8">, </tspan><tspan fill="#e69875">++</tspan><tspan fill="#ded2b8">run</tspan><tspan fill="#c3bba3">)</tspan><tspan fill="#ded2b8">;</tspan></text>
+<text x="216" y="268" font-size="13" xml:space="preserve"><tspan fill="#ec8f90">    return </tspan><tspan fill="#ded2b8">best</tspan><tspan fill="#ded2b8">;</tspan></text>
+<text x="216" y="289" font-size="13" xml:space="preserve"><tspan fill="#c3bba3">}</tspan></text>
+<rect x="194" y="328" width="554" height="130" rx="14" fill="#232a2e"/>
+<rect x="194" y="328" width="554" height="130" rx="14" fill="#262e33"/>
+<text x="216" y="358" font-size="13" fill="#ded2b8">$ g++ main.cpp -o main</text>
+<text x="216" y="382" font-size="13" fill="#a7c080">Compiled in 0.8 s</text>
+<text x="216" y="406" font-size="13" fill="#dbbc7f">warning: unused variable &#39;x&#39;</text>
+<text x="216" y="430" font-size="13" fill="#ec8f90">error: expected a semicolon</text>
+</svg>

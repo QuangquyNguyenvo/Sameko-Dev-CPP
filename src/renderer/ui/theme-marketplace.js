@@ -14,6 +14,16 @@ const ThemeMarketplace = {
     _returnFocus: null,
     _selectionVersion: 0,
     _bound: false,
+    /** 'community': the shared themes (theme-store.js, loaded on first use). 'mine': those on this computer. */
+    _page: 'community',
+    _scroll: { community: 0, mine: 0 },
+    /** What both pages are narrowed to, besides the words in the search box. */
+    _kind: '',   // 'dark', 'light' or ''
+    _tag: '',    // one of ThemeTokens.tags or ''
+    /** The themes put on from the marketplace, the last one at the end, each with what Undo goes back to. */
+    _worn: [],
+    /** Ids of themes installed from the community. No theme made in the app gets two dashes in a row. */
+    COMMUNITY_PREFIX: 'community--',
 
     /**
      * Initialize
@@ -42,29 +52,33 @@ const ThemeMarketplace = {
             ThemeCustomizer.open(null);
         });
         document.getElementById('marketplace-close')?.addEventListener('click', () => this.closeMarketplace());
+        document.getElementById('btn-share-theme')?.addEventListener('click', () => this.shareTheme());
         const popup = document.getElementById('marketplace-popup');
+        for (const button of popup?.querySelectorAll('[data-mp-page]') || []) {
+            button.addEventListener('click', () => this.showPage(button.dataset.mpPage));
+        }
         popup?.querySelector('.fullscreen-popup-overlay')?.addEventListener('click', () => {
             this.closeMarketplace();
         });
-        popup?.addEventListener('keydown', event => {
-            if (event.key !== 'Tab') return;
-            const buttons = popup.querySelectorAll('button:not(:disabled)');
-            const first = buttons[0];
-            const last = buttons[buttons.length - 1];
-            if ((event.shiftKey && event.target === first) || (!event.shiftKey && event.target === last)) {
-                event.preventDefault();
-                (event.shiftKey ? last : first).focus();
-            }
+        // A tag is pressed in the list beside the cards, or on a card.
+        popup?.addEventListener('click', event => {
+            const { mpType, mpClear, tag } = event.target.closest('[data-mp-type], [data-mp-clear], [data-tag]')?.dataset || {};
+            if (mpClear !== undefined) { this.showOnly(); document.getElementById('mp-search').focus(); }
+            else if (mpType !== undefined) this.showOnly({ ...this._shown(), kind: mpType });
+            else if (tag) this.showOnly({ ...this._shown(), tag: tag === this._tag ? '' : tag });
         });
+        document.getElementById('mp-search')?.addEventListener('input', () => this.showOnly(this._shown()));
+        popup?.addEventListener('keydown', event => this.keepTab(event, popup));
 
         document.getElementById('marketplace-themes-list')?.addEventListener('click', event => {
-            const button = event.target.closest('.mp-card [data-action]');
-            const id = button?.closest('.mp-card')?.dataset.themeId;
-            if (!id || button.disabled) return;
-            switch (button.dataset.action) {
-                case 'apply': this._selectTheme(id); break;
+            const id = event.target.closest('.mp-card')?.dataset.themeId;
+            switch (event.target.closest('[data-action]')?.dataset.action) {
+                case 'use': this.wear(id); break;
+                case 'undo': if (event.detail < 2) this.takeOff(); break;   // a double click on Use ends here
                 case 'edit': this.closeMarketplace(); ThemeCustomizer.open(id); break;
                 case 'export': this._exportTheme(id); break;
+                case 'share': this.shareTheme(id); break;
+                case 'tags': this._editTags(id); break;
                 case 'delete': this._deleteTheme(id); break;
             }
         });
@@ -107,7 +121,11 @@ const ThemeMarketplace = {
         populateThemeDropdowns(this._getCatalog());
         this._syncSelection(App.settings.appearance.theme);
         if (document.querySelector('#settings-overlay.show #panel-appearance.active')) this.renderCarousel();
-        if (this.isOpen()) this._renderMarketplaceContent();
+        if (this.isOpen() && this._page === 'mine') this._renderMarketplaceContent();
+    },
+
+    isCommunity(themeId) {
+        return String(themeId).startsWith(this.COMMUNITY_PREFIX);
     },
 
     renderCarousel({ revealActive = false } = {}) {
@@ -142,7 +160,7 @@ const ThemeMarketplace = {
                         </span>
                         <span class="theme-carousel-meta">
                             <span class="theme-carousel-type">${escHtml(theme.type)}</span>
-                            ${theme.isBuiltin ? '' : '<span class="theme-carousel-badge">Custom</span>'}
+                            ${theme.isBuiltin ? '' : `<span class="theme-carousel-badge">${this.isCommunity(theme.id) ? 'Community' : 'Custom'}</span>`}
                         </span>
                     </span>
                     ${this._renderSwatches(p)}
@@ -158,7 +176,11 @@ const ThemeMarketplace = {
      * @param {string} themeId
      */
     _previewColors(themeId) {
-        const theme = ThemeManager.getEffectiveTheme(themeId);
+        return this.drawingOf(ThemeManager.getEffectiveTheme(themeId));
+    },
+
+    /** _previewColors() of a theme that need not be registered. */
+    drawingOf(theme) {
         if (!theme) return null;
         const colors = { ...(theme.colors || {}) };
         if (typeof ThemeTokens !== 'undefined') ThemeTokens.fillDefaults(colors);
@@ -194,6 +216,7 @@ const ThemeMarketplace = {
                 '--tp-gutter': css(editor.lineNumber, muted),
                 '--tp-gutter-active': css(editor.lineNumberActive, css(colors.textPrimary, '#e0f0ff')),
                 '--tp-text': css(colors.textPrimary, '#e0f0ff'),
+                '--tp-io-text': css(colors.terminalText, css(colors.textPrimary, '#e0f0ff')),
                 '--tp-fg': css(editor.foreground, css(colors.textPrimary, '#e0f0ff')),
                 '--tp-text-2': css(colors.textSecondary, muted),
                 '--tp-muted': muted,
@@ -349,12 +372,56 @@ const ThemeMarketplace = {
     _syncSelection(themeId) {
         const select = document.getElementById('set-theme');
         if (select && select.value !== themeId) select.value = themeId;
-        for (const card of document.querySelectorAll('.theme-carousel-card, .mp-card')) {
+        const worn = this._worn.at(-1);
+        if (worn && themeId !== worn.themeId && themeId !== worn.before) this._worn = [];   // changed elsewhere
+        const canUndo = worn?.themeId === themeId && ThemeManager.themes.has(worn.before);
+        for (const card of document.querySelectorAll('.theme-carousel-card, .mp-card[data-theme-id]')) {
             const active = card.dataset.themeId === themeId;
             card.classList.toggle('active', active);
-            const button = card.matches('.theme-carousel-card') ? card : card.querySelector('.mp-card-main');
-            if (button && button.getAttribute('aria-pressed') !== String(active)) button.setAttribute('aria-pressed', String(active));
+            if (card.matches('.mp-card')) {
+                this._showAction(card, active ? 'on' : 'use');
+                const undo = card.querySelector('[data-action="undo"]');
+                const hadFocus = undo === document.activeElement;
+                undo.hidden = !active || !canUndo;
+                if (hadFocus && undo.hidden) undo.nextElementSibling.focus({ preventScroll: true });
+            } else if (card.getAttribute('aria-pressed') !== String(active)) card.setAttribute('aria-pressed', String(active));
         }
+        if (typeof ThemeStore !== 'undefined') ThemeStore.mark();
+    },
+
+    /** What the button of a marketplace card does now, and its words. */
+    _showAction(card, does) {
+        const button = card.querySelector('[data-does]');
+        if (button.dataset.does === does) return;
+        button.dataset.does = does;
+        button.lastElementChild.textContent = { use: 'Use', on: 'In use', wait: 'Getting…', update: 'Update' }[does];
+        button.setAttribute('aria-disabled', String(does === 'on' || does === 'wait'));
+    },
+
+    /**
+     * Put a theme on from the marketplace. Its card then has Undo, also after a look at the window.
+     * @param {string} themeId
+     * @param {() => Promise} [undo] what Undo takes back besides
+     */
+    async wear(themeId, undo) {
+        const before = App.settings.appearance.theme;
+        if (before === themeId) return;
+        const worn = { themeId, before, undo };
+        this._worn.push(worn);
+        await this._selectTheme(themeId);
+        if (App.settings.appearance.theme !== before) return;
+        this._worn = this._worn.filter(each => each !== worn);   // it could not be saved, and _selectTheme() said so
+        this._syncSelection(before);
+    },
+
+    /** Undo: back to the theme before the last one put on. */
+    async takeOff() {
+        const worn = this._worn.at(-1);
+        await this._selectTheme(worn.before);
+        if (App.settings.appearance.theme !== worn.before) return;
+        this._worn = this._worn.filter(each => each !== worn);
+        await worn.undo?.();
+        this.refreshCatalog();
     },
 
     /**
@@ -365,8 +432,47 @@ const ThemeMarketplace = {
         if (!popup || this.isOpen()) return;
         this._returnFocus = document.activeElement;
         popup.style.display = 'flex';
-        this._renderMarketplaceContent();
+        this.showPage(this._page);
         popup.querySelector('#marketplace-close')?.focus({ preventScroll: true });
+    },
+
+    /** Switch between the community's themes and the person's. Only the first page goes online. */
+    async showPage(page) {
+        const popup = document.getElementById('marketplace-popup');
+        const body = popup.querySelector('.fullscreen-popup-body');
+        if (page !== this._page) this._scroll[this._page] = body.scrollTop;
+        this._page = page;
+        for (const button of popup.querySelectorAll('[data-mp-page]')) button.setAttribute('aria-pressed', String(button.dataset.mpPage === page));
+        for (const part of popup.querySelectorAll('[data-mp-for]')) part.hidden = part.dataset.mpFor !== page;
+        if (page === 'mine') {
+            this._renderMarketplaceContent();
+            body.scrollTop = this._scroll.mine;
+            return;
+        }
+        try {
+            await loadScript('renderer/ui/theme-store.js');
+            if (this._page !== page) return;
+            await ThemeStore.open();
+            if (this._page === page) body.scrollTop = this._scroll.community;
+            await ThemeStore.refresh();
+        } catch (error) { this._notify(error.message, 'error'); }
+    },
+
+    /** The dialog that packs a theme to share: a theme by its id, one that is being edited, or a choice of the person's own. */
+    async shareTheme(theme) {
+        const own = ThemeManager.getThemeList().filter(({ id, isBuiltin }) => !isBuiltin && !this.isCommunity(id));
+        if (!theme && !own.length) {
+            if (await this._confirm('Only a theme of your own can be shared, and you have none yet. Make one now?', 'Share a theme', 'Create New')) {
+                this.closeMarketplace();
+                ThemeCustomizer.open(null);
+            }
+            return;
+        }
+        try {
+            await loadScript('renderer/ui/theme-share.js');
+            const { id } = own.find(({ id }) => id === App.settings.appearance.theme) || own.at(-1) || {};
+            await ThemeShare.open(theme || id, theme ? [] : own);
+        } catch (error) { this._notify(error.message, 'error'); }
     },
 
     /**
@@ -375,13 +481,75 @@ const ThemeMarketplace = {
     closeMarketplace() {
         const popup = document.getElementById('marketplace-popup');
         if (!popup || !this.isOpen()) return;
+        this._scroll[this._page] = popup.querySelector('.fullscreen-popup-body').scrollTop;
+        this._say('');
         popup.style.display = 'none';
+        if (typeof ThemeStore !== 'undefined') ThemeStore.close();
         if (this._returnFocus?.isConnected) this._returnFocus.focus({ preventScroll: true });
         this._returnFocus = null;
     },
 
     isOpen() {
         return document.getElementById('marketplace-popup')?.style.display === 'flex';
+    },
+
+    /** Escape clears a search first, then closes. */
+    handleEscape() {
+        const search = document.getElementById('mp-search');
+        if (search.value && search.getClientRects().length) this.showOnly({ ...this._shown(), words: '' });
+        else this.closeMarketplace();
+    },
+
+    _shown() {
+        return { words: document.getElementById('mp-search').value, kind: this._kind, tag: this._tag };
+    },
+
+    /** Narrow both pages; without arguments, show everything again. */
+    showOnly({ words = '', kind = '', tag = '' } = {}) {
+        const search = document.getElementById('mp-search');
+        if (search.value !== words) search.value = words;
+        this._kind = kind;
+        this._tag = tag;
+        this._filter();
+        document.querySelector('#marketplace-popup .fullscreen-popup-body').scrollTop = 0;
+    },
+
+    /** Hide the cards of the open page that do not fit. The tags on offer are those its themes have. */
+    _filter() {
+        const popup = document.getElementById('marketplace-popup');
+        const page = popup.querySelector(`.fullscreen-popup-body > [data-mp-for="${this._page}"]`);
+        popup.querySelector('.mp-filter').hidden = !page.querySelector('.mp-card');   // nothing came
+        const cards = [...page.querySelectorAll('.mp-card[data-theme-id]')];
+        const tagsOf = card => card.dataset.tags.split('|');
+        const here = new Set(cards.flatMap(tagsOf));
+        if (cards.length && !here.has(this._tag)) this._tag = '';
+        const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
+        const words = plain(document.getElementById('mp-search').value).split(/\s+/).filter(Boolean);
+        const fits = card => {
+            if ((this._kind && card.dataset.type !== this._kind) || (this._tag && !tagsOf(card).includes(this._tag))) return false;
+            if (!words.length) return true;
+            // A tag is found by its English name and by the translated one.
+            const text = plain([card.querySelector('.mp-card-words').textContent, card.querySelector('.mp-card-picture').title,
+                ...tagsOf(card).flatMap(tag => [tag, I18n.t(tag)])].join(' '));
+            return words.every(word => text.includes(word));
+        };
+        for (const card of cards) card.hidden = !fits(card);
+        for (const section of popup.querySelectorAll('.mp-section')) section.hidden = !section.querySelector('.mp-card:not([hidden])');
+        document.getElementById('mp-nothing').hidden = !cards.length || cards.some(card => !card.hidden);
+
+        for (const button of popup.querySelectorAll('[data-mp-type]')) button.setAttribute('aria-pressed', String(button.dataset.mpType === this._kind));
+        const list = document.getElementById('mp-tags');
+        if (!list.children.length) {
+            const icon = (id, name = '') => `<svg class="ico ${name}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+            list.innerHTML = Object.entries(ThemeTokens.tags).map(([tag, id]) =>
+                `<button type="button" class="settings-tab" data-tag="${tag}">${icon(id + '-duo')}<span>${tag}</span>${icon('x', 'mp-tag-off')}</button>`).join('');
+        }
+        for (const button of list.children) {
+            const { tag } = button.dataset;
+            button.hidden = !here.has(tag);
+            button.classList.toggle('active', tag === this._tag);
+            button.setAttribute('aria-pressed', String(tag === this._tag));
+        }
     },
 
     /**
@@ -394,7 +562,7 @@ const ThemeMarketplace = {
         const themes = this._getCatalog();
         if (this._marketplaceCatalog !== themes) {
             const sections = [
-                ['My Custom Themes', themes.filter(theme => !theme.isBuiltin)],
+                ['Added Themes', themes.filter(theme => !theme.isBuiltin).reverse()],   // the newest first
                 ['Built-in Themes', themes.filter(theme => theme.isBuiltin)],
             ];
             container.innerHTML = sections.filter(([, items]) => items.length).map(([title, items]) => `
@@ -405,47 +573,115 @@ const ThemeMarketplace = {
             `).join('');
             this._marketplaceCatalog = themes;
         }
+        this._filter();
         this._syncSelection(App.settings.appearance.theme);
     },
 
-    /**
-     * Render a theme card
-     */
+    /** A theme on this computer as a card. */
     _renderThemeCard(theme) {
-        const themeData = ThemeManager.themes.get(theme.id);
-        const p = this._previewColors(theme.id);
-        const desc = themeData?.description || '';
-        const author = theme.author === 'Unknown' ? '' : theme.author;
+        const { description, tags } = ThemeManager.themes.get(theme.id);
+        const isOwn = !theme.isBuiltin && !this.isCommunity(theme.id);
+        return this._card({
+            themeId: theme.id,
+            name: theme.name,
+            author: theme.isBuiltin || theme.author === 'Unknown' ? '' : theme.author,
+            about: description,
+            type: theme.type,
+            tags,
+            canTag: isOwn,
+            drawing: this._previewColors(theme.id),
+            tools: [
+                ['edit', 'paint-brush', 'Edit theme'],
+                ['export', 'download-simple', 'Export theme'],
+                ...(isOwn ? [['share', 'share-network', 'Share with the community']] : []),
+                ...(theme.isBuiltin ? [] : [['delete', 'trash', 'Delete theme']]),
+            ],
+        });
+    },
 
-        // The card itself applies the theme (like the Settings carousel); the other actions are
-        // quiet icon buttons, so a grid of themes is not a wall of accent-coloured buttons.
-        const tool = (action, iconId, label, extra = '') =>
-            `<button type="button" class="mp-tool${extra}" data-action="${action}" title="${label}" aria-label="${label}">`
-            + `<svg class="ico" aria-hidden="true"><use href="#${iconId}"/></svg></button>`;
+    /** The tags of a theme that the marketplace knows: a file from elsewhere may have others. */
+    tagsOf({ tags }) {
+        return (tags || []).filter(tag => Object.hasOwn(ThemeTokens.tags, tag));
+    },
+
+    /** Tags as small pills. A press on one shows the themes that have it (the list beside the cards does too). */
+    tagPills(tags) {
+        return tags.map(tag => `<button type="button" class="mp-tag" data-tag="${tag}" tabindex="-1">${tag}</button>`).join('');
+    },
+
+    /**
+     * Fill `host` with every tag to pick from. Up to three can be on, as the gate has it (app/shared/theme-package.js).
+     * @param {string[]} picked
+     * @param {(picked: string[]) => void} changed called after each press
+     */
+    pickTags(host, picked, changed) {
+        const all = Object.entries(ThemeTokens.tags);
+        host.innerHTML = all.map(([tag, id]) =>
+            `<button type="button" data-pick="${tag}"><svg class="ico" aria-hidden="true"><use href="#i-${id}-duo"/></svg><span>${tag}</span></button>`).join('');
+        const draw = () => {
+            for (const button of host.children) {
+                const on = picked.includes(button.dataset.pick);
+                button.setAttribute('aria-pressed', String(on));
+                button.disabled = !on && picked.length >= 3;
+            }
+        };
+        host.onclick = event => {
+            const pressed = event.target.closest('[data-pick]')?.dataset.pick;
+            if (!pressed) return;
+            picked = all.map(([tag]) => tag).filter(tag => picked.includes(tag) !== (tag === pressed));
+            draw();
+            changed(picked);
+        };
+        draw();
+    },
+
+    async _editTags(themeId) {
+        let tags = this.tagsOf(ThemeManager.themes.get(themeId)).slice(0, 3);
+        const answer = await this._ask('Tags (up to 3)', body => {
+            body.classList.add('mp-picks');
+            this.pickTags(body, tags, picked => { tags = picked; });
+            return () => tags;
+        });
+        if (!answer) return;
+        try { await ThemeManager.setTags(themeId, answer); }
+        catch (error) { this._notify(error.message, 'error'); }
+        this.refreshCatalog();
+        this.focusOn(themeId, 'tags');
+    },
+
+    /** A changed theme's card is drawn anew: give the focus to the button that had it on the old one. */
+    focusOn(themeId, action) {
+        document.querySelector(`#marketplace-themes-list [data-theme-id="${CSS.escape(themeId)}"] [data-action="${action}"]`)?.focus({ preventScroll: true });
+    },
+
+    /**
+     * A card of the marketplace: the picture, the name and who made it, its tags, and one button that
+     * puts the theme on, which a press on the picture does too. What else can be done with the theme
+     * lies over the picture while the mouse or the keyboard is there.
+     * @param {{themeId: string, name: string, author?: string, about?: string, type: string, tags?: string[], canTag?: boolean,
+     *   drawing: object|null, tools: [action: string, icon: string, label: string][], attributes?: string}} theme
+     */
+    _card({ themeId, name, author, about, type, tags, canTag, drawing, tools, attributes = '' }) {
+        const icon = id => `<svg class="ico" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+        const known = this.tagsOf({ tags });
         return `
-            <article class="mp-card" data-theme-id="${escHtml(theme.id)}">
-                <button type="button" class="mp-card-main" data-action="apply" aria-pressed="false">
-                    ${this._renderPreview(p, 'mp-card-preview')}
-                    <span class="mp-card-title">
-                        <span class="mp-card-name" translate="no">${escHtml(theme.name)}</span>
-                        ${this._activeMark()}
-                        ${this._renderSwatches(p)}
-                    </span>
-                    ${desc ? `<span class="mp-card-desc" translate="no">${escHtml(desc)}</span>` : ''}
-                </button>
+            <article class="mp-card" data-theme-id="${escHtml(themeId)}" data-type="${escHtml(type)}" data-tags="${known.join('|')}" aria-label="${escHtml(name)}" ${attributes}>
+                <div class="mp-card-picture" data-action="use" translate="no" title="${escHtml(about || '')}">${this._renderPreview(drawing, 'mp-card-preview')}</div>
                 <div class="mp-card-foot">
-                    <span class="mp-card-meta">
-                        <span>${escHtml(theme.type)}</span>
-                        ${author ? `<span translate="no">${escHtml(author)}</span>` : ''}
-                    </span>
-                    <span class="mp-card-tools">
-                        ${tool('edit', 'i-paint-brush', 'Edit theme')}
-                        ${tool('export', 'i-download-simple', 'Export theme')}
-                        ${theme.isBuiltin ? '' : tool('delete', 'i-trash', 'Delete theme', ' danger')}
-                    </span>
+                    <div class="mp-card-words" translate="no">
+                        <span class="mp-card-name">${escHtml(name)}</span>
+                        ${author ? `<span class="mp-card-author">${icon('user')}<span>${escHtml(author)}</span></span>` : ''}
+                    </div>
+                    <button type="button" class="mp-button" data-action="undo" hidden>Undo</button>
+                    <button type="button" class="mp-button" data-action="use" data-does="">${this._activeMark()}<span></span></button>
                 </div>
-            </article>
-        `;
+                <div class="mp-card-tags">${this.tagPills(known)}${canTag
+        ? `<button type="button" class="mp-tag" data-action="tags" title="Edit tags" aria-label="Edit tags">${icon('plus')}</button>` : ''}</div>
+                <div class="mp-card-tools">
+                    ${tools.map(([action, id, label]) =>
+                        `<button type="button" class="mp-tool" data-action="${action}" title="${label}" aria-label="${label}">${icon(id)}</button>`).join('')}
+                </div>
+            </article>`;
     },
 
     /**
@@ -486,6 +722,7 @@ const ThemeMarketplace = {
             if (!confirmed) return;
 
             const isCurrentTheme = App?.settings?.appearance?.theme === themeId;
+            this._worn = [];   // Undo may lead to this theme
 
             const result = await ThemeManager.deleteTheme(themeId);
             if (result.success) {
@@ -517,10 +754,16 @@ const ThemeMarketplace = {
             const reader = new FileReader();
             reader.onload = async (event) => {
                 try {
-                    const result = ThemeManager.importTheme(event.target.result);
+                    const text = event.target.result;
+                    let shared;
+                    try { shared = await ThemeManager.readSharedFile(text); }
+                    catch (error) { this._notify(error.message, 'error'); return; }
+                    if (shared) shared.meta.id = ThemeCustomizer._newId(shared.meta.name);
+                    const result = ThemeManager.importTheme(shared ? JSON.stringify(shared) : text);
                     if (result.success) {
                         await result.persistence;
                         this.refreshCatalog();
+                        this.showOnly();   // it comes first, and no filter hides it
                         this._notify(`Imported: ${result.message}`, 'success');
                     } else {
                         this._notify(`Import failed: ${result.message}`, 'error');
@@ -568,6 +811,7 @@ const ThemeMarketplace = {
                     if (result.success) {
                         await result.persistence;
                         this.refreshCatalog();
+                        this.showOnly();   // it comes first, and no filter hides it
                         this._notify(`Imported: ${result.message}`, 'success');
                         return;
                     }
@@ -593,6 +837,7 @@ const ThemeMarketplace = {
     },
 
     _notify(message, type = 'info') {
+        this._say(message, type);
         if (typeof log === 'function') {
             log(message, type === 'error' ? 'error' : type === 'warning' ? 'warning' : 'success');
             return;
@@ -600,7 +845,51 @@ const ThemeMarketplace = {
         console[type === 'error' ? 'error' : 'log']('[ThemeMarketplace]', message);
     },
 
+    /**
+     * A message at the foot of the marketplace, which covers the terminal that log() writes to.
+     * @param {string} message '' takes away the one that is there
+     * @param {string} [type] 'error', 'warning', 'success' or 'info'
+     */
+    _say(message, type) {
+        const body = document.querySelector('#marketplace-popup .fullscreen-popup-container');
+        if (!body || !this.isOpen()) return;
+        clearTimeout(this._sayTimer);
+        body.querySelector('.mp-message')?.remove();
+        if (!message) return;
+        const pill = document.createElement('p');
+        pill.className = 'mp-message';
+        pill.dataset.type = type;
+        pill.setAttribute('role', type === 'error' ? 'alert' : 'status');
+        pill.textContent = message;
+        body.append(pill);
+        this._sayTimer = setTimeout(() => pill.remove(), type === 'error' ? 9000 : 4000);
+    },
+
+    /** Tab goes round inside a dialog. */
+    keepTab(event, dialog) {
+        if (event.key !== 'Tab') return;
+        const items = [...dialog.querySelectorAll('button, input, select')]
+            .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+        const edge = event.shiftKey ? items[0] : items.at(-1);
+        if (event.target !== edge && dialog.contains(event.target)) return;
+        event.preventDefault();
+        (event.shiftKey ? items.at(-1) : items[0]).focus();
+    },
+
+    /** Ask for a line of text; null when there is none. */
     _promptText(title, placeholder = '') {
+        return this._ask(title, body => {
+            body.innerHTML = `<input type="text" class="input-dialog-field" placeholder="${escHtml(placeholder)}">`;
+            return () => body.firstElementChild.value.trim() || null;
+        });
+    },
+
+    /**
+     * A small dialog with Cancel and OK.
+     * @param {(body: HTMLElement) => (() => any)} fill draws what is asked, and returns what reads the answer
+     * @returns {Promise<any>} the answer, or null when it was called off
+     */
+    _ask(title, fill) {
         return new Promise((resolve) => {
             const overlay = document.createElement('div');
             overlay.className = 'note-dialog-overlay';
@@ -610,9 +899,7 @@ const ThemeMarketplace = {
                         <h3>${escHtml(title)}</h3>
                         <button class="note-dialog-close" title="Close">×</button>
                     </div>
-                    <div class="note-dialog-body">
-                        <input type="text" class="input-dialog-field" value="" placeholder="${escHtml(placeholder)}" />
-                    </div>
+                    <div class="note-dialog-body"></div>
                     <div class="note-dialog-footer">
                         <button class="note-dialog-btn note-dialog-cancel">Cancel</button>
                         <button class="note-dialog-btn note-dialog-save">OK</button>
@@ -622,8 +909,8 @@ const ThemeMarketplace = {
 
             const previousFocus = document.activeElement;
             document.body.appendChild(overlay);
-            const input = overlay.querySelector('.input-dialog-field');
-            try { document.activeElement?.blur?.(); } catch (_) {}
+            const body = overlay.querySelector('.note-dialog-body');
+            const answer = fill(body);
             const close = (value = null) => {
                 overlay.remove();
                 if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
@@ -632,15 +919,15 @@ const ThemeMarketplace = {
 
             overlay.querySelector('.note-dialog-close').onclick = () => close(null);
             overlay.querySelector('.note-dialog-cancel').onclick = () => close(null);
-            overlay.querySelector('.note-dialog-save').onclick = () => close(input.value.trim() || null);
-            input.onkeydown = (e) => {
+            overlay.querySelector('.note-dialog-save').onclick = () => close(answer());
+            overlay.onkeydown = (e) => {
                 if (e.key === 'Escape') close(null);
-                if (e.key === 'Enter') close(input.value.trim() || null);
+                else if (e.key === 'Enter' && e.target.matches('input')) close(answer());
+                else this.keepTab(e, overlay);
             };
 
             window.focus();
-            input.focus();
-            input.select();
+            body.querySelector('input, button:not(:disabled)').focus();
         });
     },
 

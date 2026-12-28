@@ -135,8 +135,7 @@
 /* ---- Cards ---- */
 .local-history-modal,
 .history-preview-container,
-.snippet-editor-container,
-.fullscreen-popup-container {
+.snippet-editor-container {
     background: var(--pop-bg) !important;
     border: var(--pop-border) !important;
     border-radius: 22px !important;

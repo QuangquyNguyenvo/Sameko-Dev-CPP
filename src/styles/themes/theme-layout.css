@@ -406,7 +406,7 @@
 }
 
 /* Native clear button, recoloured to the theme (it is blue by default). */
-.settings-search input::-webkit-search-cancel-button {
+:is(.settings-search, .mp-search) input::-webkit-search-cancel-button {
     -webkit-appearance: none;
     width: 12px;
     height: 12px;
@@ -415,7 +415,7 @@
     cursor: pointer;
 }
 
-.settings-search input::-webkit-search-cancel-button:hover {
+:is(.settings-search, .mp-search) input::-webkit-search-cancel-button:hover {
     background: var(--text-primary);
 }
 

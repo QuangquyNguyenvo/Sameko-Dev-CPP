@@ -1,0 +1,80 @@
+# Publishes a theme the maintainer approved on sameko.dev/theme-review. The server starts this and
+# passes only the number of the theme; the theme itself is fetched from there and checked again.
+#
+# Whatever the theme says was written by a stranger: it reaches a command only as a file or through
+# the environment, never as ${{ }} inside a script.
+name: Approved theme
+
+on:
+  workflow_dispatch:
+    inputs:
+      theme:
+        description: The number of an approved theme
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: theme-${{ inputs.theme }}
+
+jobs:
+  add:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    env:
+      SERVER: https://sameko.dev/api/themes/publish
+      SENT: ${{ inputs.theme }}
+    steps:
+      # The token is not left in the folder, so the step that reads the theme has none.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the theme
+        env:
+          PUBLISH_KEY: ${{ secrets.PUBLISH_KEY }}
+        run: |
+          [[ "$SENT" =~ ^[0-9a-f]{32}$ ]]
+          mkdir "$RUNNER_TEMP/sent"
+          cd "$RUNNER_TEMP/sent"
+          get() { curl --fail --silent --show-error --retry 3 --max-filesize 10000000 --header "Authorization: Bearer $PUBLISH_KEY" --output "$2" "$SERVER/$SENT$1"; }
+          get '' theme.json
+          # Only these three names, whatever the answer says.
+          kinds=$(node -p "const { files } = JSON.parse(fs.readFileSync('theme.json', 'utf8')); ['appBackground', 'editorBackground', 'thumb'].filter(kind => files[kind]).join(' ')")
+          for kind in $kinds; do get "/$kind" "$kind"; done
+
+      - name: Check it again
+        id: check
+        run: node tools/add.js --approved "$RUNNER_TEMP/sent"
+
+      - name: Publish it
+        if: steps.check.outputs.id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ID: ${{ steps.check.outputs.id }}
+        run: |
+          git add --all "themes/$ID"
+          if git diff --cached --quiet; then echo 'It is in the store already.'; exit 0; fi
+          gh auth setup-git
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --create "theme/$SENT"
+          git commit --quiet --message "Theme: $ID"
+          git push --quiet --force origin "theme/$SENT"
+          gh pr create --head "theme/$SENT" --base "$GITHUB_REF_NAME" --title "Theme: $ID" --body 'Approved on sameko.dev/theme-review.' || true
+          gh pr merge "theme/$SENT" --squash --delete-branch
+          # A merge by a workflow starts no other workflow.
+          gh workflow run publish.yml --ref "$GITHUB_REF_NAME"
+
+      - name: Tell the server
+        env:
+          PUBLISH_KEY: ${{ secrets.PUBLISH_KEY }}
+        run: |
+          answer="$RUNNER_TEMP/sent/refused.json"
+          [ -f "$answer" ] || echo '{"published":true}' > "$answer"
+          curl --fail --silent --show-error --retry 3 --header "Authorization: Bearer $PUBLISH_KEY" --header 'Content-Type: application/json' --data-binary "@$answer" "$SERVER/$SENT"

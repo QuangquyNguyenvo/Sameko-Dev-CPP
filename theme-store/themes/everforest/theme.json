@@ -1,0 +1,132 @@
+{
+  "name": "Everforest",
+  "author": "Sameko",
+  "description": "Moss and warm paper, easy on the eyes at night. After the palette by sainnhe.",
+  "type": "dark",
+  "tags": [
+    "Minimal"
+  ],
+  "colors": {
+    "appOverlay": "35, 42, 46",
+    "bgBase": "#232a2e",
+    "bgOceanDark": "#232a2e",
+    "bgOceanMedium": "#2f383e",
+    "editorBg": "#2b3339",
+    "bgInput": "#232a2e",
+    "terminalBg": "#262e33",
+    "bgSurface": "#3a454a",
+    "bgOceanLight": "#3a454a",
+    "bgPanel": "#2f383e",
+    "bgHeader": "#2f383e",
+    "bgGlass": "#2f383e",
+    "bgGlassHeavy": "#2f383e",
+    "bgButton": "#3a454a",
+    "bgButtonHover": "#475258",
+    "accent": "#a7c080",
+    "accentHover": "#bdd29b",
+    "bgOceanDeep": "#a7c080",
+    "borderStrong": "#a7c080",
+    "textPrimary": "#ded2b8",
+    "textSecondary": "#c3bba3",
+    "textMuted": "#9da9a0",
+    "settingsLabelColor": "#c3bba3",
+    "settingsSectionColor": "#a7c080",
+    "buttonTextOnAccent": "#232a2e",
+    "border": "#475258",
+    "bgGlassBorder": "rgba(71, 82, 88, 0.8)",
+    "success": "#a7c080",
+    "error": "#ec8f90",
+    "warning": "#dbbc7f",
+    "successDark": "#a7c080",
+    "successHover": "#a7c080",
+    "errorDark": "#ec8f90",
+    "danger": "#ec8f90",
+    "folderIconClosed": "#dbbc7f",
+    "folderIconOpen": "#e69875",
+    "borderGlassEdge": "rgba(255, 255, 255, 0.07)",
+    "terminalText": "#ded2b8",
+    "terminalPlaceholder": "#9da9a0",
+    "termLineSuccess": "#a7c080",
+    "termLineError": "#ec8f90",
+    "termLineWarning": "#dbbc7f",
+    "termLineInfo": "#7fbbb3",
+    "termLineSystem": "#9da9a0",
+    "termLineInput": "#83c092",
+    "testPass": "#a7c080",
+    "testFail": "#ec8f90",
+    "testPending": "#c3bba3",
+    "shadowSoft": "0 8px 32px rgba(0, 0, 0, 0.45)",
+    "shadowCard": "0 4px 14px rgba(0, 0, 0, 0.34)",
+    "glow": "0 0 16px rgba(167, 192, 128, 0.32)",
+    "btnBg": "rgba(255, 255, 255, 0.06)",
+    "btnBgHover": "rgba(255, 255, 255, 0.11)",
+    "btnBorder": "#475258",
+    "btnText": "#ded2b8",
+    "btnTextHover": "#a7c080",
+    "btnPrimaryBg": "#a7c080",
+    "btnPrimaryBgHover": "#bdd29b",
+    "btnPrimaryText": "#232a2e",
+    "btnSuccessBg": "#a7c080",
+    "btnSuccessText": "#232a2e",
+    "btnErrorBg": "#ec8f90",
+    "btnErrorText": "#232a2e",
+    "welcomeBoxBg": "#2f383e",
+    "welcomeBoxOpacity": 40,
+    "welcomeBtnBorder": "#475258",
+    "welcomeBtnPrimaryBorder": "#a7c080",
+    "appBackground": ""
+  },
+  "editor": {
+    "base": "vs-dark",
+    "inherit": true,
+    "background": "#2b3339",
+    "foreground": "#ded2b8",
+    "lineHighlight": "#343e44",
+    "selection": "#4c5b52",
+    "cursor": "#a7c080",
+    "lineNumber": "#7a8478",
+    "lineNumberActive": "#a7c080",
+    "scrollbar": "rgba(157, 169, 160, 0.3)",
+    "scrollbarHover": "rgba(157, 169, 160, 0.5)",
+    "scrollbarActive": "rgba(167, 192, 128, 0.6)",
+    "bracketPairs": [
+      "#dbbc7f",
+      "#d699b6",
+      "#7fbbb3"
+    ],
+    "syntax": {
+      "comment": {
+        "color": "97a39a",
+        "fontStyle": "italic"
+      },
+      "keyword": {
+        "color": "ec8f90"
+      },
+      "string": {
+        "color": "83c092"
+      },
+      "escape": {
+        "color": "e69875",
+        "fontStyle": "bold"
+      },
+      "number": {
+        "color": "d699b6"
+      },
+      "type": {
+        "color": "dbbc7f"
+      },
+      "function": {
+        "color": "a7c080"
+      },
+      "variable": {
+        "color": "ded2b8"
+      },
+      "operator": {
+        "color": "e69875"
+      },
+      "bracket": {
+        "color": "c3bba3"
+      }
+    }
+  }
+}

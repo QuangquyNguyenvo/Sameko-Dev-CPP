@@ -11,7 +11,7 @@ Object.assign(ThemeManager, {
         return {
             // Mita's night room: deep electric blue, with her blush pink as the accent.
             'kawaii-dark': {
-                meta: { id: 'kawaii-dark', name: 'Kawaii Dark', type: 'dark' },
+                meta: { id: 'kawaii-dark', name: 'Kawaii Dark', type: 'dark', tags: ['Anime', 'Cute'] },
                 colors: {
                     appBackground: 'assets/backgrounds/kawaii-dark.webm',
                     appOverlay: 'none',
@@ -91,7 +91,7 @@ Object.assign(ThemeManager, {
             // chrome, a steel-blue accent taken from the ink, and code mostly in ink blues with
             // sepia and rust for literals. Cards are lifted by a soft shadow (themes.css).
             'kawaii-light': {
-                meta: { id: 'kawaii-light', name: 'Kawaii Light', type: 'light' },
+                meta: { id: 'kawaii-light', name: 'Kawaii Light', type: 'light', tags: ['Anime'] },
                 colors: {
                     componentStyle: 'kawaii-light',
                     appBackground: 'assets/backgrounds/kawaii-light.webm',
@@ -176,7 +176,7 @@ Object.assign(ThemeManager, {
                 }
             },
             'sakura': {
-                meta: { id: 'sakura', name: 'Sakura', type: 'light' },
+                meta: { id: 'sakura', name: 'Sakura', type: 'light', tags: ['Cute', 'Pastel'] },
                 colors: {
                     componentStyle: 'sakura',
                     appBackground: 'assets/backgrounds/pink.webm',
@@ -256,7 +256,7 @@ Object.assign(ThemeManager, {
                 }
             },
             'dracula': {
-                meta: { id: 'dracula', name: 'Dracula', type: 'dark' },
+                meta: { id: 'dracula', name: 'Dracula', type: 'dark', tags: ['City', 'Fantasy'] },
                 colors: {
                     appBackground: 'assets/backgrounds/dracula.webm',
                     appOverlay: '40, 42, 54',
@@ -322,7 +322,7 @@ Object.assign(ThemeManager, {
                 }
             },
             'monokai': {
-                meta: { id: 'monokai', name: 'Monokai', type: 'dark' },
+                meta: { id: 'monokai', name: 'Monokai', type: 'dark', tags: ['Nature'] },
                 colors: {
                     appBackground: 'assets/backgrounds/monokai.webm',
                     appOverlay: '39, 40, 34',
@@ -389,7 +389,7 @@ Object.assign(ThemeManager, {
                 }
             },
             'nord': {
-                meta: { id: 'nord', name: 'Nord', type: 'dark' },
+                meta: { id: 'nord', name: 'Nord', type: 'dark', tags: ['Fantasy', 'Pixel art'] },
                 colors: {
                     componentStyle: 'nord',
                     appBackground: 'assets/backgrounds/nord.webm',
@@ -456,7 +456,7 @@ Object.assign(ThemeManager, {
                 }
             },
             'catppuccin-mocha': {
-                meta: { id: 'catppuccin-mocha', name: 'Catppuccin Mocha', type: 'dark' },
+                meta: { id: 'catppuccin-mocha', name: 'Catppuccin Mocha', type: 'dark', tags: ['Pastel', 'Nature', 'Pixel art'] },
                 colors: {
                     appBackground: 'assets/backgrounds/mocha.webm',
                     appOverlay: '36, 28, 46',
@@ -527,7 +527,7 @@ Object.assign(ThemeManager, {
                 }
             },
             'gruvbox-dark': {
-                meta: { id: 'gruvbox-dark', name: 'Gruvbox Dark', type: 'dark' },
+                meta: { id: 'gruvbox-dark', name: 'Gruvbox Dark', type: 'dark', tags: ['Nature', 'Retro'] },
                 colors: {
                     appBackground: 'assets/backgrounds/gruvbox.webm',
                     appOverlay: '50, 40, 30',
@@ -598,7 +598,7 @@ Object.assign(ThemeManager, {
                 }
             },
             'crimson': {
-                meta: { id: 'crimson', name: 'Crimson', type: 'dark' },
+                meta: { id: 'crimson', name: 'Crimson', type: 'dark', tags: ['Nature'] },
                 colors: {
                     appBackground: 'assets/backgrounds/crimson.webm',
                     appOverlay: '30, 20, 24',
@@ -670,7 +670,7 @@ Object.assign(ThemeManager, {
             },
             // Flat-vector space: ivory accretion disk on indigo, lavender asteroids, pastel pink planets.
             'event-horizon': {
-                meta: { id: 'event-horizon', name: 'Event Horizon', type: 'dark' },
+                meta: { id: 'event-horizon', name: 'Event Horizon', type: 'dark', tags: ['Galaxy'] },
                 colors: {
                     appBackground: 'assets/backgrounds/event-horizon.webm',
                     appOverlay: '24, 22, 38',
@@ -747,7 +747,7 @@ Object.assign(ThemeManager, {
             },
             // The original Kawaii Dark (1.0 to 1.3): ocean blue with a cyan accent over a pixel city at night.
             'pixel-night': {
-                meta: { id: 'pixel-night', name: 'Pixel Night', type: 'dark' },
+                meta: { id: 'pixel-night', name: 'Pixel Night', type: 'dark', tags: ['City', 'Pixel art', 'Neon'] },
                 colors: {
                     appBackground: 'assets/backgrounds/darkblue.webm',
                     appOverlay: '26, 37, 48',
@@ -818,7 +818,7 @@ Object.assign(ThemeManager, {
             },
             // Flat and quiet (#99): solid grey panels, one blue accent, no background picture or video.
             'plain-dark': {
-                meta: { id: 'plain-dark', name: 'Plain Dark', type: 'dark' },
+                meta: { id: 'plain-dark', name: 'Plain Dark', type: 'dark', tags: ['Minimal'] },
                 colors: {
                     appOverlay: '31, 32, 35',
                     folderIconClosed: '#d9b77a',

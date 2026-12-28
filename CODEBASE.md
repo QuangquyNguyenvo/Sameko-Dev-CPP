@@ -66,6 +66,7 @@ and `window.open` are denied in `app/windows/main-window.js`.
 | `dialog-handlers.js`, `window-handlers.js` | System dialogs; minimize/maximize/close. |
 | `update-handlers.js`, `discord-handlers.js` | electron-updater, opening project pages; Discord Rich Presence. |
 | `state-handlers.js` | JSON documents under `userData/state/` (`state-read/write/delete`) and theme assets (`theme-asset-save`). |
+| `theme-store-handlers.js` | Community themes (`theme-store-list/thumb/install/visit/send/sent`) and shared theme files (`theme-package-open/save`). Its service is loaded on first use. |
 | `terminal-handlers.js` | Interactive terminal sessions: create/write/resize/kill of PTY-backed shells, `pty:ack` (what the page has drawn), plus `pty:data` / `pty:exit` events. A page reload or a closed window ends its shells. |
 
 ### `app/services/` — business logic behind the handlers
@@ -88,6 +89,7 @@ and `window.open` are denied in `app/windows/main-window.js`.
 | `competitive/test-runs.js`, `competitive/test-output-store.js` | Stopping a run by its id; large test outputs kept on disk (temp folder, 512 MB, removed on exit). |
 | `competitive/checker.js` | testlib checkers: copies the bundled `app/assets/testlib/testlib.h` (0.9.41, MIT) to a temp folder that `executor.js` and clangd add with `-idirafter`, and `runChecker()` (`checker in out ans`, exit code = verdict). |
 | `file-search.js`, `folder-watch.js` | Workspace search (one worker per window, a new search ends the one before), the file list of the Explorer's filter, and Explorer folder-change notifications. |
+| `theme-store.js` | Community themes: reads the list of approved ones from `THEME_STORE.URL` (GitHub Pages) when the marketplace is opened, never before; keeps the last list and its small pictures for when there is no connection; sends a theme to `THEME_STORE.SERVER` with this computer's own random key (`state/theme-sender.json`) and asks what became of it; opens and makes shared theme files. Whatever arrives goes through `app/shared/theme-package.js`, and a picture must have the listed sha256. A development build reads another store from `SAMEKO_THEME_STORE` and sends to another server with `SAMEKO_THEME_SERVER`. |
 | `formatter/astyle.js`, `formatter/styles.js` | AStyle wrapper; style presets. |
 | `terminal/pty-service.js`, `terminal/shell-config.js` | Interactive terminal sessions: one `@lydell/node-pty` process per shell tab (spawn, resize, write, kill, dispose on quit). `write` sends a paste in 16 KB pieces (up to 8 MB), on Linux and macOS with its own `fs.write` queue (`drainInput`), as node-pty's `write()` blocks the main thread there while the shell does not read; past 1 MB not yet drawn the pty is paused until `ack`; a failure is `{ ok:false, error, template, args }` so the renderer can translate it. `shell-config.js` holds the pure helpers (shell selection, working directory fallback, environment sanitising) and is unit-tested in plain Node. |
 | `auto-update-service.js`, `discord-rpc-service.js` | electron-updater (unsigned builds: `verifyUpdateCodeSignature` is off, and any updater error, a signature one included, is an `update-error`, never a finished download); Discord RPC. |
@@ -104,6 +106,7 @@ and `window.open` are denied in `app/windows/main-window.js`.
 | `judge.js` | `normalizeOutput()`, `compareOutputs()`; also loaded by `preload.js` so both sides judge alike. |
 | `exit-codes.js` | `describeExit(code, signal)`: name and usual cause of a crash code (0xC00000FD stack overflow, 0xC0000409 abort/assert/uncaught exception…), `describeStartError(winError)`: why Windows would not start a program (antivirus, policy). English; the renderer translates. |
 | `theme-assets.js` | Theme backgrounds in `userData/theme-assets/`: names, `app://app/@asset/` URLs, lookup, copying missing ones along. |
+| `theme-package.js` | The gate for themes made by strangers: builds a new theme from the colours, numbers, plain text and WebP pictures it recognises, and names what it refused. The background of the window may be a video: one fixed shape of WebM, which `writeVideo()` makes from VP9 frames and `checkVideo()` compares byte by byte. The same file runs on the server and in the themes repository. |
 | `local-media.js` | `resolveLocalMedia()`: the real path of a picture, video or sound the page asks for; on Windows never through a link to a network share. |
 | `types.js`, `validators.js` | JSDoc types; input validation. |
 
@@ -122,7 +125,7 @@ syntax/clangd, local history, Discord RPC, and the interactive terminal (`shellC
 | `renderer/app/*.js` | The application itself, loaded in a fixed order (formerly one 7,900-line `app.js`). File index in §9. |
 | `renderer/boot.js` | Loaded first: error hooks, `loadScript()` (one-time script/module loader), shared `escHtml`. |
 | `vendor/monaco/` | Generated, gitignored Monaco ESM bundle. `scripts/build-monaco.js` runs for app startup, GUI test selections and platform builds. `vim.js` (monaco-vim) is a second entry sharing its chunks and loads when Vim Mode is enabled. |
-| `renderer/ui/` | `theme-manager.js` (logic) + `theme-manager-builtins.js` (builtin theme data, `_getHardcodedThemes()`), `theme-tokens.js`, `theme-customizer.js` (draft/history/save), `theme-customizer-view.js` (controls/scoped IDE preview), `theme-marketplace.js`, `confirm-dialog.js`, `motion.js`, `dock-model.js` (panel layouts as plain data: presets, moves, repair), `layout-picker.js` (Layouts popover, loaded on first use), `settings-profile.js` (Settings › Backup: Export / Import to one JSON file, loaded on first use). |
+| `renderer/ui/` | `theme-manager.js` (logic) + `theme-manager-builtins.js` (builtin theme data, `_getHardcodedThemes()`), `theme-tokens.js`, `theme-customizer.js` (draft/history/save), `theme-customizer-view.js` (controls/scoped IDE preview), `theme-marketplace.js`, `theme-store.js` (its Community page) and `theme-share.js` (the Share dialog), both loaded on first use, `confirm-dialog.js`, `motion.js`, `dock-model.js` (panel layouts as plain data: presets, moves, repair), `layout-picker.js` (Layouts popover, loaded on first use), `settings-profile.js` (Settings › Backup: Export / Import to one JSON file, loaded on first use). |
 | `styles/` | `base.css` (imports `animations.css` and fonts), `components/*.css`, `themes/theme.css` + `themes/theme-{layout,editor,dock,tests,explorer,contest,categories}.css` (the app stylesheet, one cascade in eight files, linked in that order), `themes/themes.css` + `themes/themes-{dark-panels,sakura,marketplace}.css` (theme-variant styling, same arrangement). `components/toolbar.css` and `components/islands.css` load after `themes.css`: the header buttons, and the floating-card layout (header islands, editor / panel / status bar cards, Run split button) for every theme. `components/panel-layout.css` is the dock grid, dividers, drag preview, file tabs on the editor and the icon bar; `layout-picker.css` loads with its script. |
 | `assets/` | Fonts, icons, backgrounds (one looping `.webm` per theme with a background, their stills in `posters/` and `thumbs/`, one `.jpg`), screenshots (README and release notes only). |
 
@@ -195,15 +198,35 @@ such as Monaco and the Layouts popover, load through `loadScript()`.
   popup's classes (`.settings-*`, `.setting-row`, `.btn-save`); its Shadow DOM preview is a scaled
   copy of the islands layout fed with all `ThemeTokens`. Editing never changes the active Monaco theme.
   `test/gui/theme-customizer.js` (part of `npm test`) covers editing, save/restart, backgrounds and portable export on an isolated profile.
+- **Community themes:** the marketplace opens on the themes approved in the repository `THEME_STORE.REPO`; the other
+  page is this computer's. One press installs a theme and puts it on, and its card then has **Undo**, which also
+  removes a theme that press installed (`ThemeMarketplace.wear()`, `takeOff()`). Search, dark/light and tags narrow both
+  pages (`showOnly()`, `_filter()`). Tags come only from `ThemeTokens.tags`; a new one also needs `npm run icons` and its
+  two translations. A builtin's are in its `meta`, one's own theme gets them on its card or in the Share dialog.
+  An installed one is an ordinary custom theme with the id `community--<id>`. **Share** encodes
+  the pictures anew (a video or GIF as a short silent VP9 video, `encodeVideo()`) and sends the theme to
+  `sameko.dev/api/themes` (`theme-server/`: D1 for the theme, KV for its pictures), or saves it as
+  `<name>.sameko-theme.json`. The maintainer approves it at `sameko.dev/theme-review`; the server then starts
+  `approved.yml` in the repository, which fetches the theme, checks it again and publishes it. The app reads only the
+  published list, so it does not depend on the server. The repository's files are written here, in `theme-store/`;
+  `node scripts/export-theme-store.js <checkout>` puts them there with a copy of the gate. Its README takes most drawings from
+  `src/assets/` on this repository's main branch, so renaming one breaks that page. Try the marketplace with a local
+  store and server: `npm run dev:preview -- marketplace`. Tests: `test/unit/theme-{package,store,store-repo,server}.js`, `test/gui/theme-store.js`.
+- **The gate refuses what it does not know:** a new kind of token, `componentStyle` or picture has to be allowed in
+  `theme-package.js` before a theme that uses it can be shared. After a change there, to the tokens or to the bundled
+  backgrounds, run the export again and deploy the website, or the repository and the server refuse themes the app allows. A new
+  bundled background also goes in `theme-server/bundled.mjs`.
 
 ## 5. Everything else at the root
 
 | Path | What it is |
 |---|---|
 | `Sameko-GCC/` | Bundled toolchain (gitignored). Copied into the Windows build as an extra resource. |
-| `scripts/` | Build: `build-monaco.js`, `build-win.js`, `build-setup.js` (themed setup window), `build-appimage.js`, `toolchain-package.js`, `split-update-asset.js` (the updater's own copy of the installer), `build-installer-art.js`, `pack-extension.js`. Toolchain: `check-toolchain-deps.js`, `patch-toolchain-utf8.js` (gives binutils the UTF-8 code page, §6). Assets: `build-icons.js`, `make-theme-thumbs.js`, `subset-zh-font.py`. Screenshots: `dev-preview.js` (one seeded screen), `listing-shots.js` (README, website and store pages). Website: `build-changelog.js`, `indexnow.js`. `clean.js` deletes user data or build output. |
+| `scripts/` | Build: `build-monaco.js`, `build-win.js`, `build-setup.js` (themed setup window), `build-appimage.js`, `toolchain-package.js`, `split-update-asset.js` (the updater's own copy of the installer), `build-installer-art.js`, `pack-extension.js`. Toolchain: `check-toolchain-deps.js`, `patch-toolchain-utf8.js` (gives binutils the UTF-8 code page, §6). Assets: `build-icons.js`, `make-theme-thumbs.js`, `subset-zh-font.py`. Screenshots: `dev-preview.js` (one seeded screen), `listing-shots.js` (README, website and store pages). Community themes: `export-theme-store.js`. Website: `build-changelog.js`, `indexnow.js`. `clean.js` deletes user data or build output. |
 | `.github/` | Issue forms, the pull request form, and the workflows: `linux-build.yml` and `mac-build.yml` (run the tests, then attach their packages to a published release), `mac-check.yml` (screenshots from a real Mac), `virustotal.yml` (scan links in the release notes), `winget.yml`. |
 | `test/` | Every test suite (`test/README.md`). `run.js` is the runner and its `SUITES` list (`npm test`, `node test/run.js <group or word>`); `unit/` plain Node (theme tokens/manager/customizer state, judge rules, crash names, OJ bridge), `gui/` the real app on a temp profile (`app.js` boot, editor state, Build & Run; `theme-customizer.js`; `checker.js`), `e2e/debugger.js` (`--unit` MI parser / `--e2e` gdb), `helpers/app.js` launch + PASS/FAIL for new gui suites. |
+| `theme-store/` | The community themes repository: its themes, report form, workflows and `tools/` (§4 "Theme system"). Not part of the app. |
+| `theme-server/`, `functions/` | The website's Cloudflare functions. `theme-server/api.mjs` takes in the themes people share (`functions/api/themes/`); its `README.md` says how it is set up. Not part of the app. |
 | `docs/` | The sameko.dev website (landing page and wiki). Not part of the app. |
 | `plans/` | Gitignored working plans. |
 | `samekodevcpp/` | electron-builder output (gitignored). |
@@ -261,7 +284,7 @@ no knowledge of the scale.
 - **User data**: `%APPDATA%/sameko-dev-cpp/` on Windows, `$XDG_CONFIG_HOME/sameko-dev-cpp/`
   (defaults to `~/.config/sameko-dev-cpp/`) on Linux, and
   `~/Library/Application Support/sameko-dev-cpp/` on macOS. It holds `settings.json`, `snippets.json`,
-  `local-history/` (20 versions per file by default), `state/` and `theme-assets/`. See §8 for
+  `local-history/` (20 versions per file by default), `state/`, `theme-assets/` and `theme-store/`. See §8 for
   the Windows portable profile.
 - **Temp** (via `appTempDir()`): `cpp-ide/` (scratch sources), `cpp-ide-pch/` (PCH cache),
   `cpp-ide-builds/` (build output), `cpp-ide-check/` (syntax-check scratch). On POSIX,
@@ -581,6 +604,7 @@ collections, `filesFolded()` decides whether FILES is folded beside a contest's 
 | Checkpoints of untitled tabs | `userData/state/untitled-<key>.json`, removed when the tab closes (stale ones swept after 14 days) |
 | Explorer state, categories, saved approaches | `userData/state/explorer.json` (batched writes, flushed on close); legacy `localStorage` keys are migrated once. `localStorage['cp-mode:<folder>']` is still read. |
 | Custom themes, background overrides | `userData/state/themes.json` (`{version:1,themes,backgrounds}`); legacy localStorage keys migrate once; images/videos are files in `userData/theme-assets/<sha1>.<ext>`, stored as `app://app/@asset/<name>` (older ones as `file://` URLs, which are found by that name after a move), embedded into portable exports. With Animated Background off a video is shown as its first frame and not loaded: `assets/backgrounds/posters/` (`scripts/make-theme-thumbs.js`), or `userData/state/video-posters.json` for the user's own |
+| Community themes | `userData/state/theme-store.json` (`{installed:{<id>:{rev,theme}},author,sent:{<name>:<id>}}`: the installed version of each, as it came, to tell an update and the person's own changes, and what was shared); `userData/state/theme-sender.json` is the key they were shared with: without it they can no longer be updated; `userData/theme-store/` is the last list and its small pictures and may be deleted |
 | Contest metadata | `<folder>/.sameko` |
 | Panel layout, saved layouts | `settings.json` › `panels.layout`, `panels.saved` |
 | Debugger panel prefs | `localStorage['sameko-debug-*']` |
@@ -650,6 +674,7 @@ meanwhile cannot mix two files.
 | Explorer, terminal, debugger UI, checkpoints, completion | the loaded file under `src/features/` (see §4) |
 | Interactive terminal (real shell tabs) | `src/features/terminal/shell-terminal.js` + `src/styles/components/shell-terminal.css`, main side `app/services/terminal/`, `app/ipc/terminal-handlers.js`, `IPC.PTY` in `app/shared/constants.js` |
 | Theme colors / tokens / CSS | `theme-manager-builtins.js` (colors), `theme-manager.js` (logic) / `theme-tokens.js` / `src/styles/themes/*.css` |
+| Community themes, sharing a theme | `app/shared/theme-package.js` (what a theme may hold), `app/services/theme-store.js`, `src/renderer/ui/theme-store.js` and `theme-share.js`, `theme-server/api.mjs` and `docs/theme-review.html` (taking in and approving), `theme-store/` (the repository) |
 | Limits, flags, ports | `app/shared/constants.js` |
 
 ## 11. Browser extension — `extension/`

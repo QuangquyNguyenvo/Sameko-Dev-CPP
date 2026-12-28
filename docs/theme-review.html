@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; media-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+    <title>Theme review | Sameko Dev C++</title>
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <script src="/assets/js/theme-init.js"></script>
+    <link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+    <link rel="stylesheet" href="/assets/css/fonts.css">
+    <link rel="stylesheet" href="/assets/css/tokens.css">
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 32px 20px 64px; font: 600 16px/1.5 Quicksand, system-ui, sans-serif; color: var(--c-text); background: var(--c-page); }
+        main { max-width: 1120px; margin: 0 auto; }
+        [hidden] { display: none !important; }
+        h1 { flex: 1; margin: 0; font-size: 36px; font-weight: 700; line-height: 1.2; }
+        #enter { max-width: 560px; margin: 12vh auto 0; }
+        #enter h1 { margin-bottom: 20px; }
+        #enter .bar { align-items: stretch; }
+        .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+        #top { margin-bottom: 24px; gap: 4px; }
+        .empty { margin: 18vh 0 0; font-size: 24px; font-weight: 700; text-align: center; }
+        /* What came of it, over the page: the card it is about may be far down. */
+        .say { position: fixed; z-index: 1; inset: auto 20px 20px; width: fit-content; max-width: 640px; margin: 0 auto; padding: 14px 26px; border-radius: 28px; background: var(--c-text); color: var(--c-page); font-weight: 700; cursor: pointer; }
+        .say[data-type="error"] { background: var(--sakura-700); color: #fff; }
+        .say:empty { display: none; }
+        .card { padding: 24px; margin-bottom: 32px; border-radius: 32px; background: var(--c-surface); border: 2px solid var(--c-border); }
+        .card h2 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+        .note { width: fit-content; margin: 0 0 14px; padding: 8px 18px; border-radius: 18px; background: var(--c-brand-soft); font-weight: 700; }
+        .by { margin: 6px 0 18px; color: var(--c-text-muted); overflow-wrap: anywhere; }
+        .by b { color: var(--c-text); font-weight: 700; }
+        /* The picture first and large, with its facts; its colors and the small picture beside it. */
+        .looks { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+        .side { display: grid; gap: 14px; }
+        .looks.plain { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+        figure { margin: 0; }
+        figure img, figure video { display: block; width: 100%; border-radius: 20px; }
+        figcaption { margin-top: 6px; color: var(--c-text-muted); font-size: 15px; }
+        .card dl { display: grid; grid-template-columns: max-content 1fr max-content 1fr; gap: 6px 16px; margin: 16px 0 0; }
+        .side dl { grid-template-columns: max-content 1fr; margin: 0; }
+        .card dt { color: var(--c-text-muted); }
+        .card dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+        .card dd.missing { color: var(--c-accent-strong); }
+        .decide input { padding-block: 14px; }
+        .decide { margin-top: 24px; }
+        input { font: inherit; padding: 12px 20px; border-radius: 999px; border: 2px solid var(--c-border); background: var(--c-page); color: inherit; min-width: 0; flex: 1 1 260px; }
+        input::placeholder { color: var(--c-text-muted); opacity: 1; }
+        button { font: inherit; font-weight: 700; padding: 12px 20px; border-radius: 999px; border: 2px solid transparent; background: none; color: var(--c-text-soft); cursor: pointer; }
+        button:hover:enabled { background: var(--c-brand-dim); }
+        .decide button { padding: 14px 24px; border-color: var(--c-border); font-size: 18px; }
+        button.main { padding: 14px 32px; background: var(--c-btn-primary-bg); color: var(--c-btn-primary-text); font-size: 18px; }
+        .decide .main, .decide .no { border-color: transparent; }
+        button.main:hover:enabled { background: var(--c-btn-primary-bg-hover); }
+        button.no { background: var(--sakura-700); color: #fff; }
+        button.no:hover:enabled { background: #b93d57; }
+        button:disabled { opacity: .5; cursor: default; }
+        @media (max-width: 720px) {
+            body { padding: 20px 12px 48px; }
+            h1 { font-size: 22px; }
+            #top button { padding: 12px 10px; }
+            .card { padding: 16px; border-radius: 28px; }
+            .card h2 { font-size: 26px; }
+            .looks, .looks.plain { grid-template-columns: minmax(0, 1fr); }
+            .looks:not(.plain) .side { grid-template-columns: 1fr 1fr; align-items: start; }
+            .card dl { grid-template-columns: max-content 1fr; }
+            .decide .main { flex: 1 1 100%; }
+            .decide button:not(.main) { flex: 1; }
+        }
+        :focus-visible { outline: 3px solid var(--c-brand-strong); outline-offset: 2px; }
+    </style>
+</head>
+
+<body>
+    <main>
+        <form id="enter">
+            <h1>Theme review</h1>
+            <div class="bar">
+                <input id="key" type="password" autocomplete="current-password" placeholder="Review key" aria-label="Review key" required>
+                <button class="main">Open</button>
+            </div>
+        </form>
+        <div id="top" class="bar" hidden>
+            <h1 id="title">Themes waiting</h1>
+            <button id="again" type="button">Refresh</button>
+            <button id="leave" type="button">Forget key</button>
+        </div>
+        <p id="say" class="say" role="status"></p>
+        <div id="list"></div>
+        <noscript>This page needs JavaScript.</noscript>
+    </main>
+    <script src="/assets/js/theme-review.js"></script>
+</body>
+
+</html>

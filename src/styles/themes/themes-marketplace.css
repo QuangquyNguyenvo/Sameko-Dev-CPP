@@ -265,36 +265,25 @@
     background: rgba(0, 0, 0, 0.8);
 }
 
+/* The frame, the header and its close button are those of Settings (.settings-popup, .settings-header). */
 .fullscreen-popup-container {
     position: relative;
-    background: var(--bg-panel);
-    border: 1px solid var(--border);
-    border-radius: 22px;
     width: 95%;
     height: 90%;
     max-width: 1400px;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    border-width: 3px;
 }
 
 .fullscreen-popup-header {
-    display: flex;
-    align-items: center;
+    justify-content: flex-start;
     gap: 16px;
-    padding: 16px 24px;
-    border-bottom: 1px solid var(--border);
-    background: var(--bg-header);
+    padding: 12px 20px 14px 26px;
 }
 
 .fullscreen-popup-header h2 {
-    display: flex;
-    align-items: center;
-    gap: 12px;
     margin: 0;
-    font: 700 20px 'Fredoka', 'Nunito', sans-serif;
-    color: var(--text-primary);
+    font-weight: 700;
+    white-space: nowrap;
 }
 
 .fullscreen-popup-actions {
@@ -304,113 +293,133 @@
     margin-left: auto;
 }
 
-.fullscreen-popup-close {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    border: none;
-    background: transparent;
-    color: var(--text-secondary);
-    font-size: 24px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.2s, color 0.2s;
-}
-
-.fullscreen-popup-close:hover {
-    background: var(--error);
-    color: #fff;
-}
-
 .fullscreen-popup-body {
     flex: 1;
+    min-width: 0;
     min-height: 0;
     overflow-y: auto;
     scrollbar-gutter: stable;
-    background: var(--bg-panel);
-    padding: 24px;
+    padding: 0 6px 0 2px;
+}
+
+.fullscreen-popup [hidden] {
+    display: none;
 }
 
 /* ============================================================================
    THEME MARKETPLACE v3.0
    ============================================================================ */
 
-/* Marketplace cards */
-.mp-section + .mp-section {
-    margin-top: 24px;
+/* What both pages are narrowed by, in the look of the list of pages in Settings. */
+.mp-filter {
+    flex: none;
+    gap: 10px;
+    box-sizing: border-box;
+    width: 214px;
+    max-height: none;
+    padding: 14px 12px;
+}
+
+.mp-filter > * {
+    flex: none;
+}
+
+/* In a low window the tags draw closer together before the list scrolls. */
+.mp-filter > .mp-tags {
+    flex: 0 1 auto;
+    min-height: 0;
+}
+
+.mp-filter .mp-switch > button {
+    flex: 1;
+    padding: 7px 0;
+}
+
+.mp-tags {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.mp-tags .settings-tab {
+    flex: 0 1 38px;
+    min-height: 31px;
+    padding: 0 12px;
+    font-size: 15px;
+}
+
+.mp-tags .settings-tab svg {
+    width: 21px;
+    height: 21px;
+}
+
+.mp-tags .settings-tab .mp-tag-off {
+    display: none;
+    width: 14px;
+    height: 14px;
+    margin-left: auto;
+}
+
+/* Its own icon stays: a tag has no second one for when it is on. */
+#mp-tags .settings-tab.active > .ico > use {
+    display: inline;
+}
+
+.mp-tags .settings-tab.active .mp-tag-off {
+    display: block;
+}
+
+.mp-tags .settings-tab.active,
+.mp-tags .settings-tab.active svg {
+    background: var(--btn-primary-bg, var(--accent)) !important;
+    color: var(--btn-primary-text, #fff) !important;
+}
+
+/* Marketplace cards: small enough to compare a page of them at a glance. */
+.mp-section:not([hidden]) ~ .mp-section {
+    margin-top: 22px;
 }
 
 .mp-section-title {
-    margin: 0 0 14px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--border);
+    margin: 0 0 10px 4px;
     color: var(--text-primary);
-    font: 700 16px 'Fredoka', 'Nunito', sans-serif;
+    font: 700 19px 'Fredoka', 'Nunito', sans-serif;
 }
 
 .mp-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(236px, 100%), 1fr));
     gap: 14px;
 }
 
 .mp-card {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-width: 0;
-    overflow: hidden;
+    padding: 6px;
+    border: 3px solid var(--border);
+    border-radius: 22px;
     background: var(--bg-panel);
-    border: 1.5px solid var(--border);
-    border-radius: 16px;
     content-visibility: auto;
-    contain-intrinsic-height: auto 250px;
-    transition: border-color 0.2s, transform 0.25s ease, box-shadow 0.25s ease;
-}
-
-.mp-card:hover,
-.mp-card:focus-within {
-    border-color: color-mix(in srgb, var(--accent) 70%, var(--border));
+    contain-intrinsic-height: auto 260px;
 }
 
 .mp-card:hover {
-    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--text-primary) 30%, var(--border));
     box-shadow: var(--shadow-card);
 }
 
 .mp-card.active {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
-/* The picture and the name: one button that applies the theme. */
-.mp-card-main {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 6px 6px 0;
-    border: none;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
+.mp-card:not(.active) .mp-card-picture {
     cursor: pointer;
 }
 
-.mp-card-main:focus-visible {
-    outline: none;
-}
-
-.mp-card:has(.mp-card-main:focus-visible) {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
-}
-
 .mp-card-preview {
-    flex: none;
-    margin-bottom: 6px;
-    border-radius: 11px;
+    border-radius: 14px;
 }
 
 /* Theme card picture (Settings carousel and Marketplace): the theme's wallpaper with the main
@@ -453,9 +462,9 @@
     transition: opacity 0.35s ease, transform 0.35s ease;
 }
 
-/* Dimmed, not hidden: the wallpaper comes through while the window stays readable. */
-.theme-carousel-card:hover .tp-ui,
-.mp-card:hover .tp-ui {
+/* Dimmed, not hidden: the wallpaper, if there is one, comes through while the window stays readable. */
+.theme-carousel-card:hover .tp-wall ~ .tp-ui,
+.mp-card:hover .tp-wall ~ .tp-ui {
     opacity: 0.35;
     transform: scale(0.97);
 }
@@ -664,7 +673,7 @@
     display: flex;
     align-items: center;
     gap: 1cqw;
-    color: var(--tp-text);
+    color: var(--tp-io-text);
     font: 800 1.9cqw/1 'Nunito', sans-serif;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -690,7 +699,7 @@
 }
 
 .tp-io-text {
-    color: var(--tp-text);
+    color: var(--tp-io-text);
     font: 2.6cqw/1.2 'JetBrains Mono', Consolas, monospace;
     white-space: nowrap;
 }
@@ -742,134 +751,733 @@
     border-radius: 50%;
 }
 
-.mp-card-title {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 6px;
-}
-
-.mp-card-name {
-    min-width: 0;
-    color: var(--text-primary);
-    font: 600 15px 'Fredoka', 'Nunito', sans-serif;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.mp-card-title .theme-swatches {
-    margin-left: auto;
-}
-
-.mp-card.active .theme-active-mark {
-    display: grid;
-}
-
-.mp-card-desc {
-    display: -webkit-box;
-    padding: 0 6px;
-    overflow: hidden;
-    color: var(--text-secondary);
-    font-size: 12px;
-    line-height: 1.4;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-}
-
 .mp-card-foot {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-top: auto;
-    padding: 2px 8px 8px 12px;
+    min-height: 48px;
+    padding: 6px 2px 0 8px;
 }
 
-.mp-card-meta {
-    display: flex;
+.mp-card-words {
+    display: grid;
     flex: 1;
-    flex-wrap: wrap;
-    gap: 2px 8px;
+    gap: 1px;
     min-width: 0;
-    color: var(--text-muted);
-    font-size: 11.5px;
-    overflow-wrap: anywhere;
 }
 
-.mp-card-meta > :first-child {
-    text-transform: capitalize;
+.mp-card-name {
+    overflow: hidden;
+    color: var(--text-primary);
+    font: 700 16px/1.25 'Fredoka', 'Nunito', sans-serif;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-/* Edit / Export / Delete: quiet round icon buttons. */
-.mp-card-tools {
+.mp-card-author {
     display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    color: var(--text-secondary);
+    font: 700 13px/1.3 'Nunito', sans-serif;
+}
+
+.mp-card-author > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mp-card-author .ico {
     flex: none;
+    width: 14px;
+    height: 14px;
+}
+
+.mp-card-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 6px 4px 4px 6px;
+}
+
+.mp-tag {
+    padding: 3px 10px;
+    border: none;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--text-primary);
+    font: 700 13px/1.35 'Fredoka', 'Nunito', sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.mp-tag[data-action] {
+    display: grid;
+    place-items: center;
+    padding: 0 8px;
+}
+
+.mp-tag .ico {
+    width: 13px;
+    height: 13px;
+}
+
+/* Every tag, to pick from. */
+.mp-picks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.mp-picks > button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 13px 0 10px;
+    border: 2px solid var(--border);
+    border-radius: 999px;
+    background: var(--editor-bg);
+    color: var(--text-primary);
+    font: 700 15px 'Fredoka', 'Nunito', sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.mp-picks .ico {
+    width: 19px;
+    height: 19px;
+}
+
+.mp-picks > button:hover {
+    border-color: var(--accent);
+}
+
+.mp-picks > button[aria-pressed="true"] {
+    border-color: transparent;
+    background: var(--btn-primary-bg, var(--accent));
+    color: var(--btn-primary-text, #fff);
+}
+
+.mp-picks > button:disabled {
+    border-color: var(--border);
+    opacity: 0.45;
+    cursor: default;
+}
+
+.mp-tag:hover {
+    background: color-mix(in srgb, var(--accent) 36%, transparent);
+}
+
+/* What else can be done with a theme: over the picture, while the mouse or the keyboard is on the card. */
+.mp-card-tools {
+    position: absolute;
+    top: 11px;
+    right: 11px;
+    display: flex;
     gap: 2px;
+    padding: 3px;
+    border: 2px solid var(--border);
+    border-radius: 999px;
+    background: var(--pop-bg);
+    opacity: 0;
+}
+
+.mp-card:hover .mp-card-tools,
+.mp-card:has(:focus-visible) .mp-card-tools {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .mp-card-tools {
+        opacity: 1;
+    }
 }
 
 .mp-tool {
     display: grid;
     place-items: center;
-    width: 30px;
-    height: 30px;
+    width: 34px;
+    height: 34px;
     padding: 0;
     border: none;
     border-radius: 50%;
     background: transparent;
-    color: var(--text-secondary);
+    color: var(--text-primary);
     cursor: pointer;
-    transition: background-color 0.15s, color 0.15s;
 }
 
 .mp-tool .ico {
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
 }
 
-.mp-tool:hover,
-.mp-tool:focus-visible {
+.mp-tool:hover {
+    background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+}
+
+.mp-tool[data-action="delete"]:hover {
+    background: color-mix(in srgb, var(--error) 24%, transparent);
+}
+
+/* The marketplace's round button: on a card, and on a page with nothing to show. */
+.mp-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 22px;
+    border: none;
+    border-radius: 999px;
+    background: var(--btn-primary-bg, var(--accent));
+    color: var(--btn-primary-text, #fff);
+    font: 700 16px 'Fredoka', 'Nunito', sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.mp-button:hover {
+    background: var(--btn-primary-bg-hover, var(--accent-hover));
+}
+
+.mp-card .mp-button {
+    min-height: 36px;
+    padding: 0 16px;
+    font-size: 15px;
+}
+
+/* On a card it stays quiet until the card is looked at: a page of themes, not of buttons. */
+.mp-card:not(:hover) .mp-button[data-does="use"]:not(:focus-visible),
+.mp-button[data-does="wait"],
+.mp-button[data-action="undo"] {
     background: color-mix(in srgb, var(--text-primary) 10%, transparent);
     color: var(--text-primary);
-    outline: none;
 }
 
-.mp-tool.danger:hover,
-.mp-tool.danger:focus-visible {
-    background: color-mix(in srgb, var(--error) 18%, transparent);
-    color: var(--error);
+.mp-button[data-action="undo"]:hover {
+    background: color-mix(in srgb, var(--text-primary) 18%, transparent);
 }
 
-.fullscreen-popup-actions .btn-secondary,
-.fullscreen-popup-actions .btn-primary {
+.mp-card .mp-button[data-does="on"] {
+    padding: 0 6px;
+    background: none;
+    color: var(--text-primary);
+}
+
+.mp-button[data-does="on"],
+.mp-button[data-does="wait"] {
+    cursor: default;
+}
+
+.mp-button[data-does="on"] .theme-active-mark {
+    display: grid;
+    width: 20px;
+    height: 20px;
+}
+
+.mp-button[data-does="on"] .theme-active-mark svg {
+    width: 14px;
+    height: 14px;
+}
+
+/* Beside Undo the check says it alone, and the theme's name keeps its room. */
+.mp-button:not([hidden]) + .mp-button[data-does="on"] {
+    gap: 0;
+}
+
+.mp-button:not([hidden]) + .mp-button[data-does="on"] > :last-child {
+    font-size: 0;
+}
+
+/* ---- The two pages of the marketplace, and the community page (ui/theme-store.js) ---- */
+/* Section tabs and the kind of theme: one thick pill, like the Customizer's tabs. */
+.mp-switch {
+    display: flex;
+    flex: none;
+    gap: 3px;
+    padding: 4px;
+    border: 2px solid var(--border);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+}
+
+.mp-switch > button {
+    padding: 7px 16px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: 700 14px 'Fredoka', 'Nunito', sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.mp-switch > button:hover {
+    color: var(--text-primary);
+}
+
+.mp-switch > button[aria-pressed="true"] {
+    background: var(--btn-primary-bg, var(--accent));
+    color: var(--btn-primary-text, #fff);
+}
+
+.mp-switch > button:focus-visible,
+.mp-tool:focus-visible,
+.mp-tags .settings-tab:focus-visible,
+.mp-picks > button:focus-visible,
+.mp-tag:focus-visible,
+.mp-button:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    outline-offset: 2px;
+}
+
+.mp-search {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 8px 14px;
+    gap: 8px;
+    padding: 0 14px;
+    border: 2px solid var(--border);
     border-radius: 999px;
-    font-size: 12px;
+    background: var(--bg-panel);
+    color: var(--text-secondary);
 }
 
-@media (max-width: 1000px) {
+.mp-search:focus-within {
+    border-color: var(--accent);
+}
+
+.mp-search input {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: none;
+    color: var(--text-primary);
+    font: 700 14px 'Nunito', sans-serif;
+}
+
+.mp-search input::placeholder {
+    color: var(--text-secondary);
+}
+
+.store-blank {
+    aspect-ratio: 1;
+    background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+    pointer-events: none;
+}
+
+.store-empty {
+    display: grid;
+    justify-items: center;
+    gap: 18px;
+    padding: 90px 20px;
+}
+
+.store-empty > .ico {
+    width: 84px;
+    height: 84px;
+    color: var(--accent);
+}
+
+.store-empty p {
+    max-width: 460px;
+    margin: 0;
+    color: var(--text-primary);
+    font: 700 20px/1.35 'Fredoka', 'Nunito', sans-serif;
+    text-align: center;
+}
+
+.store-offline {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 18px;
+    padding: 10px 10px 10px 20px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--warning) 18%, transparent);
+}
+
+.store-offline > .ico {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    color: var(--text-primary);
+}
+
+.store-offline p {
+    flex: 1;
+    margin: 0;
+    color: var(--text-primary);
+    font: 700 15px 'Fredoka', 'Nunito', sans-serif;
+}
+
+/* What happened, over the foot of the marketplace. */
+.mp-message {
+    position: absolute;
+    right: 0;
+    bottom: 20px;
+    left: 0;
+    width: fit-content;
+    max-width: min(760px, 90%);
+    margin: 0 auto;
+    padding: 13px 26px;
+    border: 3px solid var(--border-strong, var(--accent));
+    border-radius: 30px;
+    background: var(--pop-bg, var(--bg-panel));
+    color: var(--text-primary);
+    font: 700 16px/1.4 'Fredoka', 'Nunito', sans-serif;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.mp-message[data-type="error"] {
+    border-color: var(--error);
+}
+
+/* ---- Share a theme (ui/theme-share.js): the card as others will see it, its words, and at the end,
+ * always in sight, what came of it and the one main button ---- */
+.ts-dialog {
+    display: flex;
+    flex-direction: column;
+    width: min(860px, 94vw);
+    max-width: none;
+    max-height: 94vh;
+    overflow: hidden;
+}
+
+.ts-dialog .note-dialog-header {
+    padding: 20px 24px 0;
+    border-bottom: none;
+}
+
+.ts-dialog .note-dialog-header h3 {
+    font-size: 24px;
+}
+
+.ts-dialog .note-dialog-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 20px 24px;
+    min-height: 0;
+    padding: 16px 24px 20px;
+    overflow-y: auto;
+}
+
+.ts-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-self: start;
+    padding: 8px 8px 12px;
+    border: 2px solid var(--border);
+    border-radius: 22px;
+}
+
+.ts-card .mp-card-preview {
+    border-radius: 15px;
+}
+
+.ts-card .mp-card-words {
+    padding: 0 10px;
+}
+
+.ts-card .mp-card-name {
+    min-height: 20px;
+}
+
+.ts-card .mp-card-author {
+    min-height: 17px;
+}
+
+.ts-card .mp-card-tags {
+    min-height: 24px;
+    padding: 0 10px;
+    pointer-events: none;
+}
+
+.ts-fields {
+    display: grid;
+    align-content: start;
+    gap: 14px;
+}
+
+.ts-field {
+    display: grid;
+    gap: 6px;
+    color: var(--text-primary);
+    font: 700 15px 'Fredoka', 'Nunito', sans-serif;
+}
+
+.ts-field[hidden] {
+    display: none;
+}
+
+.ts-optional > span {
+    color: var(--text-secondary);
+}
+
+.ts-field input,
+.ts-field select {
+    width: 100%;
+    height: 44px;
+    padding: 0 16px;
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    outline: none;
+    background: var(--editor-bg);
+    color: var(--text-primary);
+    font: 700 15px 'Nunito', sans-serif;
+}
+
+.ts-field input::placeholder {
+    color: var(--text-secondary);
+}
+
+.ts-field input:focus,
+.ts-field select:focus {
+    border-color: var(--accent);
+}
+
+.ts-field input[aria-invalid="true"] {
+    border-color: var(--error);
+}
+
+.ts-tags {
+    grid-column: 1 / -1;
+}
+
+/* Quieter than the main button, picked or not: only that one is filled. */
+.ts-tags .mp-picks > button {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+
+.ts-tags .mp-picks > button[aria-pressed="false"]:not(:disabled):hover {
+    background: color-mix(in srgb, var(--text-primary) 13%, transparent);
+}
+
+.ts-tags .mp-picks > button[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    color: var(--text-primary);
+}
+
+.ts-end {
+    display: grid;
+    flex: none;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 14px 10px;
+    align-items: center;
+    padding: 16px 24px 20px;
+    border-top: 2px solid var(--border);
+}
+
+.ts-note {
+    display: flex;
+    grid-column: 1 / -1;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 16px 10px 12px;
+    border: 2px solid transparent;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+    color: var(--text-primary);
+}
+
+.ts-note[hidden] {
+    display: none;
+}
+
+.ts-note .ico {
+    flex: none;
+    width: 26px;
+    height: 26px;
+}
+
+.ts-note:has([data-type="error"]) {
+    border-color: var(--error);
+    background: color-mix(in srgb, var(--error) 24%, transparent);
+}
+
+.ts-note:has([data-type="done"]) {
+    border-color: var(--success);
+    background: color-mix(in srgb, var(--success) 24%, transparent);
+}
+
+.ts-message {
+    min-width: 0;
+    margin: 0;
+    font: 700 16px/1.4 'Nunito', sans-serif;
+    overflow-wrap: anywhere;
+}
+
+.ts-foot {
+    margin: 0 10px 0 0;
+    color: var(--text-secondary);
+    font: 700 14px/1.4 'Nunito', sans-serif;
+}
+
+.ts-step {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 52px;
+    padding: 0 20px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-primary);
+    font: 700 16px 'Fredoka', 'Nunito', sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.ts-step .ico {
+    flex: none;
+    width: 21px;
+    height: 21px;
+}
+
+.ts-step:hover {
+    background: color-mix(in srgb, var(--text-primary) 9%, transparent);
+}
+
+/* As wide as "Packing… 99%", so that nothing moves while it counts. */
+.ts-send {
+    min-width: 176px;
+    padding: 0 28px;
+    background: var(--btn-primary-bg, var(--accent));
+    color: var(--btn-primary-text, #fff);
+    font-size: 19px;
+}
+
+.ts-send:hover {
+    background: var(--btn-primary-bg-hover, var(--accent-hover));
+}
+
+.ts-step[aria-disabled="true"] {
+    color: var(--text-secondary);
+    cursor: default;
+}
+
+.ts-file[aria-disabled="true"] {
+    background: transparent;
+}
+
+.ts-send[aria-disabled="true"] {
+    background: color-mix(in srgb, var(--text-primary) 9%, transparent);
+}
+
+.ts-send[data-done="true"] {
+    background: color-mix(in srgb, var(--success) 24%, transparent);
+    color: var(--text-primary);
+}
+
+.ts-step:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    outline-offset: 2px;
+}
+
+/* A low window: smaller, so that the tags still look out from under the fields. */
+@media (max-height: 720px) and (min-width: 701px) {
+    .ts-dialog .note-dialog-body {
+        grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+        gap: 14px 24px;
+        padding-top: 12px;
+    }
+
+    .ts-fields {
+        gap: 8px;
+    }
+
+    .ts-field {
+        gap: 4px;
+    }
+
+    .ts-field input,
+    .ts-field select {
+        height: 40px;
+    }
+
+    .ts-end {
+        gap: 10px;
+        padding: 12px 24px 14px;
+    }
+}
+
+@media (max-width: 700px) {
+    .ts-dialog .note-dialog-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ts-end {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .ts-foot {
+        grid-column: 1 / -1;
+        margin: 0;
+    }
+}
+
+@media (max-width: 1180px) {
     .fullscreen-popup-header {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
+        flex-wrap: wrap;
         gap: 12px;
         padding: 12px 16px;
     }
 
+    .fullscreen-popup-header > .mp-switch {
+        margin-right: auto;
+    }
+
     .fullscreen-popup-actions {
-        grid-column: 1 / -1;
-        grid-row: 2;
         margin-left: 0;
     }
 
-    .fullscreen-popup-close {
-        grid-column: 2;
-        grid-row: 1;
+    .fullscreen-popup-actions[data-mp-for="mine"] {
+        order: 1;
+        width: 100%;
+    }
+}
+
+@media (max-width: 900px) {
+    #marketplace-popup .settings-container {
+        flex-direction: column;
+        gap: 12px;
+        padding: 12px;
     }
 
-    .fullscreen-popup-body {
-        padding: 16px;
+    .mp-filter {
+        flex-flow: row wrap;
+        width: auto;
+        padding: 10px;
+        border-radius: 26px;
+    }
+
+    .mp-filter .mp-search {
+        flex: 1;
+    }
+
+    .mp-filter .mp-switch > button {
+        padding: 7px 16px;
+    }
+
+    .mp-tags {
+        flex-flow: row wrap;
+        width: 100%;
+    }
+
+    .fullscreen-popup-actions {
+        order: 1;
+        width: 100%;
     }
 }
 

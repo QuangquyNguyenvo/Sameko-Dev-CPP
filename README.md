@@ -435,7 +435,7 @@ On Windows, also put the bundled compiler in `Sameko-GCC/`. [CONTRIBUTING.md](CO
 | `npm start` | Run the app |
 | `npm run dev` | Run the app with logging |
 | `npm run clean-start` | Delete the default user-data folder, including settings, history, snippets, sessions and custom themes, then run the app |
-| `npm run dev:preview -- <scenario>` | Open `theme-customizer` or `test-graph` on a temporary profile. Add `--screenshot` to save a PNG |
+| `npm run dev:preview -- <scenario>` | Open `theme-customizer`, `test-graph` or `marketplace` on a temporary profile. Add `--screenshot` to save a PNG |
 | `npm run build:monaco` | Rebuild the editor bundle by hand. `npm start` does it when needed |
 
 #### Building

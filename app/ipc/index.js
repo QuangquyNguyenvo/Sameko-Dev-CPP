@@ -13,6 +13,7 @@ const discordHandlers = require('./discord-handlers');
 const debugHandlers = require('./debug-handlers');
 const stateHandlers = require('./state-handlers');
 const terminalHandlers = require('./terminal-handlers');
+const themeStoreHandlers = require('./theme-store-handlers');
 
 /** Point the handlers that talk to the window at this one (also a recreated window). */
 function bindWindow(mainWindow) {
@@ -44,6 +45,7 @@ function registerAllHandlers(mainWindow) {
     debugHandlers.registerHandlers();
     stateHandlers.registerHandlers();
     terminalHandlers.registerHandlers();
+    themeStoreHandlers.registerHandlers();
 }
 
 module.exports = registerAllHandlers;

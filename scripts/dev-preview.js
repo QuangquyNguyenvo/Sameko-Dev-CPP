@@ -96,6 +96,13 @@ async function openTerminal(page, profile) {
     await page.waitForTimeout(800);
 }
 
+/** The marketplace on its first page, the community's, with theme-store/ served from this computer. */
+async function openMarketplace(page) {
+    await page.evaluate(() => ThemeMarketplace.openMarketplace());
+    await page.locator('[data-store-id] img.tp-wall').first().waitFor();
+    await page.waitForTimeout(400);
+}
+
 async function screenshot(page, scenario) {
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await page.locator('video[src]').evaluateAll(async videos => {
@@ -127,20 +134,23 @@ async function main() {
     });
     const [scenario] = positionals;
     if (values.help || !scenario) {
-        console.log(`Usage: npm run dev:preview -- <theme-customizer|test-graph|terminal|tests> [options]
+        console.log(`Usage: npm run dev:preview -- <theme-customizer|marketplace|test-graph|terminal|tests> [options]
   --theme <id>   Builtin theme (default: kawaii-dark)
   --screenshot  Capture a 1440 × 900 PNG to a temp file and close the preview
 Without --screenshot the app stays open for interaction. Preview uses a temporary profile.`);
         return;
     }
-    if (positionals.length !== 1 || !['theme-customizer', 'test-graph', 'terminal', 'tests'].includes(scenario)) {
-        throw new Error('Choose theme-customizer, test-graph, terminal or tests. Run npm run dev:preview -- --help for usage.');
+    if (positionals.length !== 1 || !['theme-customizer', 'marketplace', 'test-graph', 'terminal', 'tests'].includes(scenario)) {
+        throw new Error('Choose theme-customizer, marketplace, test-graph, terminal or tests. Run npm run dev:preview -- --help for usage.');
     }
 
     const { ROOT, launchApp } = require('../test/helpers/app');
     execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build-monaco.js'), '--if-stale'],
         { cwd: ROOT, stdio: ['ignore', 'inherit', 'inherit'] });
     const theme = values.theme;
+    const store = scenario === 'marketplace' ? await require('../test/helpers/theme-store-server').startThemeStore() : null;
+    // Share would send a try-out to sameko.dev otherwise.
+    const server = ['marketplace', 'theme-customizer'].includes(scenario) ? await require('../test/helpers/theme-server').startThemeServer() : null;
     const { page, profile, pageErrors, close } = await launchApp({
         visible: true,
         settings: { appearance: { theme, language: 'en' }, windowBounds: SIZE },
@@ -153,6 +163,7 @@ Without --screenshot the app stays open for interaction. Preview uses a temporar
         }
         if (values.screenshot) await page.setViewportSize(SIZE);
         if (scenario === 'theme-customizer') await openThemeCustomizer(page, theme);
+        else if (scenario === 'marketplace') await openMarketplace(page);
         else if (scenario === 'terminal') await openTerminal(page, profile);
         else if (scenario === 'tests') await openTests(page, profile);
         else await openTestGraph(page, profile);
@@ -165,6 +176,8 @@ Without --screenshot the app stays open for interaction. Preview uses a temporar
         }
     } finally {
         await close();
+        await store?.close();
+        await server?.close();
     }
 }
 

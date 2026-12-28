@@ -123,6 +123,21 @@ assertInvalid(baseTheme({ bgBlur: -1 }), 'colors.bgBlur');
 assertInvalid(baseTheme({ bgPosition: 'left; color: red' }), 'colors.bgPosition');
 assertInvalid({ id: 'missing-colors', name: 'Missing Colors', editor: {}, terminal: {} }, 'colors');
 
+// The browser's parser takes any var() for a colour, also one that would load from a stranger's server.
+const inBrowser = { console, window: {}, CSS: { supports: () => true } };
+vm.runInNewContext(source, inBrowser, { filename: sourcePath });
+for (const value of ['var(--x, url(https://a.example/x))', 'var(--x, URL("https://a.example/x"))', '\\75rl(https://a.example/x)',
+    'image-set("https://a.example/x" 1x)', "src('https://a.example/x')"]) {
+    for (const key of ['accent', 'bgPanel', 'glow', 'shadowCard']) {
+        assert.strictEqual(inBrowser.window.ThemeTokens.validateTheme(baseTheme({ [key]: value })).valid, false, `${key}: ${value}`);
+    }
+    const editor = { background: value, syntax: {} };
+    assert.strictEqual(inBrowser.window.ThemeTokens.validateTheme({ ...baseTheme(), editor }).valid, false, `editor: ${value}`);
+}
+for (const value of ['var(--accent)', 'color-mix(in srgb, var(--accent) 50%, transparent)', 'oklch(70% 0.1 200)']) {
+    assert.strictEqual(inBrowser.window.ThemeTokens.validateTheme(baseTheme({ accent: value })).valid, true, value);
+}
+
 assertInvalid({
     ...baseTheme(),
     editor: { syntax: { keyword: { color: 'rgba(1, 2, 3, 0.5)' } } }
@@ -189,6 +204,13 @@ for (const [id, theme] of Object.entries(ThemeManager._getHardcodedThemes())) {
 }
 assert.deepStrictEqual(contrastFailures, [],
     `builtin primary button contrast below WCAG AA 4.5:1 (${contrastFailures.join(', ')})`);
+
+// The marketplace draws an icon beside every tag.
+const sprite = fs.readFileSync(path.join(__dirname, '../../src/index.html'), 'utf8');
+for (const [tag, icon] of Object.entries(ThemeTokens.tags)) {
+    assert.match(tag, /^[A-Z][a-z ]+$/, 'it goes into the page as it is');
+    assert.ok(sprite.includes(`id="i-${icon}-duo"`), `${tag}: run npm run icons`);
+}
 
 // Renderer application keeps percentage values consistent with the validator.
 const style = {

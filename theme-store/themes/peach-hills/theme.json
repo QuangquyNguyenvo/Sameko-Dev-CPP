@@ -1,0 +1,137 @@
+{
+  "name": "Peach Hills",
+  "author": "Sameko",
+  "description": "Soft hills, a white sun and petals on the wind.",
+  "type": "light",
+  "tags": [
+    "Cute",
+    "Pastel",
+    "Nature"
+  ],
+  "colors": {
+    "appOverlay": "none",
+    "bgBase": "#fdeee2",
+    "bgOceanDark": "#f9dccd",
+    "bgOceanMedium": "#fff8f1",
+    "editorBg": "#fffdfa",
+    "bgInput": "#fffdfa",
+    "terminalBg": "#fffdfa",
+    "bgSurface": "#fdeade",
+    "bgOceanLight": "#fdeade",
+    "bgPanel": "rgba(255, 248, 241, 0.94)",
+    "bgHeader": "rgba(255, 248, 241, 0.8)",
+    "bgGlass": "rgba(255, 248, 241, 0.92)",
+    "bgGlassHeavy": "rgba(255, 248, 241, 0.97)",
+    "bgButton": "#fdeade",
+    "bgButtonHover": "#f8d8ca",
+    "accent": "#b84d69",
+    "accentHover": "#9f3d58",
+    "bgOceanDeep": "#b84d69",
+    "borderStrong": "#b84d69",
+    "textPrimary": "#4a2a3e",
+    "textSecondary": "#6d495d",
+    "textMuted": "#84606f",
+    "settingsLabelColor": "#6d495d",
+    "settingsSectionColor": "#b84d69",
+    "buttonTextOnAccent": "#ffffff",
+    "border": "#efcdbf",
+    "bgGlassBorder": "rgba(239, 205, 191, 0.8)",
+    "success": "#35775a",
+    "error": "#bd3350",
+    "warning": "#9b590c",
+    "successDark": "#35775a",
+    "successHover": "#35775a",
+    "errorDark": "#bd3350",
+    "danger": "#bd3350",
+    "folderIconClosed": "#e39a52",
+    "folderIconOpen": "#d97a6c",
+    "borderGlassEdge": "rgba(255, 255, 255, 0.8)",
+    "terminalText": "#4a2a3e",
+    "terminalPlaceholder": "#84606f",
+    "termLineSuccess": "#35775a",
+    "termLineError": "#bd3350",
+    "termLineWarning": "#9b590c",
+    "termLineInfo": "#525f90",
+    "termLineSystem": "#84606f",
+    "termLineInput": "#6a5299",
+    "testPass": "#35775a",
+    "testFail": "#bd3350",
+    "testPending": "#6d495d",
+    "shadowSoft": "0 8px 32px rgba(124, 63, 82, 0.16)",
+    "shadowCard": "0 1px 2px rgba(124, 63, 82, 0.07), 0 6px 18px rgba(124, 63, 82, 0.13)",
+    "glow": "0 0 16px rgba(184, 77, 105, 0.32)",
+    "btnBg": "#ffffff",
+    "btnBgHover": "#f8d8ca",
+    "btnBorder": "#efcdbf",
+    "btnText": "#4a2a3e",
+    "btnTextHover": "#b84d69",
+    "btnPrimaryBg": "#b84d69",
+    "btnPrimaryBgHover": "#9f3d58",
+    "btnPrimaryText": "#ffffff",
+    "btnSuccessBg": "#35775a",
+    "btnSuccessText": "#ffffff",
+    "btnErrorBg": "#bd3350",
+    "btnErrorText": "#ffffff",
+    "welcomeBoxBg": "rgba(255, 248, 241, 0.9)",
+    "welcomeBoxOpacity": 60,
+    "welcomeBtnBorder": "#efcdbf",
+    "welcomeBtnPrimaryBorder": "#b84d69",
+    "appBackground": "app.webp",
+    "bgBrightness": 100,
+    "bgOpacity": 100,
+    "bgBlur": 0
+  },
+  "editor": {
+    "base": "vs",
+    "inherit": true,
+    "background": "#fffdfa",
+    "foreground": "#4a2a3e",
+    "lineHighlight": "#fdf1e9",
+    "selection": "#f9d3cb",
+    "cursor": "#b84d69",
+    "lineNumber": "#a98896",
+    "lineNumberActive": "#b84d69",
+    "scrollbar": "rgba(132, 96, 111, 0.3)",
+    "scrollbarHover": "rgba(132, 96, 111, 0.5)",
+    "scrollbarActive": "rgba(184, 77, 105, 0.6)",
+    "bracketPairs": [
+      "#b84d69",
+      "#6a5299",
+      "#9b590c"
+    ],
+    "syntax": {
+      "comment": {
+        "color": "866a78",
+        "fontStyle": "italic"
+      },
+      "keyword": {
+        "color": "a63f68"
+      },
+      "string": {
+        "color": "96590f"
+      },
+      "escape": {
+        "color": "bd3350",
+        "fontStyle": "bold"
+      },
+      "number": {
+        "color": "b04a2c"
+      },
+      "type": {
+        "color": "6a5299"
+      },
+      "function": {
+        "color": "525f90"
+      },
+      "variable": {
+        "color": "4a2a3e"
+      },
+      "operator": {
+        "color": "82566a"
+      },
+      "bracket": {
+        "color": "6d495d"
+      }
+    }
+  }
+}

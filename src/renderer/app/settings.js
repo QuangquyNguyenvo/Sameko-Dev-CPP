@@ -1213,10 +1213,11 @@ function closeSettings() {
  */
 function handleSettingsEscape(e) {
     if (typeof ThemeMarketplace !== 'undefined' && ThemeMarketplace.isOpen()) {
-        if (e.target.closest?.('#marketplace-popup')) {
-            e.preventDefault();
-            ThemeMarketplace.closeMarketplace();
-        }
+        // Wherever the focus is: a press on a picture leaves it on the page itself. A dialog over the
+        // marketplace takes the key.
+        if (confirmDialog.isOpen || document.querySelector('.note-dialog-overlay')) return;
+        e.preventDefault();
+        ThemeMarketplace.handleEscape();
         return;
     }
     const overlay = document.getElementById('settings-overlay');

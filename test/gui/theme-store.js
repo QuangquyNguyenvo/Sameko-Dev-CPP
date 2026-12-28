@@ -1,0 +1,736 @@
+'use strict';
+
+/*
+ * The Theme Marketplace in the real app: its community page, search, kinds and tags, putting a theme on
+ * and undoing it, updating and deleting one, a store that is gone or turned hostile, and sharing a theme
+ * and opening its file again. The store is theme-store/, served from this computer (helpers/theme-store-server.js),
+ * and what is shared goes to theme-server/, running here too (helpers/theme-server.js).
+ *   node test/gui/theme-store.js
+ */
+
+const assert = require('node:assert');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const { launchApp, checker, ROOT } = require('../helpers/app');
+const { startThemeStore } = require('../helpers/theme-store-server');
+const { startThemeServer } = require('../helpers/theme-server');
+const { gate, packages } = require('../../theme-store/tools/lib');
+
+const t = checker();
+const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
+
+/** How many frames a shared video has (theme-package.js, writeVideo). */
+function countFrames(bytes) {
+    let count = 0;
+    // The first block follows the head and the cluster's time, E7 81 00.
+    for (let at = bytes.indexOf(Buffer.from([0xe7, 0x81, 0x00, 0xa3])) + 3; at < bytes.length; count++) at += 5 + bytes.readUInt32BE(at + 1) - 0x10000000;
+    return count;
+}
+
+/** A GIF of 64 x 64 whose frames are one colour each, shown for `hundredths`. */
+function gif(colors, hundredths) {
+    const pixels = [];   // LZW with codes of 3 bits, started anew before the codes would grow
+    for (let i = 0; i < 64 * 64; i += 2) pixels.push(4, 0, 0);
+    const codes = [...pixels, 5];
+    const packed = [];
+    let bits = 0;
+    let held = 0;
+    for (const code of codes) { held |= code << bits; bits += 3; while (bits >= 8) { packed.push(held & 255); held >>= 8; bits -= 8; } }
+    if (bits) packed.push(held);
+    const blocks = [];
+    for (let i = 0; i < packed.length; i += 255) { const part = packed.slice(i, i + 255); blocks.push(part.length, ...part); }
+    const side = [64, 0, 64, 0];
+    return Buffer.from([...Buffer.from('GIF89a'), ...side, 0, 0, 0,
+        ...(colors.length > 1 ? [0x21, 0xff, 11, ...Buffer.from('NETSCAPE2.0'), 3, 1, 0, 0, 0] : []),
+        ...colors.flatMap(color => [0x21, 0xf9, 4, 4, hundredths, 0, 0, 0, 0x2c, 0, 0, 0, 0, ...side, 0x81, ...color, ...Array(9).fill(0), 2, ...blocks, 0]), 0x3b]);
+}
+
+(async () => {
+    const store = await startThemeStore();
+    const server = await startThemeServer();
+    const { app, page, profile, pageErrors, close } = await launchApp({ settings: { appearance: { theme: 'kawaii-dark' } } });
+    page.setDefaultTimeout(15000);
+
+    // Every address the page asks for that is not the app's own.
+    const outside = [];
+    page.on('request', request => { if (/^(https?|wss?):/.test(request.url())) outside.push(request.url()); });
+    await app.evaluate(({ dialog, shell }) => {
+        global.opened = [];
+        dialog.showSaveDialog = async () => (global.saveTo ? { filePath: global.saveTo } : { canceled: true });
+        shell.openExternal = async url => { global.opened.push(url); };
+        shell.showItemInFolder = file => { global.opened.push(file); };
+    });
+    const saveTo = (file) => app.evaluate((_, to) => { global.saveTo = to; }, file);
+    const opened = () => app.evaluate(() => global.opened.splice(0));
+
+    const listFile = path.join(store.site, 'index.json');
+    const original = fs.readFileSync(listFile, 'utf8');
+    const themes = JSON.parse(original).themes;
+    /** Publish the original list with a change. */
+    const publish = (change) => { const list = JSON.parse(original); change(list, id => list.themes.find(theme => theme.id === id)); fs.writeFileSync(listFile, JSON.stringify(list)); };
+    const recolour = (color) => publish((_, find) => { const entry = find('everforest'); entry.theme.colors.accent = color; entry.rev = sha256(color); });
+
+    /** The community page after ten minutes: the list is read again. */
+    const comeBack = () => page.evaluate(async () => {
+        const now = window.realNow ||= Date.now.bind(Date);
+        window.skew = (window.skew || 0) + 11 * 60 * 1000;
+        Date.now = () => now() + window.skew;
+        ThemeMarketplace.openMarketplace();
+        await ThemeMarketplace.showPage('mine');
+        await ThemeMarketplace.showPage('community');
+    });
+    const card = (id) => `[data-store-id="${id}"]`;
+    const main = (id) => `${card(id)} [data-does]`;
+    const undo = (id) => `${card(id)} [data-action="undo"]`;
+    const does = (id, what) => page.waitForFunction(([button, action]) => document.querySelector(button)?.dataset.does === action, [main(id), what]);
+    const cards = () => page.locator('[data-store-id]').count();
+    const active = () => page.evaluate(() => App.settings.appearance.theme);
+    const has = (id) => page.evaluate(theme => ThemeManager.themes.has(theme), 'community--' + id);
+    /** Press what puts a theme on, and wait until it is. */
+    const wear = async (id, on = main(id)) => { await page.click(on); await does(id, 'on'); assert.strictEqual(await active(), 'community--' + id); };
+    const colorOf = (id) => page.evaluate(theme => ThemeManager.themes.get(theme)?.colors.accent, 'community--' + id);
+    const ask = page.locator('#confirm-dialog.active');
+    const said = async () => { await page.waitForSelector('.mp-message'); return page.$eval('.mp-message', pill => `${pill.dataset.type}: ${pill.textContent}`); };
+    const count = () => page.evaluate(() => ThemeManager.getThemeList().length);
+
+    // ------------------------------------------------------------------ the page
+    await t.check('nothing is asked of the store until the marketplace is opened, nor by My themes', async () => {
+        await page.evaluate(async () => { await ThemeMarketplace.showPage('mine'); ThemeMarketplace.openMarketplace(); });
+        await page.waitForSelector('#marketplace-themes-list .mp-card.active');
+        await page.evaluate(() => { ThemeMarketplace.closeMarketplace(); ThemeMarketplace._page = 'community'; });
+        assert.deepStrictEqual(store.requests, []);
+    });
+
+    await t.check('it opens on the community; a store that cannot be reached says so, and can be tried again', async () => {
+        store.down = true;
+        await page.evaluate(() => ThemeMarketplace.openMarketplace());
+        await page.waitForSelector('.store-empty');
+        assert.match(await page.textContent('.store-empty'), /Could not reach the community themes/);
+        assert.ok(await page.isHidden('.mp-filter'), 'there is nothing to narrow');
+        store.down = false;
+        await page.click('[data-action="retry"]');
+        await page.waitForSelector('[data-store-id]');
+        assert.ok(await page.isVisible('.mp-filter'));
+        assert.strictEqual(await cards(), themes.length);
+    });
+
+    await t.check('the approved pictures are shown, and fetched by the main process only', async () => {
+        const pictured = themes.filter(theme => theme.images.thumb);
+        assert.ok(pictured.length);
+        for (const { id } of pictured) {
+            const picture = page.locator(`${card(id)} img.tp-wall`);
+            await picture.waitFor();
+            assert.match(await picture.getAttribute('src'), /^data:image\/webp;base64,/);
+            assert.ok(await picture.evaluate(img => img.decode().then(() => img.naturalWidth > 100)));
+        }
+        assert.deepStrictEqual(outside, []);
+    });
+
+    /** The themes that can be seen, by the end of their id. */
+    const seen = () => page.locator('.mp-card[data-theme-id]:visible').evaluateAll(found => found.map(node => node.dataset.themeId.replace('community--', '')).sort());
+    const idsWith = (fits) => themes.filter(({ theme }) => fits(theme)).map(({ id }) => id).sort();
+    const tagButton = (tag) => `#mp-tags [data-tag="${tag}"]`;
+    const tagsOffered = () => page.locator('#mp-tags button:visible').evaluateAll(found => found.map(node => node.dataset.tag));
+
+    await t.check('search, kinds and tags narrow the community; Escape clears the search first', async () => {
+        await page.fill('#mp-search', 'TIDE');
+        assert.deepStrictEqual(await seen(), ['moonlit-tide']);
+        await page.fill('#mp-search', 'no such theme');
+        assert.ok(await page.isVisible('#mp-nothing'));
+        await page.keyboard.press('Escape');
+        assert.deepStrictEqual(await seen(), idsWith(() => true));
+        assert.ok(await page.evaluate(() => ThemeMarketplace.isOpen()));
+        await page.click('[data-mp-type="light"]');
+        assert.deepStrictEqual(await seen(), idsWith(theme => theme.type === 'light'));
+        await page.click('[data-mp-type=""]');
+        await page.fill('#mp-search', 'neon');
+        assert.deepStrictEqual(await seen(), idsWith(theme => theme.tags.includes('Neon')), 'a tag is found by its name');
+        await page.fill('#mp-search', '');
+        await page.click(tagButton('Pastel'));
+        assert.deepStrictEqual(await seen(), idsWith(theme => theme.tags.includes('Pastel')));
+        await page.click('[data-mp-type="dark"]');
+        assert.deepStrictEqual(await seen(), idsWith(theme => theme.tags.includes('Pastel') && theme.type === 'dark'));
+        await page.fill('#mp-search', 'zzz');
+        await page.click('[data-mp-clear]');
+        assert.deepStrictEqual(await seen(), idsWith(() => true));
+        assert.strictEqual(await page.inputValue('#mp-search'), '');
+    });
+
+    await t.check('My themes is narrowed the same way; each page offers the tags its themes have', async () => {
+        assert.deepStrictEqual((await tagsOffered()).sort(), [...new Set(themes.flatMap(({ theme }) => theme.tags))].sort());
+        await page.click('[data-mp-page="mine"]');
+        const builtins = await page.evaluate(() => [...ThemeManager.themes.values()].map(({ id, type, tags }) => ({ id, type, tags })));
+        const ids = (fits) => builtins.filter(fits).map(({ id }) => id).sort();
+        assert.deepStrictEqual((await tagsOffered()).sort(), [...new Set(builtins.flatMap(({ tags }) => tags))].sort());
+        await page.click('.mp-card[data-theme-id="nord"] [data-tag="Pixel art"]');
+        assert.deepStrictEqual(await seen(), ids(({ tags }) => tags.includes('Pixel art')), 'a tag on a card does what the one in the list does');
+        assert.strictEqual(await page.getAttribute(tagButton('Pixel art'), 'aria-pressed'), 'true');
+        await page.click(tagButton('Pixel art'));
+        assert.deepStrictEqual(await seen(), ids(() => true), 'a second press lets go');
+        await page.click('[data-mp-type="light"]');
+        assert.deepStrictEqual(await seen(), ids(({ type }) => type === 'light'));
+        await page.click('[data-mp-type=""]');
+        await page.click(tagButton('Galaxy'));
+        await page.click('[data-mp-page="community"]');
+        await page.waitForSelector('[data-store-id]');
+        assert.deepStrictEqual(await seen(), idsWith(() => true), 'no theme here has that tag, so it does not hold here');
+    });
+
+    await t.check('a tag is found by its translated name too, also right after the cards are drawn anew', async () => {
+        await page.evaluate(() => I18n.setLanguage('vi'));
+        await page.fill('#mp-search', 'thien nhien');
+        const natural = idsWith(theme => theme.tags.includes('Nature'));
+        assert.deepStrictEqual(await seen(), natural);
+        await page.evaluate(() => { ThemeMarketplace.closeMarketplace(); ThemeMarketplace.openMarketplace(); });
+        await page.waitForSelector('[data-store-id]:not([hidden])');
+        assert.deepStrictEqual(await seen(), natural);
+        await page.evaluate(() => { I18n.setLanguage('en'); ThemeMarketplace.showOnly(); });
+    });
+
+    // ------------------------------------------------------------------ putting on, undoing, updating, deleting
+    await t.check('one press gets a theme and puts it on; Undo goes back and takes it away again', async () => {
+        await wear('moonlit-tide');
+        const picture = await page.evaluate(async () => {
+            const url = ThemeManager.themes.get('community--moonlit-tide').colors.appBackground;
+            const response = await fetch(url);
+            return { url, status: response.status, type: response.headers.get('content-type') };
+        });
+        assert.match(picture.url, /^app:\/\/app\/@asset\/[0-9a-f]{40}\.webp$/);
+        assert.deepStrictEqual([picture.status, picture.type], [200, 'image/webp']);
+        await page.click(undo('moonlit-tide'));
+        await page.waitForFunction(() => !ThemeManager.themes.has('community--moonlit-tide'));
+        assert.strictEqual(await active(), 'kawaii-dark');
+        assert.ok(await page.isHidden(undo('moonlit-tide')));
+        assert.strictEqual(await page.getAttribute(main('moonlit-tide'), 'data-does'), 'use');
+    });
+
+    await t.check('several themes are undone one by one, also after a look at the window', async () => {
+        await wear('moonlit-tide', `${card('moonlit-tide')} .mp-card-picture`);
+        await wear('tokyo-night');
+        await page.keyboard.press('Escape');
+        assert.ok(!await page.evaluate(() => ThemeMarketplace.isOpen()));
+        await page.evaluate(() => ThemeMarketplace.openMarketplace());
+        await page.click(undo('tokyo-night'));
+        await does('moonlit-tide', 'on');
+        await page.waitForFunction(() => !ThemeManager.themes.has('community--tokyo-night'));
+        await page.click(undo('moonlit-tide'));
+        await page.waitForFunction(() => !ThemeManager.themes.has('community--moonlit-tide'));
+        assert.strictEqual(await active(), 'kawaii-dark');
+        assert.strictEqual(await page.locator('[data-action="undo"]:visible').count(), 0);
+    });
+
+    await t.check('Undo is gone once the theme was changed elsewhere, and keeps a theme the person changed', async () => {
+        await wear('tokyo-night');
+        await page.evaluate(async () => {
+            await ThemeMarketplace._selectTheme('sakura');
+            await ThemeMarketplace._selectTheme('community--tokyo-night');
+        });
+        assert.ok(await page.isHidden(undo('tokyo-night')));
+        await wear('rose-pine-dawn');
+        await page.evaluate(async () => {
+            const own = JSON.parse(ThemeManager.exportTheme('community--rose-pine-dawn'));
+            own.colors.accent = '#123456';
+            await ThemeManager.importTheme(JSON.stringify(own)).persistence;
+        });
+        await page.click(undo('rose-pine-dawn'));
+        await does('tokyo-night', 'on');
+        assert.strictEqual(await colorOf('rose-pine-dawn'), '#123456');
+    });
+
+    await t.check('a double click on Use, which leaves the mouse on Undo, undoes nothing', async () => {
+        await page.dblclick(main('rose-pine-dawn'), { position: { x: 6, y: 20 } });
+        assert.ok(await page.locator(undo('rose-pine-dawn')).evaluate(button => button.matches(':hover')));
+        assert.strictEqual(await active(), 'community--rose-pine-dawn');
+        await page.click(undo('rose-pine-dawn'));
+        await does('tokyo-night', 'on');
+        assert.ok(await has('rose-pine-dawn'), 'it was here before the press');
+    });
+
+    await t.check('a slow download does not take the place of a later choice', async () => {
+        const { sha256: name } = themes.find(theme => theme.id === 'peach-hills').images.appBackground;
+        let arrive;
+        store.hold = url => (url.includes(name) ? new Promise(resolve => { arrive = resolve; }) : undefined);
+        await page.click(main('peach-hills'));
+        await does('peach-hills', 'wait');
+        await wear('moonlit-tide');
+        arrive();
+        store.hold = null;
+        await does('peach-hills', 'use');
+        assert.ok(await has('peach-hills'));
+        assert.strictEqual(await active(), 'community--moonlit-tide');
+    });
+
+    await t.check('My themes shows them with the person\'s own, and what can be done with each', async () => {
+        await page.click('[data-mp-page="mine"]');
+        const mine = page.locator('#marketplace-themes-list [data-theme-id="community--moonlit-tide"]');
+        assert.ok(await mine.isVisible());
+        const tools = (which) => which.locator('.mp-tool').evaluateAll(buttons => buttons.map(button => button.dataset.action));
+        assert.deepStrictEqual(await tools(mine), ['edit', 'export', 'delete']);
+        assert.deepStrictEqual(await tools(page.locator('#marketplace-themes-list [data-theme-id="sakura"]')), ['edit', 'export']);
+        assert.match(await page.innerText('#marketplace-themes-list'), /Added Themes/i);
+        assert.strictEqual(await page.locator('[data-action="tags"]').count(), 0, 'their tags are not the person\'s to change');
+        await page.click('[data-mp-page="community"]');
+    });
+
+    await t.check('after a restart of the window it is still the installed version', async () => {
+        await page.reload();
+        await page.waitForFunction(() => typeof App !== 'undefined' && App.ready === true && ThemeManager.themes.has('community--moonlit-tide'));
+        assert.strictEqual(await active(), 'community--moonlit-tide');
+        await comeBack();
+        await does('moonlit-tide', 'on');
+    });
+
+    await t.check('a new version is offered, and takes effect at once on a theme in use', async () => {
+        await wear('everforest');
+        recolour('#ff8844');
+        await comeBack();
+        await does('everforest', 'update');
+        await page.click(main('everforest'));
+        await does('everforest', 'on');
+        assert.strictEqual(await colorOf('everforest'), '#ff8844');
+        assert.strictEqual(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()), '#ff8844');
+    });
+
+    await t.check('an update asks before it replaces what the person changed', async () => {
+        await page.evaluate(async () => {
+            const own = JSON.parse(ThemeManager.exportTheme('community--everforest'));
+            own.colors.accent = '#abcdef';
+            await ThemeManager.importTheme(JSON.stringify(own)).persistence;
+        });
+        recolour('#44ff88');
+        await comeBack();
+        await does('everforest', 'update');
+        await page.click(main('everforest'));
+        await ask.waitFor();
+        await page.keyboard.press('Escape');
+        await ask.waitFor({ state: 'detached' });
+        assert.strictEqual(await colorOf('everforest'), '#abcdef');
+        assert.ok(await page.evaluate(() => ThemeMarketplace.isOpen()), 'Escape answers the question only');
+        await page.click(main('everforest'));
+        await ask.waitFor();
+        await page.click('#confirm-dialog-confirm');
+        await does('everforest', 'on');
+        assert.strictEqual(await colorOf('everforest'), '#44ff88');
+    });
+
+    await t.check('without a connection the list from last time stays, and installed themes work', async () => {
+        store.down = true;
+        try {
+            await comeBack();
+            await page.waitForSelector('.store-offline');
+            assert.strictEqual(await cards(), themes.length);
+            await wear('moonlit-tide');
+            await page.evaluate(() => ThemeManager.deleteTheme('community--peach-hills').then(() => ThemeMarketplace.refreshCatalog()));
+            await page.click(main('peach-hills'));
+            assert.match(await said(), /^error: Could not get the theme/, 'its picture cannot be fetched');
+            assert.ok(!await has('peach-hills'));
+            assert.strictEqual(await active(), 'community--moonlit-tide');
+        } finally { store.down = false; }
+    });
+
+    await t.check('deleting asks first; then the window goes back to a theme of the app, and Escape still works', async () => {
+        await comeBack();
+        await page.click('[data-mp-page="mine"]');
+        const mine = '#marketplace-themes-list [data-theme-id="community--moonlit-tide"]';
+        await page.hover(mine);
+        await page.click(`${mine} [data-action="delete"]`);
+        await ask.waitFor();
+        await page.click('#confirm-dialog-confirm');
+        await page.waitForSelector(mine, { state: 'detached' });
+        assert.ok(await page.evaluate(() => ThemeManager.builtinThemeIds.includes(App.settings.appearance.theme)));
+        assert.strictEqual(await page.locator('[data-action="undo"]:visible').count(), 0, 'there is nothing to go back to');
+        await page.click('[data-mp-page="community"]');
+        await does('moonlit-tide', 'use');
+        await page.click('.fullscreen-popup-header h2');
+        assert.ok(await page.evaluate(() => document.activeElement === document.body));
+        await page.keyboard.press('Escape');
+        assert.ok(!await page.evaluate(() => ThemeMarketplace.isOpen()));
+        await page.evaluate(() => ThemeMarketplace.openMarketplace());
+        await does('moonlit-tide', 'use');
+    });
+
+    await t.check('Report opens the form with the theme filled in', async () => {
+        await opened();
+        await page.click(`${card('tokyo-night')} [data-action="report"]`);
+        await page.waitForTimeout(200);
+        const [url, ...more] = await opened();
+        assert.match(url, /^https:\/\/github\.com\/[\w-]+\/[\w-]+\/issues\/new\?template=report-theme\.yml&theme=tokyo-night$/);
+        assert.deepStrictEqual(more, []);
+    });
+
+    // ------------------------------------------------------------------ a store in the wrong hands
+    await t.check('spoiled themes in the list are not shown, the others are', async () => {
+        publish((_, find) => {
+            find('everforest').theme.colors.accent = 'url(https://a.invalid/x)';
+            find('tokyo-night').theme.name = '<img src=x onerror=alert(1)>';
+            find('rose-pine-moon').theme.colors.appBackground = 'https://a.invalid/x.png';
+            find('peach-hills').id = '../peach-hills';
+        });
+        await comeBack();
+        assert.strictEqual(await cards(), themes.length - 4);
+        assert.ok(await page.locator(card('moonlit-tide')).isVisible());
+    });
+
+    await t.check('a swapped picture is refused and nothing is installed', async () => {
+        publish(() => { });
+        await comeBack();
+        const { sha256: name } = themes.find(theme => theme.id === 'peach-hills').images.appBackground;
+        const file = path.join(store.site, 'files', name + '.webp');
+        const good = fs.readFileSync(file);
+        const before = await count();
+        for (const bytes of [Buffer.from('<html><script>alert(1)</script></html>'), Buffer.concat([good, Buffer.from('more')]), Buffer.alloc(good.length)]) {
+            fs.writeFileSync(file, bytes);
+            await page.evaluate(() => ThemeMarketplace._say(''));
+            await page.click(main('peach-hills'));
+            assert.match(await said(), /^error: Could not get the theme/);
+        }
+        assert.strictEqual(await count(), before);
+        fs.writeFileSync(file, good);
+        await wear('peach-hills');
+        await page.click(undo('peach-hills'));
+        await does('peach-hills', 'use');
+    });
+
+    await t.check('a list that is no list, or from a newer app, breaks nothing', async () => {
+        fs.writeFileSync(listFile, '<html>moved</html>');
+        await comeBack();
+        assert.strictEqual(await cards(), themes.length, 'the list from last time');
+        publish(list => { list.formatVersion = 2; });
+        await comeBack();
+        assert.match(await page.textContent('.store-empty'), /Update Sameko Dev C\+\+/);
+        publish(() => { });
+        await comeBack();
+        assert.strictEqual(await cards(), themes.length);
+    });
+
+    // ------------------------------------------------------------------ sharing
+    const shared = path.join(profile, 'shared.sameko-theme.json');
+    const step = (n) => ['.ts-send', '.ts-file'][n - 1];
+    /** Open the dialog on a theme that has these colours and editor values. */
+    const share = (colors, editor = {}) => page.evaluate(async change => {
+        const theme = structuredClone(ThemeManager.getEffectiveTheme('kawaii-dark'));
+        Object.assign(theme.colors, change.colors);
+        Object.assign(theme.editor, change.editor);
+        Object.assign(theme, { id: 'mine', name: 'Trời Đêm', author: 'Bống', isBuiltin: false });
+        await ThemeMarketplace.shareTheme(theme);
+    }, { colors, editor });
+    /** Save the theme as a file; what the dialog says then. */
+    const pack = async () => {
+        await page.click(step(2));
+        await page.waitForSelector(`${step(2)}[aria-disabled="false"] .ico use[href="#i-check"], .ts-message[data-type="error"]`);
+        return page.textContent('.ts-message');
+    };
+    /** Send the theme in; what the dialog says then. */
+    const send = async () => {
+        await page.click(step(1));
+        await page.waitForSelector(`${step(1)}[data-done="true"], .ts-message[data-type="error"]`, { timeout: 60000 });
+        return page.textContent('.ts-message');
+    };
+    const sentRows = () => server.env.sqlite.prepare('SELECT * FROM sent ORDER BY rowid').all();
+    const leave = async () => { await page.keyboard.press('Escape'); await page.waitForSelector('.ts-overlay', { state: 'detached' }); };
+    const picks = (within) => page.locator(`${within} [data-pick][aria-pressed="true"]`).evaluateAll(found => found.map(node => node.dataset.pick));
+    const tagsKept = (id) => page.evaluate(theme => ThemeManager.themes.get(theme).tags, id);
+
+    await t.check('Share a theme packs one of the person\'s own, picture included', async () => {
+        await page.evaluate(async picture => {
+            const own = JSON.parse(ThemeManager.exportTheme('kawaii-dark'));
+            Object.assign(own.meta, { id: 'my-night', name: 'Trời Đêm', author: 'Unknown', description: '' });
+            own.colors.appBackground = (await electronAPI.saveThemeAsset(picture)).url;
+            await ThemeManager.importTheme(JSON.stringify(own)).persistence;
+            ThemeMarketplace.refreshCatalog();
+        }, 'data:image/webp;base64,' + fs.readFileSync(path.join(ROOT, 'theme-store', 'themes', 'peach-hills', 'app.webp')).toString('base64'));
+        await page.click('#btn-share-theme');
+        await page.waitForSelector('.ts-dialog');
+        assert.strictEqual(await page.inputValue('[data-field="name"]'), 'Trời Đêm');
+        await saveTo(shared);
+        assert.match(await pack(), /Write who made the theme/);
+        assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.field), 'author');
+        await page.fill('[data-field="author"]', 'Bống');
+        assert.deepStrictEqual(await picks('.ts-dialog'), ['Anime', 'Cute'], 'those the theme had');
+        for (const tag of ['Anime', 'Cute']) await page.click(`.ts-dialog [data-pick="${tag}"]`);
+        assert.match(await pack(), /Pick at least one tag/);
+        for (const tag of ['Pastel', 'Nature', 'Cute']) await page.click(`.ts-dialog [data-pick="${tag}"]`);
+        assert.ok(await page.isDisabled('.ts-dialog [data-pick="Neon"]'), 'three is all');
+        assert.strictEqual(await page.innerText('.ts-card .mp-card-tags'), 'Cute\nPastel\nNature');
+        assert.strictEqual(await pack(), '');
+        const { theme, images, problems } = gate.readPackage(fs.readFileSync(shared));
+        assert.deepStrictEqual(problems, []);
+        assert.deepStrictEqual(theme.tags, ['Cute', 'Pastel', 'Nature']);
+        assert.deepStrictEqual(await tagsKept('my-night'), ['Cute', 'Pastel', 'Nature'], 'and here it can be found by them');
+        assert.deepStrictEqual([theme.name, theme.author, theme.colors.appBackground], ['Trời Đêm', 'Bống', 'app.webp']);
+        assert.deepStrictEqual(Object.keys(images).sort(), ['appBackground', 'thumb']);
+    });
+
+    await t.check('Share sends it to the server, says what became of it, and Escape closes the dialog alone', async () => {
+        await opened();
+        await page.click(step(2));
+        assert.deepStrictEqual(await opened(), [shared], 'the saved file is shown in its folder');
+        await page.fill('[data-field="source"]', 'Bống, example.com/me');
+        assert.match(await send(), /Thank you! It appears in Community once someone has looked at it/);
+        assert.ok(await page.evaluate(() => document.activeElement === document.querySelector('.ts-send')), 'the focus stays there');
+        const requests = server.requests.length;
+        await page.click(step(1), { force: true });
+        const [row, ...more] = sentRows();
+        assert.deepStrictEqual([row.theme_id, row.state, row.source, more.length, server.requests.length], ['troi-dem', 'waiting', 'Bống, example.com/me', 0, requests]);
+        assert.deepStrictEqual([...server.env.files.keys()].sort(), [`${row.id}/appBackground`, `${row.id}/thumb`]);
+        await page.fill('[data-field="description"]', 'Ít chói');
+        assert.strictEqual(await page.getAttribute(step(1), 'data-done'), 'false', 'after a change it can be sent again');
+        await leave();
+        assert.ok(await page.evaluate(() => ThemeMarketplace.isOpen()));
+        assert.ok(await page.evaluate(() => document.activeElement.id === 'btn-share-theme'));
+
+        const reopened = async (state, note = '') => {
+            server.env.sqlite.prepare('UPDATE sent SET state = ?, note = ?').run(state, note);
+            await page.click('#btn-share-theme');
+            await page.waitForFunction(() => document.querySelector('.ts-message')?.textContent);
+            const text = await page.textContent('.ts-message');
+            await page.fill('[data-field="description"]', 'Đã sửa');
+        assert.strictEqual(await page.textContent('.ts-message'), text, 'the reason stays while the person mends the theme');
+        assert.strictEqual(await page.locator('.ts-message *').count(), 0, 'a note is text');
+            await leave();
+            return text;
+        };
+        assert.match(await reopened('waiting'), /You sent this theme/);
+        assert.strictEqual(await reopened('refused', 'Too <b>dark</b>'), 'This theme was not taken: Too <b>dark</b>');
+        assert.match(await reopened('published'), /is in Community/);
+    });
+
+    await t.check('what the server answers is said in plain words', async () => {
+        server.env.sqlite.prepare('INSERT INTO owners VALUES (?, ?)').run('troi-dem', 'somebody');
+        await share({});
+        assert.match(await send(), /already shared a theme with this name/);
+        assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.field), 'name');
+        server.env.sqlite.exec('DELETE FROM owners; UPDATE counts SET n = 99');
+        assert.match(await send(), /shared a lot today/);
+        server.env.sqlite.exec('DELETE FROM counts');
+        const { DB } = server.env;
+        delete server.env.DB;
+        assert.match(await send(), /Could not reach the server/);
+        server.env.DB = DB;
+        assert.match(await send(), /Thank you!/);
+        await leave();
+    });
+
+    await t.check('the typed author stays when another theme is picked; closing while it packs saves nothing', async () => {
+        await page.evaluate(async () => {
+            const other = JSON.parse(ThemeManager.exportTheme('my-night'));
+            Object.assign(other.meta, { id: 'my-other', name: 'Other', author: 'Somebody' });
+            await ThemeManager.importTheme(JSON.stringify(other)).persistence;
+            ThemeMarketplace.refreshCatalog();
+        });
+        fs.rmSync(shared);
+        const offered = async () => { await page.click('#btn-share-theme'); await page.waitForSelector('.ts-dialog'); return page.inputValue('.ts-fields select'); };
+        assert.strictEqual(await offered(), 'my-other', 'the newest');
+        await leave();
+        await page.evaluate(() => ThemeMarketplace._selectTheme('my-night'));
+        assert.strictEqual(await offered(), 'my-night', 'the one in use');
+        await page.fill('[data-field="author"]', 'Mây');
+        for (const [id, name] of [['my-other', 'Other'], ['my-night', 'Trời Đêm']]) {
+            await page.selectOption('.ts-fields select', id);
+            assert.deepStrictEqual([await page.inputValue('[data-field="name"]'), await page.inputValue('[data-field="author"]')], [name, 'Mây']);
+        }
+        const fields = await page.evaluate(() => {
+            document.querySelector('.ts-file').click();
+            const { inert } = document.querySelector('.ts-fields');
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+            return { inert, open: !!document.querySelector('.ts-overlay') };
+        });
+        assert.deepStrictEqual(fields, { inert: true, open: false });
+        await page.click('#btn-share-theme');
+        await page.waitForFunction(() => document.querySelector('.ts-send')?.getAttribute('aria-disabled') === 'false');
+        assert.ok(!fs.existsSync(shared));
+        assert.strictEqual(await page.inputValue('[data-field="author"]'), 'Bống', 'a name is kept once something was saved under it');
+        assert.strictEqual(await pack(), '');
+        await leave();
+    });
+
+    await t.check('what cannot be shared is said in plain words', async () => {
+        fs.rmSync(shared);
+        const cases = [
+            [{ appBackground: 'https://a.invalid/x.png' }, {}, /picture on a website/],
+            [{ appBackground: `app://app/@asset/${'0'.repeat(40)}.png` }, {}, /could not be read/],
+            [{ textPrimary: '#222233', bgPanel: '#202030' }, {}, /main text is too hard to read/],
+            [{}, { foreground: '#151525', background: '#101020' }, /code is too hard to read/],
+            [{ accent: 'var(--x)' }, {}, /value that cannot be shared: colors\.accent/],
+        ];
+        for (const [colors, editor, words] of cases) {
+            await share(colors, editor);
+            assert.match(await pack(), words);
+            await leave();
+        }
+        await share({});
+        await page.fill('[data-field="description"]', 'more at example.com');
+        assert.match(await pack(), /A link cannot be shared/);
+        await leave();
+        assert.ok(!fs.existsSync(shared));
+    });
+
+    /** What the server holds of the theme sent last. */
+    const received = () => {
+        const { id, theme } = sentRows().at(-1);
+        const bytes = Buffer.from(server.env.files.get(`${id}/appBackground`) || []);
+        return { background: JSON.parse(theme).colors.appBackground, bytes };
+    };
+    /** Play a video in the app: its size, its length, and whether it comes round again. */
+    const play = (bytes) => page.evaluate(async data => {
+        const { url } = await electronAPI.saveThemeAsset(data);
+        const video = Object.assign(document.createElement('video'), { muted: true, loop: true, src: url });
+        await new Promise((resolve, reject) => { video.onloadeddata = resolve; video.onerror = () => reject(new Error(video.error.message)); });
+        const { videoWidth, videoHeight, duration } = video;
+        video.playbackRate = 8;
+        let last = 0;
+        const loops = new Promise((resolve, reject) => {
+            video.ontimeupdate = () => { if (video.currentTime < last) resolve(true); last = video.currentTime; };
+            setTimeout(() => reject(new Error('it stopped at ' + video.currentTime)), 15000);
+        });
+        await video.play();
+        await loops;
+        const canvas = new OffscreenCanvas(16, 16).getContext('2d');
+        canvas.drawImage(video, 0, 0, 16, 16);
+        video.pause();
+        return { width: videoWidth, height: videoHeight, duration, sound: video.webkitAudioDecodedByteCount, middle: [...canvas.getImageData(8, 8, 1, 1).data] };
+    }, 'data:video/webm;base64,' + bytes.toString('base64'));
+
+    await t.check('a video is shared as a short video, which plays and comes round', async () => {
+        const video = 'data:video/webm;base64,' + fs.readFileSync(path.join(ROOT, 'src/assets/backgrounds/dracula.webm')).toString('base64');
+        const { url, seconds } = await page.evaluate(async data => {
+            const { url } = await electronAPI.saveThemeAsset(data);
+            const node = Object.assign(document.createElement('video'), { src: url });
+            await new Promise(resolve => { node.onloadedmetadata = resolve; });
+            return { url, seconds: node.duration };
+        }, video);
+        await share({ appBackground: url });
+        assert.match(await page.textContent('.ts-message'), /first 20 seconds of the video are shared, without sound/);
+        const started = Date.now();
+        assert.match(await send(), /Thank you!/);
+        const { background, bytes } = received();
+        assert.strictEqual(background, 'app.webm');
+        const about = packages.checkVideo(bytes);
+        const frames = countFrames(bytes);
+        console.log(`        ${seconds.toFixed(1)} s of video in ${((Date.now() - started) / 1000).toFixed(1)} s: ${about.width}x${about.height}, ${frames} frames, ${(bytes.length / 1e6).toFixed(1)} MB`);
+        assert.ok(Math.abs(about.duration / 1000 - Math.min(20, seconds)) < 0.2, `${about.duration} ms of ${seconds} s`);
+        assert.ok(frames >= 50, `${frames} of its 60 frames`);
+        const shown = await play(bytes);
+        assert.deepStrictEqual([shown.width, shown.height, shown.sound], [about.width, about.height, 0]);
+        await leave();
+    });
+
+    await t.check('a GIF is shared as a video, a still one and an SVG as a picture', async () => {
+        const red = gif([[255, 0, 0], [0, 0, 255], [0, 255, 0]], 20);
+        const urlOf = (type, bytes) => page.evaluate(async data => (await electronAPI.saveThemeAsset(data)).url, `data:${type};base64,${Buffer.from(bytes).toString('base64')}`);
+        const sendWith = async (url) => { server.env.sqlite.exec('DELETE FROM counts'); await share({ appBackground: url }); assert.match(await send(), /Thank you!/); await leave(); return received(); };
+        const moving = await sendWith(await urlOf('image/gif', red));
+        assert.strictEqual(moving.background, 'app.webm');
+        assert.deepStrictEqual(packages.checkVideo(moving.bytes), { width: 64, height: 64, duration: 600 });
+        assert.strictEqual(countFrames(moving.bytes), 3);
+        for (const still of [await urlOf('image/gif', gif([[255, 0, 0]], 20)),
+            await urlOf('image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><script>alert(1)</script><rect width="320" height="180" fill="red"/></svg>')]) {
+            const { background, bytes } = await sendWith(still);
+            assert.strictEqual(background, 'app.webp');
+            packages.checkImage(bytes, 'appBackground');
+        }
+    });
+
+    await t.check('the tags of one\'s own theme are changed on its card, and kept', async () => {
+        await page.click('[data-mp-page="mine"]');
+        const mine = '#marketplace-themes-list [data-theme-id="my-night"]';
+        const edit = async (...tags) => { await page.click(`${mine} [data-action="tags"]`); for (const tag of tags) await page.click(`[data-pick="${tag}"]`); };
+        await edit('Cute');
+        await page.keyboard.press('Escape');
+        assert.ok(await page.evaluate(() => ThemeMarketplace.isOpen()), 'Escape closes the dialog alone');
+        assert.deepStrictEqual(await tagsKept('my-night'), ['Cute', 'Pastel', 'Nature'], 'called off');
+        await edit('Cute', 'Pastel', 'Galaxy');
+        await page.click('.note-dialog-save');
+        assert.strictEqual(await page.innerText(`${mine} .mp-card-tags`), 'Nature\nGalaxy');
+        assert.ok(await page.evaluate(() => document.activeElement.dataset.action === 'tags'), 'the focus stays there');
+        await page.click(tagButton('Galaxy'));
+        assert.deepStrictEqual(await seen(), ['event-horizon', 'my-night']);
+        await page.evaluate(() => ThemeMarketplace.showOnly());
+        await page.hover(mine);
+        await page.click(`${mine} [data-action="share"]`);
+        await page.waitForSelector('.ts-dialog');
+        await page.click('.ts-dialog [data-pick="Neon"]');
+        assert.strictEqual(await pack(), '');
+        await leave();
+        assert.strictEqual(await page.innerText(`${mine} .mp-card-tags`), 'Nature\nGalaxy\nNeon');
+        assert.ok(await page.evaluate(() => document.activeElement.dataset.action === 'share'), 'back on the button it was opened with');
+        const stored = await page.evaluate(async () => { await ThemeManager._themeSaveQueue; return JSON.stringify(await electronAPI.stateRead('themes')); });
+        assert.match(stored, /"tags":\["Nature","Galaxy","Neon"\]/);
+        await page.click('[data-mp-page="community"]');
+    });
+
+    await t.check('the question for an address gives what was typed, or nothing when called off', async () => {
+        const ask = async (...keys) => {
+            const answer = page.evaluate(() => ThemeMarketplace._promptText('Import from GitHub Gist', 'Enter GitHub Gist URL or ID:'));
+            await page.waitForSelector('.input-dialog-field:focus');
+            for (const key of keys) await page.keyboard.press(key);
+            return answer;
+        };
+        assert.strictEqual(await ask('a', 'b', 'Enter'), 'ab');
+        assert.strictEqual(await ask('a', 'Tab', 'Tab', 'Enter'), 'a', 'over Cancel to OK');
+        assert.strictEqual(await ask('Enter'), null);
+        assert.strictEqual(await ask('a', 'Escape'), null);
+        assert.strictEqual(await page.locator('.note-dialog-overlay').count(), 0);
+    });
+
+    // ------------------------------------------------------------------ opening a shared file
+    const spoiled = (change) => {
+        const file = JSON.parse(fs.readFileSync(shared, 'utf8'));
+        change(file);
+        const name = path.join(profile, `spoiled-${crypto.randomUUID()}.json`);
+        fs.writeFileSync(name, JSON.stringify(file));
+        return name;
+    };
+    const bad = () => [
+        spoiled(file => { file.theme.colors.accent = 'var(--x, url(https://a.invalid/x))'; }),
+        spoiled(file => { file.script = 'alert(1)'; }),
+        spoiled(file => { file.theme.name = '<img src=x onerror=alert(1)>'; }),
+        spoiled(file => { file.images.appBackground = Buffer.from('<html><script>alert(1)</script>'.repeat(9)).toString('base64'); }),
+    ];
+
+    await t.check('Import File opens a shared file, and refuses a spoiled one', async () => {
+        const pick = async (file) => {
+            await page.evaluate(() => ThemeMarketplace._say(''));
+            const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#btn-import-file')]);
+            await chooser.setFiles(file);
+            return said();
+        };
+        await page.click('[data-mp-page="mine"]');
+        await page.click(tagButton('Retro'));
+        const before = await count();
+        assert.match(await pick(shared), /^success: Imported/);
+        assert.strictEqual(await count(), before + 1);
+        assert.strictEqual(await page.locator('.mp-card:visible .mp-card-name').first().innerText(), 'Trời Đêm', 'a filter does not hide what was just added');
+        for (const file of bad()) assert.match(await pick(file), /^error: This theme file did not pass the safety check/);
+        assert.strictEqual(await count(), before + 1);
+    });
+
+    await t.check('so does the Customizer, which can share what is being edited', async () => {
+        await page.evaluate(async () => { ThemeMarketplace.closeMarketplace(); await ThemeCustomizer.open('kawaii-dark'); });
+        await page.click('[data-tcf-action="share"]');
+        assert.strictEqual(await page.locator('.ts-overlay').count(), 0, 'a theme of the app is not the person\'s to share');
+        await page.setInputFiles('[data-tcf-import-file]', bad()[0]);
+        await page.waitForFunction(() => /did not pass the safety check/.test(document.querySelector('.theme-customizer-view').innerText));
+        assert.strictEqual(await page.evaluate(() => ThemeCustomizer.workingTheme.name), 'Kawaii Dark');
+        await page.setInputFiles('[data-tcf-import-file]', shared);
+        await page.waitForFunction(() => ThemeCustomizer.workingTheme.name === 'Trời Đêm');
+        assert.match(await page.evaluate(() => ThemeCustomizer.workingTheme.colors.appBackground), /^app:\/\/app\/@asset\//);
+        await page.click('[data-tcf-action="share"]');
+        await page.waitForSelector('.ts-dialog');
+        assert.strictEqual(await page.inputValue('[data-field="name"]'), 'Trời Đêm');
+        assert.strictEqual(await page.inputValue('[data-field="author"]'), 'Bống', 'remembered from last time');
+        await leave();
+        assert.ok(await page.locator('.tcf-footer').isVisible(), 'the Customizer stays open');
+    });
+
+    await t.check('no address outside the app was asked for by the page, and nothing broke', () => {
+        assert.deepStrictEqual(outside.filter(url => !url.includes('a.invalid/x.png')), []);
+        assert.deepStrictEqual(pageErrors, []);
+    });
+
+    await close();
+    await store.close();
+    await server.close();
+    t.finish();
+})().catch(error => { console.error(error); process.exit(1); });

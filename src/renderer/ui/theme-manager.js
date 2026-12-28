@@ -1079,6 +1079,25 @@ const ThemeManager = {
     },
 
     /**
+     * The theme in the text of a file made with "Share a theme", or null for any other file. The main
+     * process checks it (app/shared/theme-package.js) and stores its pictures.
+     * @param {string} text
+     * @returns {Promise<{meta: object, colors: object, editor: object}|null>} without an id
+     */
+    async readSharedFile(text) {
+        let file;
+        try { file = JSON.parse(text); } catch (_) { return null; }
+        if (file?.format !== 'sameko-theme') return null;
+        const result = await this._electronAPI().themePackageOpen(text);
+        if (!result.success) throw new Error('Theme asset storage is unavailable');
+        if (result.problems.length) {
+            throw new Error(I18n.t('This theme file did not pass the safety check: {0}', I18n.t(result.problems[0])));
+        }
+        const { name, author, description, type, tags, colors, editor } = result.theme;
+        return { meta: { name, author, description, type, tags }, colors, editor };
+    },
+
+    /**
      * Import theme from JSON string
      * @param {string} jsonString 
      * @returns {Object} Result with success and message
@@ -1120,6 +1139,14 @@ const ThemeManager = {
         } catch (e) {
             return { success: false, message: `Parse error: ${e.message}` };
         }
+    },
+
+    /** Keep what one of the person's themes is found by in the marketplace (ThemeTokens.tags). */
+    async setTags(id, tags) {
+        const before = this.themes.get(id);
+        this.themes.set(id, { ...before, tags: [...tags] });
+        try { await this._saveUserThemes(); }
+        catch (error) { this.themes.set(id, before); throw error; }
     },
 
     _isEditorAreaVisible(area) {

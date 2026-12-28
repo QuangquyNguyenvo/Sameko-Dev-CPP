@@ -60,10 +60,15 @@ const colorFunctionPattern = /^(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color)
 const colorKeywordPattern = /^(?:black|white|red|green|blue|yellow|orange|purple|pink|gray|grey|brown|cyan|magenta|lime|navy|teal|olive|maroon|silver|aqua|fuchsia|transparent|currentcolor|rebeccapurple)$/i;
 const customColorPattern = /^var\(\s*--[a-z0-9_-]+(?:\s*,\s*[^()<>;]+)?\s*\)$/i;
 
+// The browser accepts var(--x, url(https://...)) as a colour, and colours end up in `background`:
+// an imported theme could make the app contact its author's server. No colour or shadow needs a
+// url(), a quoted address or an escape (\75rl).
+const canLoad = (value) => /url\(|["'\\]/i.test(value);
+
 const isCssColor = (value) => {
     if (typeof value !== 'string') return false;
     const color = value.trim();
-    if (!color || /[\u0000-\u001f<>]/.test(color)) return false;
+    if (!color || /[\u0000-\u001f<>]/.test(color) || canLoad(color)) return false;
 
     // Renderer validation gets the browser's actual CSS parser when available.
     // The Node-side fallback intentionally covers the formats used by saved themes.
@@ -284,6 +289,16 @@ const ThemeTokens = {
         'bgPanel-expected': 'bgPanel'
     },
 
+    /**
+     * What a theme can be found by in the marketplace, each with its icon. A shared theme has one to
+     * three of them. The list is fixed, so nobody can write anything else into it.
+     */
+    tags: {
+        Anime: 'sparkle', Cute: 'cat', Pastel: 'rainbow', Nature: 'leaf', City: 'buildings', Galaxy: 'planet',
+        Fantasy: 'magic-wand', Game: 'game-controller', 'Pixel art': 'checkerboard', Neon: 'lightning',
+        Retro: 'cassette-tape', Minimal: 'circle'
+    },
+
     isVideoBackground(value) {
         return typeof value === 'string' && /(?:\.(?:webm|mp4)(?:[?#].*)?$|^data:video\/)/i.test(value.trim());
     },
@@ -418,6 +433,7 @@ const ThemeTokens = {
                         break;
                     case 'raw':
                         if (typeof value !== 'string') add(`colors.${key}`, 'must be a string');
+                        else if (canLoad(value)) add(`colors.${key}`, 'must not load anything');
                         break;
                     default:
                         break;

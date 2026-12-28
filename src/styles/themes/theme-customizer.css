@@ -955,6 +955,12 @@
     border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
 }
 
+.tcf-footer .tcf-share {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
 /* Reset all is rarely wanted: text only until hovered. */
 .theme-customizer-view .tcf-footer .btn-reset.tcf-ghost {
     border-color: transparent;

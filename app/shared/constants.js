@@ -125,9 +125,17 @@ const IPC = {
         CLANGD_RENAME: 'clangd-rename',
     },
 
-    // Theme assets (backgrounds picked in the Theme Customizer)
+    // Theme assets (backgrounds picked in the Theme Customizer), community themes and shared theme files
     THEME: {
         ASSET_IMPORT: 'theme-asset-import',
+        STORE_LIST: 'theme-store-list',
+        STORE_THUMB: 'theme-store-thumb',
+        STORE_INSTALL: 'theme-store-install',
+        STORE_VISIT: 'theme-store-visit',
+        STORE_SEND: 'theme-store-send',
+        STORE_SENT: 'theme-store-sent',
+        PACKAGE_OPEN: 'theme-package-open',
+        PACKAGE_SAVE: 'theme-package-save',
     },
 
     // Sameko Companion browser extension (online judge submit / fetch, extension/PROTOCOL.md §5)
@@ -179,6 +187,17 @@ const COMPETITIVE_COMPANION = {
 };
 
 /**
+ * Community themes (services/theme-store.js): the repository of the approved ones, made from
+ * theme-store/, the GitHub Pages site it publishes them on, and the server people send theirs to
+ * (theme-server/).
+ */
+const THEME_STORE = {
+    REPO: 'QuangquyNguyenvo/sameko-themes',
+    URL: 'https://quangquynguyenvo.github.io/sameko-themes/',
+    SERVER: 'https://sameko.dev/api/themes',
+};
+
+/**
  * Window defaults
  */
 const WINDOW = {
@@ -191,5 +210,6 @@ module.exports = {
     IPC,
     COMPILER,
     COMPETITIVE_COMPANION,
+    THEME_STORE,
     WINDOW,
 };

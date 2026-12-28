@@ -1,0 +1,133 @@
+{
+  "name": "Tokyo Night",
+  "author": "Sameko",
+  "description": "Neon signs over a dark blue city. After the palette by enkia.",
+  "type": "dark",
+  "tags": [
+    "Neon",
+    "Minimal"
+  ],
+  "colors": {
+    "appOverlay": "22, 22, 30",
+    "bgBase": "#16161e",
+    "bgOceanDark": "#16161e",
+    "bgOceanMedium": "#1f2030",
+    "editorBg": "#1a1b26",
+    "bgInput": "#16161e",
+    "terminalBg": "#16161e",
+    "bgSurface": "#292b3f",
+    "bgOceanLight": "#292b3f",
+    "bgPanel": "#1f2030",
+    "bgHeader": "#1f2030",
+    "bgGlass": "#1f2030",
+    "bgGlassHeavy": "#1f2030",
+    "bgButton": "#292b3f",
+    "bgButtonHover": "#363954",
+    "accent": "#7aa2f7",
+    "accentHover": "#9ab8fa",
+    "bgOceanDeep": "#7aa2f7",
+    "borderStrong": "#7aa2f7",
+    "textPrimary": "#c0caf5",
+    "textSecondary": "#a9b1d6",
+    "textMuted": "#828bb8",
+    "settingsLabelColor": "#a9b1d6",
+    "settingsSectionColor": "#7aa2f7",
+    "buttonTextOnAccent": "#16161e",
+    "border": "#363954",
+    "bgGlassBorder": "rgba(54, 57, 84, 0.8)",
+    "success": "#9ece6a",
+    "error": "#f7768e",
+    "warning": "#e0af68",
+    "successDark": "#9ece6a",
+    "successHover": "#9ece6a",
+    "errorDark": "#f7768e",
+    "danger": "#f7768e",
+    "folderIconClosed": "#e0af68",
+    "folderIconOpen": "#ff9e64",
+    "borderGlassEdge": "rgba(255, 255, 255, 0.07)",
+    "terminalText": "#c0caf5",
+    "terminalPlaceholder": "#828bb8",
+    "termLineSuccess": "#9ece6a",
+    "termLineError": "#f7768e",
+    "termLineWarning": "#e0af68",
+    "termLineInfo": "#7dcfff",
+    "termLineSystem": "#828bb8",
+    "termLineInput": "#73daca",
+    "testPass": "#9ece6a",
+    "testFail": "#f7768e",
+    "testPending": "#a9b1d6",
+    "shadowSoft": "0 8px 32px rgba(0, 0, 0, 0.45)",
+    "shadowCard": "0 4px 14px rgba(0, 0, 0, 0.34)",
+    "glow": "0 0 16px rgba(122, 162, 247, 0.32)",
+    "btnBg": "rgba(255, 255, 255, 0.06)",
+    "btnBgHover": "rgba(255, 255, 255, 0.11)",
+    "btnBorder": "#363954",
+    "btnText": "#c0caf5",
+    "btnTextHover": "#7aa2f7",
+    "btnPrimaryBg": "#7aa2f7",
+    "btnPrimaryBgHover": "#9ab8fa",
+    "btnPrimaryText": "#16161e",
+    "btnSuccessBg": "#9ece6a",
+    "btnSuccessText": "#16161e",
+    "btnErrorBg": "#f7768e",
+    "btnErrorText": "#16161e",
+    "welcomeBoxBg": "#1f2030",
+    "welcomeBoxOpacity": 40,
+    "welcomeBtnBorder": "#363954",
+    "welcomeBtnPrimaryBorder": "#7aa2f7",
+    "appBackground": ""
+  },
+  "editor": {
+    "base": "vs-dark",
+    "inherit": true,
+    "background": "#1a1b26",
+    "foreground": "#c0caf5",
+    "lineHighlight": "#23253a",
+    "selection": "#364a82",
+    "cursor": "#7aa2f7",
+    "lineNumber": "#565f89",
+    "lineNumberActive": "#7aa2f7",
+    "scrollbar": "rgba(130, 139, 184, 0.3)",
+    "scrollbarHover": "rgba(130, 139, 184, 0.5)",
+    "scrollbarActive": "rgba(122, 162, 247, 0.6)",
+    "bracketPairs": [
+      "#e0af68",
+      "#bb9af7",
+      "#7dcfff"
+    ],
+    "syntax": {
+      "comment": {
+        "color": "7982ad",
+        "fontStyle": "italic"
+      },
+      "keyword": {
+        "color": "bb9af7"
+      },
+      "string": {
+        "color": "9ece6a"
+      },
+      "escape": {
+        "color": "ff9e64",
+        "fontStyle": "bold"
+      },
+      "number": {
+        "color": "ff9e64"
+      },
+      "type": {
+        "color": "2ac3de"
+      },
+      "function": {
+        "color": "7aa2f7"
+      },
+      "variable": {
+        "color": "c0caf5"
+      },
+      "operator": {
+        "color": "89ddff"
+      },
+      "bracket": {
+        "color": "a9b1d6"
+      }
+    }
+  }
+}

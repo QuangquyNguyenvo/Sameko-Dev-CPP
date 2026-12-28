@@ -1,0 +1,255 @@
+/**
+ * Community themes: the first page of the Theme Marketplace, loaded when that is opened.
+ *
+ * The main process reads the list and passes on only what the gate recognises
+ * (app/services/theme-store.js). This page draws the themes with the marketplace's own cards. One that
+ * is put on is installed first, as an ordinary custom theme named community--<id>. Names, authors and
+ * descriptions are strangers' text: they go through escHtml().
+ */
+const ThemeStore = (() => {
+    /** userData/state/theme-store.json: { installed: { <id>: { rev, theme } }, author, sent: { <name>: <id on the server> } } */
+    const STATE = 'theme-store';
+    /** The list is read again when the page is opened after this long. */
+    const FRESH_MS = 10 * 60 * 1000;
+
+    let entries = [];           // the approved themes, newest first
+    let status = 'loading';     // loading | ready | offline | unreachable | newer
+    let readAt = 0;
+    let saved = null;
+    let bound = false;
+    let watcher = null;
+    let wanted = '';            // the theme pressed last
+    const busy = new Set();
+    const pictures = new Map();   // id -> data: URL of the small picture
+
+    const root = () => document.getElementById('theme-store');
+    const isShown = () => ThemeMarketplace.isOpen() && !root().hidden;
+    const icon = name => `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+    const themeIdOf = id => ThemeMarketplace.COMMUNITY_PREFIX + id;
+    const installed = id => ThemeManager.themes.get(themeIdOf(id));
+    const entryOf = id => entries.find(entry => entry.id === id);
+    const isOutdated = id => installed(id) && saved.installed[id]?.rev !== entryOf(id)?.rev;
+
+    // ---------------------------------------------------------------- what is kept
+    async function kept() {
+        if (!saved) {
+            const data = await window.electronAPI.stateRead(STATE);
+            saved ||= { author: typeof data?.author === 'string' ? data.author : '', installed: { ...data?.installed }, sent: { ...data?.sent } };
+        }
+        return saved;
+    }
+
+    const keep = () => window.electronAPI.stateWrite(STATE, saved);
+
+    /** The name the person last shared a theme under. */
+    async function author() {
+        return (await kept()).author;
+    }
+
+    async function keepAuthor(name) {
+        (await kept()).author = name;
+        await keep();
+    }
+
+    /** What the server calls the theme last sent under this name, if any. */
+    async function sentAs(name) {
+        const { sent } = await kept();
+        return Object.hasOwn(sent, name) ? sent[name] : null;
+    }
+
+    async function keepSent(name, id) {
+        (await kept()).sent = Object.fromEntries([...Object.entries(saved.sent).filter(([other]) => other !== name), [name, id]].slice(-50));
+        await keep();
+    }
+
+    /** Whether a value of the theme is no longer what was installed. */
+    function isEdited(id) {
+        const before = saved.installed[id]?.theme;
+        const now = installed(id);
+        if (!before) return true;   // brought in from a file: nothing to compare it with
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        return before.name !== now.name || before.type !== now.type || !same(before.editor, now.editor)
+            || Object.keys(before.colors).some(key => !same(before.colors[key], now.colors[key]));
+    }
+
+    // ---------------------------------------------------------------- the list
+    /** Draw the page with what is known already. */
+    async function open() {
+        bind();
+        await kept();
+        render();
+    }
+
+    /** Read the list again if it is old. */
+    async function refresh() {
+        if (status !== 'ready' || Date.now() - readAt > FRESH_MS) await read();
+    }
+
+    /** The cards go with the window: their pictures are not kept in memory while nobody looks. */
+    function close() {
+        watcher?.disconnect();
+        pictures.clear();
+        root().replaceChildren();
+    }
+
+    async function read() {
+        if (!entries.length && status !== 'loading') { status = 'loading'; render(); }
+        const result = await window.electronAPI.themeStoreList();
+        const before = JSON.stringify([status, entries.map(entry => [entry.id, entry.rev])]);
+        if (result.themes) {
+            entries = result.themes.sort((a, b) => b.added.localeCompare(a.added) || a.theme.name.localeCompare(b.theme.name));
+            status = !result.offline ? 'ready' : entries.length ? 'offline' : 'unreachable';
+            if (!result.offline) readAt = Date.now();
+        } else {
+            status = result.error === 'newer' ? 'newer' : 'unreachable';
+            entries = [];
+        }
+        if (isShown() && before !== JSON.stringify([status, entries.map(entry => [entry.id, entry.rev])])) render();
+    }
+
+    // ---------------------------------------------------------------- drawing
+    /** A picture, a line and at most one button, for when there is no list to show. */
+    function message(iconName, text, button = '') {
+        return `<div class="store-empty">${icon(iconName)}<p>${text}</p>${button}</div>`;
+    }
+
+    const RETRY = '<button type="button" class="mp-button" data-action="retry">Try again</button>';
+
+    function content() {
+        if (status === 'loading') return `<div class="mp-grid" aria-busy="true">${'<div class="mp-card store-blank"></div>'.repeat(8)}</div>`;
+        if (status === 'newer') return message('cloud-slash-duo', 'Update Sameko Dev C++ to see the community themes.');
+        if (status === 'unreachable') return message('cloud-slash-duo', 'Could not reach the community themes.', RETRY);
+        if (!entries.length) return message('storefront-duo', 'No theme here yet. Share the first one!');
+        const old = status === 'offline'
+            ? `<div class="store-offline">${icon('cloud-slash-duo')}<p>No connection. These are the themes from last time.</p>${RETRY}</div>` : '';
+        return `${old}<div class="mp-grid">${entries.map(card).join('')}</div>`;
+    }
+
+    function render() {
+        root().innerHTML = content();
+        ThemeMarketplace._filter();
+        watchPictures();
+        ThemeMarketplace._syncSelection(App.settings.appearance.theme);
+    }
+
+    function card({ id, theme, thumb }) {
+        // The approved picture is drawn when the card comes into view; its name in the theme is no address.
+        const drawing = ThemeMarketplace.drawingOf(thumb ? { ...theme, colors: { ...theme.colors, appBackground: '' } } : theme);
+        return ThemeMarketplace._card({
+            themeId: themeIdOf(id), name: theme.name, author: theme.author, about: theme.description, type: theme.type, tags: theme.tags, drawing,
+            tools: [['report', 'flag', 'Report this theme']],
+            attributes: `data-store-id="${escHtml(id)}"`,
+        });
+    }
+
+    /** The cards that say something else than Use or In use (ThemeMarketplace._syncSelection() calls this last). */
+    function mark() {
+        for (const node of root().querySelectorAll('[data-store-id]')) {
+            const id = node.dataset.storeId;
+            if (busy.has(id)) ThemeMarketplace._showAction(node, 'wait');
+            else if (isOutdated(id)) ThemeMarketplace._showAction(node, 'update');
+        }
+    }
+
+    function watchPictures() {
+        watcher?.disconnect();
+        watcher = new IntersectionObserver(seen => {
+            for (const { isIntersecting, target } of seen) {
+                if (!isIntersecting) continue;
+                watcher.unobserve(target);
+                showPicture(target);
+            }
+        }, { root: root().closest('.fullscreen-popup-body'), rootMargin: '300px' });
+        for (const node of root().querySelectorAll('[data-store-id]')) if (entryOf(node.dataset.storeId).thumb) watcher.observe(node);
+    }
+
+    async function showPicture(node) {
+        const id = node.dataset.storeId;
+        if (!pictures.has(id)) {
+            const result = await window.electronAPI.themeStoreThumb(id);
+            if (!result.success) return;   // the card stays with the theme's own colours behind the window
+            pictures.set(id, result.url);
+        }
+        if (!node.isConnected || node.querySelector('.tp-wall')) return;
+        const picture = document.createElement('img');
+        picture.className = 'tp-wall';
+        picture.alt = '';
+        picture.src = pictures.get(id);
+        node.querySelector('.tp').prepend(picture);
+    }
+
+    // ---------------------------------------------------------------- actions
+    function bind() {
+        if (bound) return;
+        bound = true;
+        root().addEventListener('click', event => {
+            const id = event.target.closest('[data-store-id]')?.dataset.storeId;
+            switch (event.target.closest('[data-action]')?.dataset.action) {
+                case 'use': (isOutdated(id) ? get : use)(id); break;
+                case 'undo': if (event.detail < 2) ThemeMarketplace.takeOff(); break;   // a double click on Use ends here
+                case 'report': window.electronAPI.themeStoreVisit('report', id); break;
+                case 'retry': read(); break;
+            }
+        });
+    }
+
+    /** Put a theme on, getting it first if it is not here. Undo then takes it away again, unless it was changed. */
+    async function use(id) {
+        wanted = id;
+        const themeId = themeIdOf(id);
+        const before = App.settings.appearance.theme;
+        const isNew = !installed(id);
+        if (isNew && !await get(id)) return;
+        if (wanted !== id || App.settings.appearance.theme !== before) return;   // another one was chosen meanwhile
+        await ThemeMarketplace.wear(themeId, isNew ? async () => { if (!isEdited(id)) await ThemeManager.deleteTheme(themeId); } : undefined);
+    }
+
+    /**
+     * Install a theme, or replace the installed one with its new version.
+     * @returns {Promise<boolean>} whether that was done
+     */
+    async function get(id) {
+        if (busy.has(id)) return false;
+        if (installed(id) && isEdited(id)
+            && !await ThemeMarketplace._confirm('You changed this theme. Updating it replaces your changes.', 'Update theme', 'Update')) return false;
+        busy.add(id);
+        mark();
+        ThemeMarketplace._say('');
+        try {
+            let result = await window.electronAPI.themeStoreInstall(id);
+            if (!result.success) {
+                // The list may be older than the store: a replaced picture is gone from there.
+                await read();
+                if (!entryOf(id)) throw new Error('This theme is no longer in the community.');
+                result = await window.electronAPI.themeStoreInstall(id);
+            }
+            if (!result.success) throw new Error('Could not get the theme. Check the connection and try again.');
+            await install(id, result);
+            return true;
+        } catch (error) {
+            ThemeMarketplace._notify(error.message, 'error');
+            return false;
+        } finally {
+            busy.delete(id);
+            ThemeMarketplace._syncSelection(App.settings.appearance.theme);
+        }
+    }
+
+    async function install(id, { rev, theme }) {
+        const { colors, editor, ...words } = theme;
+        const added = ThemeManager.importTheme(JSON.stringify({ meta: { ...words, id: themeIdOf(id) }, colors, editor }));
+        if (!added.success) throw new Error(added.message);
+        await added.persistence;
+        // The record holds the values as the app keeps them, so that a later comparison sees only the person's changes.
+        const now = installed(id);
+        saved.installed[id] = { rev, theme: { name: now.name, type: now.type, colors: now.colors, editor: now.editor } };
+        for (const other of Object.keys(saved.installed)) if (!installed(other)) delete saved.installed[other];
+        await keep();
+        ThemeMarketplace.refreshCatalog();
+    }
+
+    return { open, refresh, close, mark, author, keepAuthor, sentAs, keepSent };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = ThemeStore;
+else window.ThemeStore = ThemeStore;

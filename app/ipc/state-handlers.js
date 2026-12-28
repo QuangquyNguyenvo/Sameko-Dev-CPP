@@ -20,10 +20,9 @@ const { ipcMain, app } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
-const crypto = require('crypto');
 const { IPC } = require('../shared/constants');
 const { normalizeLocalMediaPath, resolveLocalMedia } = require('../shared/local-media');
-const { ASSET_EXT, MAX_IMPORT_BYTES, RUN_TAG, assetDir, assetUrl, copyToTemp, commitTemp } = require('../shared/theme-assets');
+const { ASSET_EXT, MAX_IMPORT_BYTES, RUN_TAG, assetDir, assetUrl, copyToTemp, commitTemp, saveAsset } = require('../shared/theme-assets');
 
 const stateDir = () => path.join(app.getPath('userData'), 'state');
 
@@ -92,10 +91,7 @@ function deleteState(name) {
     fs.rmSync(file, { force: true });
 }
 
-/**
- * Store a `data:` URL as a file and return its app://app/@asset URL. The file
- * name is the content hash, so saving the same image twice costs nothing.
- */
+/** Store a `data:` URL as a file and return its app://app/@asset URL. */
 async function saveThemeAsset(dataUrl) {
     const m = /^data:([a-z0-9.+/-]+);base64,(.*)$/is.exec(String(dataUrl || ''));
     if (!m) throw new Error('Not a base64 data URL');
@@ -103,12 +99,7 @@ async function saveThemeAsset(dataUrl) {
     if (!ext) throw new Error('Unsupported asset type: ' + m[1]);
     const bytes = Buffer.from(m[2], 'base64');
     if (bytes.length > MAX_ASSET_BYTES) throw new Error('Asset too large');
-    const dir = assetDir();
-    await fsp.mkdir(dir, { recursive: true });
-    const name = crypto.createHash('sha1').update(bytes).digest('hex') + '.' + ext;
-    const file = path.join(dir, name);
-    if (!fs.existsSync(file)) await fsp.writeFile(file, bytes);
-    return assetUrl(name);
+    return saveAsset(bytes, ext);
 }
 
 // Picked by path, so large wallpaper videos never pass through IPC as base64.

@@ -386,8 +386,10 @@ const ThemeCustomizer = {
         try {
             if (file.size > 100 * 1024 * 1024) throw new Error('Theme file is too large.');
             const text = await file.text();
+            const shared = await ThemeManager.readSharedFile(text);
             if (generation !== this._generation) return;
-            if (this.applyJson(text)) this.notify('Theme imported into the draft. Choose Save As New to create a copy.', 'success');
+            if (shared) shared.meta.id = this.sourceThemeId;   // these files have none; applyJson() keeps the draft's
+            if (this.applyJson(shared ? JSON.stringify(shared) : text)) this.notify('Theme imported into the draft. Choose Save As New to create a copy.', 'success');
         } catch (error) { this.notify(error.message, 'error'); }
     },
 
@@ -489,6 +491,15 @@ const ThemeCustomizer = {
             setTimeout(() => URL.revokeObjectURL(url), 1000);
             this.notify('Theme exported with its background assets.', 'success');
         } catch (error) { this.notify('Export failed: ' + error.message, 'error'); }
+    },
+
+    /** The draft as it is in the preview, saved or not. */
+    async shareTheme() {
+        if (this.busy || !this.workingTheme) return;
+        if (this._hasJsonEdits() && !this.applyJson()) return;
+        if (this._isBuiltin() && !this.dirty) { this.notify('Make this theme your own first: change something, then share.'); return; }
+        await Promise.allSettled([...this._pendingAssets || []]);
+        await ThemeMarketplace.shareTheme(this._clone(this.workingTheme));
     },
 
     async deleteTheme() {

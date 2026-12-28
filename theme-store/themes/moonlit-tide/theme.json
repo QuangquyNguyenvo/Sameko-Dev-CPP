@@ -1,0 +1,135 @@
+{
+  "name": "Moonlit Tide",
+  "author": "Sameko",
+  "description": "A warm moon over a quiet sea, for the last problem of the night.",
+  "type": "dark",
+  "tags": [
+    "Nature"
+  ],
+  "colors": {
+    "appOverlay": "none",
+    "bgBase": "#0b1330",
+    "bgOceanDark": "#0b1330",
+    "bgOceanMedium": "#121d42",
+    "editorBg": "#101a3b",
+    "bgInput": "#0b1330",
+    "terminalBg": "#0d1634",
+    "bgSurface": "#1c2c5e",
+    "bgOceanLight": "#1c2c5e",
+    "bgPanel": "rgba(18, 29, 66, 0.94)",
+    "bgHeader": "rgba(18, 29, 66, 0.7)",
+    "bgGlass": "rgba(18, 29, 66, 0.92)",
+    "bgGlassHeavy": "rgba(18, 29, 66, 0.97)",
+    "bgButton": "#1c2c5e",
+    "bgButtonHover": "#283c7a",
+    "accent": "#ffd59a",
+    "accentHover": "#ffe5bd",
+    "bgOceanDeep": "#ffd59a",
+    "borderStrong": "#ffd59a",
+    "textPrimary": "#e8eeff",
+    "textSecondary": "#c0cdee",
+    "textMuted": "#93a6cf",
+    "settingsLabelColor": "#c0cdee",
+    "settingsSectionColor": "#ffd59a",
+    "buttonTextOnAccent": "#2a1d3d",
+    "border": "#31467e",
+    "bgGlassBorder": "rgba(49, 70, 126, 0.8)",
+    "success": "#85dec8",
+    "error": "#ff98a3",
+    "warning": "#ffcf8f",
+    "successDark": "#85dec8",
+    "successHover": "#85dec8",
+    "errorDark": "#ff98a3",
+    "danger": "#ff98a3",
+    "folderIconClosed": "#ffd59a",
+    "folderIconOpen": "#f7b9a5",
+    "borderGlassEdge": "rgba(255, 255, 255, 0.07)",
+    "terminalText": "#e8eeff",
+    "terminalPlaceholder": "#93a6cf",
+    "termLineSuccess": "#85dec8",
+    "termLineError": "#ff98a3",
+    "termLineWarning": "#ffcf8f",
+    "termLineInfo": "#8fd3ee",
+    "termLineSystem": "#93a6cf",
+    "termLineInput": "#b9a8f0",
+    "testPass": "#85dec8",
+    "testFail": "#ff98a3",
+    "testPending": "#c0cdee",
+    "shadowSoft": "0 8px 32px rgba(5, 10, 30, 0.45)",
+    "shadowCard": "0 4px 14px rgba(5, 10, 30, 0.34)",
+    "glow": "0 0 16px rgba(255, 213, 154, 0.32)",
+    "btnBg": "rgba(255, 255, 255, 0.06)",
+    "btnBgHover": "rgba(255, 255, 255, 0.11)",
+    "btnBorder": "#31467e",
+    "btnText": "#e8eeff",
+    "btnTextHover": "#ffd59a",
+    "btnPrimaryBg": "#ffd59a",
+    "btnPrimaryBgHover": "#ffe5bd",
+    "btnPrimaryText": "#2a1d3d",
+    "btnSuccessBg": "#85dec8",
+    "btnSuccessText": "#2a1d3d",
+    "btnErrorBg": "#ff98a3",
+    "btnErrorText": "#2a1d3d",
+    "welcomeBoxBg": "rgba(18, 29, 66, 0.9)",
+    "welcomeBoxOpacity": 60,
+    "welcomeBtnBorder": "#31467e",
+    "welcomeBtnPrimaryBorder": "#ffd59a",
+    "appBackground": "app.webp",
+    "bgBrightness": 100,
+    "bgOpacity": 100,
+    "bgBlur": 0
+  },
+  "editor": {
+    "base": "vs-dark",
+    "inherit": true,
+    "background": "#101a3b",
+    "foreground": "#e8eeff",
+    "lineHighlight": "#18244f",
+    "selection": "#32508f",
+    "cursor": "#ffd59a",
+    "lineNumber": "#6379ad",
+    "lineNumberActive": "#ffd59a",
+    "scrollbar": "rgba(147, 166, 207, 0.3)",
+    "scrollbarHover": "rgba(147, 166, 207, 0.5)",
+    "scrollbarActive": "rgba(255, 213, 154, 0.6)",
+    "bracketPairs": [
+      "#ffd59a",
+      "#b9a8f0",
+      "#8fd3ee"
+    ],
+    "syntax": {
+      "comment": {
+        "color": "8a9ccb",
+        "fontStyle": "italic"
+      },
+      "keyword": {
+        "color": "b9a8f0"
+      },
+      "string": {
+        "color": "8fe0cf"
+      },
+      "escape": {
+        "color": "ff98a3",
+        "fontStyle": "bold"
+      },
+      "number": {
+        "color": "f7b9a5"
+      },
+      "type": {
+        "color": "8fd3ee"
+      },
+      "function": {
+        "color": "ffd59a"
+      },
+      "variable": {
+        "color": "e8eeff"
+      },
+      "operator": {
+        "color": "a7c4e8"
+      },
+      "bracket": {
+        "color": "c0cdee"
+      }
+    }
+  }
+}

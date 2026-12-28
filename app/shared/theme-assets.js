@@ -94,6 +94,20 @@ async function commitTemp(tmp, name) {
     }
 }
 
+/**
+ * Store a picture or video and return its app://app/@asset URL. The file name is the content hash,
+ * so saving the same one twice costs nothing.
+ * @param {Buffer} bytes
+ * @param {string} ext one of ASSET_EXT's values
+ */
+async function saveAsset(bytes, ext) {
+    await fsp.mkdir(assetDir(), { recursive: true });
+    const name = crypto.createHash('sha1').update(bytes).digest('hex') + '.' + ext;
+    const file = path.join(assetDir(), name);
+    if (!fs.existsSync(file)) await fsp.writeFile(file, bytes);
+    return assetUrl(name);
+}
+
 /** The local path an older stored value names (file:// URL, path, or app://app/@local), or null. */
 function literalFile(value) {
     const { localFile } = require('../core/app-protocol');
@@ -166,5 +180,5 @@ async function importMissing() {
 
 module.exports = {
     ASSET_EXT, MAX_IMPORT_BYTES, RUN_TAG, assetDir, assetUrl, assetName, assetNameOf,
-    resolveThemeAsset, copyToTemp, commitTemp, importMissing,
+    resolveThemeAsset, copyToTemp, commitTemp, saveAsset, importMissing,
 };

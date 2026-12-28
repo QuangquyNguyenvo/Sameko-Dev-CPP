@@ -1,0 +1,133 @@
+{
+  "name": "Rosé Pine Dawn",
+  "author": "Sameko",
+  "description": "Morning light on cream paper. After the palette by Rosé Pine.",
+  "type": "light",
+  "tags": [
+    "Pastel",
+    "Minimal"
+  ],
+  "colors": {
+    "appOverlay": "244, 235, 225",
+    "bgBase": "#f4ebe1",
+    "bgOceanDark": "#eaded1",
+    "bgOceanMedium": "#fbf5ee",
+    "editorBg": "#fffcf8",
+    "bgInput": "#fffcf8",
+    "terminalBg": "#fffcf8",
+    "bgSurface": "#f3e9df",
+    "bgOceanLight": "#f3e9df",
+    "bgPanel": "#fbf5ee",
+    "bgHeader": "#fbf5ee",
+    "bgGlass": "#fbf5ee",
+    "bgGlassHeavy": "#fbf5ee",
+    "bgButton": "#f3e9df",
+    "bgButtonHover": "#ebddd0",
+    "accent": "#a34f68",
+    "accentHover": "#8d4058",
+    "bgOceanDeep": "#a34f68",
+    "borderStrong": "#a34f68",
+    "textPrimary": "#46416a",
+    "textSecondary": "#5f5a80",
+    "textMuted": "#6f6a8c",
+    "settingsLabelColor": "#5f5a80",
+    "settingsSectionColor": "#a34f68",
+    "buttonTextOnAccent": "#ffffff",
+    "border": "#e2d3c5",
+    "bgGlassBorder": "rgba(226, 211, 197, 0.8)",
+    "success": "#2b6f7d",
+    "error": "#b23a5c",
+    "warning": "#9a6110",
+    "successDark": "#2b6f7d",
+    "successHover": "#2b6f7d",
+    "errorDark": "#b23a5c",
+    "danger": "#b23a5c",
+    "folderIconClosed": "#d99a3c",
+    "folderIconOpen": "#c56a66",
+    "borderGlassEdge": "rgba(255, 255, 255, 0.8)",
+    "terminalText": "#46416a",
+    "terminalPlaceholder": "#6f6a8c",
+    "termLineSuccess": "#2b6f7d",
+    "termLineError": "#b23a5c",
+    "termLineWarning": "#9a6110",
+    "termLineInfo": "#286983",
+    "termLineSystem": "#6f6a8c",
+    "termLineInput": "#6d5590",
+    "testPass": "#2b6f7d",
+    "testFail": "#b23a5c",
+    "testPending": "#5f5a80",
+    "shadowSoft": "0 8px 32px rgba(107, 75, 62, 0.16)",
+    "shadowCard": "0 1px 2px rgba(107, 75, 62, 0.07), 0 6px 18px rgba(107, 75, 62, 0.13)",
+    "glow": "0 0 16px rgba(163, 79, 104, 0.32)",
+    "btnBg": "#ffffff",
+    "btnBgHover": "#ebddd0",
+    "btnBorder": "#e2d3c5",
+    "btnText": "#46416a",
+    "btnTextHover": "#a34f68",
+    "btnPrimaryBg": "#a34f68",
+    "btnPrimaryBgHover": "#8d4058",
+    "btnPrimaryText": "#ffffff",
+    "btnSuccessBg": "#2b6f7d",
+    "btnSuccessText": "#ffffff",
+    "btnErrorBg": "#b23a5c",
+    "btnErrorText": "#ffffff",
+    "welcomeBoxBg": "#fbf5ee",
+    "welcomeBoxOpacity": 40,
+    "welcomeBtnBorder": "#e2d3c5",
+    "welcomeBtnPrimaryBorder": "#a34f68",
+    "appBackground": ""
+  },
+  "editor": {
+    "base": "vs",
+    "inherit": true,
+    "background": "#fffcf8",
+    "foreground": "#46416a",
+    "lineHighlight": "#f8f0e8",
+    "selection": "#efdcd6",
+    "cursor": "#a34f68",
+    "lineNumber": "#8f89a3",
+    "lineNumberActive": "#a34f68",
+    "scrollbar": "rgba(111, 106, 140, 0.3)",
+    "scrollbarHover": "rgba(111, 106, 140, 0.5)",
+    "scrollbarActive": "rgba(163, 79, 104, 0.6)",
+    "bracketPairs": [
+      "#a34f68",
+      "#6d5590",
+      "#286983"
+    ],
+    "syntax": {
+      "comment": {
+        "color": "77728f",
+        "fontStyle": "italic"
+      },
+      "keyword": {
+        "color": "286983"
+      },
+      "string": {
+        "color": "94600f"
+      },
+      "escape": {
+        "color": "a34f68",
+        "fontStyle": "bold"
+      },
+      "number": {
+        "color": "b0504b"
+      },
+      "type": {
+        "color": "2f7682"
+      },
+      "function": {
+        "color": "a8494f"
+      },
+      "variable": {
+        "color": "46416a"
+      },
+      "operator": {
+        "color": "68638a"
+      },
+      "bracket": {
+        "color": "5f5a80"
+      }
+    }
+  }
+}

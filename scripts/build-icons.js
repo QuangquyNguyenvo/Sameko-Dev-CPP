@@ -18,6 +18,8 @@
 const fs = require('fs');
 const path = require('path');
 
+const { tags } = require('../src/renderer/ui/theme-tokens');
+
 const ROOT = path.resolve(__dirname, '..');
 const HTML = path.join(ROOT, 'src', 'index.html');
 const ASSETS = path.join(ROOT, 'node_modules', '@phosphor-icons', 'core', 'assets');
@@ -28,6 +30,8 @@ const JS_ICONS = [['folder-open', 'duo'], ['plus', 'bold'], ['check', 'bold'], [
         'bug-beetle'].map(name => [name, 'duo']),
     ...['arrow-u-up-left', 'arrow-u-up-right', 'scissors', 'swap', 'function', 'hash', 'arrow-arc-right', 'arrow-line-down', 'arrow-line-up', 'x'].map(name => [name, 'bold']),
     ['play', 'fill'], ['stop', 'fill'],
+    // The community page and the share dialog (theme-store.js, theme-share.js).
+    ...['share-network', 'flag', 'user'].map(name => [name, 'bold']), ['cloud-slash', 'duo'], ...Object.values(tags).map(name => [name, 'duo']),
     // The explorer's menus (file-explorer-edit.js).
     ...['scissors', 'clipboard-text', 'check-circle', 'columns', 'note-pencil', 'git-branch', 'push-pin', 'push-pin-slash', 'arrow-up',
         'arrow-square-out', 'folder-open', 'stack', 'copy', 'pencil-simple'].map(name => [name, 'bold'])];

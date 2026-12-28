@@ -226,6 +226,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
     saveThemeAsset: (dataUrl) => ipcRenderer.invoke('theme-asset-save', dataUrl),
     saveThemeAssetFromPath: (filePath) => ipcRenderer.invoke('theme-asset-import', filePath),
 
+    // Community themes (theme-store.js) and shared theme files (theme-share.js)
+    themeStoreList: () => ipcRenderer.invoke('theme-store-list'),
+    themeStoreThumb: (id) => ipcRenderer.invoke('theme-store-thumb', id),
+    themeStoreInstall: (id) => ipcRenderer.invoke('theme-store-install', id),
+    themeStoreVisit: (page, id) => ipcRenderer.invoke('theme-store-visit', { page, id }),
+    themeStoreSend: (theme, images, source) => ipcRenderer.invoke('theme-store-send', { theme, images, source }),
+    themeStoreSent: (id) => ipcRenderer.invoke('theme-store-sent', id),
+    themePackageOpen: (text) => ipcRenderer.invoke('theme-package-open', text),
+    themePackageSave: (theme, images) => ipcRenderer.invoke('theme-package-save', { theme, images }),
+
     // Discord Rich Presence
     discordUpdatePresence: (data) => ipcRenderer.invoke('discord-update-presence', data),
     discordEnable: () => ipcRenderer.invoke('discord-enable'),

@@ -10,6 +10,7 @@ npm test -- checker oj       # suites whose names contain either word
 npm test -- -v docking       # one feature, with full suite output
 npm run test:unit            # unit group
 npm run test:gui             # the real app on a temp profile (Playwright + Electron)
+npm run test:mutants         # breaks the code on purpose, to see whether the tests notice
 npm run test:e2e             # debugger E2E: g++ + gdb (bundled on Windows, system tools on POSIX)
 ```
 
@@ -36,16 +37,30 @@ suites together. GUI windows open off screen by default (`helpers/quiet.js`). To
 
 The browser extension keeps its own tests in `extension/test/`; `run.js` lists them too.
 
+## Random checks and mutants
+
+`unit/random-checks.js` makes up new cases on every run for the judge and for the gate that strangers'
+themes pass, and holds them against a slow, obvious version or a rule that is always true. A failure
+prints its `SEED`; `SEED=<number> node test/unit/random-checks.js` repeats it.
+
+`npm run test:mutants` answers the other question: would the tests notice a mistake? It makes one small
+mistake at a time in the judge, the gate, the theme server or the themes repository's tools, in memory
+only, and runs the suites that should fail. Each line that says `MISSED` is a mistake nobody would have
+seen: add the check that finds it. After a change in one of those files, add its likely mistakes to
+the list in `mutants.js`.
+
 ## UI previews
 
 ```powershell
 npm run dev:preview -- theme-customizer
 npm run dev:preview -- test-graph --screenshot
+npm run dev:preview -- marketplace
 npm run dev:preview -- theme-customizer --theme kawaii-light --screenshot
 ```
 
 `theme-customizer` opens Backgrounds with the theme's built-in video and a sample editor image.
-`test-graph` opens a test row's editor with a directed, weighted graph. Both use the real
+`test-graph` opens a test row's editor with a directed, weighted graph. `marketplace` opens the
+community themes, read from `theme-store/` on this computer instead of the internet. All use the real
 app on a temporary profile. Leave off `--screenshot` to interact with the preview until
 you close it. With `--screenshot`, the command saves a 1440 × 900 PNG in your temp directory,
 prints its path, and closes the app. Keep the same scenario and theme for before/after shots.
