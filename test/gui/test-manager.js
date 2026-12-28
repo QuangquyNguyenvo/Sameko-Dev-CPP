@@ -399,21 +399,42 @@ async function main() {
             assert.ok(Date.now() - started < 15000);
         });
 
-        await t.check('the stopwatch runs, pauses, belongs to the problem and resets', async () => {
+        await t.check('the stopwatch beside Run belongs to the problem: each tab has its own time', async () => {
+            const time = page.locator('#header-clock-time');
+            const pop = page.locator('.quick-clock-pop');
+            await open('sumall.cpp', { name: 'W2', tests: [{ input: '1 1\n', output: '2\n' }] });
             await open('plain.cpp', { name: 'W1', tests: [{ input: '1 1\n', output: '2\n' }] });
-            const watch = page.locator('#test-stopwatch');
-            assert.equal(await watch.isVisible(), false, 'not in the header until it is started');
-            await page.locator('#test-options').click();
-            await page.locator('.test-options-dialog [data-do="stopwatch"]').click();
-            await page.keyboard.press('Escape');
-            await page.locator('.test-options-dialog').waitFor({ state: 'detached' });
-            await page.waitForFunction(() => document.querySelector('#test-stopwatch span').textContent === '00:01', null, { timeout: 4000 });
-            await watch.click();
+            await page.evaluate(() => renderStopwatch());
+            assert.equal(await time.textContent(), '', 'only the icon until it is started');
+            assert.equal(await page.locator('#test-stopwatch').count(), 0, 'no second stopwatch in the tests panel');
+            await page.locator('#btn-header-clock').click();
+            assert.equal(await pop.locator('[data-pane="stopwatch"] .quick-clock-sum').textContent(), 'plain.cpp');
+            await pop.locator('[data-sw="toggle"]').click();
+            await page.waitForFunction(() => document.getElementById('header-clock-time').textContent === '00:00:01', null, { timeout: 4000 });
+
+            // The other problem has no time yet; this one goes on while its tab is not shown.
+            const ids = await page.evaluate(() => ['sumall.cpp', 'plain.cpp'].map(n => App.tabs.find(x => x.name === n).id));
+            await page.evaluate(id => setActive(id), ids[0]);
+            assert.equal(await time.textContent(), '');
+            assert.equal(await pop.locator('[data-pane="stopwatch"] .quick-clock-sum').textContent(), 'sumall.cpp');
+            assert.equal(await pop.locator('[data-sw="toggle"]').textContent(), 'Start');
+            await page.evaluate(id => setActive(id), ids[1]);
+            assert.match(await time.textContent(), /^00:00:0[1-9]$/);
+
+            await pop.locator('[data-sw="toggle"]').click();
             const paused = await page.evaluate(() => ccProblem.stopwatch);
             assert.equal(paused.startedAt, 0);
             assert.ok(paused.ms >= 1000);
-            await watch.click({ button: 'right' });
-            assert.equal(await watch.isVisible(), false, 'gone again after a reset');
+            const saved = await page.evaluate(id => JSON.parse(JSON.stringify(App.tabs.find(x => x.id === id).testState.problem.stopwatch)), ids[1]);
+            assert.deepEqual(saved, paused, 'kept with the tab, which the session saves');
+            // A file with no tests keeps its time after a restart too.
+            const restored = await page.evaluate(w => restoredTestState({ tests: { name: 'Manual Problem', tests: [], stopwatch: w } })?.problem.stopwatch, paused);
+            assert.deepEqual(restored, paused);
+            await pop.locator('[data-sw="reset"]').click();
+            assert.equal(await time.textContent(), '');
+            assert.equal(await page.evaluate(() => 'stopwatch' in ccProblem), false);
+            await page.keyboard.press('Escape');
+            await pop.waitFor({ state: 'detached' });
         });
 
         await t.check('a problem from a judge gets the head comment in its new file', async () => {

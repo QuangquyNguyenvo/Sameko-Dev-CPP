@@ -106,7 +106,7 @@ function buildSessionRestoreSummary(session) {
 
 /** A problem worth keeping across a restart: it has tests, or a checker was chosen for it. */
 function problemWorthSaving(p) {
-    return !!(p && ((Array.isArray(p.tests) && p.tests.length) || p.checker || p.url));
+    return !!(p && ((Array.isArray(p.tests) && p.tests.length) || p.checker || p.url || p.stopwatch));
 }
 
 function restoredTestState(tabData) {

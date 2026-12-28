@@ -100,6 +100,7 @@ Object.assign(FileExplorer, {
 
     /** Only the text changes every second; the tree is not drawn again. */
     paintClock() {
+        this.paintQuickClock?.();
         const clock = this.runningClock;
         const item = document.getElementById('status-clock');
         item?.classList.toggle('hidden', !clock);

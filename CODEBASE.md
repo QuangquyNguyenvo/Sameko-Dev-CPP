@@ -407,6 +407,8 @@ collections, `filesFolded()` decides whether FILES is folded beside a contest's 
 - `.sameko` holds `clock {startedAt, durationMs, endedAt}` and `solvedAtMs` per problem; the one running clock and
   the UPSOLVE list are in the explorer's state file. `promptClock()` sets the length, `showTimer()` is the
   running clock shown large; both draw their ring with `paintRing()`. `notifyOjVerdict()` (from `oj-submit.js`) outweighs the samples.
+- The clock button beside Run (`file-explorer-quick-clock.js`) has two tabs: Timer starts that same clock, Stopwatch
+  shows `problem.stopwatch` of the focused tab (`test-manager.js`); `renderStopwatch()` repaints it on every tab switch.
 
 **Opening files**
 - Dropping OS files onto the app opens tabs through `initFileDrop()` / `openFileFromPath()`;

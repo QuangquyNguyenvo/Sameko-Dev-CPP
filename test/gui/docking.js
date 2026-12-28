@@ -559,6 +559,16 @@ async function main() {
                 await page.evaluate(preset => Dock.apply(DockModel.parse(preset)), id);
                 assert.deepEqual(await place(width), [expected, true, true], `${id} ${width}`);
             }
+            // Starting the stopwatch does not move the toolbar: its time is shown where there is room.
+            for (const [id, width, time] of [['codeblocks', 1280, false], ['codeblocks', 1366, false], ['codeblocks', 1500, true], ['codeblocks', 1920, true],
+                ['devcpp', 1050, false], ['devcpp', 1100, true]]) {
+                await page.evaluate(preset => Dock.apply(DockModel.parse(preset)), id);
+                assert.deepEqual(await place(width), ['header', true, true], `${id} ${width} at rest`);
+                await page.evaluate(() => toggleStopwatch());
+                assert.deepEqual(await place(width), ['header', true, true], `${id} ${width} with the stopwatch running`);
+                assert.equal(await page.locator('#header-clock-time').isVisible(), time, `${id} ${width}: the time`);
+                await page.evaluate(() => resetStopwatch());
+            }
             // Where the header has something else in its middle it is in the row.
             for (const option of [['tabs', 'header'], ['search', 'bar']]) {
                 await page.evaluate(([name, value]) => { Dock.apply(DockModel.parse('devcpp')); Dock.setOption(name, value); }, option);

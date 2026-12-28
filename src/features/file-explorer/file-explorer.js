@@ -464,6 +464,7 @@ const FileExplorer = {
             this.openClockContest();
         });
         document.getElementById('btn-explorer-clock').addEventListener('click', () => this.promptClock());
+        this.bindQuickClock();
         document.getElementById('btn-explorer-new-file').addEventListener('click', () => this.promptNewFile());
         document.getElementById('btn-explorer-new-folder').addEventListener('click', () => this.promptNewFolder());
         document.getElementById('btn-explorer-collapse').addEventListener('click', () => this.collapseAll());

@@ -82,7 +82,7 @@ const SUITES = [
         covers: ['src/renderer/app/panel-', 'src/renderer/app/layout.js', 'src/renderer/ui/dock-model.js', 'src/renderer/ui/layout-picker.js',
             'src/styles/components/panel-layout.css', 'src/styles/components/layout-picker.css', 'src/styles/components/islands.css', 'src/styles/themes/theme-dock.css',
             'src/renderer/app/ide-hours.js', 'src/renderer/ui/ide-hours-model.js', 'src/styles/components/ide-hours.css'] },
-    { name: 'contest clock gui', group: 'gui', file: 'gui/contest-clock.js', covers: ['src/features/file-explorer/', 'src/styles/themes/theme-contest.css', 'src/renderer/app/oj-submit.js'] },
+    { name: 'contest clock gui', group: 'gui', file: 'gui/contest-clock.js', covers: ['src/features/file-explorer/', 'src/styles/themes/theme-contest.css', 'src/styles/components/quick-clock.css', 'src/renderer/app/oj-submit.js'] },
     { name: 'explorer gui', group: 'gui', file: 'gui/explorer.js', covers: ['src/features/file-explorer/', 'src/styles/themes/theme-explorer.css', 'app/ipc/explorer-handlers.js'] },
     { name: 'settings gui', group: 'gui', file: 'gui/settings.js', covers: ['src/renderer/app/settings.js', 'src/styles/components/settings.css', 'src/styles/components/settings-languages.css', 'src/index.html'] },
     { name: 'keybindings gui', group: 'gui', file: 'gui/keybindings.js', covers: ['src/renderer/app/shortcuts.js', 'src/renderer/app/vim-mode.js', 'src/renderer/keymaps.js'] },

@@ -1647,7 +1647,6 @@
     'This debugger cannot switch threads.': '此调试器无法切换线程。',
     "Problem options": "题目选项",
     "Problem options: limits, input and output files, interactor, import and save tests": "题目选项：限制、输入输出文件、交互器、导入和保存测试",
-    "Stopwatch: click to start or pause, right-click to reset": "秒表：单击开始或暂停，右键重置",
     "Limits": "限制",
     "Time limit (ms)": "时间限制（ms）",
     "Memory limit (MB)": "内存限制（MB）",
@@ -2016,4 +2015,10 @@
     'Total': '总计',
     'A usual day: {0}': '平时一天：{0}',
     'Today': '今天',
+    // The Stopwatch and Timer button beside Run (file-explorer-quick-clock.js).
+    'Stopwatch and Timer': '秒表和计时器',
+    'Resume': '继续',
+    'Custom…': '自定义…',
+    '{0} min': '{0} 分钟',
+    '{0} h': '{0} 小时',
 });

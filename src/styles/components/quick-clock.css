@@ -1,0 +1,171 @@
+/* The Stopwatch and Timer button beside Run, and its popover (file-explorer-quick-clock.js).
+ * The button is a header toggle; while a clock runs it widens into a pill with the time. */
+
+.header-clock {
+    gap: 6px;
+}
+
+/* Same weight as islands.css's 36px square header toggles, so the pill can widen. */
+.header-bar .header-island .toggle-btn.header-clock.has-time,
+.header-clock.has-time {
+    width: auto;
+    gap: 6px;
+    padding: 0 12px 0 9px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.header-clock-time {
+    font: 700 13px/1 'JetBrains Mono', Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+}
+
+.header-clock-time:empty {
+    display: none;
+}
+
+.header-clock.paused .header-clock-time {
+    opacity: 0.6;
+}
+
+.header-clock.soon {
+    color: var(--clock-soon);
+}
+
+.header-clock.low {
+    color: var(--cp-status-wa);
+}
+
+/* A narrow window (theme-dock.css hides the header toggles) keeps the clock: it is the
+ * only way to the stopwatch. */
+@media (max-width: 850px) {
+    /* !important: the rule there names two ids in :not() and outweighs any class here. */
+    .header-actions .toggle-btn.header-clock {
+        display: flex !important;
+        height: 30px;
+    }
+}
+
+/* Beside a toolbar in the header (Layouts: Code::Blocks, Dev-C++) a time without room for it is left to
+ * the popover: the lit icon says a clock runs, and starting one does not push the toolbar into a row. */
+@media (max-width: 1499px) {
+    .toolbar-in-header[data-dock-toolbar="codeblocks"] .header-actions {
+        & .toggle-btn.header-clock.has-time.has-time { width: 32px; padding: 0; border-radius: 12px; color: var(--accent); }
+        & .header-clock-time { display: none; }
+    }
+}
+
+@media (max-width: 1099px) {
+    .toolbar-in-header[data-dock-toolbar="devcpp"] .header-actions {
+        & .toggle-btn.header-clock.has-time.has-time { width: 32px; padding: 0; border-radius: 12px; color: var(--accent); }
+        & .header-clock-time { display: none; }
+    }
+}
+
+.quick-clock-pop {
+    position: fixed;
+    z-index: 10000;
+    width: 272px;
+    padding: 10px;
+    background: var(--pop-bg);
+    border: var(--pop-border);
+    border-radius: 16px;
+    color: var(--text-primary);
+    animation: pop-in var(--menu-in) var(--menu-ease);
+    transform-origin: top right;
+    -webkit-app-region: no-drag;
+}
+
+.quick-clock-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--pop-soft);
+}
+
+.quick-clock-tabs > button {
+    flex: 1;
+    padding: 6px 8px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.quick-clock-tabs > button:hover {
+    color: var(--text-primary);
+}
+
+.quick-clock-tabs > button[aria-selected="true"] {
+    background: var(--pop-bg);
+    color: var(--accent);
+}
+
+.quick-clock-digits {
+    margin: 14px 0 10px;
+    font: 700 34px/1 'JetBrains Mono', Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.quick-clock-sum {
+    margin: -4px 0 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-muted);
+    font-size: 12px;
+    text-align: center;
+}
+
+.quick-clock-sum:empty {
+    display: none;
+}
+
+.quick-clock-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+
+.quick-clock-row + .quick-clock-row {
+    margin-top: 8px;
+}
+
+.quick-clock-pane[data-pane="timer"]:not(.busy) .quick-clock-chips {
+    margin-top: 14px;
+}
+
+.quick-clock-pane[data-pane="timer"].busy .quick-clock-idle,
+.quick-clock-pane[data-pane="timer"]:not(.busy) .quick-clock-busy {
+    display: none;
+}
+
+.quick-clock-row.quick-clock-chips {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+}
+
+.quick-clock-chip {
+    padding: 6px 0;
+    border: 1.5px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.quick-clock-chip:hover {
+    border-color: var(--accent);
+    background: var(--pop-item-hover);
+}
