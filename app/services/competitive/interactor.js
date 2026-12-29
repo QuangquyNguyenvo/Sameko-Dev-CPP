@@ -113,6 +113,7 @@ function play({ exePath, interactor, dir, timeLimit, memoryLimit, run }) {
         let timedOut = false;
         let judgeKilled = false;
         let crashedFirst = false;
+        let endedFirst = false;   // its output ended while the interactor was still there
         let stats = null;   // what the launcher measured, once the solution has ended
         let settled = false;
         let graceTimer = null;
@@ -124,8 +125,11 @@ function play({ exePath, interactor, dir, timeLimit, memoryLimit, run }) {
         const record = (text) => { transcript = appendCapped(transcript, text); };
         const toJudge = pipeBounded(solution.stdout, judge.stdin, record);
         const toSolution = pipeBounded(judge.stdout, solution.stdin, record);
+        const judgeIsThere = () => judge.exitCode === null && judge.signalCode === null;
+        // Linux may tell of the end of the output first, and the interactor be gone before the exit is told.
+        solution.stdout.on('end', () => { endedFirst = judgeIsThere(); });
         solution.on('exit', (code, signal) => {
-            crashedFirst = judge.exitCode === null && judge.signalCode === null && !!describeExit(code, signal);
+            crashedFirst = (endedFirst || judgeIsThere()) && !!describeExit(code, signal);
             toSolution.release();
             toJudge.flush();
         });

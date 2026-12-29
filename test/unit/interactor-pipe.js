@@ -9,7 +9,7 @@
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
 const { PassThrough, Writable } = require('node:stream');
-const { nodeProgram, cleanup, sleep } = require('../helpers/test-run');
+const { nodeProgram, cleanup, sleep, until } = require('../helpers/test-run');
 const { checker } = require('../helpers/app');
 
 // The children of an interactive run, to look at their queues.
@@ -18,6 +18,7 @@ const spawn = childProcess.spawn;
 childProcess.spawn = (...args) => { const child = spawn(...args); spawned.push(child); return child; };
 const { runTest } = require('../../app/services/competitive/batch-tester');
 const { pipeBounded } = require('../../app/services/competitive/interactor');
+const { ensureLauncher } = require('../../app/services/compiler/run/run-launcher');
 
 const KB = 1024;
 
@@ -94,6 +95,8 @@ async function main() {
     const DEAF = 'setTimeout(() => {}, 20000);';
     for (const [name, solution, judge, reader] of [['solution', FLOOD, DEAF, 1], ['interactor', DEAF, FLOOD, 0]]) {
         await t.check(`the ${name} prints forever and the other never reads: TLE, with a bounded queue`, async () => {
+            // The first of them runs without the launcher, unless it is there by now; the second one with it.
+            if (name === 'interactor') await ensureLauncher();
             const exePath = nodeProgram(solution);
             let most = 0;
             let children = null;
@@ -142,6 +145,34 @@ async function main() {
         const got = await Promise.all(cases.map(([, solution, judge, timeLimit]) => runTest({
             exePath: nodeProgram(solution), input: judge, interactor: process.execPath, expectedOutput: '', timeLimit, memoryLimit: 0 })));
         assert.deepEqual(got.map((r, i) => `${cases[i][0]}: ${r.status}`), cases.map(([name, , , , want]) => `${name}: ${want}`), JSON.stringify(got.map(r => r.details)));
+    });
+
+    await t.check('a crash that is told only after the interactor has gone is still a crash', async () => {
+        // The solution's exit and close arrive late, as on a busy Linux.
+        const late = (child) => {
+            const emit = child.emit;
+            child.emit = (name, ...args) => {
+                if (name !== 'exit' && name !== 'close') return emit.call(child, name, ...args);
+                setTimeout(() => emit.call(child, name, ...args), 700);
+                return true;
+            };
+        };
+        const crash = process.platform === 'win32' ? 'process.exit(0xC0000005);' : "process.kill(process.pid, 'SIGSEGV');";
+        const play = async (solution, judge) => {
+            const from = spawned.length;
+            const running = runTest({ exePath: nodeProgram(solution), input: judge, interactor: process.execPath, expectedOutput: '', timeLimit: 9000, memoryLimit: 0 });
+            // The solution is started first, the interactor right after it.
+            const [player, other] = await until(() => { const two = spawned.slice(from).filter(child => child.stdin && child.stdout); return two.length >= 2 && two.slice(-2); }, 'both are started');
+            late(player);
+            const order = [];
+            player.stdout.on('end', () => order.push('output ended'));
+            other.on('exit', () => order.push('interactor gone'));
+            return { status: (await running).status, order };
+        };
+        assert.deepEqual(await play(`process.stdout.write('?\\n', () => { ${crash} });`, "process.stdin.resume(); process.stdin.on('end', () => process.exit(1));"),
+            { status: 'RE', order: ['output ended', 'interactor gone'] });
+        assert.deepEqual(await play(`process.stdout.write('?\\n'); process.stdin.resume(); process.stdin.on('end', () => { ${crash} });`, "process.stdin.once('data', () => process.exit(1));"),
+            { status: 'WA', order: ['interactor gone', 'output ended'] }, 'refused before the crash');
     });
 
     cleanup();

@@ -197,6 +197,8 @@ const MUTANTS = {
     ]],
     'app/services/competitive/interactor.js': [['test-manager', 'interactor-pipe'], [
         ['a crash in the middle is a wrong answer', "if (crashedFirst) return 'RE';", ''],
+        ['a crash told late is a wrong answer', '(endedFirst || judgeIsThere())', 'judgeIsThere()'],
+        ['a crash after the refusal is no wrong answer', 'endedFirst = judgeIsThere();', 'endedFirst = true;'],
         ['a solution that goes on after it was accepted is killed', "if (judgeExit && verdictOf(judgeExit.code) === 'AC') return;", ''],
         ['a slow interactor is the solution\'s time limit', 'if (solutionExit) clearTimeout(limitTimer);', ''],
         ['a slow interactor is killed', 'judging ? JUDGE_GRACE_MS : EXIT_GRACE_MS', 'EXIT_GRACE_MS'],
