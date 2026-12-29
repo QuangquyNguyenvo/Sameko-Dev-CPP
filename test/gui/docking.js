@@ -907,6 +907,7 @@ async function main() {
             assert.equal(await picker.locator('[data-preset="clion"]').getAttribute('aria-pressed'), 'true');
 
             // The second page: one at a time, and the popover stays as it is.
+            await picker.evaluate(el => Promise.all(el.getAnimations().map(one => one.finished)));   // it grows as it opens
             const size = await picker.boundingBox();
             assert.equal(await picker.locator('.lp-row[data-view="tests"]').isVisible(), false);
             await picker.locator('#lp-tab-customize').click();

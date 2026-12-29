@@ -193,18 +193,28 @@ const random = (seed) => () => {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-/** Run the requests together; whenever all of them wait for a store, one call goes on. */
+/**
+ * Run the requests together; whenever all of them wait for a store, one call goes on. The server's pause before
+ * it tries again is long next to a call: it ends once nothing else goes on, however slow this computer is.
+ */
 async function together(env, requests, next) {
     const calls = [];
     const restore = between(env, (what, go) => new Promise((resolve, reject) => calls.push(() => go().then(resolve, reject))));
+    const wait = globalThis.setTimeout;
+    const pauses = [];
+    globalThis.setTimeout = (resolve) => { pauses.push(resolve); };
     let left = requests.length;
     const told = [];
     const late = requests.map((request, n) => () => request().then(answer => { told[n] = answer; }).finally(() => { left--; }));
     while (left) {
         for (let still = 0; still < 4; still++) await new Promise(setImmediate);   // hashing and reading a body take a few turns
         if (late.length && (!calls.length || next() < 0.2)) { late.splice(Math.floor(next() * late.length), 1)[0](); continue; }
-        if (calls.length) await calls.splice(Math.floor(next() * calls.length), 1)[0]();
+        if (calls.length) { await calls.splice(Math.floor(next() * calls.length), 1)[0](); continue; }
+        if (!pauses.length) continue;
+        await new Promise(resolve => wait(resolve, 5));   // somebody may still be hashing
+        if (!calls.length) pauses.shift()();
     }
+    globalThis.setTimeout = wait;
     restore();
     return told;
 }
