@@ -41,17 +41,6 @@
  * Only animates opacity and transform.
  * ============================================================================ */
 
-/* Fade In */
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-    }
-
-    to {
-        opacity: 1;
-    }
-}
-
 /* Slide Up & Fade In (Standard Entry) */
 @keyframes slideUpFade {
     from {
@@ -67,17 +56,6 @@
 
 .animate-slide-up {
     animation: slideUpFade var(--duration-medium) var(--ease-out-quart) forwards;
-}
-
-/* Slide In from Right (Sidebar) */
-@keyframes slideInRight {
-    from {
-        transform: translateX(100%);
-    }
-
-    to {
-        transform: translateX(0);
-    }
 }
 
 /* ============================================================================

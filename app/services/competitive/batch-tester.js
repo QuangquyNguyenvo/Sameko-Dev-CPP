@@ -691,46 +691,6 @@ function applyCheckerVerdict(response, judged) {
 }
 
 /**
- * Run multiple test cases
- * 
- * @param {Object} options
- * @param {string} options.exePath - Path to executable
- * @param {Array<{input: string, expectedOutput: string}>} options.tests - Test cases
- * @param {number} [options.timeLimit=3000] - Time limit per test
- * @param {string} [options.cwd] - Working directory
- * @param {Function} [options.onProgress] - Progress callback
- * @returns {Promise<import('../../shared/types').BatchTestResult[]>}
- */
-async function runBatchTests({ exePath, tests, timeLimit = 3000, cwd, onProgress, debug = false }) {
-    const results = [];
-
-    for (let i = 0; i < tests.length; i++) {
-        const test = tests[i];
-
-        if (onProgress) {
-            onProgress({ current: i + 1, total: tests.length, testId: test.id || i });
-        }
-
-        const result = await runTest({
-            exePath,
-            input: test.input,
-            expectedOutput: test.expectedOutput,
-            timeLimit,
-            cwd,
-            debug,
-            testMeta: { index: i, id: test.id || String(i) },
-        });
-
-        results.push({
-            testId: test.id || String(i),
-            ...result
-        });
-    }
-
-    return results;
-}
-
-/**
  * The arguments a test may pass to the program: at most 8 plain words (letters, digits, _ . + -),
  * which the Windows launcher can quote without escaping anything.
  * @param {unknown} args
@@ -741,12 +701,6 @@ function programArguments(args) {
     return args.map(a => String(a)).filter(a => /^[\w.+-]{1,64}$/.test(a)).slice(0, 8);
 }
 
-/**
- * Truncate string
- * @param {string} s
- * @param {number} maxLen
- * @returns {string}
- */
 /**
  * The start of an output, normalized and cut to maxLen like truncate(normalizeOutput(text)),
  * without normalizing a 16 MB output to show 100 characters of it.
@@ -774,7 +728,6 @@ function hashText(text) {
 
 module.exports = {
     runTest,
-    runBatchTests,
     createTextBudget,
     programArguments,
     normalizeOutput,

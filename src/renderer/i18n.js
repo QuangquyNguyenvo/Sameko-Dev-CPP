@@ -35,14 +35,14 @@ const I18n = {
         '[contenteditable="true"]', '[translate="no"]', '[data-i18n-skip]',
         '.tab-name', '.explorer-item-name', '.cp-contest-name', '.cat-name', '.cat-list-item-name',
         '.reload-notification-file', '.problem-message', '.sdbg-name', '.sdbg-val', '.sdbg-frame',
-        '.match-compact', '.diff-wrong', '.diff-right', '.theme-pill-name', '.theme-carousel-name', '.mp-card-name'
+        '.match-compact', '.diff-wrong', '.diff-right', '.theme-carousel-name', '.mp-card-name'
     ].join(', '),
     /** Skipped for their content, but their own hints (placeholder, title) are interface text. */
     HINT_HOSTS: 'input, textarea, pre',
 
     lang: 'en',
     _strings: {},        // lang -> [strings], as the locale files gave them
-    _dicts: {},          // lang -> { exact: Map, templates: [{ re, prefix, suffix, order, out }] }, built on first use
+    _dicts: {},          // lang -> { exact: Map, templates: [{ re, prefix, suffix, literal, order, out }] }, built on first use
     _textSrc: new WeakMap(),   // text node -> { src, out } (English source, value we wrote)
     _attrSrc: new WeakMap(),   // element -> { [attr]: { src, out } }
     _observer: null,
@@ -64,8 +64,8 @@ const I18n = {
         if (this._dicts[lang] || !this._strings[lang]) return this._dicts[lang];
         const dict = this._dicts[lang] = { exact: new Map(), templates: [] };
         for (const strings of this._strings[lang]) this._addTo(dict, strings);
-        // Longer templates first, so "Saved {0} in {1}" wins over "Saved {0}".
-        dict.templates.sort((a, b) => b.re.source.length - a.re.source.length);
+        // More text of their own first, so "Saved {0} in {1}" wins over "Saved {0}".
+        dict.templates.sort((a, b) => b.literal - a.literal);
         return dict;
     },
 
@@ -89,7 +89,7 @@ const I18n = {
                     return m[1] ? '(\\d[\\d.,]*)' : '([\\s\\S]+?)';
                 }).join('');
                 const literal = key.split(/\{#?\d+\}/);
-                dict.templates.push({ re: new RegExp('^' + body + '$'), prefix: literal[0], suffix: literal.at(-1), order, out });
+                dict.templates.push({ re: new RegExp('^' + body + '$'), prefix: literal[0], suffix: literal.at(-1), literal: literal.join('').length, order, out });
             } else {
                 dict.exact.set(key, out);
             }

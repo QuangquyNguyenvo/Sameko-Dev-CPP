@@ -6,7 +6,7 @@
 
 'use strict';
 
-const { app, dialog, BrowserWindow } = require('electron');
+const { app, BrowserWindow } = require('electron');
 const path = require('path');
 
 // electron-updater and electron-log take ~140 ms to load, and nothing needs
@@ -63,9 +63,7 @@ function createUpdateLogger() {
 
 class AutoUpdateService {
     constructor() {
-        this.mainWindow = null;
         this.updateDownloaded = false;
-        this.updateInfo = null;
         this._updater = null;
     }
 
@@ -121,8 +119,7 @@ class AutoUpdateService {
         return !!process.env.APPIMAGE;
     }
 
-    initialize(mainWindow) {
-        this.mainWindow = mainWindow;
+    initialize() {
         log.info('[AutoUpdate] Service initialized');
 
         // Check if we should test updates in dev mode
@@ -157,7 +154,7 @@ class AutoUpdateService {
             
             // Check for updates on startup (after 10 seconds delay, non-blocking)
             setTimeout(() => {
-                this.checkForUpdates(false).catch(err => {
+                this.checkForUpdates().catch(err => {
                     log.warn('[AutoUpdate] Startup check failed (non-critical):', err.message);
                 });
             }, 10000);
@@ -186,7 +183,6 @@ class AutoUpdateService {
         this.updater.on('update-available', (info) => {
             log.info('[AutoUpdate] Update available:', info.version);
             this.updateDownloaded = false; // Reset state
-            this.updateInfo = info;
             this.sendStatusToRenderer('update-available', {
                 version: info.version,
                 releaseNotes: info.releaseNotes,
@@ -233,7 +229,6 @@ class AutoUpdateService {
         this.updater.on('update-downloaded', (info) => {
             log.info('[AutoUpdate] Update downloaded:', info.version);
             this.updateDownloaded = true;
-            this.updateInfo = info;
 
             this.sendStatusToRenderer('update-downloaded', {
                 version: info.version,
@@ -249,8 +244,9 @@ class AutoUpdateService {
      * @param {object} data - Additional data
      */
     sendStatusToRenderer(status, data = {}) {
-        if (this.mainWindow && !this.mainWindow.isDestroyed()) {
-            this.mainWindow.webContents.send('update-status', {
+        const window = require('../windows/main-window').getMainWindow();   // macOS may have opened a new one
+        if (window && !window.isDestroyed()) {
+            window.webContents.send('update-status', {
                 status,
                 data,
                 currentVersion: app.getVersion()
@@ -272,27 +268,18 @@ class AutoUpdateService {
         }
     }
 
-    async checkForUpdates(showNoUpdateDialog = true) {
+    /** @returns {Promise<object|null>} electron-updater's result; null when this copy cannot check */
+    async checkForUpdates() {
         // A .deb install is owned by apt — electron-updater must not touch it.
         // initialize() already skips the startup check, but the renderer can
         // reach this through IPC, so the guard has to live here too.
         if (!this.isUpdateSupportedOnThisPlatform()) {
             log.info('[AutoUpdate] Skipped: this install is managed by the system package manager.');
-            if (showNoUpdateDialog) {
-                this.sendStatusToRenderer('update-not-available', {
-                    version: app.getVersion(),
-                    showMessage: true
-                });
-            }
             return null;
         }
 
         try {
             log.info('[AutoUpdate] Checking for updates manually...');
-
-            if (showNoUpdateDialog) {
-                this.sendStatusToRenderer('checking-for-update');
-            }
 
             // Add timeout to prevent hanging (15 seconds)
             const timeoutPromise = new Promise((_, reject) => {
@@ -300,48 +287,12 @@ class AutoUpdateService {
             });
 
             this.updater.allowPrerelease = this.wantsPrerelease();
-            const result = await Promise.race([
+            return await Promise.race([
                 this.updater.checkForUpdates(),
                 timeoutPromise
             ]);
-
-            // Handle null/undefined result safely
-            if (showNoUpdateDialog && (!result || !result.updateInfo)) {
-                this.sendStatusToRenderer('update-not-available', {
-                    version: app.getVersion(),
-                    showMessage: true
-                });
-            }
-
-            return result;
         } catch (error) {
             log.error('[AutoUpdate] Check failed:', shortUpdateError(error));
-
-            if (showNoUpdateDialog) {
-                this.sendStatusToRenderer('update-error', {
-                    message: error.message || 'Update check failed',
-                    showMessage: true
-                });
-            }
-
-            throw error;
-        }
-    }
-
-    /**
-     * Download the available update
-     */
-    async downloadUpdate() {
-        try {
-            log.info('[AutoUpdate] Starting update download...');
-            this.updateDownloaded = false; // Reset state
-            this.sendStatusToRenderer('download-started');
-            await this.updater.downloadUpdate();
-        } catch (error) {
-            log.error('[AutoUpdate] Download failed:', error);
-            this.sendStatusToRenderer('update-error', {
-                message: error.message
-            });
             throw error;
         }
     }
@@ -386,7 +337,7 @@ class AutoUpdateService {
             if (!this.updater.install(silent, true)) {
                 this.updateDownloaded = false;
                 log.warn('[AutoUpdate] Installer not started; checking again so the download can be validated');
-                this.checkForUpdates(false).catch(() => { });
+                this.checkForUpdates().catch(() => { });
                 return;
             }
 
@@ -407,14 +358,6 @@ class AutoUpdateService {
             require('electron').autoUpdater.emit('before-quit-for-update');
             app.quit();
         });
-    }
-
-    getStatus() {
-        return {
-            updateDownloaded: this.updateDownloaded,
-            updateInfo: this.updateInfo,
-            currentVersion: app.getVersion()
-        };
     }
 
     /**

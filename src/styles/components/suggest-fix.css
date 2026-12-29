@@ -44,12 +44,6 @@
     color: var(--bg-input, #ffffff) !important;
 }
 
-/* Type Label (right side text) */
-.suggest-widget .monaco-list .monaco-list-row .type-label {
-    opacity: 0.6 !important;
-    color: var(--text-muted, #aaaaaa) !important;
-}
-
 /* Background for focused item */
 .suggest-widget .monaco-list .monaco-list-row.focused {
     background-color: var(--accent, #007acc) !important;
@@ -84,16 +78,6 @@
     margin-bottom: 20px !important;
     border-bottom: 1px solid var(--border) !important;
     padding-bottom: 12px !important;
-}
-
-.theme-section-header h3 {
-    font-size: 13px !important;
-    font-weight: 700 !important;
-    color: var(--text-secondary) !important;
-    margin: 0 !important;
-    text-transform: uppercase !important;
-    letter-spacing: 1px !important;
-    border: none !important;
 }
 
 /* Container for the buttons */

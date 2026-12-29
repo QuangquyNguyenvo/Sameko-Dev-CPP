@@ -65,15 +65,6 @@ function performCompilerWarmup(delay = 1000) {
     }, delay);
 }
 
-/**
- * Quick warmup - immediate warmup without delay
- * Use when user is about to compile
- */
-function quickWarmup() {
-    performCompilerWarmup(0);
-}
-
 module.exports = {
     performCompilerWarmup,
-    quickWarmup,
 };

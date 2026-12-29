@@ -15,9 +15,8 @@ function registerHandlers() {
         try {
             saveRendererSettings(settings);
             try {
-                // Keep clangd's compile_flags.txt (cppStandard/extraFlags) in
-                // sync so IntelliSense matches the compiler settings the user
-                // just saved, without requiring an app restart.
+                // Give clangd the new cppStandard/extraFlags, so IntelliSense matches
+                // the compiler settings without a restart.
                 require('../services/syntax').onClangdSettingsChanged();
             } catch (e) { }
             // Interface Scale applies as soon as it is saved.

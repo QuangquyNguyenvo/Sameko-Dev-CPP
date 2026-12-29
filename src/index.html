@@ -313,47 +313,6 @@
             </div>
         </div>
 
-        <!-- ===== UPDATE NOTIFICATION POPUP ===== -->
-        <div class="update-overlay" id="update-overlay">
-            <div class="update-popup">
-                <div class="update-header">
-                    <h2>
-                        <svg class="ico" data-icon="download-simple" data-weight="duo" width="22" height="22"><use href="#i-download-simple-duo"/></svg>
-                        <span id="update-title">Update Available</span>
-                    </h2>
-                    <button class="update-close" id="update-close">×</button>
-                </div>
-                <div class="update-body">
-                    <div class="update-version">
-                        <span class="update-current" id="update-current">v1.3.1</span>
-                        <svg class="ico" data-icon="arrow-right" width="20" height="20"><use href="#i-arrow-right"/></svg>
-                        <span class="update-new" id="update-new">v1.3.1</span>
-                    </div>
-                    <div class="update-notes" id="update-notes">
-                        <!-- Release notes will be inserted here -->
-                    </div>
-                    <!-- Progress bar for downloading -->
-                    <div class="update-progress" id="update-progress" style="display:none;">
-                        <div class="update-progress-bar">
-                            <div class="update-progress-fill" id="update-progress-fill"></div>
-                        </div>
-                        <div class="update-progress-text" id="update-progress-text">Downloading: 0%</div>
-                    </div>
-                </div>
-                <div class="update-footer">
-                    <button class="update-btn secondary" id="update-later">Later</button>
-                    <button class="update-btn primary" id="update-download">
-                        <svg class="ico" data-icon="download-simple" width="14" height="14"><use href="#i-download-simple"/></svg>
-                        <span id="update-download-text">Download Update</span>
-                    </button>
-                    <button class="update-btn primary" id="update-restart" style="display:none;">
-                        <svg class="ico" data-icon="arrows-clockwise" width="14" height="14"><use href="#i-arrows-clockwise"/></svg>
-                        Restart to Update
-                    </button>
-                </div>
-            </div>
-        </div>
-
         <!-- ===== SETTINGS POPUP ===== -->
         <div class="settings-overlay" id="settings-overlay">
             <div class="settings-popup" id="settings-popup">
@@ -405,11 +364,9 @@
                             <svg class="ico" data-icon="archive" data-weight="duo" data-alt="fill" width="16" height="16"><use href="#i-archive-duo"/><use class="ico-alt" href="#i-archive-fill"/></svg>
                             Backup
                         </button>
-                        <button class="settings-tab" data-tab="about" style="position: relative;">
+                        <button class="settings-tab" data-tab="about">
                             <svg class="ico" data-icon="question" data-weight="duo" data-alt="fill" width="16" height="16"><use href="#i-question-duo"/><use class="ico-alt" href="#i-question-fill"/></svg>
                             About
-                            <span class="badge-dot" id="badge-settings-tab"
-                                style="display:none; position:absolute; top:10px; right:10px; background:var(--error); width:8px; height:8px; border-radius:50%;"></span>
                         </button>
                     </div>
 
@@ -737,7 +694,7 @@
                                 </div>
                                 <div class="setting-row">
                                     <label>Use LLD Linker <span class="tooltip"
-                                            title="Use LLVM Linker (lld) for much faster linking times. Built into Sameko GCC.">?</span></label>
+                                            title="Link with LLVM lld, found next to your compiler. It is much faster.">?</span></label>
                                     <label class="switch">
                                         <input type="checkbox" id="set-useLLD" checked>
                                         <span class="slider"></span>
@@ -1250,8 +1207,6 @@
                                             style="width: auto; padding: 8px 16px;">
                                             <svg class="ico" data-icon="arrows-clockwise" width="16" height="16" style="margin-right: 6px;"><use href="#i-arrows-clockwise"/></svg>
                                             Check for Updates
-                                            <span class="badge-dot" id="badge-update-btn"
-                                                style="display:none; position:absolute; top:-4px; right:-4px; background:var(--error); width:10px; height:10px; border-radius:50%; border:2px solid var(--bg-panel);"></span>
                                         </button>
                                         <button id="btn-github" class="action-btn"
                                             style="width: auto; padding: 8px 16px;">
@@ -1259,6 +1214,7 @@
                                             GitHub
                                         </button>
                                     </div>
+                                    <p id="about-update-status" role="status" style="margin: 14px 0 0; text-align: center; font-weight: 700;" hidden></p>
                                 </div>
                                 <div style="margin-top: 30px; font-size: 12px; opacity: 0.5;">
                                     &copy; 2025 Sameko Project. All rights reserved.
@@ -1565,7 +1521,7 @@
                     <div class="io-file hidden" id="input-file">
                         <div class="io-file-bar">
                             <svg class="ico" data-icon="file-text" data-weight="duo" width="14" height="14"><use href="#i-file-text-duo"/></svg>
-                            <span class="io-file-name" id="input-file-name"></span>
+                            <span class="io-file-name" id="input-file-name" translate="no"></span>
                             <span class="io-file-meta" id="input-file-meta"></span>
                             <button class="io-file-clear" id="btn-input-file-clear" title="Type the input instead">
                                 <svg class="ico" data-icon="x" width="12" height="12"><use href="#i-x"/></svg>

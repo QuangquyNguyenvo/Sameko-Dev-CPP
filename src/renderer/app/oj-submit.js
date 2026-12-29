@@ -275,7 +275,7 @@ async function submitTabToOJ(api, tab) {
     } else {
         const msg = ojBridge.paired
             ? 'The browser extension is not connected. Open the browser with the Sameko extension; the submission waits 60 seconds for it.'
-            : 'The browser extension is not connected, and it is not on the browser stores yet. The submission waits 60 seconds for it.';
+            : 'The browser extension is not connected. Firefox has it on Firefox Add-ons; for Chrome and Edge see the wiki on sameko.dev. The submission waits 60 seconds for it.';
         ojLog(msg, 'warning');
         setStatus('Waiting for the browser extension…', 'warning');
     }
@@ -430,7 +430,7 @@ function openOjSubmission() {
 // GET TESTS POPUP: the Sameko extension section
 // ============================================================================
 function renderOjBridgeState() {
-    // The extension is not on the browser stores yet: its controls appear once one has connected.
+    // Only Firefox Add-ons has the extension yet: its controls appear once one has connected.
     document.body.classList.toggle('oj-no-extension', !(ojBridge.connected || ojBridge.paired || ojBridge.pendingPair));
     renderOjConnectionDot();
     const state = document.getElementById('oj-ext-state');

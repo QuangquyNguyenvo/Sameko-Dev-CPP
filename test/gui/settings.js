@@ -5,7 +5,7 @@ const { launchApp, checker } = require('../helpers/app');
 
 async function main() {
     const t = checker();
-    const { page, pageErrors, close } = await launchApp({ settings: { appearance: { theme: 'kawaii-dark', language: 'en' } } });
+    const { app, page, pageErrors, close } = await launchApp({ settings: { appearance: { theme: 'kawaii-dark', language: 'en' } } });
     page.setDefaultTimeout(10000);
     const tab = name => page.locator(`#settings-popup .settings-tab[data-tab="${name}"]`);
     try {
@@ -74,6 +74,83 @@ async function main() {
             await page.locator('#btn-save-settings').click();
             await page.waitForFunction(() => !document.getElementById('settings-overlay').classList.contains('show'));
             assert.deepEqual(await page.evaluate(() => [App.settings.editor.wordWrap, App.settings.compiler.extraFlags]), [true, '-DLOCAL']);
+        });
+        // Every control of the dialog, by what it shows. Not: Discord (it would connect), the code
+        // templates (their editor has its own Save), and what only draws another control.
+        const LEFT_OUT = ['set-discordEnabled', 'set-new-file-type', 'set-head-comment', 'set-template', 'set-template-c', 'set-fontFamilyCustom'];
+        const shownValues = () => page.evaluate(leftOut => Object.fromEntries([...document.querySelectorAll('#settings-popup [id^="set-"]')]
+            .filter(el => /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !leftOut.includes(el.id))
+            .map(el => [el.id, el.type === 'checkbox' ? el.checked : el.value])), LEFT_OUT);
+        const restart = async () => {
+            await page.reload();
+            await page.waitForFunction(() => typeof App !== 'undefined' && App.ready === true);
+            await page.evaluate(() => openSettings());
+            await page.waitForTimeout(300);
+        };
+        const save = async () => {
+            await page.locator('#btn-save-settings').click();
+            await page.waitForFunction(() => !document.getElementById('settings-overlay').classList.contains('show'));
+        };
+        await t.check('every setting is still there after a restart, whichever way it was changed', async () => {
+            await restart();
+            for (const round of [0, 1]) {
+                const before = await shownValues();
+                assert.ok(Object.keys(before).length >= 45, 'the controls were found');
+                await page.evaluate(({ ids, round }) => {
+                    for (const id of ids) {
+                        const el = document.getElementById(id);
+                        if (el.type === 'checkbox') el.checked = !el.checked;
+                        else if (el.tagName === 'SELECT') {
+                            const others = [...el.options].filter(option => option.value !== el.value && option.value !== 'custom' && !option.disabled);
+                            if (others.length) el.value = others[round % others.length].value;
+                        } else if (el.type === 'number' || el.type === 'range') el.value = [el.max, el.min][round];
+                        else el.value = el.value ? '' : '-DROUND';
+                        el.dispatchEvent(new Event('input', { bubbles: true }));
+                        el.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                }, { ids: Object.keys(before), round });
+                const chosen = await shownValues();
+                const same = Object.keys(before).filter(id => chosen[id] === before[id]);
+                assert.deepEqual(same, [], 'every control was changed');
+                await save();
+                await restart();
+                assert.deepEqual(await shownValues(), chosen);
+            }
+        });
+        await t.check('Reset puts every setting back, and it stays so after a restart', async () => {
+            await page.evaluate(() => { document.getElementById('set-localHistoryEnabled').checked = false; document.getElementById('set-localHistoryMaxVersions').value = 50; });
+            await save();
+            await restart();
+            assert.deepEqual(await page.evaluate(() => [LocalHistory.settings.enabled, LocalHistory.settings.maxVersions]), [false, 50], 'Checkpoints follow the setting');
+            await page.evaluate(() => { document.getElementById('btn-reset-settings').click(); });
+            const yes = page.locator('.confirm-dialog button.danger:visible, .confirm-dialog button.primary:visible').first();
+            await yes.click({ timeout: 3000 }).catch(() => { });
+            await page.waitForTimeout(500);
+            const saved = await page.evaluate(() => JSON.parse(JSON.stringify([App.settings.editor, App.settings.compiler, App.settings.localHistory, App.settings.execution])));
+            assert.deepEqual(saved, await page.evaluate(() => JSON.parse(JSON.stringify([DEFAULT_SETTINGS.editor, DEFAULT_SETTINGS.compiler, DEFAULT_SETTINGS.localHistory, DEFAULT_SETTINGS.execution]))));
+            await restart();
+            assert.deepEqual(await page.evaluate(() => [LocalHistory.settings.enabled, LocalHistory.settings.maxVersions]), [true, 20]);
+        });
+        await t.check('Check for Updates always answers', async () => {
+            await tab('about').click();
+            const answers = [
+                [{ success: true, checked: false, available: false }, 'This copy does not update itself.'],
+                [{ success: false, error: 'offline' }, 'Could not check for updates.'],
+                [{ success: true, checked: true, available: false, version: '1.0.0' }, 'You have the latest version.'],
+                [{ success: true, checked: true, available: true, version: '9.8.7' }, 'Version 9.8.7 is available.'],
+            ];
+            for (const [answer, text] of answers) {
+                await app.evaluate(({ ipcMain }, reply) => {
+                    ipcMain.removeHandler('check-for-updates');
+                    ipcMain.handle('check-for-updates', () => new Promise(done => { globalThis.answerUpdate = () => done(reply); }));
+                }, answer);
+                await page.locator('#btn-check-update').click();
+                await page.locator('#about-update-status', { hasText: 'Checking for updates…' }).waitFor();
+                assert.equal(await page.locator('#btn-check-update').isDisabled(), true);
+                await app.evaluate(() => globalThis.answerUpdate());
+                await page.locator('#about-update-status', { hasText: text }).waitFor();
+                assert.equal(await page.locator('#btn-check-update').isDisabled(), false);
+            }
         });
         await t.check('no page errors', async () => assert.deepEqual(pageErrors, []));
     } finally {

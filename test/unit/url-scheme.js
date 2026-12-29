@@ -23,7 +23,6 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sameko-url-scheme-'));
 const EXE = 'Sameko Dev C++.exe';
 const realExe = process.execPath;
 const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
-const realPortableDir = process.env.PORTABLE_EXECUTABLE_DIR;
 
 function copy(name, installed) {
     const folder = path.join(dir, name);
@@ -59,7 +58,6 @@ async function run(exe, handler, { packaged = true, isDefault = false } = {}) {
 
 (async () => {
     Object.defineProperty(process, 'platform', { value: 'win32' });
-    delete process.env.PORTABLE_EXECUTABLE_DIR;
     const portable = copy('portable', false);
     const other = copy('other portable', false);
     const installed = copy('installed', true);
@@ -104,11 +102,6 @@ async function run(exe, handler, { packaged = true, isDefault = false } = {}) {
     r = await run(installed, portable);
     check('an installed copy replaces a portable one', r.writes.length === 1 && r.lookups === 0);
 
-    process.env.PORTABLE_EXECUTABLE_DIR = path.dirname(portable);
-    r = await run(copy('unpacked', true), installed);
-    check('the single-exe build counts as portable', r.writes.length === 0);
-    delete process.env.PORTABLE_EXECUTABLE_DIR;
-
     r = await run(portable, null, { packaged: false });
     check('a dev run registers nothing', r.writes.length === 0 && r.lookups === 0);
 })().catch((error) => {
@@ -117,7 +110,6 @@ async function run(exe, handler, { packaged = true, isDefault = false } = {}) {
 }).finally(() => {
     process.execPath = realExe;
     Object.defineProperty(process, 'platform', realPlatform);
-    if (realPortableDir !== undefined) process.env.PORTABLE_EXECUTABLE_DIR = realPortableDir;
     fs.rmSync(dir, { recursive: true, force: true });
     process.exit(failed ? 1 : 0);
 });

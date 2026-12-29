@@ -4,22 +4,11 @@ const { ipcMain } = require('electron');
 const autoUpdateService = require('../services/auto-update-service');
 
 function registerUpdateHandlers() {
-    ipcMain.handle('check-for-updates', async (event) => {
+    ipcMain.handle('check-for-updates', async () => {
         try {
-            await autoUpdateService.checkForUpdates(true);
-            return { success: true };
-        } catch (error) {
-            return { 
-                success: false, 
-                error: error.message 
-            };
-        }
-    });
-
-    ipcMain.handle('download-update', async (event) => {
-        try {
-            await autoUpdateService.downloadUpdate();
-            return { success: true };
+            const result = await autoUpdateService.checkForUpdates();
+            // checked: false for a development run and a .deb install, which look for nothing.
+            return { success: true, checked: !!result, available: !!result?.isUpdateAvailable, version: result?.updateInfo?.version };
         } catch (error) {
             return { 
                 success: false, 

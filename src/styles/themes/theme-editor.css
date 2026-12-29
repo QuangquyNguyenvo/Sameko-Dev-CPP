@@ -341,20 +341,6 @@ body.split-column #resizer-split::after {
     position: relative;
 }
 
-@keyframes focusPulse {
-
-    0%,
-    100% {
-        opacity: 1;
-        transform: translateY(-50%) scale(1);
-    }
-
-    50% {
-        opacity: 0.6;
-        transform: translateY(-50%) scale(0.85);
-    }
-}
-
 /* ===== WELCOME BUTTONS ===== */
 .welcome-btns {
     display: flex;
@@ -429,15 +415,6 @@ body.split-column #resizer-split::after {
     border-left: 3px solid #68d391;
 }
 
-.diff-line-content {
-    flex: 1;
-    color: var(--text-primary);
-}
-
-.diff-line.correct .diff-line-content {
-    color: var(--success-dark, #1b7d3f);
-}
-
 /* ===== MONACO EDITOR CUSTOMIZATIONS ===== */
 /* Like Monaco's hidden textarea, the native EditContext input must not draw
    the generic tabindex focus outline behind the current line. */
@@ -451,12 +428,6 @@ body.split-column #resizer-split::after {
     width: 0 !important;
 }
 
-/* Hide overview ruler decorations */
-.monaco-editor .overview-ruler-decorations,
-.monaco-editor .overviewruler-decorations {
-    display: none !important;
-}
-
 /* VSCode-like scrollbar styling for Monaco Editor */
 /* Vertical scrollbar */
 .monaco-editor .scrollbar.vertical {
@@ -467,7 +438,7 @@ body.split-column #resizer-split::after {
 .monaco-editor .scrollbar.vertical .slider {
     width: 10px !important;
     left: 2px !important;
-    background: rgba(121, 121, 121, 0.4) !important;
+    background: var(--vscode-scrollbarSlider-background) !important;
     border-radius: 0 !important;
     border: none !important;
     box-shadow: none !important;
@@ -482,7 +453,7 @@ body.split-column #resizer-split::after {
 .monaco-editor .scrollbar.horizontal .slider {
     height: 10px !important;
     top: 2px !important;
-    background: rgba(121, 121, 121, 0.4) !important;
+    background: var(--vscode-scrollbarSlider-background) !important;
     border-radius: 0 !important;
     border: none !important;
     box-shadow: none !important;
@@ -490,18 +461,13 @@ body.split-column #resizer-split::after {
 
 /* Hover state - more visible */
 .monaco-editor .scrollbar .slider:hover {
-    background: rgba(100, 100, 100, 0.7) !important;
+    background: var(--vscode-scrollbarSlider-hoverBackground) !important;
 }
 
 /* Active/dragging state */
 .monaco-editor .scrollbar .slider.active,
 .monaco-editor .scrollbar .slider:active {
-    background: rgba(90, 90, 90, 0.8) !important;
-}
-
-/* Scrollbar corner */
-.monaco-editor .scrollbar-corner {
-    background: transparent !important;
+    background: var(--vscode-scrollbarSlider-activeBackground) !important;
 }
 
 /* Remove any decorations */

@@ -213,11 +213,6 @@
         box-shadow: var(--island-shadow);
     }
 
-    :root .editor-pane,
-    :root .editor-section > .editors-container {
-        background: transparent;
-    }
-
     /* Input/Output are content, like the editor: white rather than the pale-blue chrome. */
     :root .io-section > .io-panel {
         background: var(--editor-bg) !important;
@@ -408,11 +403,6 @@
 [data-theme-variant="dark"] .tooltip {
     background: var(--bg-ocean-medium);
     color: var(--text-secondary);
-}
-
-[data-theme-variant="dark"] .btn-reset-bg {
-    border-color: var(--border);
-    color: var(--text-muted);
 }
 
 [data-theme-variant="dark"] .btn-save {

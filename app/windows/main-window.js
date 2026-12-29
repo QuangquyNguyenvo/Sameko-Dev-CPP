@@ -164,13 +164,6 @@ function saveWindowBounds() {
     saveTimeout = setTimeout(writeWindowBounds, 500);
 }
 
-function getBasePath() {
-    if (__dirname.includes('app.asar')) {
-        return __dirname.replace('app.asar', 'app.asar.unpacked');
-    }
-    return path.join(__dirname, '..', '..');
-}
-
 function getAppRoot() {
     // For packaged app without asar, __dirname is inside resources/app
     if (app.isPackaged) {
@@ -398,7 +391,6 @@ module.exports = {
     createMainWindow,
     getMainWindow,
     restoreAndFocusWindow,
-    getBasePath,
     getAppRoot,
     minimizeWindow,
     toggleMaximize,

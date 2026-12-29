@@ -100,22 +100,6 @@ function initHeader() {
 // PANELS
 // ============================================================================
 function initPanels() {
-
-    const clearInput = document.getElementById('clear-input');
-    const clearOutput = document.getElementById('clear-output');
-
-    if (clearInput) {
-        clearInput.onclick = () => { document.getElementById('input-area').value = ''; };
-    }
-    if (clearOutput) {
-        clearOutput.onclick = () => {
-            document.getElementById('expected-area').value = '';
-            document.getElementById('expected-area').style.display = 'block';
-            document.getElementById('expected-diff').style.display = 'none';
-            document.getElementById('expected-diff').innerHTML = '';
-        };
-    }
-
     document.getElementById('clear-term').onclick = clearTerm;
     document.getElementById('btn-send').onclick = sendInput;
 

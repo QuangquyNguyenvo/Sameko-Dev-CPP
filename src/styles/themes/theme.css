@@ -689,30 +689,6 @@ body.customizer-open::before {
     }
 }
 
-/* Run All Tests button */
-.action-btn.run-all {
-    background: var(--success);
-    border-color: var(--success);
-    color: var(--btn-primary-text, white);
-    padding: 8px 12px;
-}
-
-.action-btn.run-all:hover {
-    filter: brightness(1.1);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-}
-
-.action-btn.run-all.running {
-    background: var(--warning);
-    border-color: var(--warning);
-    animation: pulse 1s infinite;
-}
-
-.action-btn.run-all svg {
-    width: 14px;
-    height: 14px;
-}
-
 :root[data-platform="mac"] .win-btns {
     display: none;
 }

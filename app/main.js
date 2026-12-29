@@ -69,7 +69,7 @@ app.whenReady().then(async () => {
         require('./core/url-scheme').register();
         require('./shared/theme-assets').importMissing();
         setTimeout(() => {
-            require('./services/auto-update-service').initialize(mainWindow);
+            require('./services/auto-update-service').initialize();
             require('./services/discord-rpc-service').connect();
         }, 1500);
     };
@@ -111,13 +111,13 @@ app.whenReady().then(async () => {
 // running (and holding their PTYs) after the window is gone.
 app.on('before-quit', () => {
     try { require('./services/terminal/pty-service').disposeAll(); } catch (_) { }
+    try { require('./services/competitive/test-runs').stopAllTestRuns(); } catch (_) { }
+    try { require('./services/compiler').stopProcess(); } catch (_) { }
 });
 
 app.on('will-quit', (event) => {
     // Require on demand to avoid blocking startup
     const discordRPC = require('./services/discord-rpc-service');
-    try { require('./services/competitive/test-runs').stopAllTestRuns(); } catch (_) { }
-    try { require('./services/compiler').stopProcess(); } catch (_) { }
     if (!discordRPC.isRpcConnected()) return; // nothing to clear, let quit proceed
     event.preventDefault();
     discordRPC.destroy().finally(() => {

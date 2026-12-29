@@ -314,6 +314,7 @@
         .sdbg-status[data-s="running"] .sdbg-dot{background:#7fe0a8;animation:sdbg-pulse 1.1s ease-in-out infinite}
         .sdbg-status[data-s="stopped"]{color:#ffcf5e}
         .sdbg-status[data-s="stopped"] .sdbg-dot{background:#ffcf5e}
+        [data-theme-variant="light"] .sdbg-status:is([data-s="starting"],[data-s="running"],[data-s="stopped"]){color:var(--text-primary)}
         @keyframes sdbg-pulse{0%,100%{opacity:1}50%{opacity:.3}}
         /* The body is a flex column of sections. Each open section scrolls on its
            own, so Watch and Call Stack stay reachable no matter how many locals
@@ -752,9 +753,9 @@
         const strip = els.panel && els.panel.querySelector('.sdbg-hist');
         if (strip) strip.classList.add('on');
         if (els.histPos) {
-            const where = [h.func ? h.func + '()' : '', h.line ? 'line ' + h.line : '']
+            const where = [h.func ? h.func + '()' : '', h.line ? I18n.t('line {0}', h.line) : '']
                 .filter(Boolean).join(' ');
-            els.histPos.textContent = 'step ' + (i + 1) + ' / ' + history.length
+            els.histPos.textContent = I18n.t('step {0} / {1}', i + 1, history.length)
                 + (where ? ' · ' + where : '');
         }
         setCount('locals', h.locals.length);
@@ -782,7 +783,7 @@
                         isWholeLine: true,
                         className: 'sameko-histline',
                         glyphMarginClassName: 'sameko-hist-arrow',
-                        glyphMarginHoverMessage: { value: 'Recorded step — the program is not here right now' },
+                        glyphMarginHoverMessage: { value: I18n.t('Recorded step — the program is not here right now') },
                     },
                 }];
                 if (reveal) ed.revealLineInCenterIfOutsideViewport(h.line);
@@ -1503,10 +1504,10 @@
                                 : bp.pending ? 'sameko-bp-pending'
                                     : bp.condition ? 'sameko-bp-cond' : 'sameko-bp-glyph',
                         glyphMarginHoverMessage: {
-                            value: isPaused ? 'Paused on this breakpoint — this line has not run yet'
-                                : disabled ? 'Breakpoint (disabled — Ctrl+click to enable)'
-                                    : bp.pending ? 'Unresolved breakpoint'
-                                        : bp.condition ? 'Breakpoint if `' + bp.condition + '`' : 'Breakpoint',
+                            value: isPaused ? I18n.t('Paused on this breakpoint — this line has not run yet')
+                                : disabled ? I18n.t('Breakpoint (disabled — Ctrl+click to enable)')
+                                    : bp.pending ? I18n.t('Unresolved breakpoint')
+                                        : bp.condition ? I18n.t('Breakpoint if `{0}`', bp.condition) : I18n.t('Breakpoint'),
                         },
                         stickiness: 1, // NeverGrowsWhenTypingAtEdges
                     },
@@ -1571,9 +1572,9 @@
                     className: 'sameko-curline',
                     glyphMarginClassName: onBp ? 'sameko-arrow-bp' : 'sameko-arrow',
                     glyphMarginHoverMessage: {
-                        value: onBp
+                        value: I18n.t(onBp
                             ? 'Paused on this breakpoint — this line has not run yet'
-                            : 'Paused here — this line has not run yet',
+                            : 'Paused here — this line has not run yet'),
                     },
                     lineNumberClassName: onBp ? undefined : 'sameko-curline-num',
                 },

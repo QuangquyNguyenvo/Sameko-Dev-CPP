@@ -75,14 +75,6 @@
     backdrop-filter: none !important;
 }
 
-[data-theme-variant="dark"] .preview-header {
-    background: var(--bg-header);
-}
-
-[data-theme-variant="dark"] .preview-body {
-    background: var(--bg-input);
-}
-
 /* Settings footer */
 [data-theme-variant="dark"] .settings-footer {
     background: var(--bg-panel);
@@ -193,22 +185,6 @@
     border-left-color: var(--success);
 }
 
-[data-theme-variant="dark"] .diff-line.correct .diff-line-content {
-    color: var(--success);
-}
-
-@container style(--component-style: sakura) {
-}
-
-@container style(--component-style: sakura) {
-}
-
-@container style(--component-style: sakura) {
-}
-
-@container style(--component-style: sakura) {
-}
-
 @container style(--component-style: sakura) {
 
     /* ===== SAKURA TEST RESULTS - Darker text for light background =====
@@ -234,18 +210,6 @@
         background: var(--test-fail);
         color: white;
     }
-}
-
-[data-theme-variant="dark"] .dock-tab {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.1);
-    color: var(--text-muted);
-}
-
-[data-theme-variant="dark"] .dock-tab.active {
-    background: var(--bg-panel);
-    border-bottom-color: var(--bg-panel);
-    color: var(--text-primary);
 }
 
 /* Docked terminal view - dark themes */

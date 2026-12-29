@@ -28,8 +28,6 @@ function isInstalledExe(exePath) {
 function portableAppDir() {
     if (cached !== undefined) return cached;
     cached = null;
-    // electron-builder's single-exe "portable" target (not shipped, kept for old builds).
-    if (process.env.PORTABLE_EXECUTABLE_DIR) return (cached = process.env.PORTABLE_EXECUTABLE_DIR);
     if (process.platform !== 'win32' || !app.isPackaged) return cached;
     try {
         if (!isInstalledExe(process.execPath)) cached = path.dirname(process.execPath);
@@ -59,7 +57,7 @@ const CARRIED_OVER = ['settings.json', 'snippets.json', 'state'];
 function setup() {
     const dir = portableAppDir();
     // An explicit --user-data-dir (tests, probes) wins.
-    if (!dir || process.env.PORTABLE_EXECUTABLE_DIR || app.commandLine.hasSwitch('user-data-dir')) return;
+    if (!dir || app.commandLine.hasSwitch('user-data-dir')) return;
     const dataDir = path.join(dir, 'data');
     const firstRun = !fs.existsSync(dataDir);
     try {

@@ -31,8 +31,13 @@ class ConfirmDialog {
         
         document.addEventListener('keydown', (e) => {
             if (!this.isOpen) return;
-            
-            if (e.key === 'Escape') {
+
+            // These keys are for the question alone: Escape must not also close what is behind it.
+            if (['Tab', 'Escape', 'Enter'].includes(e.key)) e.stopImmediatePropagation();
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                (document.activeElement === this.confirmBtn ? this.cancelBtn : this.confirmBtn).focus();
+            } else if (e.key === 'Escape') {
                 e.preventDefault();
                 this.close(false);
             } else if (e.key === 'Enter') {

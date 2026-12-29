@@ -46,21 +46,6 @@ async function initAbout() {
         };
     }
 
-    // Wire up Update Overlay buttons
-    const overlay = document.getElementById('update-overlay');
-    const closeBtn = document.getElementById('update-close');
-    const laterBtn = document.getElementById('update-later');
-    const downloadBtn = document.getElementById('update-download');
-    const restartBtn = document.getElementById('update-restart');
-
-    if (overlay) {
-        const close = () => { overlay.style.display = 'none'; };
-        if (closeBtn) closeBtn.onclick = close;
-        if (laterBtn) laterBtn.onclick = close;
-        if (downloadBtn) downloadBtn.onclick = () => downloadUpdate();
-        if (restartBtn) restartBtn.onclick = () => restartToUpdate();
-    }
-
     // Listen for update status from main process
     if (window.electronAPI?.onUpdateStatus) {
         window.electronAPI.onUpdateStatus((data) => {
@@ -183,17 +168,7 @@ function handleUpdateStatus(data) {
         return;
     }
 
-    const { status, data: updateData = {}, currentVersion } = data;
-
-
-    const overlay = document.getElementById('update-overlay');
-    const title = document.getElementById('update-title');
-    const progress = document.getElementById('update-progress');
-    const progressFill = document.getElementById('update-progress-fill');
-    const progressText = document.getElementById('update-progress-text');
-    const downloadBtn = document.getElementById('update-download');
-    const restartBtn = document.getElementById('update-restart');
-    const laterBtn = document.getElementById('update-later');
+    const { status, data: updateData = {} } = data;
     const headerRestartBtn = document.getElementById('btn-restart-update');
 
     switch (status) {
@@ -209,19 +184,6 @@ function handleUpdateStatus(data) {
             updateDownloaded = false;
             pendingUpdateVersion = updateData.version;
 
-            // Update version info
-            const upCur = document.getElementById('update-current');
-            const upNew = document.getElementById('update-new');
-            if (upCur) upCur.textContent = 'v' + currentVersion;
-            if (upNew && updateData?.version) upNew.textContent = 'v' + updateData.version;
-
-            // Update title
-            if (title) {
-                title.textContent = updateData?.isPrerelease ?
-                    'Pre-release Update Available' :
-                    'Update Available';
-            }
-
             if (isPortableVersion) {
                 if (headerRestartBtn) {
                     headerRestartBtn.style.display = 'flex';
@@ -229,19 +191,10 @@ function handleUpdateStatus(data) {
                     headerRestartBtn.querySelector('span').textContent = 'Download v' + pendingUpdateVersion;
                 }
                 showPortableUpdateNotice(pendingUpdateVersion, updateData.isPrerelease);
-                if (overlay) overlay.style.display = 'none';
-            } else {
-                // Installer: Auto-download handled by electron-updater (autoDownload = true)
-                // Don't show overlay - silent download
-                if (overlay) overlay.style.display = 'none';
-                
-                // Hide header restart button during check/download
-                if (headerRestartBtn) {
-                    headerRestartBtn.style.display = 'none';
-                }
+            } else if (headerRestartBtn) {
+                // Installer: electron-updater downloads by itself (autoDownload = true).
+                headerRestartBtn.style.display = 'none';
             }
-
-            if (progress) progress.style.display = 'none';
             break;
 
         case 'update-not-available':
@@ -250,14 +203,6 @@ function handleUpdateStatus(data) {
 
         case 'download-started':
             updateDownloaded = false;
-
-            if (title) title.textContent = 'Downloading Update...';
-            if (downloadBtn) downloadBtn.disabled = true;
-            if (progress) {
-                progress.style.display = 'block';
-                progressFill.style.width = '0%';
-                progressText.textContent = 'Downloading: 0%';
-            }
 
             // Show header progress bar
             const headerProgressStart = document.getElementById('header-update-progress');
@@ -283,10 +228,6 @@ function handleUpdateStatus(data) {
 
             const percent = updateData?.percent || 0;
 
-            // Update overlay progress
-            if (progressFill) progressFill.style.width = percent + '%';
-            if (progressText) progressText.textContent = `Downloading: ${percent}%`;
-
             // Update header progress bar
             const headerProgress = document.getElementById('header-update-progress');
             if (headerProgress) {
@@ -305,8 +246,6 @@ function handleUpdateStatus(data) {
             // At 100%, keep waiting for a real update-downloaded event.
             // This avoids showing "Restart to Update" too early while updater is still finalizing.
             if (percent >= 100 && !updateDownloaded) {
-                if (progressText) progressText.textContent = 'Verifying update package...';
-
                 const headerTextVerifying = document.getElementById('header-progress-text');
                 if (headerTextVerifying) headerTextVerifying.textContent = 'Verifying...';
             }
@@ -314,10 +253,6 @@ function handleUpdateStatus(data) {
 
         case 'update-downloaded':
             updateDownloaded = true;
-
-            // Hide overlay and progress
-            if (overlay) overlay.style.display = 'none';
-            if (progress) progress.style.display = 'none';
 
             // Hide header progress bar
             const headerProgressDone = document.getElementById('header-update-progress');
@@ -342,27 +277,19 @@ function handleUpdateStatus(data) {
 }
 
 async function checkForUpdates() {
-    if (!window.electronAPI) return;
-
-    try {
-        await window.electronAPI.checkForUpdates();
-    } catch (error) {
-        console.error('[Update] Check failed:', error);
+    const button = document.getElementById('btn-check-update');
+    const status = document.getElementById('about-update-status');
+    const say = (text) => { status.textContent = text; status.hidden = false; };
+    button.disabled = true;
+    say('Checking for updates…');
+    const result = await window.electronAPI.checkForUpdates().catch((error) => ({ success: false, error }));
+    button.disabled = false;
+    if (!result.success) {
+        console.error('[Update] Check failed:', result.error);
+        say('Could not check for updates.');
+    } else if (!result.checked) {
+        say('This copy does not update itself.');   // a .deb (apt does), a development run
+    } else {
+        say(result.available ? `Version ${result.version} is available.` : 'You have the latest version.');
     }
-}
-
-async function downloadUpdate() {
-    if (!window.electronAPI) return;
-
-    try {
-        await window.electronAPI.downloadUpdate();
-    } catch (error) {
-        console.error('[Update] Download failed:', error);
-    }
-}
-
-function restartToUpdate() {
-    if (!window.electronAPI || !updateDownloaded) return;
-
-    window.electronAPI.quitAndInstall();
 }

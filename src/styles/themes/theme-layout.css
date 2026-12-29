@@ -594,182 +594,9 @@ html:not([data-theme]) .setting-row>label:not(.switch) {
     }
 }
 
-.preview-header {
-    background: var(--bg-ocean-deep, linear-gradient(90deg, #88c9ea 0%, #a8d8f0 100%));
-    padding: 6px 10px;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-}
-
-.preview-tab {
-    margin-left: 8px;
-    padding: 3px 8px;
-    background: rgba(255, 255, 255, 0.9);
-    border-radius: 6px 6px 0 0;
-    color: var(--text-primary, #2d5a7b);
-    font-size: 7px;
-    font-weight: 600;
-}
-
-.preview-body {
-    display: flex;
-    height: 130px;
-    gap: 3px;
-    padding: 3px;
-    background: rgba(136, 201, 234, 0.2);
-}
-
-.preview-editor {
-    flex: 2;
-    background: rgba(26, 32, 44, 0.95);
-    padding: 6px 8px;
-    color: #e2e8f0;
-    line-height: 1.35;
-    overflow: hidden;
-    border-radius: 8px;
-    border: 2px solid rgba(255, 255, 255, 0.5);
-}
-
-.preview-io-panel {
-    flex: 1;
-    background: var(--bg-input);
-    border-radius: 8px;
-    border: 2px solid var(--border);
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-}
-
-.preview-io-header {
-    font-size: 6px;
-    font-weight: 700;
-    color: var(--text-secondary);
-    padding: 3px 5px;
-    background: var(--bg-ocean-light);
-    border-bottom: 1px solid var(--border);
-}
-
-.preview-io-body {
-    flex: 1;
-    padding: 4px 5px;
-    font-size: 7px;
-    color: #4a5568;
-}
-
-/* Terminal Section */
-.preview-terminal {
-    width: 60px;
-    background: var(--terminal-bg);
-    border-radius: 8px;
-    border: 2px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-
-.preview-term-header {
-    font-size: 6px;
-    font-weight: 700;
-    color: var(--text-secondary);
-    padding: 3px 6px;
-    background: var(--bg-ocean-light);
-    border-bottom: 1px solid var(--border);
-}
-
-.preview-term-content {
-    flex: 1;
-    padding: 4px 6px;
-    color: #e2e8f0;
-    font-size: 7px;
-    line-height: 1.35;
-}
-
-@keyframes blink {
-    50% {
-        opacity: 0;
-    }
-}
-
-.term-success {
-    color: #68d391;
-}
-
-.term-info {
-    color: #63b3ed;
-}
-
-/* Status bar */
-.preview-statusbar {
-    background: var(--bg-ocean-deep, linear-gradient(90deg, #88c9ea 0%, #a8d8f0 100%));
-    padding: 4px 8px;
-    color: var(--text-primary, #2d5a7b);
-    font-size: 7px;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.status-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #68d391;
-    box-shadow: 0 0 4px #68d391;
-}
-
 .status-right {
     margin-left: auto;
     opacity: 0.8;
-}
-
-.preview-terminal {
-    width: 70px;
-    background: var(--terminal-bg, #171923);
-    border-left: 1px solid var(--border, #2d3748);
-    display: flex;
-    flex-direction: column;
-}
-
-.preview-term-header {
-    font-size: 7px;
-    color: var(--text-muted, #64748b);
-    padding: 4px 6px;
-    border-bottom: 1px solid var(--border, #2d3748);
-}
-
-.preview-term-content {
-    flex: 1;
-    padding: 4px 6px;
-    color: #e2e8f0;
-    font-size: 8px;
-    line-height: 1.4;
-}
-
-.term-success {
-    color: #68d391;
-}
-
-.term-info {
-    color: #63b3ed;
-}
-
-.preview-statusbar {
-    background: var(--bg-glass-heavy, #2d3748);
-    padding: 4px 10px;
-    color: var(--text-secondary, #64748b);
-    font-size: 8px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.status-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #68d391;
 }
 
 .settings-footer {
@@ -999,16 +826,6 @@ input[type="color"] {
     margin-left: 4px;
 }
 
-.btn-reset-bg {
-    padding: 6px 12px;
-    background: transparent;
-    border: 1px solid var(--bg-ocean-medium);
-    border-radius: 6px;
-    color: var(--text-muted);
-    font-size: 11px;
-    cursor: pointer;
-}
-
 /* ===== TERMINAL INPUT ===== */
 .terminal-input {
     display: flex;
@@ -1198,16 +1015,6 @@ input[type="color"] {
     background: var(--warning);
 }
 
-@keyframes pulse {
-    from {
-        opacity: 0.5;
-    }
-
-    to {
-        opacity: 1;
-    }
-}
-
 .resizer-split {
     width: 6px;
     background: transparent;
@@ -1220,11 +1027,6 @@ input[type="color"] {
 .resizer-split.dragging {
     background: var(--bg-ocean-deep);
     border-radius: 3px;
-}
-
-/* Panel hidden state - preserves CSS properties */
-.panel-hidden {
-    display: none !important;
 }
 
 /* ===== IO SECTION ===== */

@@ -294,7 +294,11 @@ const EDITOR_FORM_FIELDS = [
     { id: 'set-intellisense', path: 'editor.intellisense', kind: 'check', load: NOT_FALSE },
     { id: 'set-argumentPlaceholders', path: 'editor.argumentPlaceholders', kind: 'check', load: IS_TRUE },
     { id: 'set-keywords', path: 'editor.keywords', kind: 'check', load: NOT_FALSE },
-    { id: 'set-snippets-enabled', path: 'editor.snippets', kind: 'check', load: NOT_FALSE }
+    { id: 'set-snippets-enabled', path: 'editor.snippets', kind: 'check', load: NOT_FALSE },
+    // Checkpoints
+    { id: 'set-localHistoryEnabled', path: 'localHistory.enabled', kind: 'check', load: NOT_FALSE },
+    { id: 'set-localHistoryMaxVersions', path: 'localHistory.maxVersions', load: (v) => v ?? 20, save: (el) => Math.max(1, parseInt(el.value) || 20) },
+    { id: 'set-localHistoryMaxDays', path: 'localHistory.maxAgeDays', load: (v) => v ?? 7, save: (el) => Math.max(1, parseInt(el.value) || 7) }
 ];
 
 const COMPILER_FORM_FIELDS = [
@@ -338,9 +342,7 @@ const APPEARANCE_FORM_FIELDS = [
     { id: 'set-reduceMotion', path: 'appearance.reduceMotion', kind: 'check' },
     { id: 'set-animatedBackground', path: 'appearance.animatedBackground', kind: 'check', load: NOT_FALSE },
     { id: 'set-uiScale', path: 'appearance.uiScale', load: (v) => String(v ?? 'auto'), save: (el) => el.value === 'auto' ? 'auto' : Number(el.value) },
-    { id: 'set-language', path: 'appearance.language', load: null },   // options and value: loadAppearancePage
-    // Background settings (optional - may not exist if Background section removed)
-    { id: 'set-bgOpacity', path: 'appearance.bgOpacity', optional: true, load: null, save: (el) => parseInt(el.value) }
+    { id: 'set-language', path: 'appearance.language', load: null }   // options and value: loadAppearancePage
 ];
 
 const TEMPLATE_FORM_FIELDS = [
@@ -434,9 +436,6 @@ function wireSettingsTabs() {
             if (tab.dataset.tab === 'template') showTemplateEditor();
             if (tab.dataset.tab === 'backup' && typeof ThemeMarketplace !== 'undefined') ThemeMarketplace.renderBackupScreens();
 
-            // Re-apply theme colors to fix inline styles
-            updateThemePreview();
-
             // Refresh snippets list if switching to snippets tab
             if (tab.dataset.tab === 'snippets' && typeof renderSnippetsList === 'function') {
                 renderSnippetsList();
@@ -487,60 +486,19 @@ function wireAppearanceControls() {
         }
     }, true);
 
-    // Live Background Opacity (optional - may not exist if Background section removed)
-    const bgOpacitySlider = document.getElementById('set-bgOpacity');
-    if (bgOpacitySlider) bindRangeLabel(bgOpacitySlider, 'val-bgOpacity', '%');
-
     // Live Theme Update
     document.getElementById('set-theme').onchange = () => {
         const newTheme = document.getElementById('set-theme').value;
         // Apply to whole app immediately
         if (typeof ThemeManager !== 'undefined') {
             ThemeManager.setTheme(newTheme);
-            // Update background input for this theme (if exists)
-            const perTheme = App.settings.appearance.perTheme || {};
-            const themeSettings = perTheme[newTheme] || {};
-            const canonicalBg = ThemeManager.getBackgroundOverrides(newTheme);
-            const themeBgUrl = canonicalBg?.appBackground ?? themeSettings.bgUrl ?? ThemeManager.themes.get(newTheme)?.colors?.appBackground ?? '';
-            const bgUrlInput = document.getElementById('set-bgUrl');
-            if (bgUrlInput) bgUrlInput.value = themeBgUrl;
-
             const oldTheme = App.settings.appearance.theme;
             App.settings.appearance.theme = newTheme;
             applyBackgroundSettings();
             App.settings.appearance.theme = oldTheme;
-
-            updateThemePreview();
         }
     };
 
-    const bgFileInput = document.getElementById('set-bgFile');
-    if (bgFileInput) {
-        bgFileInput.onchange = e => {
-            const file = e.target.files[0];
-            if (file) {
-                const filePath = window.electronAPI?.getPathForFile?.(file) || '';
-                if (filePath) {
-                    const cleanPath = filePath.replace(/\\/g, '/');
-                    const bgUrlInput = document.getElementById('set-bgUrl');
-                    if (bgUrlInput) bgUrlInput.value = cleanPath;
-                } else {
-                    const reader = new FileReader();
-                    reader.onload = ev => {
-                        const bgUrlInput = document.getElementById('set-bgUrl');
-                        if (bgUrlInput) bgUrlInput.value = ev.target.result;
-                    };
-                    reader.readAsDataURL(file);
-                }
-            }
-        };
-    }
-
-    // Reset background button (optional - may not exist if Background section removed)
-    bindClick('btn-reset-bg', () => {
-        const bgUrlInput = document.getElementById('set-bgUrl');
-        if (bgUrlInput) bgUrlInput.value = '';
-    }, true);
 }
 
 function wireSettingsFooter() {
@@ -574,7 +532,7 @@ function wireClearPchButton() {
                 }, 800);
             } else {
                 clearPchBtn.textContent = 'Failed!';
-                clearPchBtn.style.backgroundColor = 'var(--red-primary)';
+                clearPchBtn.style.backgroundColor = 'var(--error)';
                 setTimeout(() => {
                     clearPchBtn.textContent = 'Clear PCH Cache'; // English source; i18n translates it
                     clearPchBtn.disabled = false;
@@ -888,100 +846,6 @@ function populateThemeDropdowns(themeList) {
     }
 }
 
-function updateThemePreview() {
-    const theme = document.getElementById('set-theme').value;
-    const preview = document.getElementById('theme-preview');
-    if (!preview) return;
-
-    // Prefer ThemeManager data (supports custom themes). ThemeManager is the sole
-    // source of truth for theme colors; fall back to kawaii-dark if the id is
-    // somehow unregistered so the preview always has real data.
-    const tmTheme = (typeof ThemeManager !== 'undefined')
-        ? (ThemeManager.themes.get(theme) || ThemeManager.themes.get('kawaii-dark'))
-        : null;
-    if (tmTheme) {
-        const ui = tmTheme.colors || {};
-        const ed = tmTheme.editor || {};
-        const syntax = ed.syntax || {};
-
-        const headerBg = ui.bgHeader || ui.bgOceanDark || 'rgba(0,0,0,0.2)';
-        const panelBg = ui.bgPanel || ui.bgGlass || 'rgba(0,0,0,0.2)';
-        const editorBg = ed.background || ui.editorBg || '#1a2530';
-        const text = ui.textPrimary || ed.foreground || '#e0f0ff';
-        const muted = ui.textMuted || ui.textSecondary || '#7990a0';
-        const accent = ui.accent || '#88c9ea';
-
-        preview.style.background = editorBg;
-        preview.style.borderColor = headerBg;
-
-        const header = preview.querySelector('.preview-header');
-        if (header) header.style.background = headerBg;
-
-        const tab = preview.querySelector('.preview-tab');
-        if (tab) {
-            tab.style.background = panelBg;
-            tab.style.color = text;
-        }
-
-        const body = preview.querySelector('.preview-body');
-        if (body) body.style.background = panelBg;
-
-        const editor = preview.querySelector('.preview-editor');
-        if (editor) {
-            editor.style.background = editorBg;
-            editor.style.color = text;
-            editor.style.borderColor = ui.border || 'rgba(255,255,255,0.12)';
-        }
-
-        preview.querySelectorAll('.preview-io-panel').forEach(panel => {
-            panel.style.background = panelBg;
-            panel.style.borderColor = ui.border || 'rgba(255,255,255,0.12)';
-        });
-        preview.querySelectorAll('.preview-io-header').forEach(h => {
-            h.style.color = accent;
-            h.style.background = ui.bgButtonHover || 'rgba(0,0,0,0.12)';
-        });
-        preview.querySelectorAll('.preview-io-body').forEach(b => {
-            b.style.color = muted;
-        });
-
-        const term = preview.querySelector('.preview-terminal');
-        if (term) {
-            term.style.background = ui.terminalBg || ui.bgPanel || 'rgba(0,0,0,0.2)';
-            term.style.borderColor = ui.border || 'rgba(255,255,255,0.12)';
-        }
-        const termHeader = preview.querySelector('.preview-term-header');
-        if (termHeader) {
-            termHeader.style.color = accent;
-            termHeader.style.background = ui.bgButtonHover || 'rgba(0,0,0,0.12)';
-        }
-
-        const status = preview.querySelector('.preview-statusbar');
-        if (status) {
-            status.style.background = headerBg;
-            status.style.color = text;
-        }
-
-        // Syntax colors
-        const setSyntax = (sel, key, fallback) => {
-            const el = preview.querySelector(sel);
-            if (!el) return;
-            const raw = syntax?.[key]?.color;
-            el.style.color = raw ? (raw.startsWith('#') ? raw : `#${raw}`) : fallback;
-        };
-        setSyntax('.kw', 'keyword', accent);
-        setSyntax('.str', 'string', '#a3d9a5');
-        setSyntax('.type', 'type', '#e8a8b8');
-        setSyntax('.fn', 'function', '#7ec8e3');
-
-        // Line numbers
-        preview.querySelectorAll('.ln').forEach(ln => (ln.style.color = muted));
-
-        return;
-    }
-
-}
-
 function normalizeFontFamilyInput(value) {
     const raw = String(value || '').trim();
     if (!raw) return DEFAULT_SETTINGS.editor.fontFamily;
@@ -1086,8 +950,10 @@ function loadEditorPage() {
 
 function loadCompilerPage() {
     loadFormFields(COMPILER_FORM_FIELDS);
-    const lldToggle = document.getElementById('set-useLLD');
-    if (lldToggle && IS_MAC_UI) lldToggle.closest('.setting-row').style.display = 'none';
+    // LLD is not in the bundled compiler, and Apple's linker takes its place on macOS.
+    window.electronAPI?.getCompilerStatus?.().then((status) => {
+        document.getElementById('set-useLLD').closest('.setting-row').hidden = !status.info?.hasLLD;
+    }).catch(() => { });
     renderLanguageSettings();
 }
 
@@ -1123,18 +989,6 @@ function loadAppearancePage() {
     langSelect.value = I18n.resolve(App.settings.appearance.language);
     renderLanguagePicker();
 
-    // Background settings (optional - may not exist if Background section removed)
-    const bgOpacitySlider = document.getElementById('set-bgOpacity');
-    if (bgOpacitySlider) bgOpacitySlider.value = App.settings.appearance.bgOpacity || 50;
-    showRangeValue('val-bgOpacity', App.settings.appearance.bgOpacity || 50, '%');
-
-    // Load per-theme setting
-    const currentTheme = App.settings.appearance.theme;
-    const perThemeStore = App.settings.appearance.perTheme || {};
-    const themeSpecific = perThemeStore[currentTheme] || {};
-    const bgUrlInput = document.getElementById('set-bgUrl');
-    if (bgUrlInput) bgUrlInput.value = ThemeManager.getBackgroundOverrides(currentTheme)?.appBackground
-        ?? themeSpecific.bgUrl ?? ThemeManager.themes.get(currentTheme)?.colors?.appBackground ?? '';
 }
 
 function loadTemplatePage() {
@@ -1178,10 +1032,6 @@ function openSettings() {
     renderKeybindings();
 
     loadUpdatesAndDiscordPage();
-
-    // Update theme preview to match current theme
-    updateThemePreview();
-
 
     if (typeof renderSnippetsList === 'function') {
         renderSnippetsList();
@@ -1322,9 +1172,6 @@ async function resetSettings() {
             // Re-apply theme to load hardcoded backgrounds
             ThemeManager.setTheme(DEFAULT_SETTINGS.appearance.theme);
         }
-        // Local History keeps its own copy (read once at startup and by its own
-        // controls): without this a reset left it as it was until a restart.
-        if (typeof LocalHistory !== 'undefined' && LocalHistory.loadSettings) LocalHistory.loadSettings();
         applySettings();
         // As Save does: else the interface kept its language until a restart while Settings showed the default.
         I18n.setLanguage(App.settings.appearance.language);

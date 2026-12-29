@@ -250,41 +250,6 @@
     text-shadow: none;
 }
 
-.btn-secondary,
-.btn-primary {
-    padding: 10px 24px;
-    border-radius: 20px;
-    font-weight: 700;
-    font-size: 0.95em;
-    cursor: pointer;
-    transition: background-color 0.2s, color 0.2s, transform 0.2s, box-shadow 0.2s;
-    font-family: 'Nunito', sans-serif;
-    border: 2px solid transparent;
-}
-
-.btn-secondary {
-    background: white;
-    color: var(--text-secondary);
-    border-color: var(--border, #cceeff);
-}
-
-.btn-secondary:hover {
-    background: var(--bg-ocean-medium);
-    color: var(--text-primary);
-}
-
-.btn-primary {
-    background: var(--bg-ocean-deep, #88c9ea);
-    color: white;
-    border-color: var(--bg-ocean-deep);
-}
-
-.btn-primary:hover {
-    background: var(--bg-ocean-dark);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(58, 124, 165, 0.3);
-}
-
 /* ========================================
    SNIPPETS LIST IN SETTINGS
    One list in the panel's own scroll: your snippets, then the built-ins.

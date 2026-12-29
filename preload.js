@@ -190,7 +190,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     openReleasePage: (url) => ipcRenderer.invoke('open-release-page', url),
     onUpdateStatus: (callback) => ipcRenderer.on('update-status', (event, data) => callback(data)),
     getAppInfo: () => ipcRenderer.invoke('get-app-info'),
-    downloadUpdate: () => ipcRenderer.invoke('download-update'),
     quitAndInstall: () => ipcRenderer.invoke('quit-and-install'),
 
     // Code formatting (AStyle)

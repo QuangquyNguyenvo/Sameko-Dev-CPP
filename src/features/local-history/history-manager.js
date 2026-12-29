@@ -598,10 +598,6 @@ const LocalHistory = {
     },
 
     /**
-     * Escape HTML for fallback display
-     */
-
-    /**
      * Show notification
      */
     showNotification(message, type = 'info') {

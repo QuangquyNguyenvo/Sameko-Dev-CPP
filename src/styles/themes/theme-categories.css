@@ -203,13 +203,6 @@
     transform: rotate(90deg);
 }
 
-.cat-color-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    flex-shrink: 0;
-}
-
 .cat-kind-icon {
     display: inline-flex;
     align-items: center;
@@ -282,82 +275,6 @@
     color: #fff;
 }
 
-/* Category Items */
-.cat-items {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 4px 8px 8px;
-}
-
-.cat-item {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 8px;
-    border-radius: 9px;
-    cursor: pointer;
-    border: 1.5px solid transparent;
-    transition: background 0.15s, border-color 0.15s, transform 0.1s, opacity 0.15s;
-    max-width: 140px;
-    font-size: 12px;
-    background: var(--bg-glass, rgba(255, 255, 255, 0.6));
-}
-
-.cat-item:hover {
-    background: var(--bg-ocean-light, rgba(188, 226, 245, 0.35));
-    transform: translateY(-1px);
-}
-
-.cat-item.active {
-    border-color: var(--accent, #88c9ea);
-    background: var(--bg-ocean-light, rgba(188, 226, 245, 0.5));
-}
-
-.cat-item.dragging {
-    opacity: 0.4;
-}
-
-.cat-item-status {
-    display: flex;
-    align-items: center;
-    flex-shrink: 0;
-}
-
-.cat-item-name {
-    font-weight: 600;
-    color: var(--text-primary, #2a5a75);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 100px;
-}
-
-/* Status-specific item backgrounds */
-.cat-item.cp-status-ac {
-    background: rgba(102, 187, 106, 0.12);
-}
-
-.cat-item.cp-status-wa {
-    background: rgba(239, 83, 80, 0.1);
-}
-
-.cat-item.cp-status-tle {
-    background: rgba(255, 167, 38, 0.1);
-}
-
-.cat-item.cp-status-re {
-    background: rgba(171, 71, 188, 0.1);
-}
-
-.cat-item.cp-status-coding {
-    background: rgba(100, 181, 246, 0.12);
-}
-
-.cat-item.cp-status-testing {
-    background: rgba(255, 183, 77, 0.1);
-}
-
 /* Empty Category Drop Zone */
 .cat-empty-drop {
     display: flex;
@@ -368,11 +285,6 @@
     font-size: 11px;
     color: var(--text-muted, #8abac5);
     opacity: 0.7;
-}
-
-.cat-empty-hint {
-    padding: 8px 12px;
-    text-align: center;
 }
 
 .cat-add-file-btn {
@@ -500,18 +412,9 @@
     color: var(--text-primary, #e0e0e0);
 }
 
-[data-theme-variant="dark"] .cat-item,
 [data-theme-variant="dark"] .cat-list-item {
     background: rgba(255, 255, 255, 0.04);
     border-color: var(--border, rgba(255, 255, 255, 0.08));
-}
-
-[data-theme-variant="dark"] .cat-item:hover {
-    background: rgba(255, 255, 255, 0.1);
-}
-
-[data-theme-variant="dark"] .cat-item-name {
-    color: var(--text-primary, #e0e0e0);
 }
 
 [data-theme-variant="dark"] .cat-color-option.active {

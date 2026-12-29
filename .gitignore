@@ -65,9 +65,8 @@ PLANNING.md
 codegraph.json
 
 # ===== Generated at runtime =====
-# clangd's flag file: the app rewrites it on every launch with absolute
-# include paths from THIS machine's toolchain, so a committed copy is both
-# wrong for everyone else and a permanent dirty file in `git status`.
+# clangd's flag file: older versions wrote it with the include paths of
+# THIS machine's toolchain, and one may still lie in an old working tree.
 compile_flags.txt
 
 

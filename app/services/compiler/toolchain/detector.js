@@ -9,7 +9,6 @@
 const { app } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { exec } = require('child_process');
 const { binName, systemCompilerPaths, which, IS_MAC } = require('../../../shared/platform');
 
 let detectedCompiler = null;
@@ -21,10 +20,6 @@ let compilerInfo = {
     bundled: false,
     hasLLD: false
 };
-
-function getPortableDir() {
-    return process.env.PORTABLE_EXECUTABLE_DIR || null;
-}
 
 function getBasePath() {
     // Keep existing app-owned paths rooted at the compiler directory.
@@ -38,8 +33,7 @@ function getBasePath() {
 let writableBasePath = null;
 
 /**
- * Directory for the files the app writes next to itself at runtime: clangd's
- * compile_flags.txt, the mock paths backing untitled tabs, compile_error.log.
+ * Directory of the mock paths that back untitled tabs, and clangd's root.
  *
  * getBasePath() is the install directory, and it is only writable by accident:
  * a per-user NSIS install on Windows happens to be, but a .deb lands in
@@ -47,10 +41,6 @@ let writableBasePath = null;
  * `EACCES: permission denied` there. Fall back to userData, which is always
  * ours. Keep the install dir when it genuinely is writable so existing Windows
  * installs keep using the exact same paths as before.
- *
- * Everything that has to sit next to compile_flags.txt (the untitled mock
- * files, clangd's root URI) must come from here too, or clangd walks up from a
- * directory that has no compile_flags.txt in it and resolves no headers.
  * @returns {string}
  */
 function getWritableBasePath() {
@@ -82,15 +72,9 @@ function getResourcesPath() {
 
 function getBundledCompilerPaths() {
     const paths = [];
-    const portableDir = getPortableDir();
 
     if (app.isPackaged) {
         paths.push(path.join(process.resourcesPath, 'Sameko-GCC', 'bin', binName('g++')));
-    }
-
-    if (portableDir) {
-        paths.push(path.join(portableDir, 'Sameko-GCC', 'bin', binName('g++')));
-        paths.push(path.join(portableDir, 'resources', 'Sameko-GCC', 'bin', binName('g++')));
     }
 
     const basePath = getBasePath();
@@ -101,12 +85,10 @@ function getBundledCompilerPaths() {
 
 function detectCompiler() {
     const bundledPaths = getBundledCompilerPaths();
-    const portableDir = getPortableDir();
 
     console.log('[Compiler] Detection started');
     console.log(`[Compiler] isPackaged: ${app.isPackaged}`);
     console.log(`[Compiler] resourcesPath: ${process.resourcesPath}`);
-    console.log(`[Compiler] portableDir: ${portableDir || 'N/A'}`);
 
     for (const compilerPath of bundledPaths) {
         const exists = fs.existsSync(compilerPath);
@@ -166,25 +148,6 @@ function detectCompiler() {
 }
 
 detectCompiler();
-
-async function getCompilerVersion() {
-    return new Promise((resolve) => {
-        const compiler = detectedCompiler || 'g++';
-        exec(`"${compiler}" --version`, (error, stdout) => {
-            if (error) {
-                resolve('Unknown');
-                return;
-            }
-            const match = stdout.match(/g\+\+.*?(\d+\.\d+\.\d+)/);
-            if (match) {
-                compilerInfo.version = match[1];
-                resolve(match[1]);
-            } else {
-                resolve('Unknown');
-            }
-        });
-    });
-}
 
 /**
  * True while the app is stuck on a compiler that a later install can replace:
@@ -303,7 +266,6 @@ function getUnbufferObjectPath() {
 
 module.exports = {
     detectCompiler,
-    getCompilerVersion,
     getDetectedCompiler,
     getCompilerInfo,
     getCompilerBinDir,
