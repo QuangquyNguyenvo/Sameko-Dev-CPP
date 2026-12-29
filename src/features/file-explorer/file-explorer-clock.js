@@ -22,6 +22,7 @@ Object.assign(FileExplorer, {
 
     /** "2:30", "2:30:00" or "150" (minutes) as milliseconds; null when it is neither. */
     parseClockDuration(text) {
+        text = text.normalize('NFKC');   // the full-width digits and colon of a Chinese keyboard
         const m = /^\s*(?:(\d{1,3}):([0-5]?\d)(?::([0-5]?\d))?|(\d{1,5}))\s*$/.exec(text);
         if (!m) return null;
         const ms = (m[4] ? Number(m[4]) * 60 : Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] || 0)) * 1000;
@@ -30,6 +31,7 @@ Object.assign(FileExplorer, {
 
     /** "20:05" as the time closest to now, so 23:50 typed after midnight is last night. Empty = now. */
     parseClockStart(text, now = Date.now()) {
+        text = text.normalize('NFKC');
         if (!text.trim()) return now;
         const m = /^\s*([01]?\d|2[0-3]):([0-5]\d)\s*$/.exec(text);
         if (!m) return null;
@@ -84,6 +86,7 @@ Object.assign(FileExplorer, {
     tickClock() {
         const clock = this.runningClock;
         if (!clock) return;
+        if (typeof heedClockSetBack === 'function') heedClockSetBack();
         const now = Date.now();
         const left = clock.startedAt + clock.durationMs - now;
         if (left <= 0) { this.endClock(); return; }
@@ -129,7 +132,9 @@ Object.assign(FileExplorer, {
         }
         if (timer) {
             colour(timer);
-            timer.querySelector('.cp-clock-digits').textContent = text;
+            const digits = timer.querySelector('.cp-clock-digits');
+            digits.textContent = text;
+            digits.classList.toggle('long', text.length > 8);
             this.paintRing(timer.querySelector('.cp-clock-face'), waiting ? 1 : left / clock.durationMs);
             const problems = this.isClockOf(this.contestFolder) && Array.isArray(this.contestMeta?.problems) ? this.contestMeta.problems : [];
             const solved = `${problems.filter(p => this.countsAsSolved(p)).length} / ${problems.length} solved`;
@@ -153,7 +158,11 @@ Object.assign(FileExplorer, {
             return;
         }
         if (!Array.isArray(meta.problems)) meta.problems = [];
-        for (const prob of meta.problems) { delete prob.solvedAtMs; delete prob.ojAccepted; }
+        for (const prob of meta.problems) {
+            delete prob.solvedAtMs;
+            delete prob.ojAccepted;
+            if (prob.status === 'ac') prob.ojAccepted = true;   // accepted before the start: running it again changes nothing
+        }
         meta.clock = { startedAt, durationMs };
         this.runningClock = { folder: folder.replace(/\\/g, '/'), name: meta.name || this.baseOf(folder), startedAt, durationMs };
         await this.saveContestMeta(folder, meta);
@@ -487,6 +496,7 @@ Object.assign(FileExplorer, {
                 : startedAt > Date.now() ? I18n.t('Starts at {0}, ends at {1}', hour(startedAt), end)
                     : I18n.t('Ends at {0}, {1} left', end, this.clockText(startedAt + durationMs - Date.now())));
             sum.classList.toggle('wrong', !!problem);
+            length.classList.toggle('long', length.value.length > 8);
             save.disabled = !!problem;
             if (durationMs) {
                 const round = this.CLOCK_ROUND * 60000;

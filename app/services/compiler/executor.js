@@ -12,7 +12,7 @@ const os = require('os');
 const crypto = require('crypto');
 const { spawn, exec, execFile } = require('child_process');
 const { StringDecoder } = require('string_decoder');
-const { getDetectedCompiler, getCompilerInfo, getCompilerEnv, getWritableBasePath, getUnbufferObjectPath } = require('./toolchain/detector');
+const { getDetectedCompiler, getCompilerInfo, getCompilerEnv, getUnbufferObjectPath } = require('./toolchain/detector');
 const { ensurePCH } = require('./build-support/pch-manager');
 const { ensureLauncher, getLauncherIfReady, launcherEnv, newStatsFile, readStats } = require('./run/run-launcher');
 const languages = require('./toolchain/languages');
@@ -238,22 +238,28 @@ function sendToRenderer(channel, ...args) {
     }
 }
 
+/** Stops the compiler that is running, of any language. The compile then ends as cancelled. */
+function cancelCompile() {
+    const compiler = activeCompilerProcess;
+    activeCompilerProcess = null;
+    // g++ removes its temporary files when it is asked to stop, which only POSIX can do.
+    if (compiler) { try { if (IS_WIN) killProcessTree(compiler); else compiler.kill(); } catch (_) { } }
+    languages.cancelBuild();
+    return compiler;
+}
+
 /**
  * Stop whatever the previous request left running: a compiler, another language's
  * build, the running program (releasing executable locks) and a live syntax check.
  * @returns {Promise<void>}
  */
 async function cancelActiveWork() {
-    if (activeCompilerProcess) {
-        try {
-            activeCompilerProcess.kill();
-        } catch (e) { }
-        activeCompilerProcess = null;
+    const compiler = cancelCompile();
+    if (compiler && compiler.exitCode === null && compiler.signalCode === null) {
         console.log(`[Compile] Cancelled previous active compilation`);
-        // Minimal pause to allow process teardown
-        await new Promise(r => setTimeout(r, 10));
+        // Its programs must be gone before the next build writes the same files.
+        await new Promise(done => { compiler.once('exit', done); setTimeout(done, 500); });
     }
-    languages.cancelBuild();
 
     // Terminate any running process and release executable locks
     stopProcess();
@@ -552,13 +558,8 @@ async function applyPCH(args, resolvedFlags, content, noBuildCache) {
     }
 }
 
-/** The result for a compiler that exited with `code` != 0, after logging stderr to compile_error.log. */
+/** The result for a compiler that exited with `code` != 0. */
 function compileFailureResult({ code, stderr, compilerExe, compileTime, linkedFiles }) {
-    // Log error for debugging
-    try {
-        fs.writeFileSync(path.join(getWritableBasePath(), 'compile_error.log'), stderr);
-    } catch (e) { }
-
     // Apple Clang answers to "g++" on macOS but ships no <bits/stdc++.h> (#58).
     if (IS_MAC && compilerExe === '/usr/bin/g++' && /bits\/stdc\+\+\.h'? file not found/.test(stderr)) {
         stderr += '\nApple Clang (/usr/bin/g++) has no <bits/stdc++.h>. Run "brew install gcc" in Terminal: '
@@ -992,13 +993,12 @@ async function runExternalLinux({ command, workingDir, env, startTime }) {
         });
     });
 
+    sendToRenderer('process-external-started');
     if (!term.waits) {
         // The terminal detached; we will never learn when the program ends.
         // Tell the UI right away so it doesn't sit in "running" forever.
         sendToRenderer('process-external-exit', { executionTime: 0, peakMemoryKB: 0 });
     }
-
-    sendToRenderer('process-external-started');
     return { success: true, external: true, message: `Running in external terminal (${term.bin})` };
 }
 
@@ -1431,14 +1431,6 @@ function ackOutput(runId, chars) {
     runningOutputAck(chars);
 }
 
-function isProcessRunning() {
-    return runningProcess !== null;
-}
-
-function getRunningProcess() {
-    return runningProcess;
-}
-
 module.exports = {
     compile,
     run,
@@ -1448,9 +1440,8 @@ module.exports = {
     sendInputFile,
     inputFileInfo,
     stopProcess,
+    cancelCompile,
     ackOutput,
-    isProcessRunning,
-    getRunningProcess,
     wasBuiltThisSession,
     setFileWatcherCallback,
     setSendToRendererCallback,

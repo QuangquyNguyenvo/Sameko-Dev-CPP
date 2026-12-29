@@ -97,6 +97,16 @@ check('file names from the renderer cannot leave the folder', () => {
 });
 
 const outcome = over => interactiveVerdict({ timedOut: false, memoryHit: false, solutionCode: 0, solutionSignal: null, interactorCode: 0, interactorKilled: false, ...over });
+// Every combination: the first of these that holds is the verdict.
+for (const timedOut of [false, true]) for (const memoryHit of [false, true]) for (const crashedFirst of [false, true])
+    for (const interactorKilled of [false, true]) for (const solutionCode of [0, 1, 3221225477]) for (const interactorCode of [0, 1, 2, 3, 7, 9]) {
+        const crashed = solutionCode !== 0;
+        if (crashedFirst && !crashed) continue;
+        const rules = [[timedOut, 'TLE'], [memoryHit, 'MLE'], [interactorKilled, crashed ? 'RE' : 'TLE'], [crashedFirst, 'RE'],
+            [[1, 2, 7].includes(interactorCode), 'WA'], [crashed, 'RE'], [interactorCode === 0, 'AC'], [true, 'FAIL']];
+        const state = { timedOut, memoryHit, crashedFirst, interactorKilled, solutionCode, interactorCode };
+        assert.equal(outcome(state), rules.find(([holds]) => holds)[1], JSON.stringify(state));
+    }
 check('interactor verdicts', () => {
     assert.equal(outcome({}), 'AC');
     assert.equal(outcome({ interactorCode: 1 }), 'WA');

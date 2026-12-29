@@ -125,6 +125,25 @@ async function main() {
         assert.equal(r.status, 'AC', JSON.stringify({ ...r, output: '' }));
     });
 
+    await t.check('either side may need seconds after the other has ended', async () => {
+        const say = (text, then) => `process.stdout.write(${JSON.stringify(text)}, () => { ${then} });`;
+        const WAIT = 'process.stdin.resume();';
+        const CRASH = process.platform === 'win32' ? 'process.exit(0xC0000005);' : "process.kill(process.pid, 'SIGSEGV');";
+        const ACCEPT = `process.stdin.once('data', () => { ${say('ok\n', 'process.exit(0);')} });`;
+        const REFUSE_AT_END = "process.stdin.resume(); process.stdin.on('end', () => process.exit(1));";
+        const cases = [
+            ['the interactor checks for 3 s', say('?\n', 'process.exit(0);'), "process.stdin.once('data', () => setTimeout(() => process.exit(0), 3000));", 1500, 'AC'],
+            ['the solution works 3 s more', say('?\n', 'setTimeout(() => process.exit(0), 3000);'), ACCEPT, 9000, 'AC'],
+            ['the solution never ends', say('?\n', WAIT + 'setInterval(() => {}, 1000);'), ACCEPT, 3500, 'TLE'],
+            ['a crash in the middle', say('?\n', CRASH), REFUSE_AT_END, 5000, 'RE'],
+            ['a crash after the refusal', `process.stdout.write('?\\n'); process.stdin.resume(); process.stdin.on('end', () => setTimeout(() => { ${CRASH} }, 300));`, "process.stdin.once('data', () => process.exit(1));", 5000, 'WA'],
+            ['exit code 1 is no crash', say('?\n', 'process.exit(1);'), REFUSE_AT_END, 5000, 'WA'],
+        ];
+        const got = await Promise.all(cases.map(([, solution, judge, timeLimit]) => runTest({
+            exePath: nodeProgram(solution), input: judge, interactor: process.execPath, expectedOutput: '', timeLimit, memoryLimit: 0 })));
+        assert.deepEqual(got.map((r, i) => `${cases[i][0]}: ${r.status}`), cases.map(([name, , , , want]) => `${name}: ${want}`), JSON.stringify(got.map(r => r.details)));
+    });
+
     cleanup();
     t.finish();
 }

@@ -14,7 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { StringDecoder } = require('string_decoder');
-const { appTempDir, ensurePrivateDir } = require('../../shared/platform');
+const { appTempDir, ensurePrivateDir, isProcessGone } = require('../../shared/platform');
 
 const REF = /^[0-9a-f]{32}$/;
 const EXPECTED_PREVIEW_CHARS = 64 * 1024;
@@ -77,9 +77,7 @@ function createStore({ root, limits = {} }) {
         try { names = fs.readdirSync(root); } catch (_) { }
         for (const name of names) {
             const pid = Number((/^(\d+)-[0-9a-f]+$/.exec(name) || [])[1]);
-            if (!pid) continue;
-            if (pid === process.pid) continue;
-            try { process.kill(pid, 0); continue; } catch (err) { if (err.code !== 'ESRCH') continue; }
+            if (!pid || pid === process.pid || !isProcessGone(pid)) continue;
             fs.promises.rm(path.join(root, name), { recursive: true, force: true }).catch(() => { });
         }
     }

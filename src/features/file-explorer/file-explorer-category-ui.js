@@ -69,8 +69,8 @@ Object.assign(FileExplorer, {
             });
         });
 
-        // Category items (click to open, right-click for menu) - supports both .cat-item and .cat-list-item
-        this.elements.tree.querySelectorAll('.cat-item, .cat-list-item').forEach(item => {
+        // Category items (click to open, right-click for menu) 
+        this.elements.tree.querySelectorAll('.cat-list-item').forEach(item => {
             item.addEventListener('click', (e) => {
                 const filePath = item.dataset.filePath;
                 if (filePath) {
@@ -317,7 +317,7 @@ Object.assign(FileExplorer, {
     _createDragGhost(sourceEl) {
         const ghost = document.createElement('div');
         ghost.className = 'explorer-drag-ghost';
-        const name = sourceEl.querySelector('.explorer-item-name, .cat-list-item-name, .cat-item-name');
+        const name = sourceEl.querySelector('.explorer-item-name, .cat-list-item-name');
         ghost.innerHTML = `
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0">
                 <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>

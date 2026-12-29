@@ -28,6 +28,9 @@ async function check(name, fn) {
     }
 }
 
+/** The time in a saved state, whatever sessions it is in. */
+const counted = ({ history, active }) => history.reduce((sum, session) => sum + session.durationMs, active ? active.lastSeenAt - active.startedAt : 0);
+
 const MODEL_SOURCE = fs.readFileSync(path.join(__dirname, '../../src/renderer/ui/ide-hours-model.js'), 'utf8');
 const TRACKER_SOURCE = fs.readFileSync(path.join(__dirname, '../../src/renderer/app/ide-hours.js'), 'utf8');
 
@@ -292,7 +295,7 @@ async function main() {
         t.IdeHours.render();
         assert.equal(t.text('ide-hours-today'), '10:00');
         work(5 * MIN);
-        assert.equal(t.writes.at(-1).active.lastSeenAt - t.writes.at(-1).active.startedAt, 15 * MIN);
+        assert.equal(counted(t.writes.at(-1)), 15 * MIN);
         now -= 3 * HOUR;
         t.heartbeat();
         work(5 * MIN);
@@ -302,7 +305,45 @@ async function main() {
         assert.equal(t.text('ide-hours-today'), '21:00', 'a hidden window beats once a minute');
         now += 8 * HOUR;
         t.fire('beforeunload');
-        assert.equal(t.syncWrites[0].history[0].durationMs, 21 * MIN);
+        assert.equal(counted(t.syncWrites[0]), 21 * MIN);
+    });
+
+    await check('any order of work and sleep: every hour of every day has the time worked in it', async () => {
+        let state = 7;
+        const random = n => { state = (state * 48271) % 2147483647; return state % n; };
+        for (let order = 0; order < 60; order++) {
+            const start = new Date(2026, 0, 5, random(24), random(60)).getTime();
+            let now = start;
+            const t = loadTracker({ now: () => now });
+            await t.IdeHours.init();
+            const days = new Map();   // day -> ms worked; the model knows nothing of sessions
+            const hours = Array(24).fill(0);
+            for (let i = 0; i < 12; i++) {
+                if (random(3)) {
+                    for (let left = (1 + random(500)) * 15; left > 0; left -= 15) {
+                        const at = new Date(now);
+                        // A step over the full hour is split there, as the clock on the wall is.
+                        const over = Math.max(0, now + 15000 - new Date(now).setMinutes(60, 0, 0));
+                        for (const [time, ms] of [[at, 15000 - over], [new Date(now + 15000), over]]) {
+                            const day = new Date(time).setHours(0, 0, 0, 0);
+                            days.set(day, (days.get(day) || 0) + ms);
+                            if (day !== hours.day) { hours.fill(0); hours.day = day; }
+                            hours[time.getHours()] += ms;
+                        }
+                        now += 15000;
+                        t.heartbeat();
+                    }
+                } else {
+                    now += (3 + random(1200)) * MIN;
+                    t.heartbeat();
+                }
+            }
+            const saved = t.writes.at(-1);
+            const stats = M.stats(saved, now, 30);
+            for (const { start: day, ms } of stats.days) assert.equal(ms, days.get(day) || 0, `order ${order}`);
+            const today = new Date(now).setHours(0, 0, 0, 0);
+            assert.deepEqual([...stats.hours], hours.day === today ? [...hours] : Array(24).fill(0), `order ${order}`);
+        }
     });
 
     await check('a sleep past midnight starts a new session, so each day keeps its hours', async () => {

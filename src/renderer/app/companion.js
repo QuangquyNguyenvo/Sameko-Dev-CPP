@@ -87,7 +87,6 @@ function initCompetitiveCompanion() {
     document.getElementById('btn-add-test')?.addEventListener('click', () => addTestCase());
     document.getElementById('btn-delete-test')?.addEventListener('click', deleteTestCase);
 
-    document.getElementById('btn-add-test-panel')?.addEventListener('click', () => addTestCaseForEditing());
     TestRowTools.init();
 
     // Save changes to current test case
@@ -98,6 +97,7 @@ function initCompetitiveCompanion() {
         if (ccProblem && ccProblem.tests && ccProblem.tests[ccTestIndex]) {
             storeBoxesInTest(ccProblem.tests[ccTestIndex]);
         }
+        scheduleSessionSave();
     };
 
     inputArea?.addEventListener('input', saveCurrentTest);
@@ -105,7 +105,6 @@ function initCompetitiveCompanion() {
 
 
     document.getElementById('cc-close')?.addEventListener('click', hideCCPopup);
-    document.getElementById('cc-cancel')?.addEventListener('click', hideCCPopup);
     document.getElementById('cc-retry-server')?.addEventListener('click', () => startCCServer(false));
     document.getElementById('cc-install')?.addEventListener('click', () => {
         window.electronAPI?.ccOpenExtensionPage?.();
@@ -191,30 +190,38 @@ function addTestCaseForEditing(input = '') {
     Dock.show('io');
 }
 
-async function deleteTestCase() {
-    if (!ccProblem || !ccProblem.tests || ccProblem.tests.length === 0 || ccTestIndex < 0) return;
-
+/** Asks, then says where the test is by now; -1 when it stays, or another problem arrived meanwhile. */
+async function confirmDeleteTest(index) {
+    const problem = ccProblem;
+    const test = problem.tests[index];
     const confirmed = await showConfirmDialog({
         title: 'Delete Test Case',
-        message: `Delete Test Case ${ccTestIndex + 1}?`,
+        message: `Delete Test Case ${index + 1}?`,
         confirmText: 'Delete',
         danger: true
     });
-    if (!confirmed) return;
+    return confirmed && ccProblem === problem ? problem.tests.indexOf(test) : -1;
+}
 
-    ccProblem.tests.splice(ccTestIndex, 1);
+async function deleteTestCase() {
+    if (!ccProblem || !ccProblem.tests || ccProblem.tests.length === 0 || ccTestIndex < 0) return;
+
+    const deleted = await confirmDeleteTest(ccTestIndex);
+    if (deleted < 0) return;
+
+    ccTestIndex = deleted;
+    ccProblem.tests.splice(deleted, 1);
     resetTestRunResults();
 
     if (ccProblem.tests.length === 0) {
-        document.getElementById('input-area').value = '';
-        document.getElementById('expected-area').value = '';
-        ccTestIndex = 0;
+        unselectTestCase();
     } else {
         ccTestIndex = Math.max(0, ccTestIndex - 1);
         switchTestCase(ccTestIndex);
     }
     updateTestNavUI();
     renderTestResults();
+    touchProblem();
 
     setTimeout(() => {
         if (App.editor) App.editor.focus();
@@ -224,29 +231,22 @@ async function deleteTestCase() {
 async function deleteTestCaseByIndex(index) {
     if (!ccProblem || !ccProblem.tests || index < 0 || index >= ccProblem.tests.length) return;
 
-    const confirmed = await showConfirmDialog({
-        title: 'Delete Test Case',
-        message: `Delete Test Case ${index + 1}?`,
-        confirmText: 'Delete',
-        danger: true
-    });
-    if (!confirmed) return;
+    index = await confirmDeleteTest(index);
+    if (index < 0) return;
 
     ccProblem.tests.splice(index, 1);
     resetTestRunResults();
 
     if (ccProblem.tests.length === 0) {
-        document.getElementById('input-area').value = '';
-        document.getElementById('expected-area').value = '';
-        ccTestIndex = 0;
+        if (ccTestIndex >= 0) unselectTestCase();
     } else {
-        if (ccTestIndex >= ccProblem.tests.length) {
-            ccTestIndex = ccProblem.tests.length - 1;
-        }
+        // The selected test stays selected; if it is the deleted one, the next takes its place.
+        if (ccTestIndex > index || ccTestIndex >= ccProblem.tests.length) ccTestIndex--;
         switchTestCase(ccTestIndex);
     }
     updateTestNavUI();
     renderTestResults();
+    touchProblem();
 
     setTimeout(() => {
         if (App.editor) App.editor.focus();
@@ -256,19 +256,17 @@ async function deleteTestCaseByIndex(index) {
 async function deleteAllTestCases() {
     if (!ccProblem || !ccProblem.tests || ccProblem.tests.length === 0) return;
 
+    const { tests } = ccProblem;
     const confirmed = await showConfirmDialog({
         title: 'Delete All Test Cases',
         message: `Delete all ${ccProblem.tests.length} test cases? This action cannot be undone.`,
         confirmText: 'Delete All',
         danger: true
     });
-    if (!confirmed) return;
+    if (!confirmed || ccProblem?.tests !== tests) return;   // other tests arrived meanwhile
 
     ccProblem.tests = [];
-    ccTestIndex = 0;
-
-    document.getElementById('input-area').value = '';
-    document.getElementById('expected-area').value = '';
+    if (ccTestIndex >= 0) unselectTestCase();
 
     resetTestRunResults();
     updateTestNavUI();
@@ -278,6 +276,7 @@ async function deleteAllTestCases() {
         if (App.editor) App.editor.focus();
     }, 50);
 
+    touchProblem();
     log('All test cases deleted', 'info');
 }
 
@@ -534,12 +533,14 @@ async function importReceivedProblem(problem) {
     const testCount = ccProblem?.tests?.length || 0;
     ccTestIndex = -1;
 
+    const focused = document.activeElement;
     // Clear any stale Expected/Actual comparison from a previous problem/run
     resetTestRunResults();
 
     updateTestNavUI();
     renderTestResults(); // Initialize list
     if (App.settings.oj?.afterImport === 'first-test' && testCount > 0) switchTestCase(0);
+    if (quiet && focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
 
     if (!quiet) Dock.open('io');
 
@@ -583,13 +584,6 @@ function updateTestNavUI() {
         runAllBtn.style.display = testCount > 0 ? 'flex' : 'none';
     }
 
-    // Show/hide Panel Add button
-    const panelAddBtn = document.getElementById('btn-add-test-panel');
-    if (panelAddBtn) {
-        // Always show Add button to allow manual test creation
-        panelAddBtn.style.display = 'flex';
-    }
-
     if (!testNav || !testLabel) return;
 
     // Always show nav if we have any tests, OR if we want to allow adding
@@ -628,7 +622,8 @@ function updateTestNavUI() {
 }
 
 
-// What the Input box held while no test was selected, per tab: unselecting a test brings it back.
+// What the boxes held while no test was selected, per tab ({ input, expected }): unselecting a test
+// brings it back.
 const ownInputByTab = new Map();
 // The test that was selected before unselecting, per tab: selecting again returns to it.
 const lastTestByTab = new Map();
@@ -650,20 +645,34 @@ function unselectTestCase() {
     showTestInBoxes(null);   // lets go of an input file the test had attached
     const inputArea = document.getElementById('input-area');
     const expectedArea = document.getElementById('expected-area');
-    if (inputArea) inputArea.value = ownInputByTab.get(getPreferredTabId()) ?? '';
+    const own = ownInputByTab.get(getPreferredTabId());
+    if (inputArea) inputArea.value = own?.input ?? '';
     if (expectedArea) {
         expectedArea.readOnly = false;
-        expectedArea.value = '';
+        expectedArea.value = own?.expected ?? '';
     }
     switchToExpectedEdit();
     updateTestNavUI();
     if (typeof markSelectedTestRow === 'function') markSelectedTestRow();
 }
 
+function typedBoxes() {
+    return { input: document.getElementById('input-area')?.value || '', expected: document.getElementById('expected-area')?.value || '' };
+}
+
+/** The user's own text for the boxes of a tab, not a test's, or null: what a restart brings back. */
+function ownBoxesOf(tab) {
+    const live = tab.id === getPreferredTabId();
+    const own = selectedTestOf(tab) ? ownInputByTab.get(tab.id) : live ? typedBoxes() : App.ioByTab[tab.id];
+    const { input = '', expected = '' } = own || {};
+    return (input || expected) && input.length + expected.length <= MAX_KEPT_BOXES ? { input, expected } : null;
+}
+const MAX_KEPT_BOXES = 256 * 1024;   // characters; the session is written every few seconds
+
 function switchTestCase(index) {
     if (!ccProblem || !ccProblem.tests || index < 0 || index >= ccProblem.tests.length) return;
 
-    if (ccTestIndex < 0) ownInputByTab.set(getPreferredTabId(), document.getElementById('input-area')?.value || '');
+    if (ccTestIndex < 0) ownInputByTab.set(getPreferredTabId(), typedBoxes());
     ccTestIndex = index;
     const test = ccProblem.tests[index];
 
@@ -678,7 +687,7 @@ function switchTestCase(index) {
     if (!result || !showTestRunResult(test, result)) switchToExpectedEdit();
 }
 
-function showTestResultDiff(expectedText, actualText) {
+function showTestResultDiff(expectedText, actualText, accepted = false) {
     const diffDisplay = document.getElementById('expected-diff');
     const textarea = document.getElementById('expected-area');
 
@@ -687,7 +696,7 @@ function showTestResultDiff(expectedText, actualText) {
         return;
     }
 
-    const diff = buildCompactDiffHtml(expectedText, actualText, { normalize: true });
+    const diff = judgedDiff(ccProblem, expectedText, actualText, accepted);
 
     if (diffDisplay && textarea) {
         diffDisplay.innerHTML = diff.html;

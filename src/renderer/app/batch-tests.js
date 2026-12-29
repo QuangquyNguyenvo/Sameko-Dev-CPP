@@ -61,7 +61,18 @@ function tagTestResult(result, index) {
 function resetTestRunResults() {
     batchTestResults = [];
     showTestInBoxes(null);
-    switchToExpectedEdit();
+    showExpectedText();
+}
+
+/** Results by the numbers their tests have now: some may have been deleted during the run. */
+function renumberResults(problem, tests, results) {
+    const at = new Map(problem.tests.map((test, i) => [test, i]));
+    return results.filter(r => at.has(tests[r.testIndex])).map(r => tagTestResult(r, at.get(tests[r.testIndex])));
+}
+
+/** What a test's program wrote to stderr. `error` is that too, but only of a program that ran. */
+function testResultStderr(result) {
+    return result?.stderr ?? (result?.exitCode !== undefined ? result.error : '') ?? '';
 }
 
 const MAX_DIFF_PREVIEW_CHARS = 8192;
@@ -89,12 +100,16 @@ function toggleExpandAllTests() {
 
 function buildTestDiffHtml(test, result) {
     const actual = result ? (result.actualOutput ?? result.output) : undefined;
-    if (typeof actual !== 'string') return '';
+    if (typeof actual !== 'string') {
+        if (result?.outputLength === undefined) return '';
+        // Large: only its start is here (test-output-store.js).
+        return `<pre class="io-all-pre">${escHtml(result.outputHead || '')}</pre><div class="diff-line diff-skip">${escHtml(I18n.t('… {0} characters in all', result.outputLength.toLocaleString('en-US')))}</div>`;
+    }
     const expectedText = test.outputPath ? (result.expectedPreview || '') : (test.output || '');
     const cap = test.outputPath ? Math.max(MAX_DIFF_PREVIEW_CHARS, expectedText.length) : actual.length;
     const actualText = actual.length > cap ? actual.slice(0, cap) : actual;
-    if (typeof buildCompactDiffHtml === 'function' && (expectedText.trim() || actualText.trim())) {
-        return buildCompactDiffHtml(expectedText, actualText, { normalize: true }).html;
+    if (!result.unjudged && (expectedText.trim() || actualText.trim())) {
+        return judgedDiff(ccProblem, expectedText, actualText, result.status === 'AC').html;
     }
     return `<pre class="io-all-pre">${escHtml(actualText)}</pre>`;
 }
@@ -140,16 +155,17 @@ function renderIOAllTests() {
         const timeStr = result ? formatTestTime(result.executionTime || 0) : '';
         const details = result ? translateTestDetails(result) : '';
         const diffHtml = buildTestDiffHtml(test, result);
-        const stderrText = result?.stderr || '';
+        const stderrText = testResultStderr(result);
 
+        // The parser drops a newline right after <textarea>: the one put there, not the test's own.
         // Rows: the text's lines (a final newline adds none), 1 to 8; the grip makes it taller.
         const rows = text => Math.min(8, Math.max(1, String(text || '').replace(/\r?\n$/, '').split('\n').length));
         const inputBlock = test.inputPath
             ? `<div class="io-all-file" title="${escHtml(test.inputPath)}">File: ${escHtml(test.source || test.inputPath)}</div>`
-            : `<textarea class="io-all-textarea${rows(test.input) < 8 ? ' fits' : ''}" data-io-input="${idx}" rows="${rows(test.input)}" style="--rows: ${rows(test.input)}" spellcheck="false" placeholder="Input...">${escHtml(test.input || '')}</textarea>`;
+            : `<textarea class="io-all-textarea${rows(test.input) < 8 ? ' fits' : ''}" data-io-input="${idx}" rows="${rows(test.input)}" style="--rows: ${rows(test.input)}" spellcheck="false" placeholder="Input...">\n${escHtml(test.input || '')}</textarea>`;
         const expectedBlock = test.outputPath
             ? `<div class="io-all-file" title="${escHtml(test.outputPath)}">File: ${escHtml(test.outputPath)}</div>`
-            : `<textarea class="io-all-textarea${rows(test.output) < 8 ? ' fits' : ''}" data-io-expected="${idx}" rows="${rows(test.output)}" style="--rows: ${rows(test.output)}" spellcheck="false" placeholder="Expected...">${escHtml(test.output || '')}</textarea>`;
+            : `<textarea class="io-all-textarea${rows(test.output) < 8 ? ' fits' : ''}" data-io-expected="${idx}" rows="${rows(test.output)}" style="--rows: ${rows(test.output)}" spellcheck="false" placeholder="Expected...">\n${escHtml(test.output || '')}</textarea>`;
 
         return `
             <div class="io-all-card status-${escHtml(statusClass)}${test.disabled ? ' item-off' : ''}" data-io-card="${idx}">
@@ -337,6 +353,10 @@ function takeRunAllSnapshot() {
 
     if (isBatchTesting) {
         log('Tests are already running...', 'warning');
+        return null;
+    }
+    if (isBuilding) {   // a second build would cancel it
+        log('Build in progress...', 'warning');
         return null;
     }
 
@@ -604,6 +624,7 @@ function formatBatchDebugLine(dbg) {
 
 /** Hands the results to the tested tab (storeTestResults), the TESTS list and the explorer. */
 function publishRunAllResults(run, finalResults) {
+    finalResults = renumberResults(run.problem, run.tests, finalResults);
     // Update UI
     if (storeTestResults(run.tab, run.problem, finalResults)) {
         renderTestResults();
@@ -622,6 +643,10 @@ async function runSingleTestByIndex(testIndex) {
 
     if (isBatchTesting) {
         log('Batch tests are running. Please wait.', 'warning');
+        return;
+    }
+    if (isBuilding) {
+        log('Build in progress...', 'warning');
         return;
     }
 
@@ -708,13 +733,17 @@ async function runSingleTestByIndex(testIndex) {
         const live = getPreferredTabId() === tab.id && ccProblem === problem;
         const owned = live ? batchTestResults : (tab.testState && tab.testState.problem === problem ? tab.testState.results : null);
         const list = Array.isArray(owned) ? owned.slice() : [];
-        const existingIdx = list.findIndex(r => r.testIndex === testIndex);
-        if (existingIdx >= 0) list.splice(existingIdx, 1, result);
-        else list.push(result);
+        const index = problem.tests.indexOf(test);   // -1: deleted meanwhile
+        if (index >= 0) {
+            tagTestResult(result, index);
+            const existingIdx = list.findIndex(r => r.testIndex === index);
+            if (existingIdx >= 0) list.splice(existingIdx, 1, result);
+            else list.push(result);
 
-        if (storeTestResults(tab, problem, list)) {
-            renderTestResults();
-            switchTestCase(testIndex);
+            if (storeTestResults(tab, problem, list)) {
+                renderTestResults();
+                switchTestCase(index);
+            }
         }
 
         const timeStr = result.executionTime >= 1000
@@ -975,24 +1004,18 @@ function buildCompileFlags(options = {}) {
         }
     }
 
-    const fastDebugMode = App.settings.compiler.fastDebugMode !== false;
     const hasUserOptimization = !!App.settings.compiler.optimization;
 
     if (options.judge && (!hasUserOptimization || App.settings.compiler.optimization === '-O0')) {
         flags.push('-O2');
     } else if (hasUserOptimization) {
         flags.push(App.settings.compiler.optimization);
-    } else if (fastDebugMode) {
+    } else {
         flags.push('-O0', '-g0');
     }
 
     if (App.settings.compiler.warnings) {
         flags.push('-Wall', '-Wextra');
-    }
-
-    if (fastDebugMode) {
-        if (App.settings.compiler.disableExceptions) flags.push('-fno-exceptions');
-        if (App.settings.compiler.disableRTTI) flags.push('-fno-rtti');
     }
 
     // Windows gives a program 2 MB of stack, so a DFS 100,000 levels deep (a path-shaped tree,

@@ -94,8 +94,13 @@ const linkedInputFiles = new Set();
 /** What the user typed goes into the test, except the sides that live in a file. */
 function storeBoxesInTest(test) {
     if (!test) return;
-    if (!test.inputPath) test.input = document.getElementById('input-area').value;
-    if (!test.outputPath) test.output = document.getElementById('expected-area').value;
+    // A box shows CRLF as LF: text the user did not touch stays as it is.
+    const typed = (id, stored) => {
+        const { value } = document.getElementById(id);
+        return value === String(stored || '').replace(/\r\n?/g, '\n') ? stored || '' : value;
+    };
+    if (!test.inputPath) test.input = typed('input-area', test.input);
+    if (!test.outputPath) test.output = typed('expected-area', test.output);
 }
 
 let expectedPreviewJob = 0;
@@ -172,10 +177,11 @@ const TEST_OUTPUT_PATIENCE_MS = 150;
  * @returns {boolean} false when the result has no output to show
  */
 function showTestRunResult(test, result) {
+    if (result.unjudged) return false;
     const output = testResultOutput(result, !!test.outputPath);
     if (output === undefined) return false;
     if (typeof output === 'string' && !test.outputPath) {
-        showTestResultDiff(test.output || '', output);
+        showTestResultDiff(test.output || '', output, result.status === 'AC');
         return true;
     }
     loadTestDiff(test, result, output);
@@ -205,10 +211,10 @@ async function loadTestDiff(test, result, pending) {
         return;
     }
     if (!preview) {
-        showTestResultDiff(test.output || '', output);
+        showTestResultDiff(test.output || '', output, result.status === 'AC');
         return;
     }
-    showTestResultDiff(file.expectedPreview, output.slice(0, file.expectedPreview.length));
+    showTestResultDiff(file.expectedPreview, output.slice(0, file.expectedPreview.length), result.status === 'AC');
 }
 
 /** A pending result action belongs to this test and the data it showed. */
@@ -524,8 +530,26 @@ function stopwatchMs(watch) {
     return (watch.ms || 0) + (watch.startedAt ? Math.max(0, Date.now() - watch.startedAt) : 0);
 }
 
+let lastClockTick = 0;
+
+/** The computer's clock was set back: what runs here keeps the time it had. A contest follows the clock. */
+function heedClockSetBack() {
+    const now = Date.now();
+    const back = lastClockTick - now;
+    lastClockTick = now;
+    if (back < 2000) return;
+    const watches = new Set([ccProblem, ...App.tabs.map(tab => tab.testState?.problem)].map(problem => problem?.stopwatch));
+    for (const watch of watches) if (watch?.startedAt) watch.startedAt -= back;
+    const timer = FileExplorer.runningClock;
+    if (timer && !timer.folder) {
+        timer.startedAt -= back;
+        FileExplorer.saveState();
+    }
+}
+
 /** Paints the clock beside Run for the focused problem, every second while it runs. */
 function renderStopwatch() {
+    heedClockSetBack();
     const running = !!ccProblem?.stopwatch?.startedAt;
     if (running && !stopwatchTimer) stopwatchTimer = setInterval(renderStopwatch, 1000);
     if (!running && stopwatchTimer) {

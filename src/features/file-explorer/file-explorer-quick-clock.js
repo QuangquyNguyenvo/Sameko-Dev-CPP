@@ -134,6 +134,11 @@ Object.assign(FileExplorer, {
             this.closeQuickClock();
             button.focus();
         };
+        const onResize = () => {
+            window.removeEventListener('resize', onResize);
+            if (pop.isConnected) this.closeQuickClock();
+        };
+        window.addEventListener('resize', onResize);
         document.addEventListener('pointerdown', away, true);
         document.addEventListener('keydown', onKey, true);
         this.paintQuickClockPopover();

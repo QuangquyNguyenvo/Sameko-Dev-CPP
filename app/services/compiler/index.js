@@ -17,7 +17,6 @@ module.exports = {
     ensureRunLauncher: runLauncher.ensureLauncher,
     // Detector
     detectCompiler: detector.detectCompiler,
-    getCompilerVersion: detector.getCompilerVersion,
     getDetectedCompiler: detector.getDetectedCompiler,
     getCompilerInfo: detector.getCompilerInfo,
     getCompilerBinDir: detector.getCompilerBinDir,
@@ -27,13 +26,11 @@ module.exports = {
 
     // Warmup
     performCompilerWarmup: warmup.performCompilerWarmup,
-    quickWarmup: warmup.quickWarmup,
 
     // PCH Manager
     ensurePCH: pchManager.ensurePCH,
     getPCHKey: pchManager.getPCHKey,
     cleanPCHCache: pchManager.cleanPCHCache,
-    getPCHDir: pchManager.getPCHDir,
 
     // Executor
     compile: executor.compile,
@@ -44,9 +41,8 @@ module.exports = {
     sendInputFile: executor.sendInputFile,
     inputFileInfo: executor.inputFileInfo,
     stopProcess: executor.stopProcess,
+    cancelCompile: executor.cancelCompile,
     ackOutput: executor.ackOutput,
-    isProcessRunning: executor.isProcessRunning,
-    getRunningProcess: executor.getRunningProcess,
     setFileWatcherCallback: executor.setFileWatcherCallback,
     setSendToRendererCallback: executor.setSendToRendererCallback,
 };

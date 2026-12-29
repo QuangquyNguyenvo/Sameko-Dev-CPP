@@ -117,7 +117,6 @@ Object.assign(FileExplorer, {
         } else if (!row.classList.contains('companion') && !row.classList.contains('build-file')) {
             // Compiler output is binary, so it is never opened.
             this.openFile(path);
-            if (this.displayMode === 'contest' && problemId) this.SessionTimer.onFileOpen(problemId);
         }
     },
 

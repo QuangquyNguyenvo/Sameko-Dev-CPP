@@ -47,7 +47,7 @@
 /* Kawaii Light: the header buttons' text (--bg-ocean-dark) is the same blue as their
  * background, so Run All, Delete All and Start were unreadable; its primary-button text is white. */
 @container style(--component-style: kawaii-light) {
-    :root .run-all-btn,
+    :root .run-all-btn:not(.graph-preview-btn),
     :root .stress-btn.primary {
         color: var(--btn-primary-text);
     }
@@ -284,7 +284,7 @@
 }
 
 .stress-need {
-    color: var(--warning, var(--text-primary));
+    color: var(--text-primary);
     font-weight: 700;
 }
 

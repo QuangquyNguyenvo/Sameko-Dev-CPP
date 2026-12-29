@@ -175,7 +175,7 @@ function samePath(a, b) {
     return fold(a) === fold(b);
 }
 
-/** @type {Map<string, {watcher: fs.FSWatcher, mtime: number, writing?: number}>} */
+/** @type {Map<string, {watcher: fs.FSWatcher, mtime: number}>} */
 const fileWatchers = new Map();
 /** Re-watch timers after a replace-by-rename (Linux); unwatchFile cancels them. */
 const pendingRewatch = new Map();
@@ -218,7 +218,7 @@ function startWatcher(filePath) {
 
         const notifyIfChanged = () => {
             const current = fileWatchers.get(filePath);
-            if (!current || current.writing > 0) return;
+            if (!current) return;
             try {
                 const newMtime = fs.statSync(filePath).mtimeMs;
                 if (newMtime !== current.mtime) {
@@ -245,17 +245,22 @@ function startWatcher(filePath) {
             const hadWatcher = fileWatchers.has(filePath);
             stopWatcher(filePath);
             cancelRewatch(filePath);
-            pendingRewatch.set(filePath, setTimeout(() => {
+            const rewatch = () => {
                 pendingRewatch.delete(filePath);
                 // Unwatched meanwhile (tab closed) or being saved by us: nothing to do.
                 if (!watchWanted.has(filePath) || writesInFlight.has(filePath)) return;
-                if (!fs.existsSync(filePath)) return;
+                // Deleted: another program may write it again later (git checkout, a generator).
+                if (!fs.existsSync(filePath)) {
+                    pendingRewatch.set(filePath, setTimeout(rewatch, 1000));
+                    return;
+                }
                 startWatcher(filePath);
                 // The file was replaced wholesale, so it changed by definition.
                 if (hadWatcher && mainWindow && !mainWindow.isDestroyed()) {
                     mainWindow.webContents.send(IPC.EVENTS.FILE_CHANGED_EXTERNAL, { path: filePath });
                 }
-            }, 50));
+            };
+            pendingRewatch.set(filePath, setTimeout(rewatch, 50));
         });
 
         fileWatchers.set(filePath, { watcher, mtime: stats.mtimeMs });

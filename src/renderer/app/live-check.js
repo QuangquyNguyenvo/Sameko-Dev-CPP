@@ -191,7 +191,8 @@ function showIndentMenu(at) {
     }
 }
 
-function scheduleLiveCheck() {
+/** @param {{typing?: boolean}} [options] typing: false when another tab came to the front */
+function scheduleLiveCheck({ typing = true } = {}) {
     if (!App.settings.editor.liveCheck || !window.electronAPI?.syntaxCheck) {
         setLiveCheckUIState('disabled');
         return;
@@ -203,7 +204,7 @@ function scheduleLiveCheck() {
         clearTimeout(liveCheckTimer);
     }
 
-    if (!isBuilding && !App.isRunning) {
+    if (typing && !isBuilding && !App.isRunning) {
         setLiveCheckUIState('pending');
         setStatus('Typing…', 'checking');
     }
@@ -371,6 +372,7 @@ function clearLiveCheckMarkers(model = null) {
 
 function applySettings() {
     if (typeof syncStressInputs === 'function') syncStressInputs();
+    if (typeof LocalHistory !== 'undefined') LocalHistory.loadSettings();   // it keeps a copy
     const performanceMode = !!App.settings.appearance.performanceMode;
     const opts = {
         fontSize: App.settings.editor.fontSize,
@@ -412,6 +414,7 @@ function applySettings() {
     // Apply panel font size to terminal, I/O panels
     const panelFontSize = App.settings.execution.panelFontSize || 13;
     document.documentElement.style.setProperty('--panel-font-size', panelFontSize + 'px');
+    document.documentElement.style.setProperty('--editor-font', App.settings.editor.fontFamily || '');   // code in the Markdown preview
     if (window.TerminalManager) TerminalManager.setFontSize(panelFontSize);
     if (!App.settings.terminal?.fontSize && window.ShellTerminal?.setFontSize) ShellTerminal.setFontSize(panelFontSize);
 

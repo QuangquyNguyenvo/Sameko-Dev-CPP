@@ -111,6 +111,8 @@ app.on('before-quit', () => {
 app.on('will-quit', (event) => {
     // Require on demand to avoid blocking startup
     const discordRPC = require('./services/discord-rpc-service');
+    try { require('./services/competitive/test-runs').stopAllTestRuns(); } catch (_) { }
+    try { require('./services/compiler').stopProcess(); } catch (_) { }
     if (!discordRPC.isRpcConnected()) return; // nothing to clear, let quit proceed
     event.preventDefault();
     discordRPC.destroy().finally(() => {

@@ -104,6 +104,11 @@
     color: var(--success);
 }
 
+/* Sakura's green is a pale fill colour, not one for text. */
+@container style(--component-style: sakura) {
+    :root .test-count { color: var(--text-primary); }
+}
+
 .tests-results-body {
     flex: 1;
     overflow-y: auto;
@@ -1240,6 +1245,11 @@ button.test-tool-control.primary:hover {
     opacity: 0.92;
 }
 
+/* The warning colour is pale in every dark theme, and so is their text. */
+[data-theme-variant="dark"] .test-result-status:is(.TLE, .MLE, .RE) {
+    color: var(--bg-ocean-dark, #222);
+}
+
 .test-result-status.CE {
     background: var(--text-muted);
     color: var(--btn-primary-text, white);
@@ -1389,7 +1399,7 @@ button.test-tool-control.primary:hover {
 }
 
 .test-summary-stat.failed {
-    color: var(--test-fail, var(--danger));
+    color: var(--test-fail, color-mix(in srgb, var(--danger, var(--error)) 65%, var(--text-primary)));
     background: color-mix(in srgb, var(--danger, var(--error)) 12%, transparent);
 }
 
@@ -1398,16 +1408,6 @@ button.test-tool-control.primary:hover {
     margin-left: auto;
     background: color-mix(in srgb, var(--bg-panel, #fff) 74%, transparent);
     font-family: 'JetBrains Mono', monospace;
-}
-
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-    }
-
-    to {
-        opacity: 1;
-    }
 }
 
 /* ===== RESPONSIVE - IO PANEL ===== */
@@ -1530,7 +1530,7 @@ button.test-tool-control.primary:hover {
 
 .template-lang.active {
     background: var(--editor-bg);
-    color: var(--text-primary);
+    color: var(--editor-fg, var(--text-primary));
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 80%, transparent);
 }
 

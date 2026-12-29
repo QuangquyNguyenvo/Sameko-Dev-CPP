@@ -52,7 +52,6 @@
     text-decoration-style: dotted;
 }
 
-
 /* Contest sub-categories section */
 .cp-sub-contest-section {
     margin-bottom: 2px;
@@ -286,7 +285,6 @@
 .cp-row-time {
     font-size: 10px;
     color: var(--text-muted, #8abac5);
-    opacity: 0.7;
     flex-shrink: 0;
     font-variant-numeric: tabular-nums;
 }
@@ -314,26 +312,6 @@
 
 .cp-problem-row-item.cp-status-testing {
     background: rgba(255, 183, 77, 0.06);
-}
-
-.cp-prob-sub-item {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 10px 3px 38px;
-    cursor: pointer;
-    font-size: 11px;
-    color: var(--text-secondary, #7eb8c5);
-    transition: background 0.12s;
-}
-
-.cp-prob-sub-item:hover {
-    background: var(--bg-ocean-light, rgba(188, 226, 245, 0.15));
-}
-
-.cp-prob-sub-item.current {
-    color: var(--text-primary, #2a5a75);
-    font-weight: 600;
 }
 
 /* CP Status Icon in tree row */
@@ -408,21 +386,6 @@
     margin-right: 2px;
 }
 
-/* Tree row flash highlight animation */
-.highlight-flash {
-    animation: row-flash 1s ease;
-}
-
-@keyframes row-flash {
-    0% {
-        background: rgba(136, 201, 234, 0.4);
-    }
-
-    100% {
-        background: transparent;
-    }
-}
-
 /* CP Wizard Dialog Extra Styles */
 .cp-wizard-dialog {
     min-width: 380px;
@@ -488,12 +451,7 @@
     border-color: var(--border, rgba(255, 255, 255, 0.1));
 }
 
-[data-theme-variant="dark"] .cp-prob-sub-item:hover {
-    background: rgba(255, 255, 255, 0.04);
-}
-
 /* ===== END CP CONTEST MODE STYLES ===== */
-
 
 /* ===== Contest clock and UPSOLVE (file-explorer-clock.js) ===== */
 /* Fifteen minutes left. Light themes may have a pale --warning, which numbers cannot be read in. */
@@ -519,7 +477,7 @@
 #explorer-clock > .cp-clock { padding-bottom: 12px; border-bottom: none; }
 
 .cp-clock-solved {
-    flex: 1 1 0;
+    flex: 1 0 auto;
     min-width: 0;
     overflow: hidden;
     font-size: 12px;
@@ -632,6 +590,10 @@
     text-align: center;
     color: var(--text-primary);
 }
+
+/* 100:00:00, or the minus of a clock that has not started */
+#cp-clock-length.long,
+.cp-clock-digits.long { font-size: 30px; }
 
 #cp-clock-length:focus { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
 

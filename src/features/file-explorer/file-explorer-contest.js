@@ -88,7 +88,6 @@ Object.assign(FileExplorer, {
                 // Open the file
                 const filePath = chip.dataset.path || `${this.currentFolder}/${problemId}.cpp`.replace(/\\/g, '/');
                 this.openFile(filePath);
-                this.SessionTimer.onFileOpen(problemId);
             });
 
             chip.addEventListener('contextmenu', (e) => {
@@ -155,13 +154,6 @@ Object.assign(FileExplorer, {
             });
         }
 
-        // Sub-items (approaches, test files) click to open
-        this.elements.tree.querySelectorAll('.cp-prob-sub-item').forEach(item => {
-            item.addEventListener('click', (e) => {
-                const path = item.dataset.path;
-                if (path) this.openFile(path);
-            });
-        });
     },
 
     /**
@@ -475,7 +467,6 @@ Object.assign(FileExplorer, {
             <div class="context-item" data-action="set-platform">Set Platform</div>
             <div class="context-separator"></div>
             <div class="context-item" data-action="reset-all-status">Reset All Status</div>
-            <div class="context-item" data-action="remove-contest-marker">Remove Contest Marker</div>
             <div class="context-separator"></div>
             <div class="context-item" data-action="delete-contest-folder" style="color:#ef5350">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#ef5350" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
@@ -519,15 +510,6 @@ Object.assign(FileExplorer, {
                 this.saveContestMeta(this.contestFolder, this.contestMeta);
                 this.renderTree();
             }
-        };
-
-        menu.querySelector('[data-action="remove-contest-marker"]').onclick = () => {
-            menu.remove();
-            localStorage.removeItem(`cp-mode:${this.currentFolder}`);
-            this.displayMode = 'normal';
-            this.contestMeta = null;
-            this.contestFolder = null;
-            this.refreshTree({ filesChanged: false });
         };
 
         menu.querySelector('[data-action="delete-contest-folder"]').onclick = () => {
@@ -640,13 +622,13 @@ Object.assign(FileExplorer, {
 
         const createSubContest = async () => {
             const name = nameInput.value.trim();
-            if (!name) { nameInput.focus(); return; }
+            const safeName = this.folderNameOf(name);
+            if (!safeName) { nameInput.focus(); return; }
 
             const lastIdRaw = lastIdInput.value.trim().toUpperCase();
             const problemIds = lastIdRaw ? this._idsUpTo(lastIdRaw) : [];
 
             // Create subfolder
-            const safeName = name.replace(/[<>:"/\\|?*]/g, '_');
             const subFolder = `${parentFolder}/${safeName}`.replace(/\\/g, '/');
 
             if (window.electronAPI && window.electronAPI.createContest) {
@@ -996,7 +978,7 @@ Object.assign(FileExplorer, {
         this.dismissOnEscape(overlay);
 
         const createContest = async () => {
-            const name = nameInput.value.trim();
+            const name = this.folderNameOf(nameInput.value);
             const lastIdRaw = lastIdInput.value.trim().toUpperCase();
             const platform = platformSelect.value;
 
@@ -1038,7 +1020,7 @@ Object.assign(FileExplorer, {
                     if (result.existed) this.reportExistingContest(name, result.added);
                     closeDialog();
                 } else {
-                    showToast('Failed to create contest: ' + (result.error || 'Unknown error'), 'error');
+                    showToast('Failed to create contest: ' + I18n.t(result.error || 'Unknown error'), 'error');
                 }
             }
         };
@@ -1067,6 +1049,9 @@ Object.assign(FileExplorer, {
     /**
      * Generate an array of problem IDs from A up to a given letter (single char A-Z or two chars AA-ZZ)
      */
+    /** A contest's name as a folder: one name, never a path. Windows drops dots and spaces at the end. */
+    folderNameOf(name) { return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').trim(); },
+
     _idsUpTo(lastId) {
         if (!lastId) return [];
         lastId = lastId.toUpperCase();

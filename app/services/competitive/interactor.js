@@ -22,15 +22,18 @@ const { openRun, stoppedResult, STOP_GRACE_MS } = require('./test-runs');
 
 const TRANSCRIPT_CHARS = 256 * 1024;
 const MESSAGE_CHARS = 2000;
-const EXIT_GRACE_MS = 2000;
+const EXIT_GRACE_MS = 2000;           // a solution still running after the interactor refused it
+const JUDGE_GRACE_MS = 10000;         // the interactor, once the solution has ended (a checker gets as long)
 const PIPE_LIMIT = 4 * 1024 * 1024;   // what one side may print ahead of the other's reading
 
 /** Turns the two processes' outcome into a verdict. Exported for the unit tests. */
-function interactiveVerdict({ timedOut, memoryHit, solutionCode, solutionSignal, interactorCode, interactorKilled }) {
+function interactiveVerdict({ timedOut, memoryHit, solutionCode, solutionSignal, interactorCode, interactorKilled, crashedFirst = false }) {
     if (timedOut) return 'TLE';
     if (memoryHit) return 'MLE';
     const crashed = !!solutionSignal || (solutionCode !== 0 && solutionCode !== null);
     if (interactorKilled) return crashed ? 'RE' : 'TLE';
+    // It crashed in the middle of the game: the interactor only complains about the missing rest.
+    if (crashedFirst) return 'RE';
     const judged = verdictOf(interactorCode);
     if (judged === 'WA' || judged === 'PC') return 'WA';
     if (crashed) return 'RE';
@@ -109,6 +112,8 @@ function play({ exePath, interactor, dir, timeLimit, memoryLimit, run }) {
         let judgeExit = null;
         let timedOut = false;
         let judgeKilled = false;
+        let crashedFirst = false;
+        let stats = null;   // what the launcher measured, once the solution has ended
         let settled = false;
         let graceTimer = null;
 
@@ -119,7 +124,11 @@ function play({ exePath, interactor, dir, timeLimit, memoryLimit, run }) {
         const record = (text) => { transcript = appendCapped(transcript, text); };
         const toJudge = pipeBounded(solution.stdout, judge.stdin, record);
         const toSolution = pipeBounded(judge.stdout, solution.stdin, record);
-        solution.on('exit', () => { toSolution.release(); toJudge.flush(); });
+        solution.on('exit', (code, signal) => {
+            crashedFirst = judge.exitCode === null && judge.signalCode === null && !!describeExit(code, signal);
+            toSolution.release();
+            toJudge.flush();
+        });
         judge.on('exit', () => { toJudge.release(); toSolution.flush(); });
         solution.stderr.on('data', (text) => { solutionErr = appendCapped(solutionErr, text); });
         judge.stderr.on('data', (text) => { judgeErr = appendCapped(judgeErr, text); });
@@ -141,11 +150,18 @@ function play({ exePath, interactor, dir, timeLimit, memoryLimit, run }) {
         const waitForOther = () => {
             if (solutionExit && judgeExit) { finish(); return; }
             if (graceTimer) return;
+            // The interactor accepted: the solution has the rest of its own time limit.
+            if (judgeExit && verdictOf(judgeExit.code) === 'AC') return;
+            // The limit is the solution's. The interactor may still be checking.
+            if (solutionExit) clearTimeout(limitTimer);
+            // Over a limit already: the verdict is known, whatever the interactor would say.
+            if (solutionExit) stats = readStats(statsFile);   // reading removes the file
+            const judging = solutionExit && !(stats && (stats.timedOut || stats.memLimitHit));
             graceTimer = setTimeout(() => {
                 if (!judgeExit) { judgeKilled = true; killProcessTree(judge); }
                 if (!solutionExit) killProcessTree(solution);
                 graceTimer = setTimeout(finish, 300);
-            }, EXIT_GRACE_MS);
+            }, judging ? JUDGE_GRACE_MS : EXIT_GRACE_MS);
         };
         solution.on('close', (code, signal) => { solutionExit = { code, signal }; waitForOther(); });
         judge.on('close', (code, signal) => { judgeExit = { code, signal }; waitForOther(); });
@@ -168,7 +184,7 @@ function play({ exePath, interactor, dir, timeLimit, memoryLimit, run }) {
             killProcessTree(judge);
             toJudge.release();
             toSolution.release();
-            const stats = readStats(statsFile);
+            stats = stats || readStats(statsFile);
             if (run.stopped) { resolve(stoppedResult(Date.now() - startedAt)); return; }
             const timed = stats && Number.isFinite(stats.wallMs) ? stats : null;
             const code = solutionExit ? solutionExit.code : null;
@@ -184,6 +200,7 @@ function play({ exePath, interactor, dir, timeLimit, memoryLimit, run }) {
                 solutionSignal: signal,
                 interactorCode: judgeExit ? judgeExit.code : null,
                 interactorKilled: judgeKilled || !judgeExit,
+                crashedFirst,
             });
             const message = judgeErr.trim().split(/\r?\n/)[0].slice(0, MESSAGE_CHARS);
             const crash = status === 'RE' ? describeExit(code, signal) : null;

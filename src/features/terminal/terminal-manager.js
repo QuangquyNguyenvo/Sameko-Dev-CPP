@@ -24,7 +24,11 @@ const XTERM_SCRIPTS = [
     '../node_modules/@xterm/addon-fit/lib/addon-fit.js',  // sets window.FitAddon
 ];
 let mountTarget = null;  // { el, opts } recorded by initTerminal
-let queued = [];         // (term) => void calls waiting for the terminal
+let queued = [];         // { write: (term, onWritten) => void, size, onWritten }: waiting to be shown
+let queuedSize = 0;
+let wasShown = false;    // the panel has had a width; before that xterm measures every letter again and again
+const MAX_QUEUED = 5000;              // writes, about what the scrollback keeps
+const MAX_QUEUED_CHARS = 4 * 1024 * 1024;
 let xtermLoading = null;
 
 // xterm's UMD bundles set window.Terminal / window.FitAddon (no AMD loader on the page).
@@ -90,9 +94,7 @@ function mountNow() {
     if (terminal || !mountTarget) return Promise.resolve(terminal);
     return loadXterm().then(() => {
         if (!terminal && mountTarget) createTerminal(mountTarget.el, mountTarget.opts);
-        const calls = queued;
-        queued = [];
-        if (terminal) for (const call of calls) call(terminal);
+        if (terminal) showQueued();
         return terminal;
     });
 }
@@ -107,11 +109,40 @@ function appStarted() {
  * written while the app is still starting only queue: the scheduled mount
  * replays them, so they do not pull xterm in ahead of the editor.
  */
-function withTerminal(fn) {
-    if (terminal) { fn(terminal); return; }
+function withTerminal(write, size = 0, onWritten = undefined) {
+    if (terminal && wasShown) { write(terminal, onWritten); return; }
     if (!mountTarget) return;
-    queued.push(fn);
-    if (appStarted()) mountNow();
+    queued.push({ write, size, onWritten });
+    queuedSize += size;
+    if (terminal) releaseQueued();
+    while (queued.length > MAX_QUEUED || (queuedSize > MAX_QUEUED_CHARS && queued.length > 1)) {
+        const oldest = queued.shift();
+        queuedSize -= oldest.size;
+        oldest.onWritten?.();
+    }
+    if (!terminal && appStarted()) mountNow();
+}
+
+/** The program may print on: nobody has to draw what waits here. */
+function releaseQueued() {
+    for (const call of queued) {
+        call.onWritten?.();
+        call.onWritten = undefined;
+    }
+}
+
+/** Writes what waited, once the panel has a width. @param {boolean} [force] even when it has none */
+function showQueued(force = false) {
+    if (!wasShown && !force && !(mountTarget?.el.clientWidth > 0)) { releaseQueued(); return; }
+    wasShown = wasShown || !force;
+    const calls = queued;
+    queued = [];
+    queuedSize = 0;
+    if (!calls.length) return;
+    fit();   // the width it was just given
+    for (const call of calls) call.write(terminal, call.onWritten);
+    // Written while the panel opens, the newest line would stay below the edge.
+    terminal.write('', () => requestAnimationFrame(() => terminal?.scrollToBottom()));
 }
 
 /** Mount when the editor is up and the page is idle (at the latest after ~8 s). */
@@ -187,6 +218,13 @@ function createTerminal(containerEl, opts) {
 
     terminal.open(containerEl);
     fit();
+    if (typeof ResizeObserver === 'function') {
+        const seen = new ResizeObserver(() => {
+            if (!wasShown && terminal) showQueued();
+            if (wasShown) seen.disconnect();
+        });
+        seen.observe(containerEl);
+    }
 
     return terminal;
 }
@@ -229,7 +267,7 @@ function writeProgram(rawData, hexColor, colorEnabled, onWritten) {
         if (rgb) text = `\x1b[38;2;${rgb}m${text}\x1b[0m`;
     }
 
-    withTerminal((t) => t.write(text, onWritten)); // verbatim, no synthetic newline
+    withTerminal((t, done) => t.write(text, done), text.length, onWritten); // verbatim, no synthetic newline
 }
 
 /**
@@ -251,7 +289,7 @@ function writeMessage(msg, hexColor, colorEnabled) {
         if (rgb) text = `\x1b[38;2;${rgb}m${text}\x1b[0m`;
     }
 
-    withTerminal((t) => t.write(text + '\r\n'));
+    withTerminal((t) => t.write(text + '\r\n'), text.length);
 }
 
 /**
@@ -259,7 +297,7 @@ function writeMessage(msg, hexColor, colorEnabled) {
  * @param {string} data
  */
 function write(data) {
-    withTerminal((t) => t.write(data));
+    withTerminal((t) => t.write(data), String(data).length);
 }
 
 /**
@@ -267,7 +305,7 @@ function write(data) {
  * @param {string} line
  */
 function writeLine(line) {
-    withTerminal((t) => t.writeln(line));
+    withTerminal((t) => t.writeln(line), String(line).length);
 }
 
 /**
@@ -321,7 +359,10 @@ function copySelection() {
  * its fit addon, its theme and its options (a full reset() would rebuild it).
  */
 function clear() {
-    if (!terminal) { queued = []; return; }   // nothing shown yet: drop what was waiting
+    releaseQueued();   // nothing shown yet: drop what was waiting
+    queued = [];
+    queuedSize = 0;
+    if (!terminal) return;
     terminal.clear();
     terminal.write('\x1b[2J\x1b[H\x1b[3J');
 }
@@ -365,7 +406,10 @@ function setFontSize(size) {
  * Dispose terminal
  */
 function dispose() {
+    releaseQueued();
     queued = [];
+    queuedSize = 0;
+    wasShown = false;
     mountTarget = null;
     if (terminal) {
         terminal.dispose();
@@ -397,6 +441,7 @@ function isRunning() {
  */
 function getLines() {
     if (!terminal) return [];
+    if (queued.length) showQueued(true);
     const buffer = terminal.buffer.active;
     const lines = [];
     for (let i = 0; i < buffer.length; i++) {

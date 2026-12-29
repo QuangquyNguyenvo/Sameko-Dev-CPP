@@ -255,6 +255,8 @@ async function runNow(clearTerminal) {
     const autoSendInput = !useExternalTerminal && App.settings.execution.autoSendInput;
     const initialInput = autoSendInput && hasInput ? inputText : undefined;
 
+    const ran = runTarget(exeTab, !!inputFile);
+
     // Run Only while a program runs: stop it first, so its "stopped" event and
     // its time limit cannot end the new run.
     if (App.isRunning) await stop();
@@ -270,7 +272,7 @@ async function runNow(clearTerminal) {
 
     log('--- Running ---', 'system');
     setStatus('Running...', '');
-    beginRunCapture(tabId, runId, initialInput);
+    beginRunCapture(tabId, runId, initialInput, ran);
     warnIfInteractiveWithoutFlush(exeTab);
     setTabOutput(tabId, { text: '', state: 'running' });
     setRunning(true);
@@ -352,6 +354,7 @@ async function stop() {
         clearTimeout(App.runTimeout);
         App.runTimeout = null;
     }
+    if (!App.isRunning) return;
     setRunning(false);
     log('\n[System] Process terminated.', 'system');
 
@@ -533,35 +536,33 @@ function normalizeLogType(type) {
 
 /** True when the theme's --terminal-bg is a light colour (relative luminance above 0.5). */
 function isLightTerminal() {
-    const bg = getComputedStyle(document.documentElement).getPropertyValue('--terminal-bg').trim();
-    const m = /^#([0-9a-f]{6})$/i.exec(bg);
-    if (!m) return false;
-    const n = parseInt(m[1], 16);
+    const bg = ThemeManager._monacoColor(getComputedStyle(document.documentElement).getPropertyValue('--terminal-bg'));
+    if (!bg) return false;
+    const n = parseInt(bg.slice(1, 7), 16);
     return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255 > 0.5;
+}
+
+/**
+ * The colour of a message of this type, or null. The schemes are tuned for dark terminals: on a light
+ * one the theme's darker --term-line-* colours are used, or the lines are too pale to read. The default
+ * scheme leaves the colours to the theme on every terminal.
+ */
+function terminalMessageColor(type) {
+    const colorScheme = App.settings?.terminal?.colorScheme || 'ansi-16';
+    if (colorScheme === 'disabled' || !type) return null;
+    const own = (TERMINAL_MESSAGE_COLORS[colorScheme] || TERMINAL_MESSAGE_COLORS['ansi-16'])[type] || null;
+    if (!own || !(colorScheme === 'ansi-16' || isLightTerminal())) return own;
+    const themed = ThemeManager._monacoColor(getComputedStyle(document.documentElement).getPropertyValue(`--term-line-${type}`));
+    // #5c6370 was filled in by earlier versions, not chosen, and is hard to read.
+    return themed && themed !== '#5c6370' ? themed : own;
 }
 
 // IDE status / build messages: each call is a discrete colored line.
 function log(msg, type = '') {
     if (!window.TerminalManager) return;
 
-    const normalizedType = normalizeLogType(type);
-    const colorScheme = App.settings?.terminal?.colorScheme || 'ansi-16';
-    const colorEnabled = colorScheme !== 'disabled';
-
-    let hexColor = null;
-    if (colorEnabled && normalizedType) {
-        const messageColors = TERMINAL_MESSAGE_COLORS[colorScheme] || TERMINAL_MESSAGE_COLORS['ansi-16'];
-        hexColor = messageColors[normalizedType] || null;
-        // The schemes are tuned for dark terminals; on a light one (kawaii-light) use the
-        // theme's darker --term-line-* colours, or the lines are too pale to read.
-        if (hexColor && isLightTerminal()) {
-            const themed = getComputedStyle(document.documentElement).getPropertyValue(`--term-line-${normalizedType}`).trim();
-            if (themed) hexColor = themed;
-        }
-    }
-
-    if (typeof I18n !== 'undefined' && typeof msg === 'string') msg = I18n.t(msg);
-    TerminalManager.writeMessage(msg, hexColor, colorEnabled);
+    if (typeof I18n !== 'undefined' && typeof msg === 'string' && type !== 'input') msg = I18n.t(msg);   // 'input': typed by the user
+    TerminalManager.writeMessage(msg, terminalMessageColor(normalizeLogType(type)), App.settings?.terminal?.colorScheme !== 'disabled');
 }
 
 // Raw program output (stdout/stderr): written verbatim so the program controls
@@ -569,16 +570,7 @@ function log(msg, type = '') {
 function logProgram(data, isError = false, onWritten) {
     if (!window.TerminalManager) { if (onWritten) onWritten(); return; }
 
-    const colorScheme = App.settings?.terminal?.colorScheme || 'ansi-16';
-    const colorEnabled = colorScheme !== 'disabled';
-
-    let hexColor = null;
-    if (isError && colorEnabled) {
-        const messageColors = TERMINAL_MESSAGE_COLORS[colorScheme] || TERMINAL_MESSAGE_COLORS['ansi-16'];
-        hexColor = messageColors.error || null;
-    }
-
-    TerminalManager.writeProgram(data, hexColor, colorEnabled, onWritten);
+    TerminalManager.writeProgram(data, isError ? terminalMessageColor('error') : null, App.settings?.terminal?.colorScheme !== 'disabled', onWritten);
 }
 
 // The TERMINAL panel has tabs now: the program's log always lands on the OUTPUT
@@ -762,7 +754,9 @@ function buildInlineCharDiff(actualLine, expectedLine) {
 const DIFF_MAX_ROWS = 2000;        // rows drawn before matching lines are skipped
 const DIFF_MAX_MISMATCHES = 200;   // mismatching rows drawn in total
 
-function buildCompactDiffHtml(expectedRaw, actualRaw, { normalize = true } = {}) {
+/** @param {{normalize?: boolean, equal?: (actual: string, expected: string) => boolean}} [options]
+ *  equal: whether two lines that are not the same text count as the same */
+function buildCompactDiffHtml(expectedRaw, actualRaw, { normalize = true, equal = null } = {}) {
     const expectedLines = judgeLineReader(expectedRaw, normalize);
     const actualLines = judgeLineReader(actualRaw, normalize);
 
@@ -781,10 +775,10 @@ function buildCompactDiffHtml(expectedRaw, actualRaw, { normalize = true } = {})
         const actLine = actualLines.next();
         if (expLine === null && actLine === null) break;
 
-        if (expLine !== null && actLine !== null && expLine === actLine) {
+        if (expLine !== null && actLine !== null && (expLine === actLine || (equal && equal(actLine, expLine)))) {
             if (rows < DIFF_MAX_ROWS) {
                 flushSkipped();
-                parts.push(`<div class="diff-line match-compact">${escHtml(clipEnd(expLine))}</div>`);
+                parts.push(`<div class="diff-line match-compact">${escHtml(clipEnd(actLine))}</div>`);
                 rows++;
             } else {
                 skipped++;
@@ -805,13 +799,13 @@ function buildCompactDiffHtml(expectedRaw, actualRaw, { normalize = true } = {})
 
         if (actLine !== null && expLine !== null) {
             const { actualHtml, expectedHtml } = buildInlineCharDiff(actLine, expLine);
-            html += `<span class="diff-wrong" title="Actual">${actualHtml}</span>
+            html += `<span class="diff-wrong" title="${escHtml(I18n.t('Actual'))}">${actualHtml}</span>
                      <span class="diff-arrow">→</span>
-                     <span class="diff-right" title="Expected">${expectedHtml}</span>`;
+                     <span class="diff-right" title="${escHtml(I18n.t('Expected'))}">${expectedHtml}</span>`;
         } else if (actLine !== null && expLine === null) {
-            html += `<span class="diff-extra" title="Extra output">[Extra] ${escHtml(clipEnd(actLine))}</span>`;
+            html += `<span class="diff-extra" title="Extra output">[Extra] <span translate="no">${escHtml(clipEnd(actLine))}</span></span>`;
         } else if (actLine === null && expLine !== null) {
-            html += `<span class="diff-missing" title="Missing output">Missing: ${escHtml(clipEnd(expLine))}</span>`;
+            html += `<span class="diff-missing" title="Missing output">Missing: <span translate="no">${escHtml(clipEnd(expLine))}</span></span>`;
         }
 
         html += `</div>`;
@@ -889,8 +883,9 @@ async function renderInputFile(filePath) {
     const shown = info.head.replace(/\r/g, '').split('\n').slice(0, INPUT_PREVIEW_LINES);
     if (shown.length > 1 && shown[shown.length - 1] === '') shown.pop();
     const more = info.lines - shown.length;
-    const tail = more > 0 ? `… ${more.toLocaleString('en-US')} more line${more === 1 ? '' : 's'}`
-        : info.truncated ? '… (only the start is shown)' : '';
+    // In the same box as the user's text, which the page translator leaves alone.
+    const tail = more > 0 ? I18n.t(more === 1 ? '… {0} more line' : '… {0} more lines', more.toLocaleString('en-US'))
+        : info.truncated ? I18n.t('… (only the start is shown)') : '';
     head.textContent = shown.join('\n') + (tail ? '\n' + tail : '');
 }
 
@@ -1001,13 +996,22 @@ function setTabOutput(tabId, out) {
 // be fooled by a program printing "--- Running ---".
 const MAX_RUN_OUTPUT_CHARS = 8 * 1024 * 1024;
 const MAX_RUN_STDERR_CHARS = 1024 * 1024;
-let currentRun = null;   // { tabId, text, truncated, stderr, stderrTruncated }
+let currentRun = null;   // { tabId, problem, test, text, truncated, stderr, stderrTruncated }
 
-function beginRunCapture(tabId, id, initialInput) {
-    const hasFile = typeof getTabInputFile === 'function' && !!getTabInputFile(tabId);
-    const testIndex = !hasFile && tabId === getPreferredTabId() && typeof ccTestIndex === 'number' && ccTestIndex >= 0
-        ? ccTestIndex : null;
-    currentRun = { tabId, id, initialInput, startedAt: performance.now(), testIndex,
+/**
+ * What a run of the focused tab is judged by, taken when it reads its input: the user may pick
+ * another test, delete this one or switch tabs before it ends.
+ * @returns {{problem: object|null, test: object|null, listed: boolean, fileIO: boolean}}
+ *   test: the selected one (null: the boxes are the user's own); listed: its verdict goes to TESTS;
+ *   fileIO: the solution reads or writes files
+ */
+function runTarget(tab, hasInputFile) {
+    const test = ccProblem?.tests?.[ccTestIndex] || null;
+    return { problem: ccProblem, test, listed: !!test && !hasInputFile, fileIO: !!problemFileIO(ccProblem, tabSourceText(tab)) };
+}
+
+function beginRunCapture(tabId, id, initialInput, ran) {
+    currentRun = { tabId, id, initialInput, startedAt: performance.now(), ...ran,
         outputChunks: 0, text: '', truncated: false, stderr: '', stderrTruncated: false,
         replies: 0, queries: 0, atLineStart: true };
 }
@@ -1125,29 +1129,48 @@ function runStderrText(run) {
     return run.stderrTruncated ? text + '\n… (only the first 1 MB is shown)' : text;
 }
 
-function syncSingleRunToBatch(run, status, actualText, stderrText) {
-    if (run.testIndex === null || run.testIndex === undefined || !ccProblem?.tests?.[run.testIndex]) return;
+/** @param {boolean} [unjudged] it was not compared, although the test has an answer */
+function syncSingleRunToBatch(run, status, actualText, stderrText, unjudged = false) {
+    const testIndex = run.listed && ccProblem === run.problem ? ccProblem.tests.indexOf(run.test) : -1;
+    if (testIndex < 0) return;
     const entry = {
-        testIndex: run.testIndex,
+        testIndex,
         status,
+        unjudged,
         actualOutput: actualText,
         output: actualText,
         stderr: stderrText,
         executionTime: run.startedAt ? Math.max(0, Math.round(performance.now() - run.startedAt)) : 0
     };
-    const idx = batchTestResults.findIndex(r => r.testIndex === run.testIndex);
+    const idx = batchTestResults.findIndex(r => r.testIndex === testIndex);
     if (idx >= 0) batchTestResults.splice(idx, 1, entry);
     else batchTestResults.push(entry);
     if (typeof renderTestResults === 'function') renderTestResults();
 }
 
-/** Judge a finished run against its own tab's Expected text. */
+/** The test shown in the boxes of a tab, or null when they are the user's own. */
+function selectedTestOf(tab) {
+    if (tab.id === getPreferredTabId()) return ccProblem?.tests?.[ccTestIndex] || null;
+    const state = tab.testState;
+    return state?.problem?.tests?.[state.index] || null;
+}
+
+/** The answer a run is compared with; '' when there is none to compare with. */
+function expectedOfRun(run, tab) {
+    if (run.test) return run.test.outputPath ? '' : run.test.output || '';
+    if (selectedTestOf(tab)) return '';   // the boxes hold a test this run knows nothing of
+    return tab.id === getPreferredTabId() ? document.getElementById('expected-area')?.value || '' : App.ioByTab[tab.id]?.expected || '';
+}
+
+/** Judge a finished run against the test it ran, or the Expected box of its own tab. */
 function compareOutput(run = currentRun) {
-    if (!run || !App.tabs.some(t => t.id === run.tabId)) return;
+    const tab = run && App.tabs.find(t => t.id === run.tabId);
+    if (!tab) return;
     const focused = run.tabId === getPreferredTabId();
     const textarea = document.getElementById('expected-area');
     const diffDisplay = document.getElementById('expected-diff');
-    const expectedRaw = focused ? (textarea ? textarea.value : '') : (App.ioByTab[run.tabId]?.expected || '');
+    const shown = focused && selectedTestOf(tab) === run.test;   // the boxes still show what ran
+    const expectedRaw = expectedOfRun(run, tab);
     const actualText = runOutputText(run);
     const stderrText = runStderrText(run);
     const crashed = run.exitCode !== undefined && run.exitCode !== null && run.exitCode !== 0;
@@ -1160,15 +1183,23 @@ function compareOutput(run = currentRun) {
     if (!hasExpected || run.truncated) {
         if (run.truncated) log('Output is over 8 MB: shown in part and not compared with Expected.', 'warning');
         setTabOutput(run.tabId, { text: actualText, stderr: stderrText, state: 'done' });
-        if (focused && !hasExpected) switchToExpectedEdit();
-        if (focused) syncSingleRunToBatch(run, crashed ? 'RE' : 'RAN', actualText, stderrText);
+        if (shown && !hasExpected) showExpectedText();
+        if (focused) syncSingleRunToBatch(run, crashed ? 'RE' : 'RAN', actualText, stderrText, !!run.test?.outputPath || hasExpected);
         return;
     }
 
-    const diff = buildCompactDiffHtml(expectedRaw, actualText, { normalize: true });
-    // The verdict follows the tab's compare mode, as TESTS judges (words, ignore case, lines);
-    // the line diff is only what is drawn. A crash is RE whatever it printed, as on a judge.
-    const matched = outputMatchesExpected(run.tabId, actualText, expectedRaw, diff.allMatch);
+    // The verdict follows the problem's compare mode, as TESTS judges (words, ignore case, lines).
+    // A crash is RE whatever it printed, as on a judge.
+    const matched = !run.problem?.interactor && outputMatchesExpected(run.problem, actualText, expectedRaw);
+    // A checker program may accept other answers, an interactor plays the test, and the answer may be
+    // in a file: only Run All can tell then.
+    if (!matched && (run.fileIO || run.problem?.interactor || checkerFilePath(checkerChoice(run.problem)))) {
+        setTabOutput(run.tabId, { text: actualText, stderr: stderrText, state: 'done' });
+        if (shown) showExpectedText();
+        if (focused) syncSingleRunToBatch(run, crashed ? 'RE' : 'RAN', actualText, stderrText, true);
+        return;
+    }
+    const diff = judgedDiff(run.problem, expectedRaw, actualText, matched);
     setTabOutput(run.tabId, {
         text: actualText,
         stderr: stderrText,
@@ -1178,7 +1209,7 @@ function compareOutput(run = currentRun) {
     });
     if (focused) syncSingleRunToBatch(run, crashed ? 'RE' : matched ? 'AC' : 'WA', actualText, stderrText);
 
-    if (focused && diffDisplay && textarea) {
+    if (shown && diffDisplay && textarea) {
         diffDisplay.innerHTML = diff.html;
         diffDisplay.style.display = 'block';
         diffDisplay.title = 'Click to edit expected output';
@@ -1210,15 +1241,23 @@ function judgeTokensMatch(actual, expected, nocase) {
     }
 }
 
-/** Same verdict as TESTS for this tab's compare mode; a checker program counts as 'tokens' here. */
-function outputMatchesExpected(tabId, actual, expected, lineMatch) {
-    if (typeof checkerCompareMode !== 'function') return lineMatch;
-    const tab = App.tabs.find(t => t.id === tabId);
-    const problem = tabId === getPreferredTabId() && typeof ccProblem !== 'undefined' ? ccProblem
-        : tab && tab.testState ? tab.testState.problem : null;
+/** Same verdict as TESTS for this problem's compare mode; a checker program counts as 'tokens' here. */
+function outputMatchesExpected(problem, actual, expected) {
     const mode = checkerCompareMode(problem);
-    if (mode === 'lines') return lineMatch;
-    return judgeTokensMatch(String(actual ?? ''), String(expected ?? ''), mode === 'nocase');
+    if (mode !== 'lines') return judgeTokensMatch(String(actual ?? ''), String(expected ?? ''), mode === 'nocase');
+    const lines = [judgeLineReader(expected, true), judgeLineReader(actual, true)];
+    for (;;) {
+        const [want, got] = lines.map(reader => reader.next());
+        if (want !== got) return false;
+        if (want === null) return true;
+    }
+}
+
+/** The line diff with the problem's own idea of equal. An accepted output has no wrong line. */
+function judgedDiff(problem, expected, actual, accepted) {
+    if (accepted) return buildCompactDiffHtml(actual, actual);
+    const mode = checkerCompareMode(problem);
+    return buildCompactDiffHtml(expected, actual, mode === 'lines' ? {} : { equal: (a, e) => judgeTokensMatch(a, e, mode === 'nocase') });
 }
 
 function switchToExpectedEdit() {

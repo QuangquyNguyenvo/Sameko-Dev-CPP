@@ -45,6 +45,7 @@ function load() {
             }
         },
         saveTestStateToTab() { },
+        ownBoxesOf: () => null,
         getPreferredTabId: () => App.activeTabId,
         pathKey: p => p.toLowerCase(),
         setTimeout, clearTimeout, setInterval, clearInterval,

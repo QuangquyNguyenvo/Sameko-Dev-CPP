@@ -44,6 +44,7 @@ const IPC = {
         COMPILE: 'compile',
         RUN: 'run',
         STOP: 'stop-process',
+        CANCEL_COMPILE: 'cancel-compile',
         OUTPUT_ACK: 'process-output-ack',
         SEND_INPUT: 'send-input',
         CLOSE_INPUT: 'close-input',

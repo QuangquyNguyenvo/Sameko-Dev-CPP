@@ -198,9 +198,6 @@ Object.assign(FileExplorer, {
     },
 
     /**
-     * Show custom input dialog (replacement for native prompt)
-     */
-    /**
      * Content for a new C/C++ file: the template from Settings > Template (the same one
      * Ctrl+N uses; the C template for a .c file), or a starter solution when none is set.
      */
@@ -518,6 +515,7 @@ Object.assign(FileExplorer, {
         if (filePath) {
             this.highlightFile(filePath);
             this.revealFile(filePath);
+            this.timeFile(filePath);
         }
     },
 
@@ -546,19 +544,11 @@ Object.assign(FileExplorer, {
             }
         }
 
-        // Track timer in contest mode
-        if (this.displayMode === 'contest') {
-            const fileName = filePath.split(/[/\\]/).pop();
-            const problemId = fileName.replace(/\.[^.]+$/, '').toUpperCase();
-            if (/^[A-Z]$/.test(problemId)) {
-                this.SessionTimer.onFileOpen(problemId);
-                // Auto-set status to 'coding' if it's still 'todo'
-                const prob = this.getProblemMeta(problemId);
-                if (prob && prob.status === 'todo') {
-                    prob.status = 'coding';
-                    this.saveContestMeta(this.contestFolder, this.contestMeta);
-                }
-            }
+        // A problem opened for the first time is being worked on.
+        const prob = this.timeFile(filePath);
+        if (prob?.status === 'todo') {
+            prob.status = 'coding';
+            this.saveContestMeta(this.contestFolder, this.contestMeta);
         }
 
         // Highlight current file

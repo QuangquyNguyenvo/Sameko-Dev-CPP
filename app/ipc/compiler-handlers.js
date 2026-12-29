@@ -61,6 +61,8 @@ function registerHandlers() {
         return { success: true };
     });
 
+    ipcMain.handle(IPC.COMPILER.CANCEL_COMPILE, () => { compiler.cancelCompile(); });
+
     // The terminal has drawn this much of the running program's output (flow control, executor.run)
     ipcMain.on(IPC.COMPILER.OUTPUT_ACK, (event, runId, chars) => {
         compiler.ackOutput(runId, chars);

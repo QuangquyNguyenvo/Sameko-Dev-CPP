@@ -118,6 +118,8 @@ function setActive(id) {
 
     restoreTabIO(id);
     if (switchingTabs) loadTestStateFromTab(tab);
+    // The status bar still tells of the tab before.
+    if (switchingTabs && previousTab && App.editor && App.ready && App.settings.editor.liveCheck) scheduleLiveCheck({ typing: false });
     renderTabs();
     // Reset cursor tracker so presence shows Ln 1, Col 1 for the new tab
     _discordLastPos = { line: 1, col: 1 };
@@ -134,14 +136,18 @@ function closeClangdDocument(docId) {
     if (docId) window.electronAPI?.clangdCloseDocument?.(docId)?.catch?.(() => { });
 }
 
-// Saved files closed by the user, newest last, for Reopen Closed Tab (Ctrl+Shift+T).
-const recentlyClosedPaths = [];
+// Saved files closed by the user, newest last, for Reopen Closed Tab (Ctrl+Shift+T), with the tests
+// each had: { path, testState }.
+const recentlyClosed = [];
+const samePath = (a, b) => !!a && !!b && pathKey(a) === pathKey(b);
 
 async function reopenClosedTab() {
-    while (recentlyClosedPaths.length) {
-        const file = recentlyClosedPaths.pop();
-        if (App.tabs.some(tab => tab.path && pathKey(tab.path) === pathKey(file))) continue;
-        await openFileFromPath(file);
+    while (recentlyClosed.length) {
+        const { path, testState } = recentlyClosed.pop();
+        if (App.tabs.some(tab => samePath(tab.path, path))) continue;
+        await openFileFromPath(path);
+        const tab = App.tabs.find(t => samePath(t.path, path));
+        if (tab) giveTabItsTests(tab, testState);
         return;
     }
 }
@@ -201,11 +207,15 @@ async function closeTab(id, { quiet = false } = {}) {
     // found before it may now name another (unsaved) tab.
     const at = App.tabs.indexOf(tab);
     if (at === -1) return;   // already closed by another close
+    if (id === getPreferredTabId()) saveTestStateToTab(tab);
     App.tabs.splice(at, 1);
     if (tab.path && !quiet) {
-        recentlyClosedPaths.push(tab.path);
-        if (recentlyClosedPaths.length > 30) recentlyClosedPaths.shift();
+        const problem = tab.testState?.problem;
+        recentlyClosed.push({ path: tab.path, testState: problemWorthSaving(problem) ? { problem, index: -1, results: [] } : null });
+        if (recentlyClosed.length > 30) recentlyClosed.shift();
     }
+    ownInputByTab.delete(id);
+    lastTestByTab.delete(id);
     delete App.ioByTab[id];
     delete App.outputByTab[id];
     releaseRunCapture(id);

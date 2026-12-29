@@ -190,6 +190,31 @@ function killPosixTree(pid) {
     try { process.kill(pid, 'SIGKILL'); } catch (_) { /* đã thoát */ }
 }
 
+/** Whether no process has this PID any more (one of another user's still counts as running). */
+function isProcessGone(pid) {
+    try { process.kill(pid, 0); return false; } catch (err) { return err.code === 'ESRCH'; }
+}
+
+/**
+ * Delete the files in `dir` whose name matches `pattern` (its group 1 is the PID of the app process
+ * that made them) once that process is gone: a crash or a kill leaves them behind.
+ * @param {string} dir
+ * @param {RegExp} pattern
+ * @param {number} [maxAgeMs] older files go even if the PID is in use again by something else
+ */
+function sweepFilesOfGoneProcesses(dir, pattern, maxAgeMs = Infinity) {
+    let names = [];
+    try { names = fs.readdirSync(dir); } catch (_) { }
+    for (const name of names) {
+        const pid = Number(pattern.exec(name)?.[1]);
+        if (!pid || pid === process.pid) continue;
+        const file = path.join(dir, name);
+        try {
+            if (isProcessGone(pid) || Date.now() - fs.statSync(file).mtimeMs > maxAgeMs) fs.unlinkSync(file);
+        } catch (_) { /* in use, or gone already */ }
+    }
+}
+
 /**
  * Stop a process we spawned and everything it started, by PID while we still
  * hold its handle (so the PID cannot have been reused).
@@ -201,10 +226,11 @@ function killProcessTree(child) {
     const pid = child && child.pid;
     if (!pid) return;
     if (IS_WIN) {
+        // taskkill finds what the process started through the process itself: ended first, it
+        // would leave them running (g++ its cc1plus). The handle is only for when taskkill fails.
         if (child.exitCode === null && child.signalCode === null) {
-            execFile('taskkill', ['/pid', String(pid), '/f', '/t'], { windowsHide: true }, () => { });
+            execFile('taskkill', ['/pid', String(pid), '/f', '/t'], { windowsHide: true }, () => { try { child.kill(); } catch (_) { } });
         }
-        try { child.kill(); } catch (_) { }
         return;
     }
     killPosixTree(pid);
@@ -280,6 +306,8 @@ module.exports = {
     readProcMemoryKB,
     killPosixTree,
     killProcessTree,
+    isProcessGone,
+    sweepFilesOfGoneProcesses,
     ensurePrivateDir,
     appTempDir,
 };

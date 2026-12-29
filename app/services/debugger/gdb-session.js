@@ -528,7 +528,6 @@ class GdbSession extends EventEmitter {
         }
         return r;
     }
-    listLocalNames() { return this.send('-stack-list-variables --no-values'); }
 
     /** One-shot evaluate (hover / quick watch). Never creates a varobj. */
     evaluate(expr) { return this.send(`-data-evaluate-expression ${quoteExpression(expr)}`); }

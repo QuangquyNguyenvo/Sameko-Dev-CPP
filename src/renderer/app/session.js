@@ -87,8 +87,13 @@ async function getStoredSession() {
     }
 }
 
+/** A saved tab that only the session has: changed text, or an untitled tab with tests typed for it. */
+function onlyInSession(t) {
+    return t.modified || (!t.path && ((t.content || '') !== (t.original || '') || t.tests?.tests?.length > 0));
+}
+
 function buildSessionRestoreSummary(session) {
-    const unsavedTabs = session.tabs.filter(t => t.modified || (!t.path && (t.content || '') !== (t.original || '')));
+    const unsavedTabs = session.tabs.filter(onlyInSession);
     const untitledCount = unsavedTabs.filter(t => !t.path).length;
     const modifiedCount = unsavedTabs.filter(t => t.path && t.modified).length;
     const parts = [];
@@ -99,9 +104,8 @@ function buildSessionRestoreSummary(session) {
     if (untitledCount > 0) parts.push(t(untitledCount > 1 ? '{0} unsaved files' : '{0} unsaved file', untitledCount));
     if (modifiedCount > 0) parts.push(t(modifiedCount > 1 ? '{0} modified files' : '{0} modified file', modifiedCount));
 
-    return parts.length > 0
-        ? t('Your previous session contains {0}. Restore now?', parts.length > 1 ? t('{0} and {1}', parts[0], parts[1]) : parts[0])
-        : t('Restore previous session?');
+    if (parts.length > 1) return t('Your previous session contains {0} and {1}. Restore now?', ...parts);
+    return parts.length ? t('Your previous session contains {0}. Restore now?', parts[0]) : t('Restore previous session?');
 }
 
 /** A problem worth keeping across a restart: it has tests, or a checker was chosen for it. */
@@ -111,19 +115,39 @@ function problemWorthSaving(p) {
 
 function restoredTestState(tabData) {
     const p = tabData && tabData.tests;
+    const isTime = value => Number.isFinite(value) && value >= 0;
+    if (p?.stopwatch && !(isTime(p.stopwatch.ms) && isTime(p.stopwatch.startedAt))) delete p.stopwatch;
     if (!problemWorthSaving(p)) return null;
     if (!Array.isArray(p.tests)) p.tests = [];
     return { problem: p, index: -1, results: [] };   // no test selected: the Input box stays the user's
+}
+
+/** Gives a tab the tests it had before, unless it has some of its own by now. */
+function giveTabItsTests(tab, state) {
+    const focused = tab.id === getPreferredTabId();
+    if (!state || problemWorthSaving(focused ? ccProblem : tab.testState?.problem)) return;
+    tab.testState = state;
+    if (focused) loadTestStateFromTab(tab);
+}
+
+/** The text the user had typed in the Input and Expected boxes, for the tab made from `tabData`. */
+function restoreTabBoxes(tab, tabData) {
+    const { input, expected } = tabData.boxes || {};
+    if (typeof input === 'string' && typeof expected === 'string') App.ioByTab[tab.id] = { input, expected, inputFile: null };
 }
 
 /**
  * The file is already open in `existing` (opened again before Restore was
  * accepted): that tab shows the file on disk, so the last session's unsaved
  * text goes into a copy (the session file is deleted after this).
+ * The tests go with that copy, else to the open tab.
  */
 function recoverIntoCopy(existing, tabData, includeUnsaved) {
     const current = existing.model && !existing.model.isDisposed() ? existing.model.getValue() : existing.content;
-    if (!includeUnsaved || !tabData.modified || tabData.content == null || tabData.content === current) return;
+    if (!includeUnsaved || !tabData.modified || tabData.content == null || tabData.content === current) {
+        giveTabItsTests(existing, restoredTestState(tabData));
+        return;
+    }
     const name = tabData.name || existing.name;
     const dot = name.lastIndexOf('.');
     App.tabs.push({
@@ -178,6 +202,7 @@ async function reopenSessionTabs(session, { includeUnsaved }) {
                 };
 
                 App.tabs.push(restoredTab);
+                restoreTabBoxes(restoredTab, tabData);
                 restoredIds.set(tabData.id, restoredTab.id);
                 startFileWatch(tabData.path);
             } catch (_) {
@@ -191,16 +216,17 @@ async function reopenSessionTabs(session, { includeUnsaved }) {
                     content: tabData.content,
                     original: '',
                     modified: true,
+                    testState: restoredTestState(tabData),
                 };
 
                 App.tabs.push(fallbackTab);
+                restoreTabBoxes(fallbackTab, tabData);
                 restoredIds.set(tabData.id, fallbackTab.id);
             }
             continue;
         }
 
-        const hasRecoverableUntitledContent = tabData.modified || ((tabData.content || '') !== (tabData.original || ''));
-        if (!includeUnsaved || !hasRecoverableUntitledContent) continue;
+        if (!includeUnsaved || !onlyInSession(tabData)) continue;
 
         const restoredTab = {
             id: createRestoredTabId(),
@@ -214,6 +240,7 @@ async function reopenSessionTabs(session, { includeUnsaved }) {
         };
 
         App.tabs.push(restoredTab);
+        restoreTabBoxes(restoredTab, tabData);
         restoredIds.set(tabData.id, restoredTab.id);
     }
 
@@ -314,7 +341,8 @@ function saveSession(sync = false) {
         // Test cases are edited in place; make sure the active tab carries them.
         saveTestStateToTab(App.tabs.find(t => t.id === getPreferredTabId()));
 
-        const tabsForSession = App.tabs.filter(t => t.path || t.modified || ((sessionText(t, texts) || '') !== (t.original || '')));
+        const tabsForSession = App.tabs.filter(t => t.path || t.modified || ((sessionText(t, texts) || '') !== (t.original || ''))
+            || t.testState?.problem?.tests?.length > 0);
         if (tabsForSession.length === 0) {
             if (!sessionRestorePending) clearSession();
             return;
@@ -333,6 +361,7 @@ function saveSession(sync = false) {
                 original: t.path ? '' : (t.original || ''),
                 modified: t.modified || false,
                 tests: problemWorthSaving(t.testState && t.testState.problem) ? t.testState.problem : null,
+                boxes: ownBoxesOf(t),
             })),
             activeTabId: App.activeTabId,
             splitTabId: App.splitTabId,
@@ -494,7 +523,7 @@ async function restoreStoredSession() {
             return;
         }
 
-        const unsavedTabs = session.tabs.filter(t => t.modified || (!t.path && (t.content || '') !== (t.original || '')));
+        const unsavedTabs = session.tabs.filter(onlyInSession);
         if (unsavedTabs.length > 0) {
             const confirmed = await showSessionRestoreNotification(buildSessionRestoreSummary(session));
 

@@ -263,7 +263,7 @@ Object.assign(FileExplorer, {
     renderStatusBadge(filePath) {
         const status = this.fileStatuses[filePath];
         const info = status ? this.STATUS_TYPES[status] : null;
-        return `<span class="explorer-mark-btn ${info ? 'set status-' + status : ''}" title="${info ? escHtml(info.label) + ' (click to change)' : 'Mark status'}">${info ? escHtml(info.label) : ''}</span>`;
+        return `<span class="explorer-mark-btn ${info ? 'set status-' + status : ''}" title="${info ? escHtml(I18n.t('{0} (click to change)', I18n.t(info.label))) : 'Mark status'}">${info ? escHtml(info.label) : ''}</span>`;
     },
 
     /** The three most recent files in this folder. */
@@ -393,7 +393,7 @@ Object.assign(FileExplorer, {
                 <div class="cp-progress-bar">
                     <div class="cp-progress-fill" style="width: ${pct}%"></div>
                 </div>
-                <span class="cp-progress-text" title="Solved" translate="no">${solved} / ${total}</span>
+                <span class="cp-progress-text" title="${escHtml(I18n.t('Solved'))}" translate="no">${solved} / ${total}</span>
             </div>
         `;
     },
@@ -401,7 +401,7 @@ Object.assign(FileExplorer, {
     /** The code of a failed verdict (WA, TLE, RE). Every other status is told by its icon alone. */
     renderVerdict(status, className) {
         const info = this.CP_STATUSES[status];
-        return info?.badge ? `<span class="${className} cp-badge-${status}" title="${escHtml(info.label)}" translate="no">${info.badge}</span>` : '';
+        return info?.badge ? `<span class="${className} cp-badge-${status}" title="${escHtml(I18n.t(info.label))}" translate="no">${info.badge}</span>` : '';
     },
 
     /**
@@ -438,11 +438,11 @@ Object.assign(FileExplorer, {
             const tooltip = `Click to open · Right-click for options\nCtrl+click to select · Shift+click for range`;
 
             html += `
-                <div class="cp-problem-row-item ${isActive ? 'active' : ''} ${isSelected ? 'cp-chip-selected' : ''} cp-status-${prob.status || 'todo'}"
+                <div class="cp-problem-row-item ${isActive ? 'active' : ''} ${isSelected ? 'cp-chip-selected' : ''} cp-status-${escHtml(prob.status || 'todo')}"
                      data-problem="${escHtml(prob.id)}" data-chip-idx="${idx}" data-path="${escHtml(filePath)}" title="${escHtml(tooltip)}">
                     <span class="cp-row-status" title="${escHtml(statusInfo.label)}">${icon}</span>
                     <span class="cp-row-id">${escHtml(prob.id)}</span>
-                    <span class="cp-row-label">${escHtml(prob.label || '')}</span>
+                    <span class="cp-row-label" translate="no">${escHtml(prob.label || '')}</span>
                     ${this.renderVerdict(prob.status, 'cp-row-badge')}
                     ${Number.isFinite(prob.solvedAtMs) ? `<span class="cp-row-solved" translate="no" title="${escHtml(I18n.t('Solved {0} into the contest', this.solveText(prob.solvedAtMs)))}">+${this.solveText(prob.solvedAtMs)}</span>` : ''}
                     ${timeStr ? `<span class="cp-row-time">${escHtml(timeStr)}</span>` : ''}
@@ -478,8 +478,7 @@ Object.assign(FileExplorer, {
     isActiveProblem(problemId) {
         const currentPath = window.App?.currentFilePath || window.currentFilePath;
         if (!currentPath) return false;
-        const fileName = currentPath.split(/[/\\]/).pop();
-        return fileName.replace(/\.[^.]+$/, '').toUpperCase() === problemId.toUpperCase();
+        return this.problemOfFile(currentPath)?.id === problemId;
     },
 
     /**
@@ -518,12 +517,12 @@ Object.assign(FileExplorer, {
 
                 // ==================== CONTEST MODE FILE RENDERING ====================
                 if (this.displayMode === 'contest' && this.contestMeta && isCpp) {
-                    const baseName = item.name.replace(/\.[^.]+$/, '').toUpperCase();
-                    const prob = this.getProblemMeta(baseName);
+                    const prob = this.problemOfFile(item.path);
+                    const baseName = prob ? prob.id : item.name.replace(/\.[^.]+$/, '').toUpperCase();
                     const cpStatus = prob ? prob.status : 'todo';
                     const cpStatusInfo = this.CP_STATUSES[cpStatus] || this.CP_STATUSES.todo;
                     const cpIcon = this.STATUS_ICONS[cpStatus] || this.STATUS_ICONS.todo;
-                    const timeStr = this.SessionTimer.getDisplay(baseName);
+                    const timeStr = prob ? this.SessionTimer.getDisplay(prob.id) : '';
                     const metaApproaches = prob ? prob.approaches : [];
                     const hasMetaApproaches = metaApproaches.length > 0;
                     const hasChildren = hasCompanions || hasMetaApproaches;
@@ -533,7 +532,7 @@ Object.assign(FileExplorer, {
                     if (hasMetaApproaches) childCount += metaApproaches.length;
 
                     let html = `
-                        <div class="explorer-item file cp-file has-status cp-status-${cpStatus} ${hasChildren ? 'has-children' : ''} ${isFileExpanded ? 'expanded' : ''} ${this.isActiveFile(item.path) ? 'active' : ''}" 
+                        <div class="explorer-item file cp-file has-status cp-status-${escHtml(cpStatus)} ${hasChildren ? 'has-children' : ''} ${isFileExpanded ? 'expanded' : ''} ${this.isActiveFile(item.path) ? 'active' : ''}" 
                              data-path="${escHtml(item.path)}" data-problem-id="${escHtml(baseName)}"
                              ${hasNote ? `title="${escHtml(note)}"` : ''}
                              style="padding-left: ${indent}px">

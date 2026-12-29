@@ -18,6 +18,7 @@ const STOP_GRACE_MS = 300;    // a killed program whose pipes another process ho
 
 const stopped = new Set();
 const live = new Map();       // id -> Set<{child, onStop}>
+const running = new Set();    // the same entries, and those of runs without an id
 
 /** @returns {string} the id, or '' when it is not a valid one */
 function validRunId(runId) {
@@ -35,12 +36,14 @@ function openRun(runId) {
         id,
         get stopped() { return id !== '' && stopped.has(id); },
         watch(child, onStop) {
-            if (!id) return () => { };
             const entry = { child, onStop };
+            running.add(entry);
+            if (!id) return () => running.delete(entry);
             if (!live.has(id)) live.set(id, new Set());
             const entries = live.get(id);
             entries.add(entry);
             return () => {
+                running.delete(entry);
                 entries.delete(entry);
                 if (!entries.size && live.get(id) === entries) live.delete(id);
             };
@@ -62,9 +65,17 @@ function stopTestRun(runId) {
     return true;
 }
 
+/** The app closes: no program, checker or interactor outlives it (or keeps it from ending). */
+function stopAllTestRuns() {
+    for (const { child, onStop } of [...running]) {
+        killProcessTree(child);
+        onStop();
+    }
+}
+
 /** What runTest resolves with for a test that was stopped. */
 function stoppedResult(executionTime = 0) {
     return { status: 'STOPPED', output: '', error: '', details: 'Stopped', executionTime, peakMemoryKB: 0 };
 }
 
-module.exports = { openRun, stopTestRun, stoppedResult, validRunId, STOP_GRACE_MS };
+module.exports = { openRun, stopTestRun, stopAllTestRuns, stoppedResult, validRunId, STOP_GRACE_MS };

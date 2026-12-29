@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { work, nodeProgram, cleanup, sleep, until } = require('../helpers/test-run');
 const { checker } = require('../helpers/app');
+const { sweepFilesOfGoneProcesses } = require('../../app/shared/platform');
 const { createStore, getStore, readHead } = require('../../app/services/competitive/test-output-store');
 const { runTest, createTextBudget } = require('../../app/services/competitive/batch-tester');
 
@@ -314,6 +315,23 @@ async function main() {
         assert.equal(warm.outputRef, undefined);
         const noisy = await runTest({ ...base, store: false, exePath: nodeProgram(`process.stderr.write('e'.repeat(3000000))`), input: '', expectedOutput: null });
         assert.ok(noisy.error.length >= MB && noisy.error.length < 1.5 * MB, String(noisy.error.length));
+    });
+
+    await t.check('only files of programs that are gone, or too old, are swept', () => {
+        const gone = require('node:child_process').spawnSync(process.execPath, ['-e', '']).pid;
+        const HOUR = 60 * 60 * 1000;
+        const pids = { mine: process.pid, running: process.ppid, gone };
+        const names = { ours: pid => `std.gch.${pid}-12.tmp`, 'no number': () => 'std.gch.tmp', 'a finished one': pid => `std-${pid}-12.gch` };
+        for (const limit of [HOUR, Infinity]) for (const [who, pid] of Object.entries(pids)) for (const old of [false, true]) for (const [kind, name] of Object.entries(names)) {
+            const dir = fs.mkdtempSync(path.join(work, 'sweep-'));
+            const file = path.join(dir, name(pid));
+            fs.writeFileSync(file, 'x');
+            if (old) fs.utimesSync(file, new Date(Date.now() - 2 * HOUR), new Date(Date.now() - 2 * HOUR));
+            sweepFilesOfGoneProcesses(dir, /\.(\d+)-\d+\.tmp$/, limit);
+            const swept = kind === 'ours' && (who === 'gone' || (who === 'running' && old && limit === HOUR));
+            assert.equal(fs.existsSync(file), !swept, [who, old ? 'old' : 'new', kind, limit].join(', '));
+        }
+        sweepFilesOfGoneProcesses(path.join(work, 'no-such-folder'), /(\d+)/);
     });
 
     const { dir } = getStore();

@@ -11,7 +11,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { getDetectedCompiler, getCompilerEnv } = require('../toolchain/detector');
-const { ensurePrivateDir, appTempDir } = require('../../../shared/platform');
+const { ensurePrivateDir, appTempDir, sweepFilesOfGoneProcesses } = require('../../../shared/platform');
 const { splitFlags } = require('../../../shared/validators');
 
 const pchDir = appTempDir('cpp-ide-pch');
@@ -113,6 +113,8 @@ function pruneOldVariants(keepKey) {
                 return { name: e.name, full, used };
             })
             .sort((a, b) => b.used - a.used);
+        // Half-built headers (about 110 MB each) of an app that was closed or killed meanwhile.
+        for (const d of dirs) sweepFilesOfGoneProcesses(d.full, /\.(\d+)-\d+\.tmp$/, 60 * 60 * 1000);
         // used = 0: no pch-info yet, possibly another app instance still building it.
         const stale = dirs.filter((d, i) => i >= MAX_PCH_VARIANTS || (d.used && now - d.used > MAX_PCH_IDLE_MS));
         for (const d of stale) {
@@ -264,14 +266,9 @@ function cleanPCHCache() {
     }
 }
 
-function getPCHDir() {
-    return pchDir;
-}
-
 module.exports = {
     ensurePCH,
     getPCHKey,
     getPCHFlags,
     cleanPCHCache,
-    getPCHDir,
 };

@@ -67,7 +67,6 @@ const FileExplorer = {
     filesSectionCollapsed: false,
     filesSectionOpened: false,   // by the user: see filesFolded()
     showBuildFiles: false,     // compiler output (.exe, .o, .dSYM, ...) is hidden unless asked for
-    hiddenBuildCount: 0,       // how many were hidden in the loaded part of the tree
     filterText: '',
     _allFiles: null,           // every file under the folder, for the filter; null = not walked yet
     _allFilesAt: null,         // { gen, root } they were walked at; an older list stays on screen meanwhile
@@ -78,6 +77,8 @@ const FileExplorer = {
     displayMode: 'normal', // 'normal' | 'contest'
     contestMeta: null,     // Parsed .sameko data for current folder
     contestFolder: null,   // The folder path recognized as contest
+    _metaChanges: 0,       // saves of contestMeta: a refresh that read the file before one keeps the memory
+    _unreadableMeta: null, // the folder whose broken .sameko was reported
 
     // CP Status definitions (Lucide-based SVG icons)
     CP_STATUSES: {
@@ -137,9 +138,12 @@ const FileExplorer = {
 
         loadFromMeta(contestMeta) {
             if (!contestMeta || !contestMeta.problems) return;
+            // The file may be older than what was counted since; a deleted problem's time goes.
+            const times = Object.create(null);
             for (const p of contestMeta.problems) {
-                this.accumulated[p.id] = p.timeSpentMs || 0;
+                times[p.id] = Math.max(this.accumulated[p.id] || 0, Number(p.timeSpentMs) || 0);
             }
+            this.accumulated = times;
         },
 
         saveToMeta(contestMeta) {
@@ -276,7 +280,10 @@ const FileExplorer = {
         if (!doc) doc = this.migrateLocalStorageState();
         else this.removeLegacyStateKeys();
         this._stateDoc = { state: doc?.state || null, categories: doc?.categories || {} };
-        window.addEventListener('beforeunload', () => this.flushStateDoc(true));
+        window.addEventListener('beforeunload', () => {
+            if (this.contestMeta && this.SessionTimer.currentProblem) this.saveContestMeta(this.contestFolder, this.contestMeta);
+            this.flushStateDoc(true);
+        });
     },
 
     /** One-time import of the old localStorage keys; they are removed once written. */
@@ -551,7 +558,10 @@ const FileExplorer = {
 
         try {
             if (window.electronAPI && window.electronAPI.readDirectory) {
-                this.tree = await this.loadDirectory(this.currentFolder);
+                const folder = this.currentFolder;
+                const tree = await this.loadDirectory(folder);
+                if (folder !== this.currentFolder) return;   // another folder was opened: its own refresh draws it
+                this.tree = tree;
                 if (filesChanged) this._allFilesGen++;
                 if (this.filterText) await this.collectAllFiles();
 
@@ -561,17 +571,28 @@ const FileExplorer = {
                 if (this.displayMode === 'contest') {
                     if (this.contestFolder !== this.currentFolder) this.leaveContest();
                     this.contestFolder = this.currentFolder;
-                    // Load .sameko if exists
-                    const meta = await this.loadContestMeta(this.currentFolder);
-                    if (meta) {
+                    const changes = this._metaChanges;
+                    const { meta, error } = await this.readContestMeta(folder);
+                    if (folder !== this.currentFolder) return;
+                    if (this.contestMeta && (error || changes !== this._metaChanges)) {
+                        // What is in memory is newer than the file, or the file cannot be read.
+                    } else if (error) {
+                        // Nothing is generated: saving it would replace statuses and approaches.
+                        this.displayMode = 'normal';
+                        this.contestFolder = null;
+                        if (this._unreadableMeta !== folder) showToast(I18n.t('The .sameko file of this contest cannot be read, so it is left as it is: {0}', error), 'error');
+                        this._unreadableMeta = folder;
+                    } else if (meta) {
                         this.contestMeta = meta;
                         this.SessionTimer.loadFromMeta(meta);
                     } else {
                         // Auto-generate .sameko from detected files
                         this.contestMeta = this.generateContestMeta(this.tree);
-                        await this.saveContestMeta(this.currentFolder, this.contestMeta);
+                        await this.saveContestMeta(folder, this.contestMeta);
+                        if (folder !== this.currentFolder) return;
                         this.SessionTimer.loadFromMeta(this.contestMeta);
                     }
+                    if (!this.SessionTimer.currentProblem) this.timeFile(App.currentFilePath);
                 } else if (this.contestFolder) {
                     this.leaveContest();
                 }
@@ -625,7 +646,7 @@ const FileExplorer = {
     /**
      * Load directory contents recursively
      */
-    async loadDirectory(dirPath, depth = 0, stats = { hidden: 0 }) {
+    async loadDirectory(dirPath, depth = 0) {
         if (depth > 10) return []; // Max depth protection
 
         try {
@@ -650,12 +671,9 @@ const FileExplorer = {
                     continue;
                 }
 
-                // Compiler output is counted, and shown only when the user asks for it.
+                // Compiler output is shown only when the user asks for it.
                 const isBuild = this.isBuildOutput(item.name, item.isDirectory);
-                if (isBuild && !this.showBuildFiles) {
-                    stats.hidden++;
-                    continue;
-                }
+                if (isBuild && !this.showBuildFiles) continue;
 
                 const entry = {
                     name: item.name,
@@ -667,7 +685,7 @@ const FileExplorer = {
 
                 // Load children if folder is expanded; the folders are read side by side
                 if (item.isDirectory && this.expandedFolders.has(fullPath)) {
-                    loading.push(this.loadDirectory(fullPath, depth + 1, stats).then(children => { entry.children = children; }));
+                    loading.push(this.loadDirectory(fullPath, depth + 1).then(children => { entry.children = children; }));
                 }
 
                 result.push(entry);
@@ -689,8 +707,6 @@ const FileExplorer = {
             // Auto-detect contest mode for root-level folder
             if (depth === 0) {
                 grouped._hasSameko = hasSameko;
-                // Per call, so two loads running at once cannot add to each other's count.
-                this.hiddenBuildCount = stats.hidden;
             }
 
             return grouped;
@@ -765,29 +781,37 @@ const FileExplorer = {
     },
 
     /**
-     * Load .sameko metadata for a contest folder
+     * A contest folder's .sameko: `meta` is null when there is none, `error` says why it cannot be read.
      */
-    async loadContestMeta(folderPath) {
-        if (!window.electronAPI || !window.electronAPI.readSameko) return null;
+    async readContestMeta(folderPath) {
+        if (!window.electronAPI || !window.electronAPI.readSameko) return { meta: null };
         try {
-            const result = await window.electronAPI.readSameko(folderPath);
-            if (result.exists && result.data) {
-                // Anyone can edit .sameko: what reads it counts on a list of problems.
-                const { problems } = result.data;
-                result.data.problems = Array.isArray(problems) ? problems.filter(p => p && typeof p === 'object') : [];
-                return this.dedupeApproachIds(result.data);
+            const { exists, data, error } = await window.electronAPI.readSameko(folderPath);
+            if (error) return { meta: null, error };
+            if (!exists) return { meta: null };
+            if (!data || typeof data !== 'object' || Array.isArray(data)) return { meta: null, error: 'not a contest' };
+            // Anyone can edit .sameko: what reads it counts on problems with an id and a list of approaches.
+            data.problems = (Array.isArray(data.problems) ? data.problems : [])
+                .filter(p => p && ((typeof p.id === 'string' && p.id) || Number.isFinite(p.id)));
+            for (const p of data.problems) {
+                p.id = String(p.id);
+                p.approaches = Array.isArray(p.approaches) ? p.approaches.filter(a => a && typeof a === 'object') : [];
             }
+            return { meta: this.dedupeApproachIds(data) };
         } catch (e) {
             console.error('[FileExplorer] Failed to load .sameko:', e);
+            return { meta: null, error: String(e?.message || e) };
         }
-        return null;
     },
+
+    async loadContestMeta(folderPath) { return (await this.readContestMeta(folderPath)).meta; },
 
     /**
      * Save .sameko metadata for a contest folder
      */
     async saveContestMeta(folderPath, data) {
         if (!window.electronAPI || !window.electronAPI.writeSameko) return;
+        this._metaChanges++;
         try {
             // Flush timer data before saving
             this.SessionTimer.saveToMeta(data);
@@ -803,6 +827,29 @@ const FileExplorer = {
     getProblemMeta(problemId) {
         if (!this.contestMeta || !this.contestMeta.problems) return null;
         return this.contestMeta.problems.find(p => p.id === problemId);
+    },
+
+    /**
+     * The open contest's problem that `filePath` is the source of: by its recorded name, else by
+     * its letter (A.c counts for A). Null for any other file, another contest's A.cpp above all.
+     */
+    problemOfFile(filePath) {
+        if (!filePath || !this.contestFolder || !Array.isArray(this.contestMeta?.problems)) return null;
+        const { problems } = this.contestMeta;
+        const key = pathKey(filePath);
+        const own = problems.find(p => pathKey(this.problemFilePath(p.id)) === key);
+        if (own) return own;
+        const at = key.lastIndexOf('/');
+        if (key.slice(0, at) !== pathKey(this.contestFolder).replace(/\/+$/, '')) return null;
+        const letter = /^(.+)\.(cpp|cc|cxx|c)$/i.exec(key.slice(at + 1))?.[1].toUpperCase();
+        return (letter && problems.find(p => p.id.toUpperCase() === letter)) || null;
+    },
+
+    /** Count the time from now on for the problem of this file; any other file changes nothing. */
+    timeFile(filePath) {
+        const prob = this.displayMode === 'contest' ? this.problemOfFile(filePath) : null;
+        if (prob) this.SessionTimer.onFileOpen(prob.id);
+        return prob;
     },
 
     /** The source file of a contest problem (its recorded name, else <id>.cpp). */
@@ -863,8 +910,6 @@ const FileExplorer = {
     notifyBuildEvent(filePath, event) {
         if (!filePath) return;
         const normalizedPath = filePath.replace(/\\/g, '/');
-        const fileName = normalizedPath.split('/').pop();
-        const problemId = fileName.replace(/\.[^.]+$/, '').toUpperCase();
 
         // Determine new status from event, considering current status
         const getNewStatus = (currentStatus) => {
@@ -905,25 +950,20 @@ const FileExplorer = {
 
         let changed = false;
 
-        // 1) Update contest problem (main contest mode), only for a file in the
-        // contest's own folder: another folder's A.cpp is not this contest's A.
-        const key = (p) => (typeof pathKey === 'function' ? pathKey(p) : String(p || '').replace(/\\/g, '/'));
-        const inContest = !!this.contestFolder
-            && key(normalizedPath.slice(0, normalizedPath.lastIndexOf('/'))) === key(this.contestFolder).replace(/\/+$/, '');
-        if (inContest && this.contestMeta && this.contestMeta.problems) {
-            const prob = this.contestMeta.problems.find(p => p.id === problemId || p.id === problemId.toLowerCase());
-            if (prob) {
-                const ns = getNewStatus(prob.status);
-                if (ns && prob.status !== ns) {
-                    prob.status = ns;
-                    if (event === 'judge-ac') this.noteSolve(prob, true);
-                    this.saveContestMeta(this.contestFolder, this.contestMeta);
-                    changed = true;
-                }
+        // 1) The open contest's problem. One the judge accepted stays accepted until the clock ends.
+        const prob = this.problemOfFile(normalizedPath);
+        if (prob) {
+            const ns = getNewStatus(prob.status);
+            const held = prob.ojAccepted && ns !== 'ac' && this.isClockOf(this.contestFolder);
+            if (ns && prob.status !== ns && !held) {
+                prob.status = ns;
+                if (event === 'judge-ac') this.noteSolve(prob, true);
+                this.saveContestMeta(this.contestFolder, this.contestMeta);
+                changed = true;
             }
         }
 
-        if (event === 'judge-ac' && !inContest) this.noteClosedContest(normalizedPath, 'ac', false);
+        if (event === 'judge-ac' && !prob) this.noteClosedContest(normalizedPath, 'ac', false);
 
         // 2) Update category items that reference this file
         for (const cat of this.categories) {

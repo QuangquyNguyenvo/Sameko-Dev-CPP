@@ -51,6 +51,7 @@ int main() {
 const Stress = {
     running: false,
     stopping: false,
+    starting: false,     // Start was pressed; the folder is being read
     folder: null,        // folder of the focused saved tab, whose files the selects list
     files: [],           // source files in it, the solution itself left out
     choice: new Map(),   // pathKey(folder) -> { gen, brute }: the user's picks
@@ -228,7 +229,7 @@ function stressHelperError(role, name, result, seed) {
 }
 
 async function startStressTest() {
-    if (Stress.running) return;
+    if (Stress.running || Stress.starting) return;
     if (isBatchTesting) { showToast('Tests are already running...', 'warning'); return; }
     if (typeof isBuilding !== 'undefined' && isBuilding) { showToast('A build is running. Try again when it ends.', 'warning'); return; }
     if (blockedByDebugSession('Stress test')) return;
@@ -245,7 +246,10 @@ async function startStressTest() {
         renderStressView();
         return;
     }
-    await refreshStressFiles();
+    // A second click while the folder is read must not start a second run.
+    Stress.starting = true;
+    try { await refreshStressFiles(); } finally { Stress.starting = false; }
+    if (isBatchTesting || isBuilding) return;   // started meanwhile
     const choice = resolveStressChoice();
     const folder = stressDirOf(tab.path);
     const missing = !choice.gen ? 'Choose a generator' : !choice.brute ? 'Choose a brute force' : choice.gen === choice.brute ? 'The generator and the brute force are the same file' : '';
@@ -281,9 +285,10 @@ async function startStressTest() {
         const flags = buildCompileFlags({ judge: true });
         const exes = {};
         for (const [role, filePath, name, getContent] of [
+            // First: compiling writes this text to the file, and the user may save newer text meanwhile.
+            ['sol', tab.path, tab.name, () => solContent],
             ['gen', genPath, choice.gen, () => stressSource(genPath)],
-            ['brute', brutePath, choice.brute, () => stressSource(brutePath)],
-            ['sol', tab.path, tab.name, () => solContent]
+            ['brute', brutePath, choice.brute, () => stressSource(brutePath)]
         ]) {
             if (Stress.stopping) break;
             run.compiling = name;
@@ -297,6 +302,7 @@ async function startStressTest() {
                 break;
             }
             const res = await compileStressProgram(filePath, content, flags);
+            if (Stress.stopping) break;
             if (!res.success) {
                 log(`Compile Error in ${name}!`, 'error');
                 log(res.error, 'error');
@@ -317,8 +323,14 @@ async function startStressTest() {
         if (!run.result && !Stress.stopping) {
             const file = checkerFilePath(checkerChoice(problem));
             if (file) { run.compiling = checkerBaseName(file); paintStressSoon(); }
-            const judging = await prepareChecker(problem);
-            if (judging.error) run.result = { kind: 'compile', title: judging.error.title, detail: judging.error.detail };
+            let judging = await prepareChecker(problem);
+            if (!judging.error && !Stress.stopping && problem?.interactor) {
+                run.compiling = checkerBaseName(problem.interactor);
+                paintStressSoon();
+                judging = { ...judging, ...await prepareInteractor(problem) };
+            }
+            if (Stress.stopping) run.result = { kind: 'stopped' };
+            else if (judging.error) run.result = { kind: 'compile', title: judging.error.title, detail: judging.error.detail };
             else Object.assign(judge, judging);
         }
 
@@ -338,6 +350,7 @@ async function startStressTest() {
         run.endedAt = Date.now();
         reportStressResult(run);
         renderStressView();
+        onStressTabChanged();   // the lists follow the tab in front, which may be another one by now
     }
 }
 
@@ -465,6 +478,7 @@ function stopStressTest() {
     // Ends the programs that are running too, not only the next ones.
     const stop = window.electronAPI.stopTestRun(Stress.run?.runId);
     if (stop && stop.catch) stop.catch(() => { });
+    if (Stress.run?.phase === 'compile') window.electronAPI.cancelCompile();
     renderStressView();
 }
 
@@ -534,6 +548,7 @@ function addStressCaseToTests() {
         r.addedAs = st.problem.tests.length;
     }
     if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
+    if (!String(r.expected || '').trim()) showToast('The right answer to this test is empty, so Run All cannot judge it.', 'warning');
     log(`Test ${r.addedAs} added from the stress test`, 'info');
     renderStressView();
 }

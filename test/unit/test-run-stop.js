@@ -10,12 +10,13 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawn } = require('node:child_process');
 const vm = require('node:vm');
 const { work, nodeProgram, cleanup, sleep, alive, until } = require('../helpers/test-run');
 const { checker } = require('../helpers/app');
 const { runTest } = require('../../app/services/competitive/batch-tester');
-const { stopTestRun } = require('../../app/services/competitive/test-runs');
-const { appTempDir } = require('../../app/shared/platform');
+const { stopTestRun, stopAllTestRuns } = require('../../app/services/competitive/test-runs');
+const { appTempDir, killProcessTree } = require('../../app/shared/platform');
 const { ensureLauncher } = require('../../app/services/compiler/run/run-launcher');
 
 const CHECKER_DIR = appTempDir('cpp-ide-checker');
@@ -90,6 +91,23 @@ async function main() {
         stopTestRun('b');
         assert.equal((await b).status, 'STOPPED');
         await gone(pids[1]);
+    });
+
+    await t.check('closing the app kills every program, also one without an id', async () => {
+        const runs = [runTest({ ...base, exePath: nodeProgram(script('q1')), runId: 'q1' }), runTest({ ...base, exePath: nodeProgram(script('q2')) })];
+        const pids = [await started('q1'), await started('q2')];
+        stopAllTestRuns();
+        for (const pid of pids) await gone(pid);
+        await Promise.all(runs);
+    });
+
+    await t.check('ending a process ends what it started', async () => {
+        const child = spawn(process.execPath, ['-e', `require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(script('grandchild'))}], { stdio: 'ignore', detached: process.platform === 'win32' }); setTimeout(() => {}, 20000);`],
+            { stdio: 'ignore', detached: process.platform !== 'win32' });
+        const pid = await started('grandchild');
+        killProcessTree(child);
+        await gone(pid);
+        await gone(child.pid);
     });
 
     await t.check('invalid ids are refused and stopped ids are forgotten after a while', async () => {

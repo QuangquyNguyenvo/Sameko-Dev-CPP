@@ -16,6 +16,9 @@ const { IPC } = require('../shared/constants');
 // always sees it (an async write could still be pending when the read runs).
 const { writeFileAtomicSync } = require('../shared/fs-atomic');
 
+/** A .sameko saved by Notepad starts with a byte order mark, which JSON.parse refuses. */
+const readSamekoText = (file) => fs.readFileSync(file, 'utf-8').replace(/^\uFEFF/, '');
+
 let mainWindow = null;
 
 function setMainWindow(window) {
@@ -123,9 +126,9 @@ function registerHandlers() {
             if (!fs.existsSync(samekoPath)) {
                 return { exists: false, data: null };
             }
-            const content = fs.readFileSync(samekoPath, 'utf-8');
-            const data = JSON.parse(content);
-            return { exists: true, data };
+            const content = readSamekoText(samekoPath);
+            if (!content.trim()) return { exists: false, data: null };   // nothing in it to lose
+            return { exists: true, data: JSON.parse(content) };
         } catch (err) {
             console.error('[Competitive] Failed to read .sameko:', err);
             return { exists: false, data: null, error: err.message };
@@ -161,7 +164,7 @@ function registerHandlers() {
             let existing = null;
             if (fs.existsSync(samekoPath)) {
                 try {
-                    existing = JSON.parse(fs.readFileSync(samekoPath, 'utf-8'));
+                    existing = JSON.parse(readSamekoText(samekoPath));
                 } catch (err) {
                     return { success: false, error: `"${name}" already has a .sameko file that could not be read (${err.message}). It was left unchanged.` };
                 }

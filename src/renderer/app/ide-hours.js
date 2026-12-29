@@ -152,16 +152,14 @@ const IdeHours = (() => {
     function touch(now = nowMs()) {
         if (!active) return;
         const gap = now - active.lastSeenAt;
-        // Time asleep, or a clock set back, is left out: the session starts that much later.
-        if (gap < 0 || gap > ASLEEP_MS) {
-            // Back on another day is a new session, so that each day keeps its own hours.
-            if (gap > 0 && new Date(now).toDateString() !== new Date(active.lastSeenAt).toDateString()) {
-                finish(active, now);
-                active = { id: newSessionId(now), startedAt: now, lastSeenAt: now };
-                return;
-            }
-            active.startedAt += gap;
+        // After a sleep a new session starts, so that each hour and day keeps its own time.
+        if (gap > ASLEEP_MS) {
+            finish(active, now);
+            active = { id: newSessionId(now), startedAt: now, lastSeenAt: now };
+            return;
         }
+        // A clock set back moves the session with it.
+        if (gap < 0) active.startedAt += gap;
         active.lastSeenAt = now;
     }
 

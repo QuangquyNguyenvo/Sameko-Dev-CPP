@@ -12,10 +12,11 @@
 
 'use strict';
 
+const os = require('os');
 const path = require('path');
 const { GdbSession } = require('./gdb-session');
 const { describeExit } = require('../../shared/exit-codes');
-const { IS_MAC } = require('../../shared/platform');
+const { IS_MAC, sweepFilesOfGoneProcesses } = require('../../shared/platform');
 const {
     getDebuggerPath,
     getPrinterPythonDir,
@@ -48,6 +49,9 @@ async function start({ exePath, cwd }) {
     // Disposing waits for the old gdb; meanwhile Stop or another start may have
     // run. The newest one owns the debugger.
     if (mine !== lifecycle) throw new Error('Debug start cancelled');
+
+    // What sessions left that were running when the app closed.
+    sweepFilesOfGoneProcesses(os.tmpdir(), /^sameko-(?:gdbinit|stdin|stdout|stderr)-(\d+)-\d+\.(?:gdb|txt)$/);
 
     if (IS_MAC) {
         // GDB does not run on Apple Silicon; LldbSession has the same interface.
@@ -272,10 +276,7 @@ const interrupt = () => requireSession().interrupt();
 const run = (stdin, stdinPath) => requireSession().run(stdin, stdinPath);
 const selectFrame = (n) => requireSession().selectFrame(n);
 const listLocals = () => requireSession().listLocals();
-const listFrames = () => requireSession().listFrames();
 const evaluate = (expr) => requireSession().evaluate(expr);
-const varCreate = (name, expr) => requireSession().varCreate(name, expr);
-const varDelete = (name) => requireSession().varDelete(name);
 const varListChildren = (name, from, to) => requireSession().varListChildren(name, from, to);
 const varUpdate = () => requireSession().varUpdate();
 const readTree = (expr) => requireSession().readTree(expr);
@@ -320,10 +321,7 @@ module.exports = {
     selectFrame,
     selectThread,
     listLocals,
-    listFrames,
     evaluate,
-    varCreate,
-    varDelete,
     varListChildren,
     varUpdate,
     readTree,
