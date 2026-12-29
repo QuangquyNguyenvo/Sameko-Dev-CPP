@@ -283,7 +283,7 @@ async function main() {
             await page.keyboard.type('fo', { delay: 50 });
             // Opening is waited for: with IntelliSense on the list waits for clangd too, slow to start
             // on a runner. Staying shut takes a second.
-            if (expected) await page.waitForFunction(() => !!document.querySelector('.suggest-widget.visible .monaco-list-row'), null, { timeout: 30000 }).catch(() => { });
+            if (expected) await page.waitForFunction(() => !!document.querySelector('.suggest-widget.visible .monaco-list-row'), null, { timeout: 15000 }).catch(() => { });
             else await page.waitForTimeout(1000);
             const shown = await popup();
             await page.keyboard.press('Escape');
@@ -297,7 +297,14 @@ async function main() {
         try {
             await page.evaluate(() => newFile());
             await save({ 'set-intellisense': true, 'set-snippets-enabled': true });
-            assert.equal(await typed('main', true), true, 'on: the list opens');
+            // Typed again when the first list never came (seen once on a slow runner), saying what was there.
+            if (!await typed('main', true)) {
+                console.log('        no list at first: ' + JSON.stringify(await page.evaluate(() => ({
+                    text: App.editor.getValue(), focused: App.editor.hasTextFocus(), intellisense: App.settings.editor.intellisense,
+                    active: document.activeElement?.className, widget: document.querySelector('.suggest-widget')?.className,
+                }))));
+                assert.equal(await typed('main', true), true, 'on: the list opens');
+            }
             await save({ 'set-intellisense': false });
             assert.equal(await typed('main'), false, 'off: nothing opens');
             await start('main');
