@@ -37,9 +37,10 @@
         content="https://sameko.dev/assets/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Sameko Dev C++ mascot illustration">
+    <meta property="og:image:alt" content="Sameko Dev C++ logo">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="vi_VN">
+    <meta property="og:locale:alternate" content="zh_CN">
     <meta property="og:site_name" content="Sameko Dev C++">
 
     <meta name="twitter:card" content="summary_large_image">
@@ -48,7 +49,7 @@
         content="A free, open-source C++ IDE to get problems, run tests, stress test, debug and submit in one app. GCC 16 bundled on Windows, plus Linux and macOS beta.">
     <meta name="twitter:image"
         content="https://sameko.dev/assets/og-image.png">
-    <meta name="twitter:image:alt" content="Sameko Dev C++ mascot illustration">
+    <meta name="twitter:image:alt" content="Sameko Dev C++ logo">
 
     <script type="application/ld+json">
     {
@@ -68,13 +69,13 @@
             "downloadUrl": "https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/latest",
             "softwareVersion": "1.6.2",
             "datePublished": "2025-12-17",
-            "dateModified": "2026-12-23",
+            "dateModified": "2026-12-29",
             "releaseNotes": "https://sameko.dev/changelog",
             "softwareHelp": { "@type": "CreativeWork", "url": "https://sameko.dev/wiki" },
             "image": "https://sameko.dev/assets/og-image.png",
-            "featureList": "GCC 16, clangd and GDB bundled on Windows; Linux AppImage; macOS beta for Apple Silicon; C++98 through C++26; Monaco Editor; Competitive Companion; submit to Codeforces, AtCoder, CSES, QOJ.ac, VNOJ and other judges with Sameko Companion; window layouts and keyboard profiles of VS Code, Visual Studio, CLion, Code::Blocks and Dev-C++; 12 themes and a Reduce Motion switch; judge-style Run All Tests; stress testing; testlib checkers and interactors; a debugger that draws vectors, trees, graphs and dp tables; real terminal tabs; contest clock; portable Windows package; English, Vietnamese and Simplified Chinese interface",
+            "featureList": "GCC 16, clangd and GDB bundled on Windows; Linux AppImage; macOS beta for Apple Silicon; C++98 through C++26; Monaco Editor; Competitive Companion; submit to Codeforces, AtCoder, CSES, QOJ.ac, VNOJ and other judges with Sameko Companion; window layouts like VS Code, CLion, Code::Blocks and Dev-C++; keyboard profiles of the same IDEs, Visual Studio and Vim; 12 themes and a Reduce Motion switch; judge-style Run All Tests; stress testing; testlib checkers and interactors; a debugger that draws vectors, trees, graphs and dp tables; real terminal tabs; contest clock; portable Windows package; English, Vietnamese and Simplified Chinese interface",
             "license": "https://opensource.org/license/mit",
-            "screenshot": [ "https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/screenshots/editor.png", "https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/screenshots/customizer.png", "https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/screenshots/settings.png" ],
+            "screenshot": [ "https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/screenshots/editor.png", "https://sameko.dev/assets/shots/stress-en.webp", "https://sameko.dev/assets/shots/layout-en.webp", "https://raw.githubusercontent.com/QuangquyNguyenvo/Sameko-Dev-CPP/main/src/assets/screenshots/customizer.png" ],
             "sameAs": [ "https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP", "https://unikorn.vn/p/sameko-dev-cpp" ]
           },
           {
@@ -142,10 +143,10 @@
     </script>
 
     <link rel="preconnect" href="https://api.github.com">
-    <link rel="preload" as="image" href="assets/a.webp" type="image/webp">
+    <link rel="preload" as="image" href="assets/a.webp" type="image/webp" imagesrcset="assets/a-320.webp 320w, assets/a-480.webp 480w, assets/a.webp 600w" imagesizes="(max-width: 900px) 290px, 400px" fetchpriority="high">
     <link rel="stylesheet" href="assets/css/tokens.css">
-    <link rel="stylesheet" href="assets/css/home.css">
-    <link rel="stylesheet" href="assets/css/homepage.css">
+    <link rel="stylesheet" href="assets/css/home.css?v=20261229">
+    <link rel="stylesheet" href="assets/css/homepage.css?v=20261229">
     <link rel="stylesheet" href="assets/css/site-nav.css">
     <noscript>
         <style>.hero__actions .dropdown-wrapper { display: none; }</style>
@@ -173,7 +174,7 @@
                 <a href="#features">Features</a>
                 <a href="#shortcuts">Shortcuts</a>
                 <a href="#comparison">Compare</a>
-                <a href="/wiki">Wiki</a>
+                <a href="/wiki" data-href-vi="/wiki-vi" data-href-zh="/wiki-zh">Wiki</a>
                 <a href="/changelog">Changelog</a>
                 <a href="#faq">FAQ</a>
             </div>
@@ -321,35 +322,6 @@
                                         <span class="drop-size"></span>
                                     </a>
 
-                                    <a id="dl-deb" class="drop-item" target="_blank" rel="noopener"
-                                        href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases">
-                                        <svg class="item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                            stroke-width="2">
-                                            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-                                        </svg>
-                                        <div class="item-content">
-                                            <div class="item-top">
-                                                <span class="drop-title">Debian / Ubuntu</span>
-                                            </div>
-                                            <span class="drop-desc">.deb &middot; sudo apt install ./file.deb</span>
-                                        </div>
-                                        <span class="drop-size"></span>
-                                    </a>
-
-                                    <a id="dl-targz" class="drop-item" target="_blank" rel="noopener"
-                                        href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases">
-                                        <svg class="item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                            stroke-width="2">
-                                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-                                        </svg>
-                                        <div class="item-content">
-                                            <div class="item-top">
-                                                <span class="drop-title">Tarball</span>
-                                            </div>
-                                            <span class="drop-desc">.tar.gz &middot; extract manually</span>
-                                        </div>
-                                        <span class="drop-size"></span>
-                                    </a>
                                 </div>
                                 <div class="drop-group drop-group--github">
                                     <a class="drop-item" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases" target="_blank" rel="noopener">
@@ -484,7 +456,7 @@
                                 <p>Judge every test, then debug the one that fails.</p>
                                 <ul class="chapter__list">
                                     <li>AC, WA, TLE and memory verdicts for each test</li>
-                                    <li>GDB debugger with watches and STL values</li>
+                                    <li>A debugger that draws your vectors, trees and graphs</li>
                                     <li>Submit from the app with Sameko Companion</li>
                                 </ul>
                             </article>
@@ -751,7 +723,7 @@
                             <div><dt><kbd>Ctrl</kbd><kbd>N</kbd></dt><dd>New file</dd></div>
                             <div><dt><kbd>Ctrl</kbd><kbd>S</kbd></dt><dd>Save</dd></div>
                             <div><dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>T</kbd></dt><dd>Reopen closed tab</dd></div>
-                            <div><dt><kbd>Ctrl</kbd><kbd>J</kbd></dt><dd>Show or hide panels</dd></div>
+                            <div><dt><kbd>Ctrl</kbd><kbd>J</kbd></dt><dd>Show or hide Problems and Tests</dd></div>
                             <div><dt><kbd>Ctrl</kbd><kbd>\</kbd></dt><dd>Split editor</dd></div>
                         </dl>
                     </section>
@@ -767,7 +739,7 @@
                 <div class="profiles">
                     <div class="profiles__head">
                         <h3>Keyboard profiles</h3>
-                        <p>The same actions in each profile. Vim Mode works on top of any of them.</p>
+                        <p>The same actions in each profile. Vim is a profile of its own.</p>
                     </div>
                     <div class="profiles__scroll">
                         <table class="profiles__table">
@@ -910,7 +882,7 @@
                         </svg>
                         Download
                     </a>
-                    <a href="/wiki" class="btn btn--ghost btn--lg">Read the docs</a>
+                    <a href="/wiki" data-href-vi="/wiki-vi" data-href-zh="/wiki-zh" class="btn btn--ghost btn--lg">Read the docs</a>
                 </div>
                 <ul class="cta__links">
                     <li><a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP" target="_blank" rel="noopener">Source code</a></li>
@@ -948,6 +920,7 @@
                     <ul>
                         <li><a href="/wiki">Wiki (English)</a></li>
                         <li><a href="/wiki-vi">Wiki (Ti&#7871;ng Vi&#7879;t)</a></li>
+                        <li><a href="/wiki-zh" lang="zh-CN" hreflang="zh-CN">Wiki (&#31616;&#20307;&#20013;&#25991;)</a></li>
                         <li><a href="#faq">FAQ</a></li>
                         <li><a href="/changelog">Changelog</a></li>
                     </ul>
@@ -978,11 +951,11 @@
 
     <script src="assets/js/gsap.min.js"></script>
     <script src="assets/js/ScrollTrigger.min.js"></script>
-    <script src="assets/js/i18n-home.js"></script>
-    <script src="assets/js/site-i18n.js"></script>
-    <script src="script.js"></script>
+    <script src="assets/js/i18n-home.js?v=20261229"></script>
+    <script src="assets/js/site-i18n.js?v=20261229"></script>
+    <script src="script.js?v=20261229"></script>
     <script src="assets/js/comparison.js"></script>
-    <script src="assets/js/homepage.js"></script>
+    <script src="assets/js/homepage.js?v=20261229"></script>
 </body>
 
 </html>

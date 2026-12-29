@@ -22,9 +22,10 @@
         content="Cài Sameko Dev C++ trên Windows, Linux hoặc macOS, thiết lập GCC 16 và C++26, rồi dùng test, debugger, snippet, theme và Competitive Companion.">
     <meta property="og:image"
         content="https://sameko.dev/assets/og-image.png">
-    <meta property="og:image:alt" content="Hình minh họa linh vật Sameko Dev C++">
+    <meta property="og:image:alt" content="Logo Sameko Dev C++">
     <meta property="og:locale" content="vi_VN">
     <meta property="og:locale:alternate" content="en_US">
+    <meta property="og:locale:alternate" content="zh_CN">
     <meta property="og:site_name" content="Sameko Dev C++">
 
     <meta name="twitter:card" content="summary_large_image">
@@ -33,7 +34,7 @@
         content="Cài Sameko Dev C++ trên Windows, Linux hoặc macOS, thiết lập GCC 16 và C++26, rồi dùng test, debugger, snippet, theme và Competitive Companion.">
     <meta name="twitter:image"
         content="https://sameko.dev/assets/og-image.png">
-    <meta name="twitter:image:alt" content="Hình minh họa linh vật Sameko Dev C++">
+    <meta name="twitter:image:alt" content="Logo Sameko Dev C++">
 
     <link rel="icon" href="assets/favicon-32.png" sizes="32x32">
     <link rel="icon" href="assets/logo-48.png" sizes="48x48">
@@ -45,7 +46,7 @@
     <link rel="alternate" hreflang="x-default" href="https://sameko.dev/wiki">
 
     <link rel="stylesheet" href="assets/css/tokens.css">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=20261229">
     <link rel="stylesheet" href="assets/css/wiki.css">
     <link rel="stylesheet" href="assets/css/site-nav.css">
 
@@ -58,7 +59,7 @@
                 "@id": "https://sameko.dev/wiki-vi#article",
                 "headline": "Tài liệu Sameko Dev C++: cài đặt, thiết lập compiler GCC 16 và hướng dẫn dùng IDE",
                 "alternativeHeadline": "Build bớt vướng víu.",
-                "dateModified": "2026-12-23",
+                "dateModified": "2026-12-29",
                 "description": "Cài Sameko Dev C++ trên Windows, Linux hoặc macOS, thiết lập GCC 16 và C++26, rồi dùng test, debugger, snippet, theme và Competitive Companion.",
                 "url": "https://sameko.dev/wiki-vi",
                 "inLanguage": "vi",
@@ -89,7 +90,7 @@
         })();
     </script>
     <link rel="stylesheet" href="assets/css/atom-one-dark.min.css">
-    <script src="assets/js/highlight.min.js"></script>
+    <script src="assets/js/highlight.min.js" defer></script>
     <script>
         document.addEventListener('DOMContentLoaded', (event) => {
             hljs.highlightAll();
@@ -125,7 +126,7 @@
                 <a href="/?lang=vi#faq">FAQ</a>
             </div>
             <div class="nav__actions">
-                <div class="nav__lang" aria-label="Language"><a href="/wiki" class="lang-btn" hreflang="en">EN</a><a href="/wiki-vi" class="lang-btn" hreflang="vi" aria-current="true">VI</a><a href="/wiki-zh" class="lang-btn" hreflang="zh-CN">中文</a></div>
+                <div class="nav__lang" aria-label="Ngôn ngữ"><a href="/wiki" class="lang-btn" hreflang="en">EN</a><a href="/wiki-vi" class="lang-btn" hreflang="vi" aria-current="true">VI</a><a href="/wiki-zh" class="lang-btn" hreflang="zh-CN">中文</a></div>
                 <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Bật/tắt chế độ tối" title="Bật/tắt chế độ tối">
                     <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
                     <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
@@ -178,7 +179,7 @@
                 <div class="wiki-sidebar-nav">
                 <div class="wiki-nav-group">
                     <div class="wiki-nav-title">Cài đặt</div>
-                    <a href="#start" class="wiki-nav-link active">Bản nào hợp với tôi?</a>
+                    <a href="#start" class="wiki-nav-link active">Bản nào hợp với bạn?</a>
                     <a href="#install-windows" class="wiki-nav-link">Cài trên Windows</a>
                     <a href="#install-portable" class="wiki-nav-link">Bản portable</a>
                     <a href="#install-linux" class="wiki-nav-link">Linux</a>
@@ -217,8 +218,8 @@
                     <!-- WHICH DOWNLOAD -->
                     <section id="start">
                         <span class="wiki-eyebrow">Bắt đầu từ đây</span>
-                        <h2>Tôi cần tải bản nào?</h2>
-                        <p class="wiki-subtitle">Chọn dòng hợp với máy của bạn rồi xem phần tương ứng bên dưới. Tất cả đều miễn phí; tải file ở <a href="/#download-trigger">nút Download</a> hoặc <a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.</p>
+                        <h2>Bạn cần tải bản nào?</h2>
+                        <p class="wiki-subtitle">Chọn dòng hợp với máy của bạn rồi xem phần tương ứng bên dưới. Tất cả đều miễn phí; tải file ở <a href="/?lang=vi#download-trigger">nút Download</a> hoặc <a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.</p>
 
                         <table class="wiki-download-table">
                             <thead>
@@ -242,12 +243,6 @@
                                     <td>Linux 64-bit bất kỳ</td>
                                     <td><span class="wiki-no">Cài g++</span></td>
                                     <td><span class="wiki-yes">Tự động</span></td>
-                                </tr>
-                                <tr>
-                                    <td><a href="#install-linux">Linux .deb / .tar.gz</a></td>
-                                    <td>Gói cài đặt hoặc một folder thường</td>
-                                    <td><span class="wiki-no">Cài g++</span></td>
-                                    <td><span class="wiki-no">Cập nhật tay</span> <a href="#update-why">vì sao?</a></td>
                                 </tr>
                                 <tr>
                                     <td><a href="#install-mac">macOS (beta)</a></td>
@@ -278,7 +273,7 @@
                         <div class="tutorial-steps">
                             <div class="tutorial-step">
                                 <h3>Tải installer</h3>
-                                <p>Tải <code>sameko-dev-cpp-setup-&lt;version&gt;.exe</code> ở <a href="/#download-trigger">nút Download</a> (Windows &rarr; Installer).</p>
+                                <p>Tải <code>sameko-dev-cpp-setup-&lt;version&gt;.exe</code> ở <a href="/?lang=vi#download-trigger">nút Download</a> (Windows &rarr; Installer).</p>
                             </div>
                             <div class="tutorial-step">
                                 <h3>Chạy file</h3>
@@ -306,7 +301,7 @@
                         <div class="tutorial-steps">
                             <div class="tutorial-step">
                                 <h3>Tải file zip</h3>
-                                <p>Tải <code>sameko-dev-cpp-&lt;version&gt;-portable.zip</code> ở <a href="/#download-trigger">nút Download</a> (Windows &rarr; Portable).</p>
+                                <p>Tải <code>sameko-dev-cpp-&lt;version&gt;-portable.zip</code> ở <a href="/?lang=vi#download-trigger">nút Download</a> (Windows &rarr; Portable).</p>
                             </div>
                             <div class="tutorial-step">
                                 <h3>Giải nén</h3>
@@ -352,7 +347,7 @@ sudo pacman -S --noconfirm gcc gdb clang astyle</code></pre>
                             </div>
                             <div class="tutorial-step">
                                 <h3>Tải AppImage</h3>
-                                <p>Tải <code>sameko-dev-cpp-&lt;version&gt;-linux-x86_64.AppImage</code> ở <a href="/#download-trigger">nút Download</a> (Linux &rarr; AppImage).</p>
+                                <p>Tải <code>sameko-dev-cpp-&lt;version&gt;-linux-x86_64.AppImage</code> ở <a href="/?lang=vi#download-trigger">nút Download</a> (Linux &rarr; AppImage).</p>
                             </div>
                             <div class="tutorial-step">
                                 <h3>Cho phép chạy và khởi động</h3>
@@ -365,8 +360,8 @@ sudo pacman -S --noconfirm gcc gdb clang astyle</code></pre>
                         </div>
 
                         <div class="callout note">
-                            <div class="callout-title">Muốn dùng .deb hoặc folder thường?</div>
-                            <p>Cài <code>.deb</code> bằng <code>sudo apt install ./sameko-dev-cpp-*.deb</code>, hoặc giải nén <code>.tar.gz</code> rồi chạy <code>sameko-dev-cpp</code> bên trong. Hai bản này không tự cập nhật, còn AppImage thì có.</p>
+                            <div class="callout-title">Bạn cần file .deb hoặc .tar.gz?</div>
+                            <p>Hai loại này không có trong bản phát hành. Bạn có thể tự build từ mã nguồn trên Linux bằng <code>npm run build:linux</code>, xem mục <a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP#building" target="_blank" rel="noopener noreferrer">Building</a>.</p>
                         </div>
                         <p>Nếu AppImage không chạy, xem <a href="#trouble-linux">lỗi trên Linux</a>.</p>
                     </section>
@@ -417,11 +412,10 @@ brew install gcc astyle</code></pre>
                                 <tr><th>Bản của bạn</th><th>Điều xảy ra</th></tr>
                             </thead>
                             <tbody>
-                                <tr><td>Windows installer</td><td>Tải ngầm chỉ phần thay đổi (khoảng 20 MB). Bấm <b>Restart to update</b> là app mở lại với các file của bạn.</td></tr>
+                                <tr><td>Windows installer</td><td>Tải ngầm chỉ phần thay đổi (khoảng 20 MB). Bấm <b>Restart to Update</b> là app mở lại với các file của bạn.</td></tr>
                                 <tr><td>Linux AppImage</td><td>Tải ngầm AppImage mới, rồi hỏi bạn có muốn khởi động lại không.</td></tr>
                                 <tr><td>Windows portable</td><td>Báo có bản mới, kèm link tải. Bạn tự thay folder cũ.</td></tr>
                                 <tr><td>macOS</td><td>Hiện nút tải. Bạn tự cài <code>.dmg</code> mới.</td></tr>
-                                <tr><td>Linux .deb / .tar.gz</td><td>Không có gì tự động. Tải gói mới từ GitHub Releases.</td></tr>
                             </tbody>
                         </table>
 
@@ -429,8 +423,6 @@ brew install gcc astyle</code></pre>
                         <ul>
                             <li><b>Zip portable:</b> trình cập nhật hoạt động bằng cách chạy Windows installer, và installer cài vào folder riêng của nó. Folder zip của bạn (trên USB hoặc máy trường) sẽ vẫn là bản cũ, nên Sameko chỉ báo cho bạn biết.</li>
                             <li><b>macOS:</b> macOS chỉ cho app tự thay chính nó khi app được ký bằng Apple Developer ID, mà cái này tốn 99$ mỗi năm. Sameko là dự án miễn phí và chưa được ký.</li>
-                            <li><b>.deb:</b> file <code>.deb</code> thuộc quyền quản lý của trình quản lý gói (apt). Sameko không sửa các file do apt quản lý.</li>
-                            <li><b>.tar.gz:</b> chỉ là một folder thường, không có trình cập nhật.</li>
                         </ul>
 
                         <h3 id="update-portable">Cập nhật bản portable</h3>
@@ -502,7 +494,7 @@ int main() {
                     <!-- SHORTCUTS -->
                     <section id="shortcuts">
                         <h2>Phím tắt và profile bàn phím</h2>
-                        <p>Mở <b>Settings &rsaquo; Keybindings</b> để tìm mọi phím tắt, đổi phím nào tùy ý, hoặc chọn một <b>profile</b>: Sameko, VS Code, Visual Studio, CLion, Code::Blocks hoặc Dev-C++. Profile sẽ đổi bộ phím sang bộ phím của IDE đó. <b>Vim Mode</b> dùng được cùng mọi profile. Trên Mac, dùng Cmd ở chỗ ghi Ctrl.</p>
+                        <p>Mở <b>Settings &rsaquo; Keybindings</b> để tìm mọi phím tắt, đổi phím nào tùy ý, hoặc chọn một <b>profile</b>: Sameko, VS Code, Visual Studio, CLion, Code::Blocks, Dev-C++ hoặc Vim. Profile sẽ đổi bộ phím sang bộ phím của IDE đó; chọn <b>Vim</b> thì Vim Mode cũng bật theo. Trên Mac, dùng Cmd ở chỗ ghi Ctrl.</p>
 
                         <h3>Phím mặc định của Sameko</h3>
                         <table>
@@ -527,7 +519,10 @@ int main() {
                                 <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd></td><td>Format code (AStyle)</td></tr>
                                 <tr><td><kbd>Ctrl</kbd> + <kbd>D</kbd> / <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd></td><td>Chọn kết quả kế tiếp / tất cả kết quả</td></tr>
                                 <tr><td><kbd>Alt</kbd> + <kbd>&uarr;</kbd> / <kbd>&darr;</kbd></td><td>Di chuyển dòng lên / xuống</td></tr>
-                                <tr><td><kbd>Ctrl</kbd> + <kbd>J</kbd></td><td>Hiện / ẩn các panel</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>J</kbd></td><td>Hiện / ẩn Problems, Tests và Stress</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>`</kbd> / <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>`</kbd></td><td>Hiện / ẩn Terminal / Mở tab shell mới</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F12</kbd></td><td>Ẩn mọi panel, nhấn lại để hiện</td></tr>
+                                <tr><td><kbd>Alt</kbd> + <kbd>Z</kbd></td><td>Bật / tắt tự xuống dòng</td></tr>
                                 <tr><td><kbd>Ctrl</kbd> + <kbd>E</kbd> / <kbd>Ctrl</kbd> + <kbd>B</kbd></td><td>Hiện / ẩn Explorer / thanh bên</td></tr>
                                 <tr><td><kbd>Ctrl</kbd> + <kbd>\</kbd></td><td>Chia đôi editor</td></tr>
                                 <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd></td><td>Xem trước Markdown</td></tr>
@@ -549,6 +544,8 @@ int main() {
                                 <tr><td>Go to Definition</td><td><kbd>F12</kbd></td><td><kbd>F12</kbd></td><td><kbd>F12</kbd></td><td><kbd>Ctrl+B</kbd></td><td><kbd>Ctrl+.</kbd></td><td><kbd>F12</kbd></td></tr>
                             </tbody>
                         </table>
+                        <h3 id="layouts">Bố cục cửa sổ</h3>
+                        <p>Mở <b>View &rsaquo; Layouts</b>, hoặc nút ở cuối bên phải thanh trạng thái, để xếp cửa sổ giống VS Code, CLion, Code::Blocks hoặc Dev-C++, kiểu contest với test nằm cạnh editor, hoặc kiểu riêng của Sameko. Bạn kéo tiêu đề của panel để dời nó đi, rồi lưu cách xếp của mình với một cái tên. <b>Reset Layout</b> đưa về mặc định.</p>
                     </section>
 
                     <!-- TESTS AND JUDGES -->
@@ -561,7 +558,7 @@ int main() {
                         <p>Cài extension <a href="https://chromewebstore.google.com/detail/competitive-companion/cjnmckjndlpiamhfimnnjmnckgghkjbl" target="_blank" rel="noopener noreferrer">Competitive Companion</a>, mở một đề bài trên trình duyệt rồi bấm vào icon của nó. Sameko sẽ mở file mới với các test mẫu đã điền sẵn. Nút hình đám mây trên thanh tiêu đề sẽ hướng dẫn bạn cài đặt. <a href="#companion">Sameko Companion</a> cũng lấy được đề.</p>
 
                         <h3>Input, Output và Expected</h3>
-                        <p>Mỗi tab có ba card <b>Input</b>, <b>Output</b> và <b>Expected</b>. Điền Expected thì sau mỗi lần chạy, Output sẽ báo <b>AC</b> hoặc <b>WA</b>. Với test rất lớn, hãy kéo thả file <code>.txt</code> vào card Input, chương trình sẽ đọc thẳng từ ổ đĩa.</p>
+                        <p>Mỗi tab có ba card <b>Input</b>, <b>Output</b> và <b>Expected</b>. Điền Expected thì sau mỗi lần chạy, Output sẽ báo <b>AC</b> hoặc <b>WA</b>. Với test rất lớn, hãy kéo thả file <code>.txt</code> vào card Input, chương trình sẽ đọc thẳng từ ổ đĩa. Nút cạnh bộ đếm test hiện tất cả test cùng lúc, mỗi test có input, output mong đợi và kết quả.</p>
 
                         <h3>Chạy tất cả test như judge</h3>
                         <p><b>Run All Tests</b> (<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F11</kbd>) build với -O2, so output từng từ (số thực sai số trong 1e-6), áp giới hạn thời gian và bộ nhớ, và cấp cho chương trình stack lớn, giống như judge. Mỗi test nhận một verdict: <b>AC</b>, <b>WA</b>, <b>TLE</b>, <b>MLE</b>, <b>RE</b> kèm tên lỗi crash, hoặc <b>CE</b>.</p>
@@ -587,6 +584,7 @@ int main() {
 
                         <h3>Contest và collection</h3>
                         <p>Trong Explorer, <b>Contest</b> và <b>Collections</b> gom các đề bài lại, mỗi bài có trạng thái (ví dụ Done), ghi chú và các hướng giải đã lưu.</p>
+                        <p><b>Đồng hồ contest:</b> nút đồng hồ ở đầu Explorer bắt đầu đếm ngược. Đồng hồ nằm trên thanh trạng thái và nhắc bạn khi còn 15 và 5 phút. Nếu đang mở một contest, nó còn ghi lại lúc bạn giải xong từng bài; hết giờ, các bài chưa giải được sẽ vào <b>UPSOLVE</b>, một danh sách chung cho mọi contest.</p>
                     </section>
 
                     <!-- SAMEKO COMPANION -->
@@ -627,11 +625,11 @@ int main() {
                         <div class="wiki-update-grid">
                             <article class="wiki-update-card">
                                 <strong>Điều khiển lúc chạy</strong>
-                                <p>Continue, Pause, Step Over / Into / Out, Run to Cursor, Restart và Stop.</p>
+                                <p><b>Next line</b> là nút lớn nhất. Ngoài ra có Continue, Pause, Step Over / Into / Out, Run to Cursor, Restart và Stop. Bấm chuột phải vào một dòng rồi chọn <b>Start Debugging Here</b> để dừng ở đó.</p>
                             </article>
                             <article class="wiki-update-card">
                                 <strong>Xem mọi giá trị</strong>
-                                <p>Biến local, watch, container STL, Call Stack, và giá trị hiện khi rê chuột.</p>
+                                <p>Biến local, watch, container STL, Call Stack, và giá trị hiện khi rê chuột. Dòng nào vừa đổi giá trị gì thì ghi ngay cuối dòng đó (<code>sum: 3 &rarr; 7</code>). Bấm đúp vào một số để xem dạng hex hoặc nhị phân.</p>
                             </article>
                             <article class="wiki-update-card">
                                 <strong>Xem dữ liệu bằng hình</strong>
@@ -676,16 +674,20 @@ int main() {
                             <li><b>Markdown:</b> file <code>.md</code> mở kèm bản xem trước trực tiếp bên cạnh (<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd>).</li>
                             <li><b>Vim Mode</b> với <code>:w</code>, <code>:q</code>, chia đôi và macro, cùng hiệu ứng vệt con trỏ và cuộn quá dòng cuối.</li>
                         </ul>
+                        <h3 id="terminal">Terminal</h3>
+                        <p>Output của chương trình nằm ở tab <b>Output</b> trong khung Terminal. Bấm <b>+</b> hoặc nhấn <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>`</kbd> để mở một shell thật ngay bên cạnh: PowerShell, cmd, bash hoặc zsh. Bạn chọn shell, folder bắt đầu và cỡ chữ trong <b>Settings &rsaquo; Execution</b>.</p>
                     </section>
 
                     <!-- FILES & HISTORY -->
                     <section id="file-explorer">
                         <h2>File và lịch sử local</h2>
-                        <p>Mở một folder để xem trong Explorer (<kbd>Ctrl</kbd> + <kbd>E</kbd> để hiện hoặc ẩn). Ô lọc ở trên cùng tìm được mọi file; bấm chuột phải để New File, Rename, Delete và nhiều thứ khác. File sinh ra khi build (<code>.exe</code>, <code>.o</code>) được ẩn đi.</p>
+                        <p>Mở một folder để xem trong Explorer (<kbd>Ctrl</kbd> + <kbd>E</kbd> để hiện hoặc ẩn). Ô lọc ở trên cùng tìm được mọi file; bấm chuột phải để New File, Rename, Delete và nhiều thứ khác. File bị xóa sẽ vào Recycle Bin (Trash trên Mac và Linux), nên bạn vẫn lấy lại được. File sinh ra khi build (<code>.exe</code>, <code>.o</code>) được ẩn đi.</p>
 
                         <h3 id="checkpoints">Checkpoint</h3>
                         <p>Mỗi lần lưu mà file có thay đổi sẽ tạo một checkpoint, giữ lại cả khi bạn đóng Sameko. Bấm chuột phải vào tab &rsaquo; <b>Checkpoints</b>, bấm vào một checkpoint để xem trước, rồi restore để quay lại. <kbd>Ctrl</kbd> + <kbd>Z</kbd> sẽ hoàn tác lần restore. Thời gian giữ checkpoint chọn trong Settings.</p>
                         <p>Sameko cũng tự lưu công việc của bạn, mở lại các tab ở lần khởi động sau, và nhận ra khi file bị thay đổi bên ngoài editor.</p>
+                        <h3 id="backup">Chuyển cài đặt sang máy khác</h3>
+                        <p><b>Settings &rsaquo; Backup &rsaquo; Export Settings</b> lưu cài đặt, phím tắt, bố cục, snippet, template và theme của bạn vào một file. Sang máy kia, bạn dùng <b>Import Settings</b> để nạp lại. Đường dẫn compiler và vị trí cửa sổ thì máy nào giữ của máy đó.</p>
                     </section>
 
                     <!-- THEMES -->
@@ -697,8 +699,9 @@ int main() {
                         <p>Bấm vào bất kỳ phần nào của bản xem trước để đổi màu. Thêm ảnh hoặc video làm nền, có thanh trượt độ mờ. Export theme để chia sẻ; nền đi kèm theo. Mỗi màu đã đổi có nút hoàn tác riêng, còn <kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Ctrl</kbd> + <kbd>Y</kbd> để undo và redo.</p>
                         <div class="callout tip">
                             <div class="callout-title">Kích thước và chuyển động</div>
-                            <p>Settings &rsaquo; Appearance còn có <b>Interface Scale</b> (80&ndash;200%; chế độ Auto tự phóng to trên màn hình 4K) và công tắc tắt video nền của theme.</p>
+                            <p>Settings &rsaquo; Appearance còn có <b>Interface Scale</b> (80&ndash;200%; chế độ Auto tự phóng to trên màn hình 4K), <b>Animated Background</b> để tắt video nền của theme, và <b>Reduce Motion</b> để tắt mọi hiệu ứng chuyển động.</p>
                         </div>
+                        <div class="callout tip"><div class="callout-title">Ngôn ngữ giao diện</div><p>Muốn app hiện tiếng Việt, bạn vào <b>Settings &rsaquo; Appearance &rsaquo; Language</b> rồi chọn <b>Tiếng Việt</b>. Tên menu trong wiki này ghi theo giao diện tiếng Anh, là giao diện mặc định của app.</p></div>
                     </section>
 
                     <!-- SNIPPETS -->
@@ -715,7 +718,7 @@ int main() {
                                 <tr><td><code>ios</code> / <code>fre</code> / <code>setp</code></td><td>Fast I/O / <code>freopen</code> / độ chính xác khi in</td></tr>
                             </tbody>
                         </table>
-                        <p>Tự viết snippet ở <b>Settings &rsaquo; Snippets</b> (một prefix và đoạn code), hoặc dùng <b>Import from File(s)</b>: mỗi file thành một snippet. Settings &rsaquo; Template quy định nội dung ban đầu của file mới, cho từng ngôn ngữ.</p>
+                        <p>Tự viết snippet ở <b>Settings &rsaquo; Snippets</b> (một prefix và đoạn code), hoặc dùng <b>Import from File(s)</b>: mỗi file code thành một snippet, còn file snippet của VS Code (<code>cpp.json</code>, <code>*.code-snippets</code>) thì thêm hết các snippet bên trong. Settings &rsaquo; Template quy định nội dung ban đầu của file mới, cho từng ngôn ngữ.</p>
                     </section>
 
                     <!-- COMPILER -->
@@ -759,15 +762,14 @@ int main() {
                         <h3 id="trouble-linux">Linux: AppImage không chạy</h3>
                         <ul>
                             <li>Ubuntu 22.04 trở lên có thể cần FUSE 2: <code>sudo apt install libfuse2</code>. Hoặc chạy với <code>--appimage-extract-and-run</code>.</li>
-                            <li>Lỗi sandbox trên Ubuntu 24.04 trở lên (<code>The SUID sandbox helper binary was found, but is not configured correctly</code>): chạy với <code>--no-sandbox</code>, hoặc dùng bản <code>.deb</code>.</li>
-                            <li>Cùng lỗi đó với bản <code>.tar.gz</code>: chạy <code>sudo chown root:root chrome-sandbox &amp;&amp; sudo chmod 4755 chrome-sandbox</code> trong folder của nó.</li>
+                            <li>Lỗi sandbox trên Ubuntu 24.04 trở lên (<code>The SUID sandbox helper binary was found, but is not configured correctly</code>): chạy với <code>--no-sandbox</code>.</li>
                         </ul>
 
                         <h3>Không có gợi ý code, hoặc Format không làm gì</h3>
                         <p>Trên Linux và Mac, hãy cài <code>clangd</code> và <code>astyle</code> (xem các bước cài đặt ở trên), rồi khởi động lại Sameko.</p>
 
                         <h3>Không thấy output của chương trình</h3>
-                        <p>Nhấn <kbd>Ctrl</kbd> + <kbd>J</kbd> để hiện các panel. Nếu vẫn trống, hãy khởi động lại Sameko.</p>
+                        <p>Nếu không thấy Terminal, nhấn <kbd>Ctrl</kbd> + <kbd>`</kbd> để hiện nó, rồi mở tab <b>Output</b>. Nếu vẫn trống, hãy khởi động lại Sameko.</p>
 
                         <div class="callout note">
                             <div class="callout-title">Vẫn chưa được?</div>
@@ -778,7 +780,7 @@ int main() {
 
                 <!-- Navigation -->
                 <div class="wiki-section-nav">
-                    <a href="/" class="wiki-nav-btn">
+                    <a href="/?lang=vi" class="wiki-nav-btn">
                         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <polyline points="15 18 9 12 15 6"></polyline>
                         </svg>

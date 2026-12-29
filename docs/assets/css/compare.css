@@ -159,6 +159,7 @@
 .sameko-home .faq-question > span { min-width: 0; }
 /* Without compare.js every answer stays open; the script adds .faq-list--js and collapses them. */
 .sameko-home .faq-list .faq-answer { grid-template-rows: 1fr; }
+.sameko-home .faq-list:not(.faq-list--js) .faq-item .faq-answer__inner { visibility: inherit; }
 .sameko-home .faq-list--js .faq-item:not(.active) .faq-answer { grid-template-rows: 0fr; }
 .sameko-home .faq-list--js .faq-item:not(.active) .faq-chevron { transform: none; }
 .alt-note { max-width: 860px; margin: 28px 0 0; font-size: 14px; line-height: 1.6; color: var(--c-text-muted); }

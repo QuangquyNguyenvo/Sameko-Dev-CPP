@@ -219,7 +219,7 @@
     function bootWikiChrome() {
         document.querySelectorAll('.lang-btn').forEach(function (link) {
             link.addEventListener('click', function () {
-                try { localStorage.setItem('wiki-lang', link.textContent.trim().toLowerCase()); } catch (error) { /* private mode */ }
+                try { localStorage.setItem('lang', (link.getAttribute('hreflang') || 'en').slice(0, 2)); } catch (error) { /* private mode */ }
             });
         });
     }

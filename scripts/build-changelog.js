@@ -14,17 +14,22 @@ const home = fs.readFileSync(path.join(ROOT, 'docs', 'index.html'), 'utf8').repl
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const cut = (src, a, b) => { const i = src.indexOf(a); const j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error('index.html: missing ' + a); return src.slice(i, j + b.length); };
 
-// "#70" and "@name" become links, except inside `code`.
+// "#70" and "@name" become links, except inside code and inside links already written out.
 function linkRefs(text) {
-    return text.split('`').map((part, i) => (i % 2 ? part : part
+    // Left alone: code spans (any number of backticks) and links that are already written out.
+    const KEEP = /(`+)(?!`)[\s\S]*?[^`]\1(?!`)|\[(?:[^[\]]|\[[^\]]*\])*\]\([^)\s]*\)/g;
+    const link = (part) => part
         .replace(/(^|[\s(,])#(\d+)\b/g, (m, pre, n) => `${pre}[#${n}](${REPO}/issues/${n})`)
-        .replace(/(^|[\s(,])@([A-Za-z0-9][A-Za-z0-9-]{1,38})\b/g, (m, pre, u) => `${pre}[@${u}](https://github.com/${u})`))).join('`');
+        .replace(/(^|[\s(,])@([A-Za-z0-9][A-Za-z0-9-]{1,38})\b/g, (m, pre, u) => `${pre}[@${u}](https://github.com/${u})`);
+    let out = '', last = 0;
+    for (const m of text.matchAll(KEEP)) { out += link(text.slice(last, m.index)) + m[0]; last = m.index + m[0].length; }
+    return out + link(text.slice(last));
 }
 const render = (text) => marked.parse(linkRefs(text.trim()), { gfm: true })
     .replace(/<a href="http/g, '<a target="_blank" rel="noopener" href="http');
 
 const KINDS = { added: 'added', changed: 'changed', fixed: 'fixed', security: 'security', performance: 'perf', removed: 'removed', deprecated: 'removed' };
-const releases = md.split(/^## (?=\[)/m).slice(1).map((block) => {
+const releases = md.split(/^## (?=\[)/m).slice(1).filter((b) => !b.startsWith('[Unreleased]')).map((block) => {
     const nl = block.indexOf('\n');
     const head = /^\[(.+?)\](?:\s*-\s*(\d{4}-\d{2}-\d{2}))?/.exec(block.slice(0, nl));
     if (!head) throw new Error('unreadable release heading: ' + block.slice(0, nl));

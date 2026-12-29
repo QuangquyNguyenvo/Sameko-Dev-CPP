@@ -8,7 +8,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **Community themes** in the Theme Marketplace: put on a theme somebody else made with one press, and undo it with another. Search by name, dark or light, and tags. **Share** sends your own theme straight from the app, without an account; its background can be a picture, a GIF or a short video. It is there for everyone right away; unsuitable themes are taken down.
+- **Community themes** in the Theme Marketplace: put on a theme somebody else made with one press, and undo it with another. Search by name, dark or light, and tags. **Share** sends your own theme straight from the app, without an account; its background can be a picture, a GIF or a short video. It is there for everyone right away, you can remove it again, and unsuitable themes are taken down.
+
+### Changed
+
+- **Faster start, less memory**: on our Windows test PC the window appears about 30% sooner the first time (0.76 → 0.52 s) and about 20% sooner after that (0.60 → 0.47 s). With a video background the app usually takes about 20% less memory (449 → 354 MB); how much depends on your graphics card, and some starts save little.
+
+### Fixed
+
+- **Theme Customizer**: a picked color keeps its transparency, Revert puts back exactly what was there, Undo and Redo also cover typed JSON, and the search finds a row by its name in your language. Right-click menus, the find box and hovers over the code follow the theme.
+- **Input, Output and Expected**: a verdict belongs to the test that was run, also when you pick, delete or edit tests meanwhile, and only the lines that are really wrong are red. Tests of an untitled, closed or deleted file come back with it.
+- **Stress test and interactive problems**: a slow interactor is no longer the time limit of your solution, a crash in the middle is a runtime error rather than a wrong answer, and Stop reaches every program.
+- **Contests**: a `.sameko` file that cannot be read is left alone instead of replaced, the time and verdicts survive a refresh and closing the app, and a verdict only goes to a problem of the open contest.
+- **Format Code only moves white space**: it no longer adds braces, and raw strings stay as they are.
+- **Add Missing Prototypes** and **submitting as one file** understand `#if` branches, comments, raw strings and Windows line endings.
+- **Rename Symbol**: Enter renames and Escape cancels again, and a function shared through a header is no longer renamed in one file only.
+- **The terminal shows everything** a program printed while its panel was hidden.
+- **Settings**: the Checkpoints options are saved and used, and **Check for Updates** says what it found.
+- **Quick Fix always opens**: when new errors appeared just as you pressed it, its menu sometimes never came.
 
 ## [1.6.2] - 2026-12-23
 
@@ -878,7 +895,7 @@ A full code audit, Electron 44, a reworked interface (floating cards, Explorer, 
 - **[[BUG] Menu shortcut label does not update after customization (Fixes #24)](https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/24)**: Menu shortcut labels now refresh after customization.
 - **Monaco color scheme**: Adjusted Monaco editor color palette for better consistency.
 
-## [1.0.3] - 2026-02-23
+## [1.0.3] - 2026-02-04
 
 ### Added
 - **Custom Confirm Popup**: Replaced native browser `confirm()` dialogs with custom, theme-aware confirmation modals with smooth animation and backdrop blur.
@@ -955,6 +972,21 @@ A full code audit, Electron 44, a reworked interface (floating cards, Explorer, 
 ### Fixed
 - Various stability improvements and bug fixes from beta releases
 
+## [1.0.0] - 2026-01-27
+
+### Added
+- **External Terminal Integration**: Launch external terminal for interactive debugging and testing
+- **Video Background Support**: Use custom video files as editor background with opacity control
+- **Enhanced C++ IntelliSense**: Improved suggestions for STL functions, keywords, and common patterns
+- **Performance Optimizations**: Faster compilation, improved editor responsiveness, optimized memory usage
+
+### Changed
+- Bundled GCC/MinGW compiler included in all distributions for seamless setup
+- Improved theme rendering and editor performance
+
+### Fixed
+- Various stability improvements and bug fixes from beta releases
+
 ## [1.0.0-beta.9] - 2026-01-18
 
 ### Added
@@ -997,7 +1029,7 @@ A full code audit, Electron 44, a reworked interface (floating cards, Explorer, 
 - **File Watcher**: Real-time detection of external file changes with prompt to reload.
 - **Multi-file Compilation**: Improved handling of projects with multiple source files.
 
-## [1.0.0] - 2025-12-14
+## [1.0.0-beta.1] - 2025-12-17
 
 ### Added
 - Initial release
@@ -1037,4 +1069,5 @@ A full code audit, Electron 44, a reworked interface (floating cards, Explorer, 
 [1.1.0]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.0.4...v1.1.0
 [1.0.4]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.0.0...v1.0.4
 [1.0.0]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/tag/v1.0.0
+[1.0.0-beta.1]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/tag/v1.0.0-beta.1
 

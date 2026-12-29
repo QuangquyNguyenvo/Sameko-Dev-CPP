@@ -167,17 +167,19 @@ footer,
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s, color 0.3s, border-color 0.3s;
+    transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s, color 0.3s, border-color 0.3s, visibility 0.3s;
     opacity: 0;
     transform: translateY(20px);
     pointer-events: none;
     color: var(--primary);
+    visibility: hidden;
 }
 
 .scroll-top.visible {
     opacity: 1;
     transform: translateY(0);
     pointer-events: all;
+    visibility: visible;
 }
 
 .scroll-top:hover {

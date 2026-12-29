@@ -532,7 +532,8 @@
 .sameko-home .faq-chevron { width: 30px; height: 30px; padding: 4px; border-radius: 50%; background: var(--c-accent); color: #10202c; }
 .sameko-home .faq-answer p { padding: 18px 24px 22px; max-width: 70ch; font-size: 15px; }
 .sameko-home .faq-answer { display: grid; grid-template-rows: 0fr; max-height: none; transition: grid-template-rows var(--dur-base) var(--ease-soft); }
-.sameko-home .faq-answer__inner { overflow: hidden; min-height: 0; }
+.sameko-home .faq-answer__inner { overflow: hidden; min-height: 0; transition: visibility var(--dur-base); }
+.sameko-home .faq-item:not(.active) .faq-answer__inner { visibility: hidden; }
 .sameko-home .faq-item.active .faq-answer { max-height: none; grid-template-rows: 1fr; }
 
 /* ---------- CTA ---------- */

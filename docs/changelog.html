@@ -141,12 +141,13 @@
                         <li><a href="#v1-0-3"><b>1.0.3</b><span>2026-02</span></a></li>
                         <li><a href="#v1-0-2"><b>1.0.2</b><span>2026-01</span></a></li>
                         <li><a href="#v1-0-1"><b>1.0.1</b><span>2026-01</span></a></li>
+                        <li><a href="#v1-0-0"><b>1.0.0</b><span>2026-01</span></a></li>
                         <li><a href="#v1-0-0-beta-9"><b>1.0.0-beta.9</b><span>2026-01</span></a></li>
                         <li><a href="#v1-0-0-beta-8"><b>1.0.0-beta.8</b><span>2026-01</span></a></li>
                         <li><a href="#v1-0-0-beta-7"><b>1.0.0-beta.7</b><span>2025-12</span></a></li>
                         <li><a href="#v1-0-0-beta-6"><b>1.0.0-beta.6</b><span>2025-12</span></a></li>
                         <li><a href="#v1-0-0-beta-5"><b>1.0.0-beta.5</b><span>2025-12</span></a></li>
-                        <li><a href="#v1-0-0"><b>1.0.0</b><span>2025-12</span></a></li>
+                        <li><a href="#v1-0-0-beta-1"><b>1.0.0-beta.1</b><span>2025-12</span></a></li>
                     </ol>
                 </aside>
                 <div class="log__list">
@@ -163,7 +164,7 @@
                             <h3><span class="rel__chip">Added</span></h3>
                             <ul>
 <li><strong>A real terminal</strong> in the TERMINAL panel (<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/103">#103</a>, by <a target="_blank" rel="noopener" href="https://github.com/wudream813">@wudream813</a>). The panel now has tabs: <strong>OUTPUT</strong> keeps the program&#39;s output and its stdin box exactly as before, and the <strong>+</strong> button (or <code>Ctrl+Shift+` </code>) opens as many real, PTY-backed shell tabs as you need. Commands run in a genuine pseudoterminal, so the shell gets line editing, Tab completion, ANSI colours and <code>Ctrl+C</code> like a normal console. <code>Ctrl</code>+letter keys belong to the shell there (<code>Ctrl+D</code>, <code>Ctrl+P</code>, <code>Ctrl+K</code>…), <code>Ctrl+C</code> and right-click copy a selection, <code>Ctrl+V</code> and right-click paste, each line run once, and a long paste arrives whole. A command that floods its output waits until it is drawn, so the app stays quick. On macOS the shell starts as a login shell, so tools installed with Homebrew are found. A tab&#39;s × closes it, the clear button clears whichever page is on screen, and the shells follow the active theme.</li>
-<li><strong>Settings › Execution › Shell Path / Terminal Working Directory / Terminal Font Size</strong> (#103, by @wudream813): choose the shell (PowerShell, cmd, bash, zsh…), where a new terminal starts (the file&#39;s folder, the open folder, or home), and the font size of the shell tabs. The PTY comes from <code>[@lydell](https://github.com/lydell)/node-pty</code> 1.1.0, whose prebuilt binaries cover Windows (ConPTY), Linux and macOS, so nothing has to be compiled and the app keeps <code>npmRebuild: false</code>.</li>
+<li><strong>Settings › Execution › Shell Path / Terminal Working Directory / Terminal Font Size</strong> (<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/103">#103</a>, by <a target="_blank" rel="noopener" href="https://github.com/wudream813">@wudream813</a>): choose the shell (PowerShell, cmd, bash, zsh…), where a new terminal starts (the file&#39;s folder, the open folder, or home), and the font size of the shell tabs. The PTY comes from <code>@lydell/node-pty</code> 1.1.0, whose prebuilt binaries cover Windows (ConPTY), Linux and macOS, so nothing has to be compiled and the app keeps <code>npmRebuild: false</code>.</li>
 <li><strong>Pictures of variables in the debugger</strong>: the new button on a container in Variables or Watch draws it as a graph (<code>vector&lt;vector&lt;int&gt;&gt; adj</code>), a tree (<code>parent[]</code>) or a coloured table (<code>dp[i][j]</code>), redrawn at every step with what changed marked. The app picks the kind of picture and you can switch it; type <code>dist</code> in the box beside it to see those values next to the nodes. Every container has its own shape: a stack is a cup with its <code>top</code>, a queue a pipe with <code>front</code> and <code>back</code>, a priority_queue is in the order it comes out, maps are key and value, and vectors show the index under each value. Each kind has its own colour from your theme; click the type name on a picture to choose another. The arrows in a picture&#39;s corner enlarge it over the window, for a large graph or tree. Back shows the pictures as they were. Pointers are followed too: a linked list is drawn as boxes and arrows with <code>head</code>, <code>cur</code> and <code>prev</code> under the nodes they stand on, and binary trees and tries as trees; doubly linked and circular lists and smart pointers work the same (Windows and Linux). Large arrays show their first 100 × 100 cells, so stepping stays quick.</li>
 <li><strong>Timer and contest clock</strong>: the clock button at the top of the explorer starts a countdown, with or without a contest open: drag the end of the ring to set how long it lasts, also for a contest that already began. It stays in the status bar, where a click shows it large with a ring that empties, goes on after a restart, warns at 15 and 5 minutes (turning yellow, then red), and notes when each problem was solved.</li>
 <li><strong>A cleaner explorer</strong>: larger, bolder names; problem names and contest names are no longer cut short by labels (a failed verdict is a short code: WA, TLE, RE); collections look like folders; FILES stays folded while it only repeats a contest&#39;s problems.</li>
@@ -541,7 +542,7 @@
 <li><strong>Other languages</strong> (#66, asked for by @hulgv): build and run Python, Java, Kotlin, Rust, Go, Pascal and JavaScript with the compiler already on your machine. Tests, stress tests and the external console work for them; IntelliSense and the debugger stay C/C++.</li>
 <li><strong>Templates for the other languages</strong>, and a choice of what New File creates.</li>
 <li><strong>View › Reset Layout</strong>.</li>
-<li><strong>Portable zip</strong> keeps its data in <code>data\</code> next to the exe (#76, requested by @wudream813).</li>
+<li><strong>Portable zip</strong> keeps its data in <code>data\</code> next to the exe (<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/76">#76</a>, requested by <a target="_blank" rel="noopener" href="https://github.com/wudream813">@wudream813</a>).</li>
 </ul>
 
                         </section>
@@ -1100,7 +1101,7 @@
 <li>Added a <strong>Realtime Output</strong> setting (Settings &gt; Execution, default on). When disabled, the shim is not linked, restoring full buffering for maximum throughput on heavy output.</li>
 </ul>
 </li>
-<li><strong>[[FEATURE] Add Save As support with Ctrl+Shift+S (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/35">#35</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/35">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/35</a>)</strong>:<ul>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/35">[FEATURE] Add Save As support with Ctrl+Shift+S (Fixes #35)</a></strong>:<ul>
 <li>Added <code>File &gt; Save As...</code> and <code>Ctrl+Shift+S</code> for saving the active tab to a new path.</li>
 <li>Updated tab title/path and file watching after Save As completes.</li>
 <li>Preserved regular <code>Ctrl+S</code> behavior for saving to the current file path.</li>
@@ -1243,13 +1244,13 @@
 <li>Setting is persisted in <code>settings.json</code> under <code>oj.importTarget</code> and <code>oj.importMerge</code>.</li>
 </ul>
 </li>
-<li><strong>[[BUG] Snippet button position, empty selection copy &amp; Ctrl+C output pollution (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/38">#38</a>, <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/44">#44</a>, <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/45">#45</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/38">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/38</a>)</strong>:<ul>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/38">[BUG] Snippet button position, empty selection copy &amp; Ctrl+C output pollution (Fixes #38, #44, #45)</a></strong>:<ul>
 <li>Fixed snippet button placement in editor toolbar.</li>
 <li>Prevented empty text selection copy operations from overwriting clipboard content with empty strings.</li>
 <li>Prevented Ctrl+C in terminal output from polluting output stream.</li>
 </ul>
 </li>
-<li><strong>[[UI] Vietnamese language string cleanup and terminal element structure (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/36">#36</a>, <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/42">#42</a>, <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/43">#43</a>, <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/47">#47</a>, <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/48">#48</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/42">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/42</a>)</strong>:<ul>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/42">[UI] Vietnamese language string cleanup and terminal element structure (Fixes #36, #42, #43, #47, #48)</a></strong>:<ul>
 <li>Completed localization pass by replacing lingering Vietnamese strings with clean English UI labels.</li>
 <li>Re-architected terminal container into unified element structure to avoid CSS conflicts.</li>
 </ul>
@@ -1257,13 +1258,13 @@
 <li><strong>Main-process output flooding</strong>: stdout/stderr chunks are now coalesced and flushed on a short timer (or at a 64KB threshold) instead of emitting one IPC message per <code>data</code> event, with a guaranteed flush before process exit.</li>
 <li><strong>Unbounded memory growth on infinite output</strong>: removed the write-only <code>output</code>/<code>errorOutput</code> accumulators that grew without limit under <code>while(1)</code>-style loops.</li>
 <li><strong>Docked terminal height</strong>: the xterm terminal now fills the full panel height when docked and re-fits after dock/undock/resize/show transitions.</li>
-<li><strong>[[BUG] Startup untitled.cpp is marked unsaved even when untouched (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/41">#41</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/41">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/41</a>)</strong>:<ul>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/41">[BUG] Startup untitled.cpp is marked unsaved even when untouched (Fixes #41)</a></strong>:<ul>
 <li>Treats generated startup/template content as the clean tab baseline.</li>
 <li>Prevents untouched generated <code>untitled.cpp</code> tabs from triggering unsaved-change prompts.</li>
 <li>Avoids restoring untouched generated untitled tabs as recoverable unsaved work.</li>
 </ul>
 </li>
-<li><strong>[[BUG] Switching tabs reuses the previous tab scroll position (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/39">#39</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/39">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/39</a>)</strong>:<ul>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/39">[BUG] Switching tabs reuses the previous tab scroll position (Fixes #39)</a></strong>:<ul>
 <li>Saves Monaco editor view state per tab before switching away.</li>
 <li>Restores each tab&#39;s own scroll/cursor viewport when switching back.</li>
 <li>Resets new tabs without saved view state to the top of the file.</li>
@@ -1289,7 +1290,7 @@
                             <ul>
 <li><strong>Run All diagnostics metadata</strong>: Added per-test debug metadata for <code>Run All</code> failures (exit/signal, timeout flag, stderr preview, and output hashes) to help investigate intermittent verdict issues.</li>
 <li><strong>Shared judge utility module</strong>: Added <code>app/shared/judge.js</code> as a single source of truth for output normalization and output comparison.</li>
-<li><strong>[[FEATURE] Allow users to customize the editor font (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/28">#28</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/28">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/28</a>)</strong>:<ul>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/28">[FEATURE] Allow users to customize the editor font (Fixes #28)</a></strong>:<ul>
 <li>Added clean support for both built-in font options and custom font-family input.</li>
 <li>Normalized font-family persistence so custom values apply consistently across sessions.</li>
 </ul>
@@ -1307,22 +1308,22 @@
                         <section class="rel__sec rel__sec--fixed">
                             <h3><span class="rel__chip">Fixed</span></h3>
                             <ul>
-<li><strong>[[BUG] Random &quot;RTE&quot; (Runtime Error) when using the &quot;Run All&quot; feature for Test Cases (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/27">#27</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/27">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/27</a>)</strong>:<ul>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/27">[BUG] Random &quot;RTE&quot; (Runtime Error) when using the &quot;Run All&quot; feature for Test Cases (Fixes #27)</a></strong>:<ul>
 <li>Unified output normalization/comparison rules between normal run comparison and batch <code>Run All</code> judging.</li>
 <li>Fixed expected-output comparison guard so empty expected output is still judged correctly.</li>
 <li>Improved runtime error details to include exit signal/code and stderr preview.</li>
 </ul>
 </li>
 <li><strong>Preload reliability regression</strong>: Prevented preload startup failure from breaking <code>window.electronAPI</code> exposure when optional judge import is unavailable.</li>
-<li><strong>[[BUG] Editor does not support multi-cursor selection with modifier-click (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/31">#31</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/31">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/31</a>)</strong>: Enabled configurable Monaco <code>multiCursorModifier</code> with clean platform-aware fallback.</li>
-<li><strong>[[BUG] Window reopens off-screen after disconnecting a secondary monitor (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/30">#30</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/30">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/30</a>)</strong>: Added display-change safety checks to revalidate and reposition the main window when monitor topology changes.</li>
-<li><strong>[[FEATURE] Improve startup session restore behavior with configurable On Startup options (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/32">#32</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/32">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/32</a>)</strong>:<ul>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/31">[BUG] Editor does not support multi-cursor selection with modifier-click (Fixes #31)</a></strong>: Enabled configurable Monaco <code>multiCursorModifier</code> with clean platform-aware fallback.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/30">[BUG] Window reopens off-screen after disconnecting a secondary monitor (Fixes #30)</a></strong>: Added display-change safety checks to revalidate and reposition the main window when monitor topology changes.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/32">[FEATURE] Improve startup session restore behavior with configurable On Startup options (Fixes #32)</a></strong>:<ul>
 <li>Unified startup restore messaging and behavior with the configured <code>On Startup</code> option.</li>
 <li>Improved restore notification copy and session summary clarity for safer restore decisions.</li>
 </ul>
 </li>
-<li><strong>[[BUG] Input/Expected panel state is shared across tabs (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/33">#33</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/33">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/33</a>)</strong>: Input/Expected data is now persisted per-tab and restored on tab switch, preventing cross-tab overwrite.</li>
-<li><strong>[[BUG] Terminal log severity classes become inconsistent with aliases (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/34">#34</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/34">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/34</a>)</strong>: Normalized log type aliases (<code>warn</code>/<code>ok</code>) before applying classes and color mapping to keep terminal status styling consistent.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/33">[BUG] Input/Expected panel state is shared across tabs (Fixes #33)</a></strong>: Input/Expected data is now persisted per-tab and restored on tab switch, preventing cross-tab overwrite.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/34">[BUG] Terminal log severity classes become inconsistent with aliases (Fixes #34)</a></strong>: Normalized log type aliases (<code>warn</code>/<code>ok</code>) before applying classes and color mapping to keep terminal status styling consistent.</li>
 <li><strong>CP status regression on tab/file switch</strong>: Prevented accepted status from being downgraded to editing/coding when switching/opening tabs without actual content edits.</li>
 <li><strong>Explorer startup + reveal behavior</strong>: Explorer now starts closed and auto-reveals only when opening a file if it was open in the previous session.</li>
 <li><strong>Test diff visibility reliability</strong>: Fixed missing diff after <code>Run Single</code>/<code>Run All</code> by normalizing <code>actualOutput</code> handling.</li>
@@ -1335,7 +1336,7 @@
                             <ul>
 <li><strong>Run All timing stability</strong>: Added warm-up execution before measured test loop to reduce first-test cold-start skew.</li>
 <li><strong>Shortcut map behavior</strong>: Shortcut mapping now merges saved keybindings with defaults, so newly added defaults stay available without forcing users to reset settings.</li>
-<li><strong>[[FEATURE] Improve Checkpoint recovery for unsaved files (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/29">#29</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/29">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/29</a>)</strong>:<ul>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/29">[FEATURE] Improve Checkpoint recovery for unsaved files (Fixes #29)</a></strong>:<ul>
 <li>Kept checkpoint persistence flow centralized and startup-aware to avoid stale or conflicting restores.</li>
 <li>Improved session restore summary to clearly distinguish unsaved and modified files before recovery.</li>
 </ul>
@@ -1375,16 +1376,16 @@
                         <section class="rel__sec rel__sec--added">
                             <h3><span class="rel__chip">Added</span></h3>
                             <ul>
-<li><strong>[[FEATURE] Syntax highlighting for special characters (\n, \t, \0) (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/25">#25</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/25">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/25</a>)</strong>: Added highlighting for escaped special characters.</li>
-<li><strong>[[FEATURE] Adjustable Font Size for Input, Output, and Terminal panels (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/23">#23</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/23">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/23</a>)</strong>: Added font size controls for Input, Output, and Terminal panels.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/25">[FEATURE] Syntax highlighting for special characters (\n, \t, \0) (Fixes #25)</a></strong>: Added highlighting for escaped special characters.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/23">[FEATURE] Adjustable Font Size for Input, Output, and Terminal panels (Fixes #23)</a></strong>: Added font size controls for Input, Output, and Terminal panels.</li>
 </ul>
 
                         </section>
                         <section class="rel__sec rel__sec--fixed">
                             <h3><span class="rel__chip">Fixed</span></h3>
                             <ul>
-<li><strong>[[BUG] Enter key intermittently fails to insert new line after brace (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/26">#26</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/26">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/26</a>)</strong>: Fixed intermittent newline insertion after brace.</li>
-<li><strong>[[BUG] Menu shortcut label does not update after customization (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/24">#24</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/24">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/24</a>)</strong>: Menu shortcut labels now refresh after customization.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/26">[BUG] Enter key intermittently fails to insert new line after brace (Fixes #26)</a></strong>: Fixed intermittent newline insertion after brace.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/24">[BUG] Menu shortcut label does not update after customization (Fixes #24)</a></strong>: Menu shortcut labels now refresh after customization.</li>
 <li><strong>Monaco color scheme</strong>: Adjusted Monaco editor color palette for better consistency.</li>
 </ul>
 
@@ -1395,7 +1396,7 @@
                     <article class="rel" id="v1-0-3">
                         <header class="rel__head">
                             <h2 class="rel__version"><a href="#v1-0-3">v1.0.3</a></h2>
-                            <time class="rel__date" datetime="2026-02-23">23 February 2026</time>
+                            <time class="rel__date" datetime="2026-02-04">4 February 2026</time>
                             <a class="rel__gh" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/tag/v1.0.3" target="_blank" rel="noopener">Downloads on GitHub</a>
                         </header>
                         
@@ -1415,18 +1416,18 @@
                         <section class="rel__sec rel__sec--fixed">
                             <h3><span class="rel__chip">Fixed</span></h3>
                             <ul>
-<li><strong>[[BUG] Testcase result shows &quot;Failed&quot; even when Expected aligns with Input (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/22">#22</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/22">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/22</a>)</strong>:<ul>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/22">[BUG] Testcase result shows &quot;Failed&quot; even when Expected aligns with Input (Fixes #22)</a></strong>:<ul>
 <li><em>Case 2</em>: Fixed Permission Denied error when closing tab (Ctrl+W) while a program is running - process is now stopped before closing.</li>
 <li><em>Case 3</em>: Synced disable state between main terminal input and docked terminal input to prevent ambiguous input sources.</li>
 <li><em>Case 4</em>: Fixed keyboard input freeze after deleting all test cases - editor focus is now restored properly.</li>
 </ul>
 </li>
-<li><strong>[[BUG] Unsaved changes indicator (dot) appears on unchanged files (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/21">#21</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/21">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/21</a>)</strong>: Corrected file change detection to prevent false-positive unsaved indicators.</li>
-<li><strong>[[BUG] Expected output panel incorrectly displays input data (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/20">#20</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/20">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/20</a>)</strong>: Fixed panel data binding to properly show expected output instead of input.</li>
-<li><strong>[[BUG] Remaining Vietnamese Strings (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/19">#19</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/19">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/19</a>)</strong>: Completed localization by translating remaining Vietnamese strings to English.</li>
-<li><strong>[[BUG] Output buffering: Input prompts appear after user input in C programs (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/18">#18</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/18">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/18</a>)</strong>: Improved terminal buffer handling to ensure proper prompt/input ordering.</li>
-<li><strong>[[UI] Window size and position resets on restart (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/16">#16</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/16">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/16</a>)</strong>: Window bounds are now persisted and restored correctly across sessions.</li>
-<li><strong>[[Editor] Auto-indentation missing after control statements (if/loop) (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/15">#15</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/15">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/15</a>)</strong>: Fixed automatic indentation after control structures.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/21">[BUG] Unsaved changes indicator (dot) appears on unchanged files (Fixes #21)</a></strong>: Corrected file change detection to prevent false-positive unsaved indicators.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/20">[BUG] Expected output panel incorrectly displays input data (Fixes #20)</a></strong>: Fixed panel data binding to properly show expected output instead of input.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/19">[BUG] Remaining Vietnamese Strings (Fixes #19)</a></strong>: Completed localization by translating remaining Vietnamese strings to English.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/18">[BUG] Output buffering: Input prompts appear after user input in C programs (Fixes #18)</a></strong>: Improved terminal buffer handling to ensure proper prompt/input ordering.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/16">[UI] Window size and position resets on restart (Fixes #16)</a></strong>: Window bounds are now persisted and restored correctly across sessions.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/15">[Editor] Auto-indentation missing after control statements (if/loop) (Fixes #15)</a></strong>: Fixed automatic indentation after control structures.</li>
 <li><strong>Native Confirm Dialog Blocking Input</strong>: Fixed issue where native confirm dialogs would block all input until window regain focus via alt-tab.</li>
 <li><strong>Auto-Update Stuck at 100%</strong>: Fixed issue where auto-update would get stuck at 100% download progress for unsigned builds due to signature verification error.</li>
 <li><strong>Panel Gap After Undocking</strong>: Fixed empty space appearing in TESTS panel after undocking terminal or I/O.</li>
@@ -1468,11 +1469,11 @@
                         <section class="rel__sec rel__sec--fixed">
                             <h3><span class="rel__chip">Fixed</span></h3>
                             <ul>
-<li><strong>[[BUG] Shortcut customization not working (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/14">#14</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/14">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/14</a>)</strong>: Resolved issue where custom keybindings were not being saved/applied correctly.</li>
-<li><strong>[[BUG] Random keyboard input freeze in editor (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/13">#13</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/13">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/13</a>)</strong>: Fixed intermittent input freezing requiring restart.</li>
-<li><strong>[[BUG] Linker/Build error when switching C++ versions quickly (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/12">#12</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/12">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/12</a>)</strong>: Fixed race condition by using settings snapshot during build and deferring compiler settings changes until build completes.</li>
-<li><strong>[[BUG] Test Detail View ignores trailing output (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/10">#10</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/10">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/10</a>)</strong>: Corrected output comparison logic to handle trailing output/whitespace properly.</li>
-<li><strong>[[BUG] Lỗi bản portable (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/9">#9</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/9">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/9</a>)</strong>: Addressed issues with the portable distribution build.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/14">[BUG] Shortcut customization not working (Fixes #14)</a></strong>: Resolved issue where custom keybindings were not being saved/applied correctly.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/13">[BUG] Random keyboard input freeze in editor (Fixes #13)</a></strong>: Fixed intermittent input freezing requiring restart.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/12">[BUG] Linker/Build error when switching C++ versions quickly (Fixes #12)</a></strong>: Fixed race condition by using settings snapshot during build and deferring compiler settings changes until build completes.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/10">[BUG] Test Detail View ignores trailing output (Fixes #10)</a></strong>: Corrected output comparison logic to handle trailing output/whitespace properly.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/9">[BUG] Lỗi bản portable (Fixes #9)</a></strong>: Addressed issues with the portable distribution build.</li>
 </ul>
 
                         </section>
@@ -1501,19 +1502,56 @@
                         <section class="rel__sec rel__sec--fixed">
                             <h3><span class="rel__chip">Fixed</span></h3>
                             <ul>
-<li><strong>[[Performance] High CPU/Memory usage or UI Lag observed (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/6">#6</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/6">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/6</a>)</strong>:<ul>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/6">[Performance] High CPU/Memory usage or UI Lag observed (Fixes #6)</a></strong>:<ul>
 <li>Implemented <code>Performance Mode</code> which optimizes background rendering (using <code>scroll</code> instead of <code>fixed</code> attachment) to reduce repaint lag.</li>
 <li>Disabled heavy visual effects like <code>backdrop-filter</code> and minimap rendering in Performance Mode.</li>
 <li>Limited terminal buffer size to 1000 lines to prevent DOM overload.</li>
 </ul>
 </li>
-<li><strong>[[UI] Background Blur setting has no effect on main window (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/5">#5</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/5">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/5</a>)</strong>: Adjusted window transparency handling and backdrop filter application.</li>
-<li><strong>[[BUG] G++ fails to initialize on startup on specific machines (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/4">#4</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/4">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/4</a>)</strong>: Improved compiler path detection and initialization logic (LLD linker adjustments).</li>
-<li><strong>[[BUG] Created snippets do not trigger/expand (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/3">#3</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/3">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/3</a>)</strong>: Fixed snippet registration logic to correctly load user-defined snippets from <code>App.settings</code>.</li>
-<li><strong>[[BUG] Competitive Companion parser does not load template (Fixes <a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/2">#2</a>)](<a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/2">https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/2</a>)</strong>: Fixed issue where the default code template was not applying when receiving problems from OJ.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/5">[UI] Background Blur setting has no effect on main window (Fixes #5)</a></strong>: Adjusted window transparency handling and backdrop filter application.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/4">[BUG] G++ fails to initialize on startup on specific machines (Fixes #4)</a></strong>: Improved compiler path detection and initialization logic (LLD linker adjustments).</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/3">[BUG] Created snippets do not trigger/expand (Fixes #3)</a></strong>: Fixed snippet registration logic to correctly load user-defined snippets from <code>App.settings</code>.</li>
+<li><strong><a target="_blank" rel="noopener" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/2">[BUG] Competitive Companion parser does not load template (Fixes #2)</a></strong>: Fixed issue where the default code template was not applying when receiving problems from OJ.</li>
 </ul>
 
                         </section>
+                        <section class="rel__sec rel__sec--added">
+                            <h3><span class="rel__chip">Added</span></h3>
+                            <ul>
+<li><strong>External Terminal Integration</strong>: Launch external terminal for interactive debugging and testing</li>
+<li><strong>Video Background Support</strong>: Use custom video files as editor background with opacity control</li>
+<li><strong>Enhanced C++ IntelliSense</strong>: Improved suggestions for STL functions, keywords, and common patterns</li>
+<li><strong>Performance Optimizations</strong>: Faster compilation, improved editor responsiveness, optimized memory usage</li>
+</ul>
+
+                        </section>
+                        <section class="rel__sec rel__sec--changed">
+                            <h3><span class="rel__chip">Changed</span></h3>
+                            <ul>
+<li>Bundled GCC/MinGW compiler included in all distributions for seamless setup</li>
+<li>Improved theme rendering and editor performance</li>
+</ul>
+
+                        </section>
+                        <section class="rel__sec rel__sec--fixed">
+                            <h3><span class="rel__chip">Fixed</span></h3>
+                            <ul>
+<li>Various stability improvements and bug fixes from beta releases</li>
+</ul>
+
+                        </section>
+                        </details>
+                    </article>
+
+                    <article class="rel" id="v1-0-0">
+                        <header class="rel__head">
+                            <h2 class="rel__version"><a href="#v1-0-0">v1.0.0</a></h2>
+                            <time class="rel__date" datetime="2026-01-27">27 January 2026</time>
+                            <a class="rel__gh" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/tag/v1.0.0" target="_blank" rel="noopener">Downloads on GitHub</a>
+                        </header>
+                        
+                        <details class="rel__more">
+                            <summary><span class="rel__open">Show all 7 changes</span><span class="rel__close">Hide changes</span></summary>
                         <section class="rel__sec rel__sec--added">
                             <h3><span class="rel__chip">Added</span></h3>
                             <ul>
@@ -1662,11 +1700,11 @@
                         </details>
                     </article>
 
-                    <article class="rel" id="v1-0-0">
+                    <article class="rel" id="v1-0-0-beta-1">
                         <header class="rel__head">
-                            <h2 class="rel__version"><a href="#v1-0-0">v1.0.0</a></h2>
-                            <time class="rel__date" datetime="2025-12-14">14 December 2025</time>
-                            <a class="rel__gh" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/tag/v1.0.0" target="_blank" rel="noopener">Downloads on GitHub</a>
+                            <h2 class="rel__version"><a href="#v1-0-0-beta-1">v1.0.0-beta.1</a></h2>
+                            <time class="rel__date" datetime="2025-12-17">17 December 2025</time>
+                            <a class="rel__gh" href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/releases/tag/v1.0.0-beta.1" target="_blank" rel="noopener">Downloads on GitHub</a>
                         </header>
                         
                         <details class="rel__more">
@@ -1746,6 +1784,7 @@
                     <ul>
                         <li><a href="/wiki">Wiki (English)</a></li>
                         <li><a href="/wiki-vi">Wiki (Ti&#7871;ng Vi&#7879;t)</a></li>
+                        <li><a href="/wiki-zh" lang="zh-CN" hreflang="zh-CN">Wiki (&#31616;&#20307;&#20013;&#25991;)</a></li>
                         <li><a href="./#faq">FAQ</a></li>
                         <li><a href="/changelog">Changelog</a></li>
                     </ul>

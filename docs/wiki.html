@@ -22,9 +22,10 @@
         content="Install Sameko Dev C++ on Windows, Linux or macOS, set up GCC 16 and C++26, then use tests, the debugger, snippets, themes and Competitive Companion.">
     <meta property="og:image"
         content="https://sameko.dev/assets/og-image.png">
-    <meta property="og:image:alt" content="Sameko Dev C++ mascot illustration">
+    <meta property="og:image:alt" content="Sameko Dev C++ logo">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="vi_VN">
+    <meta property="og:locale:alternate" content="zh_CN">
     <meta property="og:site_name" content="Sameko Dev C++">
 
     <meta name="twitter:card" content="summary_large_image">
@@ -33,7 +34,7 @@
         content="Install Sameko Dev C++ on Windows, Linux or macOS, set up GCC 16 and C++26, then use tests, the debugger, snippets, themes and Competitive Companion.">
     <meta name="twitter:image"
         content="https://sameko.dev/assets/og-image.png">
-    <meta name="twitter:image:alt" content="Sameko Dev C++ mascot illustration">
+    <meta name="twitter:image:alt" content="Sameko Dev C++ logo">
 
     <link rel="icon" href="assets/favicon-32.png" sizes="32x32">
     <link rel="icon" href="assets/logo-48.png" sizes="48x48">
@@ -45,7 +46,7 @@
     <link rel="alternate" hreflang="x-default" href="https://sameko.dev/wiki">
 
     <link rel="stylesheet" href="assets/css/tokens.css">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=20261229">
     <link rel="stylesheet" href="assets/css/wiki.css">
     <link rel="stylesheet" href="assets/css/site-nav.css">
 
@@ -58,7 +59,7 @@
                 "@id": "https://sameko.dev/wiki#article",
                 "headline": "Sameko Dev C++ Documentation: Installation, GCC 16 Compiler Setup and IDE Guide",
                 "alternativeHeadline": "Build with less friction.",
-                "dateModified": "2026-12-23",
+                "dateModified": "2026-12-29",
                 "description": "Install Sameko Dev C++ on Windows, Linux or macOS, set up GCC 16 and C++26, then use tests, the debugger, snippets, themes and Competitive Companion.",
                 "url": "https://sameko.dev/wiki",
                 "inLanguage": "en",
@@ -89,7 +90,7 @@
         })();
     </script>
     <link rel="stylesheet" href="assets/css/atom-one-dark.min.css">
-    <script src="assets/js/highlight.min.js"></script>
+    <script src="assets/js/highlight.min.js" defer></script>
     <script>
         document.addEventListener('DOMContentLoaded', (event) => {
             hljs.highlightAll();
@@ -244,12 +245,6 @@
                                     <td><span class="wiki-yes">Automatic</span></td>
                                 </tr>
                                 <tr>
-                                    <td><a href="#install-linux">Linux .deb / .tar.gz</a></td>
-                                    <td>A package or a plain folder</td>
-                                    <td><span class="wiki-no">Install g++</span></td>
-                                    <td><span class="wiki-no">By hand</span> <a href="#update-why">why?</a></td>
-                                </tr>
-                                <tr>
                                     <td><a href="#install-mac">macOS (beta)</a></td>
                                     <td>Apple Silicon (M1 and later)</td>
                                     <td><span class="wiki-no">Homebrew GCC</span></td>
@@ -365,8 +360,8 @@ sudo pacman -S --noconfirm gcc gdb clang astyle</code></pre>
                         </div>
 
                         <div class="callout note">
-                            <div class="callout-title">Prefer a .deb or a plain folder?</div>
-                            <p>Install a <code>.deb</code> with <code>sudo apt install ./sameko-dev-cpp-*.deb</code>, or extract the <code>.tar.gz</code> and run <code>sameko-dev-cpp</code> inside it. These two don't update themselves; the AppImage does.</p>
+                            <div class="callout-title">Need a .deb or a .tar.gz?</div>
+                            <p>They are not in the releases. You can build them from the source code on Linux with <code>npm run build:linux</code>; see <a href="https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP#building" target="_blank" rel="noopener noreferrer">Building</a>.</p>
                         </div>
                         <p>If the AppImage doesn't start, see <a href="#trouble-linux">Linux problems</a>.</p>
                     </section>
@@ -417,11 +412,10 @@ brew install gcc astyle</code></pre>
                                 <tr><th>Your copy</th><th>What happens</th></tr>
                             </thead>
                             <tbody>
-                                <tr><td>Windows installer</td><td>Downloads only the changed parts (about 20 MB) in the background. Click <b>Restart to update</b> and it reopens with your files.</td></tr>
+                                <tr><td>Windows installer</td><td>Downloads only the changed parts (about 20 MB) in the background. Click <b>Restart to Update</b> and it reopens with your files.</td></tr>
                                 <tr><td>Linux AppImage</td><td>Downloads the new AppImage in the background, then asks you to restart.</td></tr>
                                 <tr><td>Windows portable</td><td>Shows that a new version is out, with a download link. You replace the folder yourself.</td></tr>
                                 <tr><td>macOS</td><td>Shows a download button. You install the new <code>.dmg</code> yourself.</td></tr>
-                                <tr><td>Linux .deb / .tar.gz</td><td>Nothing automatic. Download the new package from GitHub Releases.</td></tr>
                             </tbody>
                         </table>
 
@@ -429,8 +423,6 @@ brew install gcc astyle</code></pre>
                         <ul>
                             <li><b>Portable zip:</b> the updater works by running the Windows installer, which installs to its own folder. Your zip folder (on a USB drive, or a school computer) would stay on the old version, so Sameko only tells you instead.</li>
                             <li><b>macOS:</b> macOS only lets an app replace itself when it is signed with an Apple Developer ID, which costs $99 a year. Sameko is a free project and isn't signed yet.</li>
-                            <li><b>.deb:</b> a <code>.deb</code> belongs to your package manager (apt). Sameko doesn't change files that apt manages.</li>
-                            <li><b>.tar.gz:</b> it's a plain folder with no updater.</li>
                         </ul>
 
                         <h3 id="update-portable">Updating a portable copy</h3>
@@ -502,7 +494,7 @@ int main() {
                     <!-- SHORTCUTS -->
                     <section id="shortcuts">
                         <h2>Shortcuts and keyboard profiles</h2>
-                        <p>Open <b>Settings &rsaquo; Keybindings</b> to search every shortcut, change any of them, or pick a <b>profile</b>: Sameko, VS Code, Visual Studio, CLion, Code::Blocks or Dev-C++. A profile switches the keys to those of that IDE. <b>Vim Mode</b> works on top of any profile. On a Mac, use Cmd where a key shows Ctrl.</p>
+                        <p>Open <b>Settings &rsaquo; Keybindings</b> to search every shortcut, change any of them, or pick a <b>profile</b>: Sameko, VS Code, Visual Studio, CLion, Code::Blocks, Dev-C++ or Vim. A profile switches the keys to those of that IDE; the <b>Vim</b> profile also turns on Vim Mode. On a Mac, use Cmd where a key shows Ctrl.</p>
 
                         <h3>Sameko's default keys</h3>
                         <table>
@@ -527,7 +519,10 @@ int main() {
                                 <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd></td><td>Format code (AStyle)</td></tr>
                                 <tr><td><kbd>Ctrl</kbd> + <kbd>D</kbd> / <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd></td><td>Select the next match / all matches</td></tr>
                                 <tr><td><kbd>Alt</kbd> + <kbd>&uarr;</kbd> / <kbd>&darr;</kbd></td><td>Move the line up / down</td></tr>
-                                <tr><td><kbd>Ctrl</kbd> + <kbd>J</kbd></td><td>Show or hide the panels</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>J</kbd></td><td>Show or hide Problems, Tests and Stress</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>`</kbd> / <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>`</kbd></td><td>Show or hide the Terminal / New shell tab</td></tr>
+                                <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F12</kbd></td><td>Hide all panels, or bring them back</td></tr>
+                                <tr><td><kbd>Alt</kbd> + <kbd>Z</kbd></td><td>Word wrap on or off</td></tr>
                                 <tr><td><kbd>Ctrl</kbd> + <kbd>E</kbd> / <kbd>Ctrl</kbd> + <kbd>B</kbd></td><td>Show or hide the Explorer / the side bar</td></tr>
                                 <tr><td><kbd>Ctrl</kbd> + <kbd>\</kbd></td><td>Split the editor</td></tr>
                                 <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd></td><td>Markdown preview</td></tr>
@@ -549,6 +544,8 @@ int main() {
                                 <tr><td>Go to definition</td><td><kbd>F12</kbd></td><td><kbd>F12</kbd></td><td><kbd>F12</kbd></td><td><kbd>Ctrl+B</kbd></td><td><kbd>Ctrl+.</kbd></td><td><kbd>F12</kbd></td></tr>
                             </tbody>
                         </table>
+                        <h3 id="layouts">Window layouts</h3>
+                        <p>Open <b>View &rsaquo; Layouts</b>, or the button at the right end of the status bar, to arrange the window like VS Code, CLion, Code::Blocks or Dev-C++, with the tests beside the editor for a contest, or in Sameko's own way. Drag any panel by its title to move it, and save your arrangement under a name. <b>Reset Layout</b> brings the default back.</p>
                     </section>
 
                     <!-- TESTS AND JUDGES -->
@@ -561,7 +558,7 @@ int main() {
                         <p>Install the <a href="https://chromewebstore.google.com/detail/competitive-companion/cjnmckjndlpiamhfimnnjmnckgghkjbl" target="_blank" rel="noopener noreferrer">Competitive Companion</a> extension, open a problem in your browser and click its icon. Sameko opens a new file with the sample tests filled in. The cloud button in the title bar walks you through the setup. <a href="#companion">Sameko Companion</a> can fetch problems too.</p>
 
                         <h3>Input, Output and Expected</h3>
-                        <p>Each tab has an <b>Input</b>, <b>Output</b> and <b>Expected</b> card. Fill in Expected and Output tells you <b>AC</b> or <b>WA</b> after each run. For a huge test, drop a <code>.txt</code> file on the Input card and the program reads it from disk.</p>
+                        <p>Each tab has an <b>Input</b>, <b>Output</b> and <b>Expected</b> card. Fill in Expected and Output tells you <b>AC</b> or <b>WA</b> after each run. For a huge test, drop a <code>.txt</code> file on the Input card and the program reads it from disk. The button beside the test counter shows every test at once, each with its input, expected output and result.</p>
 
                         <h3>Run all tests like a judge</h3>
                         <p><b>Run All Tests</b> (<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F11</kbd>) builds with -O2, compares the output word by word (real numbers within 1e-6), applies the time and memory limits, and gives the program a big stack, as judges do. Each test gets a verdict: <b>AC</b>, <b>WA</b>, <b>TLE</b>, <b>MLE</b>, <b>RE</b> with the crash's name, or <b>CE</b>.</p>
@@ -587,6 +584,7 @@ int main() {
 
                         <h3>Contests and collections</h3>
                         <p>In the Explorer, <b>Contest</b> and <b>Collections</b> keep problems together with a status (such as Done), notes and saved approaches for each one.</p>
+                        <p><b>Contest clock:</b> the clock button at the top of the Explorer starts a countdown. It stays in the status bar and warns you at 15 and 5 minutes. With a contest open it also notes when you solved each problem, and when time is up the unsolved ones go to <b>UPSOLVE</b>, one list for all your contests.</p>
                     </section>
 
                     <!-- SAMEKO COMPANION -->
@@ -627,11 +625,11 @@ int main() {
                         <div class="wiki-update-grid">
                             <article class="wiki-update-card">
                                 <strong>Control the run</strong>
-                                <p>Continue, Pause, Step over / into / out, Run to cursor, Restart and Stop.</p>
+                                <p><b>Next line</b> is the big button. Also Continue, Pause, Step over / into / out, Run to cursor, Restart and Stop. Right-click a line and pick <b>Start Debugging Here</b> to stop there.</p>
                             </article>
                             <article class="wiki-update-card">
                                 <strong>Read every value</strong>
-                                <p>Local variables, watches, STL containers, the call stack, and values on hover.</p>
+                                <p>Local variables, watches, STL containers, the call stack, and values on hover. What each line changed is written at its end (<code>sum: 3 &rarr; 7</code>). Double-click a number to see it in hex or binary.</p>
                             </article>
                             <article class="wiki-update-card">
                                 <strong>See your data as pictures</strong>
@@ -676,16 +674,20 @@ int main() {
                             <li><b>Markdown:</b> a <code>.md</code> file opens with a live preview beside it (<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd>).</li>
                             <li><b>Vim Mode</b> with <code>:w</code>, <code>:q</code>, splits and macros, plus a cursor trail and scrolling past the last line.</li>
                         </ul>
+                        <h3 id="terminal">Terminal</h3>
+                        <p>The Terminal panel keeps your program's output on its <b>Output</b> tab. Press <b>+</b>, or <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>`</kbd>, to open a real shell beside it: PowerShell, cmd, bash or zsh. Choose the shell, the folder it starts in and its font size in <b>Settings &rsaquo; Execution</b>.</p>
                     </section>
 
                     <!-- FILES & HISTORY -->
                     <section id="file-explorer">
                         <h2>Files and local history</h2>
-                        <p>Open a folder to see it in the Explorer (<kbd>Ctrl</kbd> + <kbd>E</kbd> shows or hides it). The filter box at the top finds any file; right-click for New File, Rename, Delete and more. Build output (<code>.exe</code>, <code>.o</code>) stays hidden.</p>
+                        <p>Open a folder to see it in the Explorer (<kbd>Ctrl</kbd> + <kbd>E</kbd> shows or hides it). The filter box at the top finds any file; right-click for New File, Rename, Delete and more. Deleted files go to the Recycle Bin (the Trash on Mac and Linux), so you can get them back. Build output (<code>.exe</code>, <code>.o</code>) stays hidden.</p>
 
                         <h3 id="checkpoints">Checkpoints</h3>
                         <p>Every save that changes a file creates a checkpoint, kept even after you close Sameko. Right-click the tab &rsaquo; <b>Checkpoints</b>, click one to preview it, and restore it to go back. <kbd>Ctrl</kbd> + <kbd>Z</kbd> undoes the restore. Choose how long they are kept in Settings.</p>
                         <p>Sameko also saves your work automatically, reopens your tabs on the next start, and notices when a file changes outside the editor.</p>
+                        <h3 id="backup">Move your setup to another computer</h3>
+                        <p><b>Settings &rsaquo; Backup &rsaquo; Export Settings</b> saves your settings, shortcuts, layouts, snippets, templates and themes to one file. <b>Import Settings</b> loads it on the other computer. Compiler paths and the window position stay with each computer.</p>
                     </section>
 
                     <!-- THEMES -->
@@ -697,8 +699,9 @@ int main() {
                         <p>Click any part of the live preview to change its color. Add an image or a video as the background, with an opacity slider. Export the theme to share it; the background goes along. Each changed color has its own undo, and <kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Ctrl</kbd> + <kbd>Y</kbd> undo and redo.</p>
                         <div class="callout tip">
                             <div class="callout-title">Size and motion</div>
-                            <p>Settings &rsaquo; Appearance also has <b>Interface Scale</b> (80&ndash;200%; Auto enlarges it on 4K screens) and a switch to turn a theme's background video off.</p>
+                            <p>Settings &rsaquo; Appearance also has <b>Interface Scale</b> (80&ndash;200%; Auto enlarges it on 4K screens), <b>Animated Background</b> to turn a theme's background video off, and <b>Reduce Motion</b> to turn off every animation.</p>
                         </div>
+                        <div class="callout tip"><div class="callout-title">Interface language</div><p>The app is also available in Tiếng Việt and 简体中文: <b>Settings &rsaquo; Appearance &rsaquo; Language</b>.</p></div>
                     </section>
 
                     <!-- SNIPPETS -->
@@ -715,7 +718,7 @@ int main() {
                                 <tr><td><code>ios</code> / <code>fre</code> / <code>setp</code></td><td>Fast I/O / <code>freopen</code> / output precision</td></tr>
                             </tbody>
                         </table>
-                        <p>Write your own in <b>Settings &rsaquo; Snippets</b> (a prefix and the code), or <b>Import from File(s)</b>: each file becomes one snippet. Settings &rsaquo; Template sets what a new file starts with, for each language.</p>
+                        <p>Write your own in <b>Settings &rsaquo; Snippets</b> (a prefix and the code), or <b>Import from File(s)</b>: a code file becomes one snippet, and a VS Code snippets file (<code>cpp.json</code>, <code>*.code-snippets</code>) adds every snippet in it. Settings &rsaquo; Template sets what a new file starts with, for each language.</p>
                     </section>
 
                     <!-- COMPILER -->
@@ -759,15 +762,14 @@ int main() {
                         <h3 id="trouble-linux">Linux: the AppImage doesn't start</h3>
                         <ul>
                             <li>Ubuntu 22.04 and later may need FUSE 2: <code>sudo apt install libfuse2</code>. Or run it with <code>--appimage-extract-and-run</code>.</li>
-                            <li>A sandbox error on Ubuntu 24.04 and later (<code>The SUID sandbox helper binary was found, but is not configured correctly</code>): run it with <code>--no-sandbox</code>, or use the <code>.deb</code>.</li>
-                            <li>The same error from the <code>.tar.gz</code>: run <code>sudo chown root:root chrome-sandbox &amp;&amp; sudo chmod 4755 chrome-sandbox</code> in its folder.</li>
+                            <li>A sandbox error on Ubuntu 24.04 and later (<code>The SUID sandbox helper binary was found, but is not configured correctly</code>): run it with <code>--no-sandbox</code>.</li>
                         </ul>
 
                         <h3>No code suggestions, or Format does nothing</h3>
                         <p>On Linux and Mac, install <code>clangd</code> and <code>astyle</code> (see the install steps above), then restart Sameko.</p>
 
                         <h3>I can't see the program's output</h3>
-                        <p>Press <kbd>Ctrl</kbd> + <kbd>J</kbd> to show the panels. If it is still empty, restart Sameko.</p>
+                        <p>If the Terminal is not on screen, press <kbd>Ctrl</kbd> + <kbd>`</kbd>, then open its <b>Output</b> tab. If it is still empty, restart Sameko.</p>
 
                         <div class="callout note">
                             <div class="callout-title">Still stuck?</div>

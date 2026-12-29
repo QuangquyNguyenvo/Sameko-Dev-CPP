@@ -25,7 +25,7 @@
     <meta property="og:image" content="https://sameko.dev/assets/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Sameko Dev C++ mascot illustration">
+    <meta property="og:image:alt" content="Sameko Dev C++ logo">
     <meta property="og:locale" content="en_US">
     <meta property="og:site_name" content="Sameko Dev C++">
     <meta name="twitter:card" content="summary_large_image">
@@ -40,7 +40,7 @@
       "description": "What Dev-C++ is, how the Bloodshed, Orwell and Embarcadero versions differ, what it lacks in 2026, how to fix common errors, and how to switch.",
       "inLanguage": "en",
       "datePublished": "2026-11-29",
-      "dateModified": "2026-12-19",
+      "dateModified": "2026-12-29",
       "author": {
         "@type": "Person",
         "name": "QuangquyNguyenvo",
@@ -120,7 +120,7 @@
     <link rel="stylesheet" href="assets/css/tokens.css">
     <link rel="stylesheet" href="assets/css/home.css">
     <link rel="stylesheet" href="assets/css/homepage.css">
-    <link rel="stylesheet" href="assets/css/compare.css">
+    <link rel="stylesheet" href="assets/css/compare.css?v=20261229">
     <link rel="stylesheet" href="assets/css/guide.css">
     <link rel="stylesheet" href="assets/css/site-nav.css">
 </head>
@@ -261,7 +261,7 @@
                 <ol class="steps steps--four">
                     <li class="steps__item"><span class="steps__num">1</span><p>Get the installer from the <a href="/#download-trigger" target="_blank" rel="noopener">Download</a> button. It brings GCC&nbsp;16, clangd and GDB, so there is nothing else to install.</p></li>
                     <li class="steps__item"><span class="steps__num">2</span><p>Run it. Sameko is not code-signed yet, so if Windows says it protected your PC, click <strong>More info &rarr; Run anyway</strong>.</p></li>
-                    <li class="steps__item"><span class="steps__num">3</span><p>In <strong>Settings &rarr; Keyboard Shortcuts</strong>, set the keyboard profile to <strong>Dev-C++</strong>: <kbd>F9</kbd>, <kbd>F10</kbd> and <kbd>F11</kbd> work as before.</p></li>
+                    <li class="steps__item"><span class="steps__num">3</span><p>In <strong>Settings &rarr; Keybindings</strong>, set the keyboard profile to <strong>Dev-C++</strong>: <kbd>F9</kbd>, <kbd>F10</kbd> and <kbd>F11</kbd> work as before.</p></li>
                     <li class="steps__item"><span class="steps__num">4</span><p>Open a <code>.cpp</code> file you already have and press <kbd>F11</kbd> to compile and run it.</p></li>
                 </ol>
             </div>
@@ -299,7 +299,7 @@
                     <article class="why__item" id="why-layout">
                         <span class="why__num">05</span>
                         <h3>Feels like home</h3>
-                        <p>Pick a layout and a keyboard profile from Dev-C++, Code::Blocks, Visual Studio, VS Code, CLion or Vim. Your old shortcuts keep working, and every panel can be dragged where you want it.</p>
+                        <p>Arrange the window like Dev-C++, Code::Blocks, VS Code or CLion, and pick the keyboard profile of any of them, Visual Studio or Vim. Your old shortcuts keep working, and every panel can be dragged where you want it.</p>
                         <ul class="why__facts"><li>6 layouts</li><li>IDE shortcuts</li><li>Drag panels</li></ul>
                     </article>
                     <article class="why__item" id="why-languages">
@@ -322,7 +322,7 @@
                         <figure data-why="why-graph"><img src="assets/shots/graph-en.webp" width="1600" height="900" loading="lazy" alt="Test input drawn as a graph, with weights and directions"></figure>
                         <figure data-why="why-layout"><img src="assets/shots/layout-en.webp" width="1600" height="900" loading="lazy" alt="The layout picker with Sameko, Contest, VS Code, CLion, Code::Blocks and Dev-C++ layouts"></figure>
                         <figure data-why="why-languages"><img src="assets/shots/languages-en.webp" width="1600" height="900" loading="lazy" alt="Python with four tests passing"></figure>
-                        <figure data-why="why-themes"><img src="assets/shots/themes.webp" width="1600" height="900" loading="lazy" alt="Built-in themes, from Kawaii Light to Event Horizon"></figure>
+                        <figure data-why="why-themes"><img src="assets/shots/themes.webp" width="1280" height="800" loading="lazy" alt="Built-in themes, from Kawaii Light to Event Horizon"></figure>
                     </div>
                 </div>
             </div>
@@ -392,7 +392,7 @@
                         <li><a href="/dev-cpp-alternative">Dev-C++ alternative</a></li>
                         <li><a href="/cpp-ide">C++ IDEs compared</a></li>
                         <li><a href="/dev-cpp">Dev-C++ versions</a></li>
-                        <li><a href="/thay-the-dev-cpp" lang="vi" hreflang="vi">Ti&#7871;ng Vi&#7879;t</a></li>
+                        <li><a href="/dev-cpp-la-gi" lang="vi" hreflang="vi">Ti&#7871;ng Vi&#7879;t</a></li>
                         <li><a href="/?lang=zh" lang="zh-CN" hreflang="zh-CN">&#31616;&#20307;&#20013;&#25991;</a></li>
                     </ul>
                 </div>
@@ -402,6 +402,7 @@
                     <ul>
                         <li><a href="/wiki">Wiki (English)</a></li>
                         <li><a href="/wiki-vi">Wiki (Ti&#7871;ng Vi&#7879;t)</a></li>
+                        <li><a href="/wiki-zh" lang="zh-CN" hreflang="zh-CN">Wiki (简体中文)</a></li>
                         <li><a href="./#faq">FAQ</a></li>
                         <li><a href="/changelog">Changelog</a></li>
                     </ul>

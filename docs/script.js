@@ -1,26 +1,3 @@
-// ===== REVEAL ANIMATIONS (Critical - must run first) =====
-try {
-    const observerOptions = {
-        threshold: 0.1,
-        rootMargin: "0px 0px -50px 0px"
-    };
-
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('active');
-                observer.unobserve(entry.target);
-            }
-        });
-    }, observerOptions);
-
-    document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
-} catch (e) {
-    // Fallback: show all content immediately if observer fails
-    document.querySelectorAll('.reveal').forEach(el => el.classList.add('active'));
-    console.warn('Reveal observer failed, showing content directly:', e);
-}
-
 // ===== DROPDOWN LOGIC =====
 var dlTrigger = document.getElementById('download-trigger');
 var dlWrapper = document.querySelector('.dropdown-wrapper');
@@ -271,9 +248,7 @@ fetch('https://api.github.com/repos/QuangquyNguyenvo/Sameko-Dev-CPP/releases')
             // Bản zip của Mac (*-mac-arm64.zip) không phải bản portable Windows.
             'dl-portable': n => n.endsWith('.zip') && !n.includes('-mac-'),
             'dl-dmg': n => n.endsWith('.dmg'),
-            'dl-appimage': n => n.endsWith('.appimage'),
-            'dl-deb': n => n.endsWith('.deb'),
-            'dl-targz': n => n.endsWith('.tar.gz')
+            'dl-appimage': n => n.endsWith('.appimage')
         };
 
         const assets = Array.isArray(latest.assets) ? latest.assets : [];
@@ -326,41 +301,8 @@ fetch('https://api.github.com/repos/QuangquyNguyenvo/Sameko-Dev-CPP/releases')
     else if (/Mac/i.test(plat)) os = 'mac';
 
     document.documentElement.setAttribute('data-os', os);
-
-    const hint = document.getElementById('dl-hint');
-    if (!hint) return;
-    const vi = (document.documentElement.lang || '').startsWith('vi');
-    const HINTS = vi ? {
-        windows: 'Windows 10/11 · 64-bit · Miễn phí & mã nguồn mở',
-        linux: 'Linux x64 · AppImage · Miễn phí & mã nguồn mở',
-        mac: 'macOS beta · Apple Silicon (M1 trở lên) · Miễn phí & mã nguồn mở',
-        other: 'Windows 10/11 · macOS (beta) · Linux x64 · Miễn phí & mã nguồn mở'
-    } : {
-        windows: 'Windows 10/11 · 64-bit · Free & open source',
-        linux: 'Linux x64 · AppImage · Free & open source',
-        mac: 'macOS beta · Apple Silicon (M1 and later) · Free & open source',
-        other: 'Windows 10/11 · macOS (beta) · Linux x64 · Free & open source'
-    };
-    hint.textContent = HINTS[os] || HINTS.other;
 })();
 } catch (e) { console.warn('Dropdown/fetch section error:', e); }
-
-try {
-const barObserver = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-        if (entry.isIntersecting) {
-            const bars = entry.target.querySelectorAll('.bar-value');
-            bars.forEach((bar, index) => {
-                setTimeout(() => bar.classList.add('animate'), index * 100);
-            });
-            barObserver.unobserve(entry.target);
-        }
-    });
-}, { threshold: 0.3 });
-
-const benchmarkCard = document.getElementById('benchmark-card');
-if (benchmarkCard) barObserver.observe(benchmarkCard);
-} catch (e) { console.warn('Benchmark bar animation error:', e); }
 
 // Handle #download-trigger hash on page load (from external links like wiki)
 if (window.location.hash === '#download-trigger') {
@@ -578,18 +520,6 @@ document.querySelectorAll('.faq-question').forEach(btn => {
 });
 
 } catch (e) { console.warn('FAQ accordion error:', e); }
-
-/* ===== AUTO-WRAP TABLES IN SCROLLABLE WRAPPER ===== */
-try {
-document.querySelectorAll('.wiki-content table').forEach(table => {
-    if (table.parentElement.classList.contains('wiki-table-wrapper')) return;
-    const wrapper = document.createElement('div');
-    wrapper.className = 'wiki-table-wrapper';
-    table.parentNode.insertBefore(wrapper, table);
-    wrapper.appendChild(table);
-});
-
-} catch (e) { console.warn('Table wrapper error:', e); }
 
 /* ===== NAV: đổi trạng thái khi rời khỏi đỉnh trang =====
    Dùng IntersectionObserver thay vì thêm scroll listener thứ hai

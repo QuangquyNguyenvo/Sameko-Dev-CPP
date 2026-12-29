@@ -533,7 +533,7 @@ node scripts/listing-shots.js <folder>   # take app screenshots for the README a
 | ``Ctrl + Shift + ` `` | New Terminal                    |
 | `Ctrl + Shift + P`    | Command Palette                 |
 
-On macOS, use `⌘` for shortcuts shown with `Ctrl`. Run All Tests uses `Control + Shift + F11`.
+On macOS, use `⌘` for shortcuts shown with `Ctrl`.
 
 #### While debugging
 
@@ -570,8 +570,11 @@ as long as the session is live, and go back to Run / Compile & Run once it ends.
 - **[baodao211](https://github.com/baodao211)** (Contributed the cursor trail and Scroll Beyond Last Line)
 - **[MerlyStella](https://github.com/MerlyStella)** (Tested everything, twice. The app is better because of it :D)
 - **[JuggyBob](https://github.com/JuggyBob)** (Found and reported a lot of bugs)
-- **[wudream813](https://github.com/wudream813)** (Spotted where the architecture notes did not match the code)
+- **[wudream813](https://github.com/wudream813)** (Built the real terminal)
 - **[Harsh596](https://github.com/Harsh596)** (Tested the macOS beta on a real Mac until it worked)
+- **[Saksham-Adhikari-NP](https://github.com/Saksham-Adhikari-NP)** (Added View All tests and the Competitive Companion port warning)
+- **[hareeshmacha](https://github.com/hareeshmacha)** (Made Delete in the explorer go to the Recycle Bin)
+- **[Pelmeni6](https://github.com/Pelmeni6)** (Made the Windows terminal prefer PowerShell 7)
 
 **📝 Want to contribute?**
 

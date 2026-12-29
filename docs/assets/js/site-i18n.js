@@ -15,7 +15,7 @@
     var LANGS = ['en', 'vi', 'zh'];
     var HTML_LANG = { en: 'en', vi: 'vi', zh: 'zh-CN' };
     var SVG = '⟦svg⟧';
-    var TEXT_TAGS = 'h1,h2,h3,h4,p,li,dt,dd,th,td,button,a,figcaption,summary,label,option,' +
+    var TEXT_TAGS = 'h1,h2,h3,h4,p,li,dt,dd,th,td,button,a,figcaption,caption,summary,label,option,' +
         '.eyebrow,.badge,.drop-title,.drop-desc,.drop-group__label,.badge-rec,.bench__caption,' +
         '.hero__sticker,.hero__chip,.cmp__legend span,.cmp__hint';
     var SKIP = 'script,style,noscript,svg,.ide,.stack__line,.nav__brand,#hero-badge,[translate="no"],[data-i18n-skip]';
@@ -101,6 +101,23 @@
             meta.setAttribute('content', (dict[lang] && dict[lang].__description) || apply.description);
         }
         document.documentElement.lang = HTML_LANG[lang];
+        // A link's own address is not part of its text, so the pages that exist per language name it.
+        document.querySelectorAll('a[data-href-vi]').forEach(function (a) {
+            if (!a.dataset.hrefEn) a.dataset.hrefEn = a.getAttribute('href');
+            a.setAttribute('href', a.getAttribute('data-href-' + lang) || a.dataset.hrefEn);
+        });
+        // Labels, tooltips and picture descriptions, remembering the English to switch back to.
+        document.querySelectorAll('[aria-label],[title],img[alt]').forEach(function (el) {
+            if (el.closest('.ide')) return;
+            ['aria-label', 'title', 'alt'].forEach(function (name) {
+                var value = el.getAttribute(name);
+                if (!value) return;
+                var store = 'data-en-' + name;
+                if (!el.hasAttribute(store)) el.setAttribute(store, value);
+                var english = el.getAttribute(store);
+                el.setAttribute(name, (lang !== 'en' && table[english]) || english);
+            });
+        });
         current = lang;
         document.querySelectorAll('[data-set-lang]').forEach(function (button) {
             button.setAttribute('aria-pressed', button.getAttribute('data-set-lang') === lang ? 'true' : 'false');

@@ -11,7 +11,7 @@ It is aimed at beginners, students and competitive programmers. Key facts:
 - Real terminal tabs (PowerShell, cmd, bash, zsh) beside the program output, and a contest clock with an Upsolve list of unsolved problems.
 - Graph Preview: draws a test input as a graph (edge lists, adjacency lists, adjacency matrices, trees), edited with the mouse.
 - Competitive Companion integration to import problems and tests from online judges.
-- Submit from the app (Ctrl+Alt+S) through the Sameko Companion browser extension (also on Firefox Add-ons): Codeforces, AtCoder, CSES, QOJ.ac, VNOI, LQDOJ, HNOJ, LTOJ and 28tech.
+- Submit from the app (Ctrl+Alt+S) through the Sameko Companion browser extension (also on Firefox Add-ons): Codeforces, AtCoder, CSES, QOJ.ac, VNOJ, LQDOJ, dmoj.ca, HNOJ, LTOJ and 28tech.
 - clangd navigation: Go to Definition, Find All References, Rename Symbol and Quick Fix. Find in Files across a folder.
 - Also builds and runs Python, Java, Kotlin, Rust, Go, Pascal and JavaScript with compilers already on the machine.
 - Markdown preview, AStyle formatting with format on save, and plain-text support for test files (.txt, .inp, .out, .ans).
@@ -33,6 +33,7 @@ It is aimed at beginners, students and competitive programmers. Key facts:
 - [简体中文](https://sameko.dev/?lang=zh): the home page in Simplified Chinese
 - [Wiki (English)](https://sameko.dev/wiki): installation, first project, requirements, compiler settings, shortcuts, themes, debugger, snippets, Competitive Companion, troubleshooting
 - [Wiki (Tiếng Việt)](https://sameko.dev/wiki-vi): Vietnamese version of the wiki
+- [Wiki (简体中文)](https://sameko.dev/wiki-zh): Simplified Chinese version of the wiki
 - [Changelog](https://sameko.dev/changelog): full release notes for every version, newest first (added, changed, fixed, security, performance)
 - [Troubleshooting](https://sameko.dev/wiki#troubleshooting): IDE won't open, missing DLL, compile errors, Windows Defender false positives
 

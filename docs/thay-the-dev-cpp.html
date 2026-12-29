@@ -17,7 +17,6 @@
     <link rel="canonical" href="https://sameko.dev/thay-the-dev-cpp">
     <link rel="alternate" hreflang="en" href="https://sameko.dev/dev-cpp-alternative">
     <link rel="alternate" hreflang="vi" href="https://sameko.dev/thay-the-dev-cpp">
-    <link rel="alternate" hreflang="zh-CN" href="https://sameko.dev/?lang=zh">
     <link rel="alternate" hreflang="x-default" href="https://sameko.dev/dev-cpp-alternative">
     <meta property="og:locale" content="vi_VN">
     <meta property="og:type" content="article">
@@ -27,7 +26,7 @@
     <meta property="og:image" content="https://sameko.dev/assets/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Minh họa linh vật Sameko Dev C++">
+    <meta property="og:image:alt" content="Logo Sameko Dev C++">
     <meta property="og:site_name" content="Sameko Dev C++">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Thay thế Dev-C++ | Sameko Dev C++, IDE C++ miễn phí đời mới">
@@ -50,7 +49,7 @@
       "about": {
         "@id": "https://sameko.dev/#software"
       },
-      "dateModified": "2026-12-19"
+      "dateModified": "2026-12-29"
     },
     {
       "@type": "BreadcrumbList",
@@ -85,7 +84,7 @@
           "name": "Phím tắt quen của Dev-C++ còn dùng được không?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Mấy phím chính vẫn y nguyên. Bạn nhấn F9 để compile, F10 để chạy, F11 để compile rồi chạy luôn, còn Shift+F5 để dừng chương trình. Muốn đổi phím nào thì bạn vào Cài đặt."
+            "text": "Có. Bạn vẫn nhấn F9 để compile, F10 để chạy, F11 để compile rồi chạy luôn như Dev-C++. Các phím còn lại thì bạn chọn bộ phím Dev-C++ trong Cài đặt → Phím tắt: F4 đặt breakpoint, F7 chạy qua từng dòng, F8 đi vào trong hàm, F6 dừng."
           }
         },
         {
@@ -120,7 +119,7 @@
     <link rel="stylesheet" href="assets/css/tokens.css">
     <link rel="stylesheet" href="assets/css/home.css">
     <link rel="stylesheet" href="assets/css/homepage.css">
-    <link rel="stylesheet" href="assets/css/compare.css">
+    <link rel="stylesheet" href="assets/css/compare.css?v=20261229">
     <link rel="stylesheet" href="assets/css/site-nav.css">
 </head>
 
@@ -275,12 +274,12 @@
                         <span class="feat__sticker feat__sticker--ac" aria-hidden="true">AC</span>
                         <span class="feat__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M10 17h4"/></svg></span>
                         <h3>Làm ra cho online judge</h3>
-                        <p>Test case nằm ngay cạnh code, Output và Expected đặt sát nhau cho bạn dễ so. Bạn chạy hết các test một lượt là thấy verdict, thời gian và bộ nhớ của từng test. Competitive Companion còn lấy đề và test từ các online judge về giúp bạn.</p>
+                        <p>Test case nằm ngay cạnh code, Output và Expected đặt sát nhau cho bạn dễ so. Bạn chạy hết các test một lượt là thấy verdict, thời gian và bộ nhớ của từng test. Competitive Companion còn lấy đề và test từ các online judge về giúp bạn. Sameko Companion nộp bài giúp bạn rồi báo kết quả về app.</p>
                     </article>
                     <article class="feat">
                         <span class="feat__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M12 11v9M9 4l1.5 3M15 4l-1.5 3M3 11h4M17 11h4M3 17h4M17 17h4"/></svg></span>
                         <h3>Debug trong editor</h3>
-                        <p>Bạn đặt breakpoint ngay ở lề, theo dõi biến bằng watch và xem call stack, tất cả chạy bằng GDB.</p>
+                        <p>Bạn đặt breakpoint ngay ở lề, theo dõi biến bằng watch và xem call stack, tất cả chạy bằng GDB. Debugger còn vẽ vector, cây, đồ thị và bảng dp thành hình, vẽ lại sau mỗi bước.</p>
                     </article>
                     <article class="feat">
                         <span class="feat__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="13" height="10" rx="2"/><rect x="9" y="10" width="13" height="10" rx="2"/></svg></span>
@@ -360,6 +359,14 @@
                                 <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">Một phần.</span> Tự cấu hình</td>
                             </tr>
                             <tr>
+                                <th scope="row">Nộp bài lên judge</th>
+                                <td class="cmp__me"><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">Có.</span> Sameko Companion</td>
+                                <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">Không</span></td>
+                                <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">Không</span></td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">Một phần.</span> Extensions</td>
+                                <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">Không</span></td>
+                            </tr>
+                            <tr>
                                 <th scope="row">Debug từng dòng</th>
                                 <td class="cmp__me"><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">Có.</span> GDB + watch</td>
                                 <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">Có.</span> GDB</td>
@@ -374,6 +381,14 @@
                                 <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">Không có tài liệu.</span></td>
                                 <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">Có.</span> Timeline</td>
                                 <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">Có.</span> Local History</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Phím tắt của IDE khác</th>
+                                <td class="cmp__me"><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">Có.</span> 5 IDE + Vim</td>
+                                <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">Không</span></td>
+                                <td><span class="cmp__no" aria-hidden="true">&times;</span><span class="sr-only">Không</span></td>
+                                <td><span class="cmp__part" aria-hidden="true">~</span><span class="sr-only">Một phần.</span> Extensions</td>
+                                <td><span class="cmp__yes" aria-hidden="true">&check;</span><span class="sr-only">Có.</span> Có sẵn</td>
                             </tr>
                             <tr>
                                 <th scope="row">Portable</th>
@@ -442,7 +457,7 @@
                             <svg class="faq-chevron icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
                         </button></h3>
                         <div class="faq-answer" id="faq-a2" role="region" aria-labelledby="faq-q2"><div class="faq-answer__inner">
-                            <p>Mấy phím chính vẫn y nguyên. Bạn nhấn F9 để compile, F10 để chạy, F11 để compile rồi chạy luôn, còn Shift+F5 để dừng chương trình. Muốn đổi phím nào thì bạn vào Cài đặt.</p></div>
+                            <p>Có. Bạn vẫn nhấn F9 để compile, F10 để chạy, F11 để compile rồi chạy luôn như Dev-C++. Các phím còn lại thì bạn chọn bộ phím Dev-C++ trong Cài đặt → Phím tắt: F4 đặt breakpoint, F7 chạy qua từng dòng, F8 đi vào trong hàm, F6 dừng.</p></div>
                         </div>
                     </div>
                     <div class="faq-item active">
@@ -521,6 +536,7 @@
                     <ul>
                         <li><a href="/wiki">Wiki (English)</a></li>
                         <li><a href="/wiki-vi">Wiki (Tiếng Việt)</a></li>
+                        <li><a href="/wiki-zh" lang="zh-CN" hreflang="zh-CN">Wiki (简体中文)</a></li>
                         <li><a href="/?lang=vi#faq">FAQ</a></li>
                         <li><a href="/changelog">Changelog</a></li>
                     </ul>

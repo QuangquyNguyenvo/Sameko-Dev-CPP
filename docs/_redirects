@@ -1,6 +1,6 @@
 # Cloudflare Pages redirects
-# Old GitHub Pages project path -> site root
-/Sameko-Dev-CPP/* / 301
+# Old GitHub Pages project path -> the same page here
+/Sameko-Dev-CPP/* https://sameko.dev/:splat 301
 # The Vietnamese and Chinese home pages are now the home page with ?lang=
 /vi /?lang=vi 301
 /zh /?lang=zh 301
