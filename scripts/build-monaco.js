@@ -123,10 +123,46 @@ class PopupLayoutService extends EditorScopedLayoutService {
 ICodeEditorService(PopupLayoutService, undefined, 0);
 registerSingleton(ILayoutService, PopupLayoutService, 1);
 `;
+
+// New errors ask for the light bulb's fixes, and Monaco lets that request cancel a Quick Fix that was
+// pressed and has no answer after 0.75 s: the menu never opened. clangd can take 3 s, so the request
+// waits for that answer, and is dropped when Quick Fix was pressed again meanwhile. With the caret on
+// blank space there is no request, only the order to put the light bulb out, which cancelled it too.
+const QUICK_FIX_CUT_OFF = `setTimeout(() => {
+                        this.setState(newState);
+                    }, 500);`;
+const QUICK_FIX_WAITS = 'setStateAfter(this, newState);';
+const NO_LIGHT_BULB = `if (!trigger) {
+                    this.setState(CodeActionsState.Empty);`;
+const NO_LIGHT_BULB_WAITS = `if (!trigger) {
+                    if (this._state.trigger?.type === 1) setStateAfter(this, CodeActionsState.Empty);
+                    else this.setState(CodeActionsState.Empty);`;
+const SET_STATE_AFTER = `
+/** Set the state once the Quick Fix that was pressed has its answer, unless it was pressed again. */
+function setStateAfter(model, state) {
+    const pressed = model._state;
+    pressed.actions.catch(() => { }).then(() => {
+        if (model._state === pressed || model._state.trigger?.type !== 1) model.setState(state);
+    });
+}
+class CodeActionModel extends Disposable {`;
 const PATCHES = [
     { file: 'standaloneLayoutService', find: LAYOUT_SERVICE, put: LAYOUT_SERVICE + POPUP_LAYOUT_SERVICE },
     { file: 'codeActionController', find: 'const editorDom = this._editor.getDomNode();', put: 'const editorDom = this._editor.getOverflowWidgetsDomNode() ?? this._editor.getDomNode();' },
+    { file: 'codeActionModel', find: QUICK_FIX_CUT_OFF, put: QUICK_FIX_WAITS },
+    { file: 'codeActionModel', find: NO_LIGHT_BULB, put: NO_LIGHT_BULB_WAITS },
+    { file: 'codeActionModel', find: 'class CodeActionModel extends Disposable {', put: SET_STATE_AFTER },
 ];
+
+/** A file of Monaco with its patches in it. */
+function patched(file, source) {
+    let contents = source.replace(/\r\n/g, '\n');
+    for (const { find, put } of PATCHES.filter(patch => patch.file === file)) {
+        if (!contents.includes(find)) throw new Error(`${file}.js changed; check PATCHES`);
+        contents = contents.replace(find, () => put);
+    }
+    return contents;
+}
 
 // Vim keybindings, a second entry of the same build so it reuses the editor's chunks.
 // Loaded on demand with import('vendor/monaco/vim.js'); sets window.MonacoVim.
@@ -159,11 +195,9 @@ async function main() {
                 loader: 'js',
                 resolveDir: ESM,
             }));
-            for (const { file, find, put } of PATCHES) {
+            for (const file of new Set(PATCHES.map(patch => patch.file))) {
                 build.onLoad({ filter: new RegExp(`[\\\\/]${file}\\.js$`) }, (a) => {
-                    const source = fs.readFileSync(a.path, 'utf8');
-                    if (!source.includes(find)) throw new Error(`${file}.js changed; check PATCHES`);
-                    return { contents: source.replace(find, () => put), loader: 'js' };
+                    return { contents: patched(file, fs.readFileSync(a.path, 'utf8')), loader: 'js' };
                 });
             }
             // monaco-vim imports 'monaco-editor/esm/vs/...' paths, which monaco-editor's
@@ -229,7 +263,8 @@ async function main() {
     console.log(`monaco ${monacoVersion()} -> src/vendor/monaco (${(bytes / 1048576).toFixed(1)} MB, ${Date.now() - started} ms)`);
 }
 
-main().catch((err) => {
+module.exports = { patched };
+if (require.main === module) main().catch((err) => {
     console.error(err.message || err);
     process.exit(1);
 });
