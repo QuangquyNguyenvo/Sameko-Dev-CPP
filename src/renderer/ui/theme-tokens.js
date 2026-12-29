@@ -13,6 +13,8 @@
 // Ensure surfaces that should be solid get an alpha of 1 even if the parent is translucent
 const toOpaque = (color) => {
     if (!color) return color;
+    const hex = /^#(?:([\da-f]{3})[\da-f]|([\da-f]{6})[\da-f]{2})$/i.exec(color.trim());
+    if (hex) return '#' + (hex[1] || hex[2]);
     const match = color.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/i);
     if (match) {
         const [, r, g, b] = match;
@@ -98,6 +100,9 @@ const isCssColor = (value) => {
         || customColorPattern.test(color);
 };
 
+/** An address inside url("…") or url('…'): nothing in it can end the quotes. */
+const escapeUrl = (address) => address.replace(/["'\\\n\r\f]/g, (sign) => '\\' + sign.charCodeAt(0).toString(16) + ' ');
+
 const isImageValue = (value) => {
     if (typeof value !== 'string') return false;
     const image = value.trim();
@@ -118,7 +123,7 @@ const positionPartPattern = '(?:left|center|right|top|bottom|[+-]?(?:\\d+(?:\\.\
 const positionPattern = new RegExp(`^${positionPartPattern}(?:\\s+${positionPartPattern})?$`, 'i');
 
 const isBackgroundPosition = (value) => {
-    return typeof value === 'string' && positionPattern.test(value.trim());
+    return typeof value === 'string' && positionPattern.test(value.trim()) && !canLoad(value);
 };
 
 const editorColorKeys = [
@@ -323,6 +328,8 @@ const ThemeTokens = {
             const value = read(key);
             if (value !== undefined) normalized[key] = cloneValue(value);
         }
+        // "Dark" is dark: the app looks for the exact word.
+        if (typeof normalized.type === 'string') normalized.type = normalized.type.trim().toLowerCase();
 
         normalized.colors = theme.colors === undefined ? undefined : cloneValue(theme.colors);
         normalized.editor = cloneValue(theme.editor === undefined ? {} : theme.editor);
@@ -385,7 +392,7 @@ const ThemeTokens = {
         validateText(normalized.version, 'version');
         validateText(normalized.description, 'description');
         if (typeof normalized.type === 'string' && normalized.type.trim()
-            && !['dark', 'light'].includes(normalized.type.trim().toLowerCase())) {
+            && !['dark', 'light'].includes(normalized.type)) {
             add('type', 'must be dark or light');
         }
         if (normalized.tags !== undefined && (!Array.isArray(normalized.tags)
@@ -397,7 +404,7 @@ const ThemeTokens = {
             add('colors', 'must be an object');
         } else {
             for (const [key, value] of Object.entries(normalized.colors)) {
-                const definition = this.definitions[key];
+                const definition = hasOwn(this.definitions, key) ? this.definitions[key] : null;
                 if (!definition || value === undefined || value === null) continue;
 
                 switch (definition.type) {
@@ -467,7 +474,7 @@ const ThemeTokens = {
                         add(`editor.syntax.${key}.color`, 'must be a hexadecimal color');
                     }
                     if (entry.fontStyle !== undefined
-                        && (typeof entry.fontStyle !== 'string' || !/^[a-z ]+$/i.test(entry.fontStyle))) {
+                        && (typeof entry.fontStyle !== 'string' || !/^[a-z ]*$/i.test(entry.fontStyle))) {
                         add(`editor.syntax.${key}.fontStyle`, 'must be a CSS font style string');
                     }
                 }
@@ -490,8 +497,10 @@ const ThemeTokens = {
     applyValue(element, key, value) {
         if (value === undefined || value === null) return;
 
-        const def = this.definitions[key];
+        const def = hasOwn(this.definitions, key) ? this.definitions[key] : null;
         if (!def) return;
+        // validateTheme() refuses these; a theme stored by an older version was never asked.
+        if (def.type !== 'image' && typeof value === 'string' && canLoad(value)) return;
 
         const cssVar = def.cssVar;
         const type = def.type;
@@ -506,7 +515,7 @@ const ThemeTokens = {
                 }
                 if (value && value !== 'none' && !value.startsWith('url(')) {
                     if (value.startsWith('data:')) {
-                        element.style.setProperty(cssVar, `url("${value}")`);
+                        element.style.setProperty(cssVar, `url("${escapeUrl(value)}")`);
                     } else {
                         // A relative path ("assets/backgrounds/x.jpg") inside a custom property
                         // resolves against the stylesheet that uses it (styles/base.css), not the
@@ -514,8 +523,7 @@ const ThemeTokens = {
                         const isRelative = !/^([a-z][a-z0-9+.-]*:|[\\/])/i.test(value);
                         const url = isRelative ? new URL(value, document.baseURI).href
                             : (typeof localUrl === 'function' ? localUrl(value) : value);
-                        const escaped = url.replace(/'/g, "\\'");
-                        element.style.setProperty(cssVar, `url('${escaped}')`);
+                        element.style.setProperty(cssVar, `url('${escapeUrl(url)}')`);
                     }
                 } else {
                     element.style.setProperty(cssVar, value || 'none');
@@ -613,8 +621,8 @@ const ThemeTokens = {
         for (const name of syntaxKeys) {
             const data = syntax[name];
             if (data && typeof data.color === 'string' && syntaxHexPattern.test(data.color)) {
-                const hexColor = data.color.startsWith('#') ? data.color : '#' + data.color;
-                element.style.setProperty(`--syntax-${name}`, hexColor);
+                // The editor draws code solid, so the preview does too.
+                element.style.setProperty(`--syntax-${name}`, toOpaque('#' + data.color.replace('#', '')));
             }
         }
     },
@@ -668,6 +676,19 @@ const ThemeTokens = {
         d('editorSurfaceOpacity', 100);
         d('welcomeBoxOpacity',   40);
 
+        // A theme that names only its main colours: the rest follows from the panel and the text, or the
+        // light values of :root would stand in a dark theme.
+        d('bgInput',                 ref('bgPanel'));
+        d('bgOceanDark',             ref('bgPanel'));
+        d('bgOceanMedium',           ref('bgPanel'));
+        d('bgOceanLight',            ref('bgPanel'));
+        d('bgOceanDeep',             ref('accent'));
+        d('bgGlass',                 ref('bgPanel'));
+        d('bgGlassHeavy',            ref('bgPanel'));
+        d('terminalBg',              ref('bgPanel'));
+        d('textMuted',               ref('textSecondary'));
+        d('border',                  ref('textSecondary'));
+
         // Derived color defaults — order matters (dependents after their sources)
         d('accentHover',             ref('accent'), '#5eb7e0');
         d('borderStrong',            ref('accent'), '#88c9ea');
@@ -709,14 +730,14 @@ const ThemeTokens = {
         d('folderIconClosed', '#f0c674');
         d('folderIconOpen',   '#f5b942');
         d('borderGlassEdge',  'rgba(255, 255, 255, 0.4)');
-        d('terminalText',     '#e0f0ff');
+        d('terminalText',     ref('textPrimary'), '#e0f0ff');
 
         // Terminal line-type defaults = the dark palette that theme.css hardcoded.
         d('termLineSuccess',  '#98c379');
         d('termLineError',    '#e06c75');
         d('termLineWarning',  '#e5c07b');
         d('termLineInfo',     '#61afef');
-        d('termLineSystem',   '#5c6370');
+        d('termLineSystem',   '#7a8a9a');
         d('termLineInput',    '#56b6c2');
 
         // Test result colors inherit the theme's semantic colors by default.

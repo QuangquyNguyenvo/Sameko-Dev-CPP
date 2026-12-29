@@ -33,6 +33,8 @@ function registerHandlers() {
     }));
     ipcMain.handle(IPC.THEME.STORE_SEND, answer(({ theme, images, source }) => store().send(theme, images, source)));
     ipcMain.handle(IPC.THEME.STORE_SENT, answer((id) => store().sent(id)));
+    ipcMain.handle(IPC.THEME.STORE_MINE, answer(() => store().mine()));
+    ipcMain.handle(IPC.THEME.STORE_TAKE_BACK, answer((id) => store().takeBack(id)));
     ipcMain.handle(IPC.THEME.PACKAGE_OPEN, answer((text) => store().openPackage(text)));
     ipcMain.handle(IPC.THEME.PACKAGE_SAVE, answer(async ({ theme, images }, event) => {
         const { text, fileName } = store().makePackage(theme, images);

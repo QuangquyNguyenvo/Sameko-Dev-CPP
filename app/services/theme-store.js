@@ -238,7 +238,7 @@ async function ask(address, key, { method = 'GET', type, body } = {}) {
  * @param {object} theme
  * @param {Object<string, Uint8Array|object>} images
  * @param {string} source where the picture is from
- * @returns {Promise<{id: string, state: string}>} the id is for sent()
+ * @returns {Promise<{id: string, themeId: string, state: string}>} the id is for sent(), themeId the one in the list
  */
 async function send(theme, images, source) {
     const pictures = filesOf(images);
@@ -248,14 +248,14 @@ async function send(theme, images, source) {
     const files = Object.fromEntries(Object.entries(pictures).map(([kind, bytes]) => [kind, { sha256: sha256(bytes), bytes: bytes.length }]));
 
     const key = await senderKey({ make: true });
-    let { id, state } = await ask('', key, { method: 'POST', type: 'application/json', body: JSON.stringify({ theme: checked, files, source: String(source || '') }) });
-    if (!isSentId(id)) throw Object.assign(new Error('not an answer of the server'), { reason: 'offline' });
+    let { id, themeId, state } = await ask('', key, { method: 'POST', type: 'application/json', body: JSON.stringify({ theme: checked, files, source: String(source || '') }) });
+    if (!isSentId(id) || !packages.isId(themeId)) throw Object.assign(new Error('not an answer of the server'), { reason: 'offline' });
     for (const [kind, bytes] of Object.entries(pictures)) {
         const put = () => ask(`/${id}/${kind}`, key, { method: 'PUT', type: 'application/octet-stream', body: bytes });
         // Starting over would count as another theme, so a line that broke once is tried again.
         ({ state } = await put().catch(error => { if (error.status) throw error; return put(); }));
     }
-    return { id, state: String(state) };
+    return { id, themeId, state: String(state) };
 }
 
 const isSentId = (id) => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id);
@@ -268,10 +268,32 @@ async function sent(id) {
     return { state: String(state), note: String(note || '') };
 }
 
+/**
+ * The themes that came from this computer: the ids of the published ones, and those that were taken down.
+ * Who never sent one asks nothing.
+ * @returns {Promise<{ids: string[], down: {id: string, name: string, note: string}[]}>}
+ */
+async function mine() {
+    const key = await senderKey();
+    if (!key) return { ids: [], down: [] };
+    const { ids, down } = await ask('/mine', key);
+    return {
+        ids: (Array.isArray(ids) ? ids : []).filter(packages.isId),
+        down: (Array.isArray(down) ? down : []).filter(one => isSentId(one?.id)).map(({ id, name, note }) => ({ id, name: String(name || ''), note: String(note || '') })),
+    };
+}
+
+/** Take a theme that was sent from this computer out of the list. One that is gone already is no failure. */
+async function takeBack(id) {
+    const key = await senderKey();
+    if (!key || !packages.isId(id)) throw new Error('nothing was sent');
+    await ask(`/mine/${id}`, key, { method: 'DELETE' }).catch(error => { if (error.status !== 404) throw error; });
+}
+
 /** The form for reporting a theme. */
 function pageUrl(page, id) {
     if (page !== 'report' || !packages.isId(id)) return null;
     return THEME_STORE.REPORT + id;
 }
 
-module.exports = { list, thumb, install, openPackage, makePackage, send, sent, pageUrl };
+module.exports = { list, thumb, install, openPackage, makePackage, send, sent, mine, takeBack, pageUrl };

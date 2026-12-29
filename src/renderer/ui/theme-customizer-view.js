@@ -17,7 +17,9 @@
         advanced: 'Base theme, import, export and the theme JSON. Ctrl+Enter applies the JSON.'
     };
     var GROUP_ORDER = ['main', 'background', 'surface', 'accent', 'text', 'border', 'status', 'button', 'welcome', 'terminal', 'other'];
-    var SYNTAX_KEYS = ['keyword', 'string', 'number', 'type', 'function', 'variable', 'comment', 'operator', 'bracket'];
+    var SYNTAX_KEYS = ['text', 'keyword', 'string', 'number', 'type', 'function', 'variable', 'comment', 'operator', 'bracket'];
+    /* Nothing draws these colors, or another row decides them: no row, but themes may still have them. */
+    var UNUSED_COLORS = ['bgBase', 'bgHeader', 'bgPanel-input', 'bgPanel-expected', 'bgGlassBorder', 'btnSuccessBg', 'btnSuccessText', 'btnErrorBg', 'bgHeader-main', 'bgHeader-statusbar'];
     var BACKGROUND_FIELDS = [
         { key: 'bgOpacity', label: 'Opacity', min: 0, max: 100, step: 1, suffix: '%' },
         { key: 'bgBrightness', label: 'Brightness', min: 0, max: 200, step: 1, suffix: '%' },
@@ -120,7 +122,6 @@
     }
 
     var FRIENDLY_TOKEN_LABELS = {
-        bgBase: 'Resize gutters',
         bgOceanDark: 'Main background',
         bgOceanMedium: 'Secondary background',
         bgOceanLight: 'Surface',
@@ -128,11 +129,6 @@
         editorBg: 'Editor background',
         bgPanel: 'Panels',
         'bgPanel-problems': 'Problems panel',
-        'bgPanel-input': 'Input panel',
-        'bgPanel-expected': 'Expected panel',
-        bgHeader: 'Headers',
-        'bgHeader-main': 'Main title bar',
-        'bgHeader-statusbar': 'Status bar',
         bgInput: 'Input fields',
         terminalBg: 'Terminal',
         accent: 'Accent',
@@ -153,7 +149,6 @@
         settingsLabelColor: 'Settings labels',
         settingsSectionColor: 'Settings section titles',
         buttonTextOnAccent: 'Text on accent buttons',
-        bgGlassBorder: 'Glass surface borders',
         borderGlassEdge: 'Glass edge highlight',
         successDark: 'Success (dark)',
         successHover: 'Success (hover)',
@@ -180,9 +175,6 @@
         btnPrimaryBg: 'Primary button background',
         btnPrimaryBgHover: 'Primary button background (hover)',
         btnPrimaryText: 'Primary button text',
-        btnSuccessBg: 'Success button background',
-        btnSuccessText: 'Success button text',
-        btnErrorBg: 'Error button background',
         btnErrorText: 'Error button text',
         welcomeBoxBg: 'Welcome card background',
         welcomeBtnBorder: 'Welcome button border',
@@ -191,6 +183,17 @@
 
     function friendlyTokenLabel(key) {
         return FRIENDLY_TOKEN_LABELS[key] || labelForKey(key);
+    }
+
+    /* A label as it is on screen, in English and in the language of the app, for the search. */
+    function searchWords(label) {
+        return label + ' ' + (typeof I18n !== 'undefined' ? I18n.t(label) : '');
+    }
+
+    /* Any CSS color as #rrggbb or #rrggbbaa; '' if it cannot be read. */
+    function hexOf(value) {
+        var manager = typeof window !== 'undefined' ? window.ThemeManager : null;
+        return manager && typeof manager._monacoColor === 'function' ? manager._monacoColor(asString(value, '')) : '';
     }
 
     function isSafeCssValue(value) {
@@ -217,7 +220,7 @@
         if (/^#[\da-f]{4}$/i.test(text)) {
             return '#' + text.slice(1, 4).split('').map(function (part) { return part + part; }).join('');
         }
-        return '#000000';
+        return hexOf(text).slice(0, 7) || '#000000';
     }
 
     function sameColor(a, b) {
@@ -268,6 +271,11 @@
         var text = asString(value, '').trim();
         if (/^(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(text)) text = '#' + text;
         swatch.style.setProperty('--tcf-swatch', isSafeCssValue(text) ? text : swatchColor(text));
+    }
+
+    function setField(input, value) {
+        input.value = value;
+        input.removeAttribute('aria-invalid');
     }
 
     /* A changed row gets a revert button showing the saved value. */
@@ -444,14 +452,14 @@
             '.io-panel{display:flex;flex-direction:column;flex:1 1 0;min-height:0;border:var(--tcf-line);border-radius:22px;background:color-mix(in srgb,var(--editor-bg) calc(var(--panel-opacity,1) * 100%),transparent);overflow:hidden;}',
             '.io-panel-input{--io-dot:var(--accent);}.io-panel-output{--io-dot:var(--warning,#f5a23a);}.io-panel-expected{--io-dot:var(--success,#4cc38a);}',
             '.io-panel>.panel-head{display:flex;align-items:center;gap:7px;padding:11px 10px 4px 14px;}',
-            '.io-title{color:var(--text-primary);font-size:12px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;}',
+            '.io-title{color:var(--tcf-on-editor,var(--text-primary));font-size:12px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;}',
             '.io-dot{width:9px;height:9px;border-radius:50%;background:var(--io-dot);box-shadow:0 0 0 3px color-mix(in srgb,var(--io-dot) 22%,transparent);}',
             '.io-verdict{margin-left:auto;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--success,#4cc38a) 22%,transparent);color:var(--success,#4cc38a);font-size:11px;font-weight:800;}',
             '.io-text{padding:6px 14px 12px;color:var(--text-primary);font:13px/1.6 "JetBrains Mono",Consolas,monospace;white-space:pre;}',
             '.status-bar{display:flex;align-items:center;justify-content:space-between;flex:0 0 30px;height:30px;margin:0 12px 10px;padding:0 14px;border-radius:999px;background:var(--tcf-island-bg);color:var(--text-secondary);font-size:12px;font-weight:800;}',
             '.status-item,.status-right{display:flex;align-items:center;gap:6px;}.status-right{gap:14px;}',
             '.status-dot{width:7px;height:7px;border-radius:50%;background:var(--success);}',
-            '.status-zero{color:var(--text-muted);opacity:.75;}',
+            '.status-zero{color:var(--text-muted);}',
             '.status-std,.accent-text-sample{padding:1px 10px;border-radius:999px;}',
             '.status-std{background:var(--btn-primary-bg,var(--accent));color:var(--btn-primary-text,#fff);}',
             '.accent-text-sample{background:var(--accent);color:var(--button-text-on-accent,#fff);}',
@@ -633,13 +641,7 @@
         };
         this._bound.input = function (event) { self._handleInput(event, false); };
         this._bound.change = function (event) { self._handleInput(event, true); };
-        this._bound.focusout = function (event) { self._handleInput(event, true); };
         this._bound.keydown = function (event) {
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                self._invoke('close');
-                return;
-            }
             if (event.target.matches?.('[data-tcf-panel]') && !event.altKey && !event.ctrlKey && !event.metaKey
                 && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
                 var index = PANEL_ORDER.indexOf(event.target.dataset.tcfPanel);
@@ -674,16 +676,11 @@
             if (json && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
                 event.preventDefault();
                 self._handleAction('apply-json', json, event);
-                return;
-            }
-            if ((event.key === 'Enter' || event.key === 'Tab') && event.target.matches && event.target.matches('[data-tcf-token-input],[data-tcf-bg-url],[data-tcf-position]')) {
-                self._handleInput(event, true);
             }
         };
         this.element.addEventListener('click', this._bound.click);
         this.element.addEventListener('input', this._bound.input);
         this.element.addEventListener('change', this._bound.change);
-        this.element.addEventListener('focusout', this._bound.focusout);
         this.element.addEventListener('keydown', this._bound.keydown);
     };
 
@@ -746,11 +743,12 @@
         var status = this.element.querySelector('[data-tcf-status]');
         if (!status) return;
         status.textContent = message || '';
+        status.title = message || '';
         status.dataset.tone = tone || '';
         status.dataset.type = tone || '';
     };
 
-    CustomizerView.prototype._handleAction = function (action, node) {
+    CustomizerView.prototype._handleAction = function (action, node, event) {
         if (!action) return;
         if (action === 'close') return this._invoke('close');
         if (action === 'panel') return this._invoke('selectPanel', node.getAttribute('data-panel'));
@@ -762,6 +760,7 @@
         if (action === 'choose-background') return node.parentElement.querySelector('[data-tcf-bg-file]')?.click();
         if (action === 'delete') return this._invoke('deleteTheme');
         if (action === 'save') return this._invoke('save', { asNew: false, backgroundOnly: false });
+        if (action === 'save-as' && event && event.detail > 1) return;   /* a double click is one copy */
         if (action === 'save-as') return this._invoke('save', { asNew: true, backgroundOnly: false });
         if (action === 'save-background') return this._invoke('save', { asNew: false, backgroundOnly: true });
         if (action === 'export') return this._invoke('exportTheme');
@@ -788,12 +787,20 @@
     CustomizerView.prototype._handleInput = function (event, commit) {
         var target = event.target;
         if (!target || !target.matches) return;
+        /* Typed JSON is applied first, and that fills every field again: keep what was entered here. */
         if (target.matches('[data-tcf-name]')) {
-            this._invoke('setName', target.value);
+            var typed = target.value;
+            var caret = target.selectionStart;
+            this._invoke('setName', typed, { commit: !!commit });
+            if (target.value !== typed) {
+                target.value = typed;
+                target.setSelectionRange(caret, caret);
+            }
             return;
         }
         if (target.matches('[data-tcf-type]')) {
-            this._invoke('setType', target.value);
+            var type = target.value;
+            if (this._invoke('setType', type) !== false) target.value = type;
             return;
         }
         if (target.matches('[data-tcf-base-theme]')) {
@@ -821,7 +828,10 @@
             return;
         }
         if (target.matches('[data-tcf-color-picker]')) {
-            this._dispatchToken(target.getAttribute('data-key'), target.value, commit);
+            /* The picker knows no transparency: the color keeps its own. A fully clear one would hide the choice. */
+            var pickerKey = target.getAttribute('data-key');
+            var alpha = hexOf(tokenValue(this._theme, pickerKey)).slice(7);
+            this._dispatchToken(pickerKey, target.value + (alpha === '00' ? '' : alpha), commit);
             return;
         }
         if (target.matches('[data-tcf-syntax-input]')) {
@@ -831,11 +841,11 @@
                 return;
             }
             target.removeAttribute('aria-invalid');
-            this._invoke('setSyntax', syntaxInput, target.value.trim());
+            this._invoke('setSyntax', syntaxInput, target.value.trim(), { commit: !!commit });
             return;
         }
         if (target.matches('[data-tcf-syntax-picker]')) {
-            this._invoke('setSyntax', target.getAttribute('data-syntax-key'), target.value);
+            this._invoke('setSyntax', target.getAttribute('data-syntax-key'), target.value, { commit: !!commit });
             return;
         }
         if (target.matches('[data-tcf-range]')) {
@@ -954,8 +964,8 @@
         var query = this._searchQuery;
         var entries = Object.keys(defs).filter(function (key) {
             var def = defs[key] || {};
-            if (def.type !== 'color' || def.group === 'syntax' || key.indexOf('syntax') === 0) return false;
-            var searchable = (key + ' ' + labelForKey(key) + ' ' + asString(def.group, '')).toLowerCase();
+            if (def.type !== 'color' || def.group === 'syntax' || key.indexOf('syntax') === 0 || UNUSED_COLORS.includes(key)) return false;
+            var searchable = (key + ' ' + labelForKey(key) + ' ' + searchWords(friendlyTokenLabel(key)) + ' ' + asString(def.group, '')).toLowerCase();
             return !query || searchable.indexOf(query) >= 0;
         }.bind(this)).sort(function (a, b) {
             var ag = defs[a] && defs[a].group || 'other';
@@ -1040,7 +1050,7 @@
             var input = row.querySelector('[data-tcf-token-input]');
             var picker = row.querySelector('[data-tcf-color-picker]');
             var active = self.element.ownerDocument && self.element.ownerDocument.activeElement;
-            if (input && (input !== active || self._options.force)) input.value = value;
+            if (input && (input !== active || self._options.force)) setField(input, value);
             if (picker && (picker !== active || self._options.force)) picker.value = swatchColor(value);
             if (input) input.title = value;
             setSwatch(row, value);
@@ -1059,7 +1069,7 @@
         var entries = SYNTAX_KEYS.filter(function (name) {
             var key = 'syntax' + name.charAt(0).toUpperCase() + name.slice(1);
             var def = defs[key] || {};
-            var searchable = (name + ' ' + labelForKey(name)).toLowerCase();
+            var searchable = (name + ' ' + searchWords(labelForKey(name))).toLowerCase();
             return (def.type === 'color' || !Object.keys(def).length) && (!query || searchable.indexOf(query) >= 0);
         });
         var signature = entries.join('|') + '|' + query;
@@ -1119,14 +1129,15 @@
         var rows = this.element.querySelectorAll('[data-tcf-syntax-row]');
         Array.prototype.forEach.call(rows, function (row) {
             var name = row.getAttribute('data-syntax-key');
-            var value = syntaxData(self._theme, name);
+            var value = typeof self.controller.codeColor === 'function' ? asString(self.controller.codeColor(self._theme, name), '') : syntaxData(self._theme, name);
             var input = row.querySelector('[data-tcf-syntax-input]');
             var picker = row.querySelector('[data-tcf-syntax-picker]');
             var active = self.element.ownerDocument && self.element.ownerDocument.activeElement;
-            if (input && (input !== active || self._options.force)) input.value = value;
+            if (input && (input !== active || self._options.force)) setField(input, value);
             if (picker && (picker !== active || self._options.force)) picker.value = swatchColor(value);
             if (input) input.title = value ? '#' + asString(value, '').replace(/^#/, '') : '';
-            setSwatch(row, value);
+            /* The editor draws code without transparency. */
+            setSwatch(row, value && swatchColor(value));
             if (typeof self.controller.savedSyntax === 'function') {
                 var saved = self.controller.savedSyntax(name);
                 markChanged(row, !sameColor(value, saved), saved);
@@ -1172,7 +1183,7 @@
         url.setAttribute('data-tcf-bg-url', 'true');
         url.setAttribute('data-key', imageKey);
         url.placeholder = 'Image or video URL';
-        url.setAttribute('aria-label', title + ' URL');
+        url.setAttribute('aria-label', I18n.t('{0} URL', I18n.t(title)));
         url.spellcheck = false;
         var source = document.createElement('div');
         source.className = 'tcf-source-row';
@@ -1253,7 +1264,7 @@
         var self = this;
         Array.prototype.forEach.call(this.element.querySelectorAll('[data-tcf-bg-url]'), function (input) {
             var active = self.element.ownerDocument && self.element.ownerDocument.activeElement;
-            if (input !== active || self._options.force) input.value = asString(tokenValue(self._theme, input.getAttribute('data-key')), '').replace(/^url\(['"]?|['"]?\)$/g, '');
+            if (input !== active || self._options.force) setField(input, asString(tokenValue(self._theme, input.getAttribute('data-key')), '').replace(/^url\(['"]?|['"]?\)$/g, ''));
             input.title = input.value;
         });
         Array.prototype.forEach.call(this.element.querySelectorAll('[data-tcf-range]'), function (range) {
@@ -1478,13 +1489,14 @@
             'editorBgOpacity', 'editorBgBrightness', 'editorBgBlur', 'editorBgPosition', 'editorSurfaceOpacity',
             'terminalOpacity', 'panelOpacity', 'terminalBgBlur', 'welcomeBoxOpacity'];
         var panel = backgroundKeys.indexOf(key) >= 0 ? 'backgrounds' : 'colors';
-        if (this._invoke('selectPanel', this._controllerPanel(panel)) === false) return;
-        this._setPanelImmediately(panel);
+        /* Before the rows are drawn: a search would leave the one that was clicked out. */
         var search = this.element.querySelector('[data-tcf-search]');
         if (search) {
             search.value = '';
             this._searchQuery = '';
         }
+        if (this._invoke('selectPanel', this._controllerPanel(panel)) === false) return;
+        this._setPanelImmediately(panel);
         var rows = this.element.querySelectorAll('[data-tcf-token-row]');
         Array.prototype.forEach.call(rows, function (row) {
             row.classList.toggle('tcf-preview-row-selected', panel === 'colors' && row.getAttribute('data-key') === key);
@@ -1643,11 +1655,13 @@
         this._previewApp.setAttribute('aria-label', asString(theme.meta && theme.meta.name || theme.name, 'Theme') + ' live preview');
         var style = this._previewApp.style;
         var editor = theme.editor || {};
-        [['--tcf-editor-fg', editor.foreground], ['--tcf-line-highlight', editor.lineHighlight],
+        [['--tcf-editor-fg', hexOf(editor.foreground).slice(0, 7) || editor.foreground], ['--tcf-line-highlight', editor.lineHighlight],
             ['--tcf-line-number', editor.lineNumber], ['--tcf-line-number-active', editor.lineNumberActive]].forEach(function (pair) {
             if (isSafeCssValue(pair[1])) style.setProperty(pair[0], pair[1]);
             else style.removeProperty(pair[0]);
         });
+        var onEditor = window.ThemeManager && typeof window.ThemeManager._textOnEditor === 'function' ? window.ThemeManager._textOnEditor(theme) : '';
+        if (onEditor) style.setProperty('--tcf-on-editor', onEditor); else style.removeProperty('--tcf-on-editor');
         /* Same layers as applyBackgroundSettings(): the page colour, the
          * image or video, then a tint over the app.  Without a background
          * the page shows the theme's fallback gradient and no tint. */
@@ -1708,6 +1722,7 @@
         if (status && !options.busy) {
             /* Idle is silent: the header already says Saved / Unsaved changes. */
             status.textContent = this._statusMessage || '';
+            status.title = this._statusMessage || '';
             status.dataset.tone = this._statusMessage ? this._statusTone : '';
             status.dataset.type = this._statusMessage ? this._statusTone : '';
         } else if (status && options.busy) {
@@ -1778,7 +1793,6 @@
             this.element.removeEventListener('click', this._bound.click);
             this.element.removeEventListener('input', this._bound.input);
             this.element.removeEventListener('change', this._bound.change);
-            this.element.removeEventListener('focusout', this._bound.focusout);
             this.element.removeEventListener('keydown', this._bound.keydown);
         }
         if (this._previewRoot && this._bound) {

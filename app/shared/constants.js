@@ -135,6 +135,8 @@ const IPC = {
         STORE_SEND: 'theme-store-send',
         STORE_SENT: 'theme-store-sent',
         PACKAGE_OPEN: 'theme-package-open',
+        STORE_MINE: 'theme-store-mine',
+        STORE_TAKE_BACK: 'theme-store-take-back',
         PACKAGE_SAVE: 'theme-package-save',
     },
 

@@ -15,9 +15,6 @@ const ThemeManager = {
     // keys below remain as a one-way migration/fallback for profiles created
     // before the state store existed.
     THEME_STATE_NAME: 'themes',
-    // Kept as an alias for older callers; theme and builtin-background data
-    // now share one atomic `themes` state document.
-    BACKGROUND_STATE_NAME: 'themes',
     LEGACY_THEME_STORAGE_KEY: 'sameko-user-themes',
 
     // Saves are deliberately serialized.  Asset externalization is async, so
@@ -41,9 +38,6 @@ const ThemeManager = {
 
     // Current active theme ID
     activeThemeId: null,
-
-    // User customization overrides
-    userOverrides: {},
 
     builtinThemeIds: [
         'kawaii-dark',
@@ -349,8 +343,7 @@ const ThemeManager = {
         this._themeStateReadFailed = stateReadFailed;
 
         const loaded = Object.create(null);
-        const stateBackgrounds = state && typeof state === 'object'
-            ? (state.backgrounds || state.overrides) : null;
+        const stateBackgrounds = state && typeof state === 'object' ? state.backgrounds : null;
         if (stateBackgrounds && typeof stateBackgrounds === 'object') {
             for (const id of this.builtinThemeIds) {
                 if (Object.prototype.hasOwnProperty.call(stateBackgrounds, id)) {
@@ -606,14 +599,16 @@ const ThemeManager = {
      */
     _normalizeTheme(themeData) {
         const meta = themeData?.meta && typeof themeData.meta === 'object' ? themeData.meta : {};
+        const type = meta.type || themeData?.type;
+        const tags = meta.tags || themeData?.tags;
         return {
             id: meta.id || themeData?.id,
             name: meta.name || themeData?.name || 'Unnamed Theme',
-            type: meta.type || themeData?.type || 'dark',
+            type: String(type).trim().toLowerCase() === 'light' ? 'light' : 'dark',
             author: meta.author || themeData?.author || 'Unknown',
             version: meta.version || themeData?.version || '1.0.0',
             description: meta.description || themeData?.description || '',
-            tags: this._clone(meta.tags || themeData?.tags || []),
+            tags: Array.isArray(tags) ? tags.filter(tag => typeof tag === 'string') : [],
             colors: this._clone(themeData?.colors || {}),
             editor: this._clone(themeData?.editor || {}),
             terminal: this._clone(themeData?.terminal || {})
@@ -635,13 +630,20 @@ const ThemeManager = {
         }
         if (!/^rgba?\(/i.test(color) && typeof document?.createElement === 'function') {
             // The canvas normalises any colour it accepts to #rrggbb or rgba(r, g, b, a).
-            const ctx = (this._colorCanvas ||= document.createElement('canvas')).getContext?.('2d');
+            const ctx = (this._colorCanvas ||= document.createElement('canvas')).getContext?.('2d', { willReadFrequently: true });
             if (!ctx) return '';
             ctx.fillStyle = '#010203';
             ctx.fillStyle = color;
             if (ctx.fillStyle === '#010203' && !/^#010203$/i.test(color)) return '';
             color = ctx.fillStyle;
             if (color.startsWith('#')) return this._monacoColor(color);
+            if (!/^rgba?\(/i.test(color)) {
+                // oklch(), color-mix(), lab()… stay as they are written: paint one point and look at it.
+                ctx.clearRect(0, 0, 1, 1);
+                ctx.fillRect(0, 0, 1, 1);
+                const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+                color = `rgba(${r}, ${g}, ${b}, ${a / 255})`;
+            }
         }
         const rgb = color.match(/^rgba?\(\s*([\d.]+%?)[\s,]+([\d.]+%?)[\s,]+([\d.]+%?)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i);
         if (!rgb) return '';
@@ -651,6 +653,33 @@ const ThemeManager = {
         };
         const alpha = rgb[4] === undefined ? '' : channel(rgb[4], 1);
         return '#' + channel(rgb[1], 255) + channel(rgb[2], 255) + channel(rgb[3], 255) + (alpha === 'ff' ? '' : alpha);
+    },
+
+    /** `share` of colour b laid into a, both #rrggbb. */
+    _mix(a, b, share) {
+        const at = (hex, i) => parseInt(hex.slice(i, i + 2), 16);
+        return '#' + [1, 3, 5].map(i => Math.round(at(a, i) + (at(b, i) - at(a, i)) * share).toString(16).padStart(2, '0')).join('');
+    },
+
+    /**
+     * What opens over the code (right-click menu, find box, hover box) in the theme's editor colours;
+     * Monaco's own are the greys of VS Code. They are solid: code runs under them.
+     */
+    _editorPopupColors(theme) {
+        const solid = value => this._monacoColor(value).slice(0, 7);
+        const { background, foreground } = theme.editor || {};
+        const back = solid(background) || '#1a2530', text = solid(foreground) || '#e0f0ff';
+        const accent = solid(theme.colors?.accent) || text;
+        const line = this._mix(back, text, 0.25), field = this._mix(back, text, 0.08);
+        return {
+            'editorWidget.background': back, 'editorWidget.foreground': text, 'editorWidget.border': line,
+            'editorHoverWidget.background': back, 'editorHoverWidget.foreground': text, 'editorHoverWidget.border': line,
+            'editorHoverWidget.statusBarBackground': field,
+            'menu.background': back, 'menu.foreground': text, 'menu.separatorBackground': line,
+            'menu.selectionBackground': this._mix(back, accent, 0.3), 'menu.selectionForeground': text,
+            'input.background': field, 'input.foreground': text, 'input.placeholderForeground': this._mix(back, text, 0.6),
+            'focusBorder': accent, 'textLink.foreground': accent, 'textLink.activeForeground': accent
+        };
     },
 
     /** Monaco's own bracket colours by nesting level, for a dark and a light (vs, hc-light) editor base. */
@@ -732,7 +761,7 @@ const ThemeManager = {
             if (hex) rule.foreground = hex; else delete rule.foreground;
         }
         const monacoTheme = {
-            base: editorConfig.base || 'vs-dark',
+            base: /^(?:vs|hc-black|hc-light)$/.test(editorConfig.base) ? editorConfig.base : 'vs-dark',
             inherit: editorConfig.inherit !== false,
             rules: rules,
             colors: {
@@ -743,9 +772,10 @@ const ThemeManager = {
                 'editorCursor.foreground': editorConfig.cursor || '#88c9ea',
                 'editorLineNumber.foreground': editorConfig.lineNumber || '#4a6a7a',
                 'editorLineNumber.activeForeground': editorConfig.lineNumberActive || '#88c9ea',
-                'scrollbarSlider.background': editorConfig.scrollbar || '#4a6a7a50',
-                'scrollbarSlider.hoverBackground': editorConfig.scrollbarHover || '#6a8a9a70',
-                'scrollbarSlider.activeBackground': editorConfig.scrollbarActive || '#88c9ea80'
+                'scrollbarSlider.background': editorConfig.scrollbar || '#79797966',
+                'scrollbarSlider.hoverBackground': editorConfig.scrollbarHover || '#646464b3',
+                'scrollbarSlider.activeBackground': editorConfig.scrollbarActive || '#5a5a5acc',
+                ...this._editorPopupColors(theme)
             }
         };
         for (const [key, value] of Object.entries(monacoTheme.colors)) {
@@ -825,7 +855,7 @@ const ThemeManager = {
         this.activeThemeId = themeId;
 
         if (this.builtinThemeIds.includes(themeId)) {
-            this._applyBuiltinBackground(themeId, theme);
+            this._loadSavedBackground(themeId, theme);
         }
 
         document.documentElement.setAttribute('data-theme', themeId);
@@ -876,23 +906,6 @@ const ThemeManager = {
     },
 
     /**
-     * Load saved background settings for a built-in theme
-     * @param {string} themeId - Theme ID
-     * @param {object} theme - Theme object to modify
-     * @private
-     */
-    /** A builtin theme's saved background overrides (or kawaii-light's default image) onto `theme`. */
-    _applyBuiltinBackground(themeId, theme) {
-        this._loadSavedBackground(themeId, theme);
-        const hasBackgroundOverride = Object.prototype.hasOwnProperty.call(this.backgroundOverrides || {}, themeId)
-            || this._legacyBackgroundExists(themeId);
-        if (themeId === 'kawaii-light' && !hasBackgroundOverride && (!theme.colors || !theme.colors.appBackground)) {
-            if (!theme.colors) theme.colors = {};
-            theme.colors.appBackground = 'assets/backgrounds/kawaii-light.webm';
-        }
-    },
-
-    /**
      * A theme as it looks when applied. A builtin theme's registry entry gets its
      * saved background only when setTheme() applies it, so editing or exporting
      * an inactive one saw (and saved back) the built-in background instead.
@@ -901,10 +914,11 @@ const ThemeManager = {
         const theme = this.themes.get(themeId);
         if (!theme || !this.builtinThemeIds.includes(themeId)) return theme || null;
         const copy = this._clone(theme);
-        this._applyBuiltinBackground(themeId, copy);
+        this._loadSavedBackground(themeId, copy);
         return copy;
     },
 
+    /** A builtin theme's saved background settings onto `theme`. */
     _loadSavedBackground(themeId, theme) {
         try {
             if (!theme.colors) theme.colors = {};
@@ -957,9 +971,28 @@ const ThemeManager = {
             ThemeTokens.applyToElement(root, colors, { clearFirst: true });
             // The code colours, for what draws in them outside the editor (the debugger's pictures).
             ThemeTokens.applySyntax(root, theme.editor?.syntax);
+            // Text on the editor colour outside the editor (Markdown preview, fields of a dialog): a light
+            // theme can have a dark editor, where the text of the app is dark on dark.
+            const text = this._textOnEditor(theme);
+            if (text) root.style.setProperty('--editor-fg', text); else root.style.removeProperty('--editor-fg');
         } else {
             console.warn('[ThemeManager] ThemeTokens not loaded, colors may not apply correctly');
         }
+    },
+
+    /** The editor's text colour where the app's text cannot be read on the editor colour, else ''. */
+    _textOnEditor(theme) {
+        const light = (color) => {
+            const hex = this._monacoColor(color);
+            if (!hex) return null;
+            const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+                .map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const back = light(theme.colors?.editorBg), text = light(theme.colors?.textPrimary);
+        if (back === null || text === null) return '';
+        const contrast = (Math.max(back, text) + 0.05) / (Math.min(back, text) + 0.05);
+        return contrast < 3 ? this._monacoColor(theme.editor?.foreground).slice(0, 7) : '';
     },
 
     /**
@@ -1030,20 +1063,8 @@ const ThemeManager = {
     async _assetToDataUrl(assetUrl) {
         if (!this._isLocalAsset(assetUrl)) return assetUrl;
 
-        const api = this._electronAPI();
-        if (typeof api?.readThemeAsset === 'function') {
-            const result = await api.readThemeAsset(assetUrl);
-            if (typeof result === 'string' && result.startsWith('data:')) return result;
-            if (result?.dataUrl) return result.dataUrl;
-            if (result?.data) {
-                const mime = result.mimeType || this._assetMimeType(assetUrl);
-                return `data:${mime};base64,${result.data}`;
-            }
-            if (result?.success === false) throw new Error(result.error || 'Could not read theme asset');
-        }
-
         if (typeof fetch !== 'function') {
-            throw new Error('Theme asset export requires fetch or electronAPI.readThemeAsset');
+            throw new Error('Theme asset export requires fetch');
         }
         const response = await fetch(typeof localUrl === 'function' ? localUrl(assetUrl) : assetUrl);
         if (!response || response.ok === false) {
@@ -1056,9 +1077,8 @@ const ThemeManager = {
     },
 
     /**
-     * Export a portable copy.  The synchronous exportTheme() contract remains
-     * unchanged for existing marketplace callers; this method embeds local
-     * assets and is the API for the new customizer/export flow.
+     * Export a copy that works on another computer: its local pictures are in it.
+     * exportTheme() leaves their addresses as they are (the GUI tests use it).
      */
     async exportThemePortable(themeId) {
         const theme = this.getEffectiveTheme(themeId);
@@ -1119,6 +1139,8 @@ const ThemeManager = {
 
             const previousTheme = this.themes.get(id);
             const hadPreviousTheme = this.themes.has(id);
+            // What the file leaves out would come from the light :root colours, whatever the theme.
+            if (typeof ThemeTokens !== 'undefined') ThemeTokens.fillDefaults(validation.data.colors);
             this.registerTheme(validation.data);
             const persistence = this._saveUserThemes().catch((error) => {
                 if (hadPreviousTheme) {
@@ -1442,10 +1464,6 @@ const ThemeManager = {
             }
         }
         return { valid: true, id: canonical.id, data: canonical.data };
-    },
-
-    validateTheme(theme) {
-        return this._validateThemeDetails(theme).valid;
     },
 
     /**

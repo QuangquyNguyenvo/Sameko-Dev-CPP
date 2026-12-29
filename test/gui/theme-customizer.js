@@ -706,7 +706,7 @@ async function main() {
                     ThemeCustomizer.setToken('editorSurfaceOpacity', 100);
                     await ThemeCustomizer.save({ backgroundOnly: true });
                     await ThemeCustomizer.close(true);
-                    return { saved: !!saved, preview, layers, stored, solid: alpha(document.querySelector('.editor-area')) };
+                    return { saved: !!saved, preview, layers, stored, solid: Math.max(...['.editors-container', '.editor-area'].map(selector => alpha(document.querySelector(selector)))) };
                 }, theme);
                 assert.deepEqual(result, { saved: true, preview: 102, layers: [0, 102, 0, 0], stored: 40, solid: 255 }, theme);
             }

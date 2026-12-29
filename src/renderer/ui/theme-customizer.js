@@ -6,6 +6,7 @@ const ThemeCustomizer = {
     view: null,
     activePanel: 'backgrounds',
     historyStack: [],
+    historyBases: [],      // the base theme of each entry of historyStack
     historyIndex: -1,
     dirty: false,
     busy: false,
@@ -45,9 +46,7 @@ const ThemeCustomizer = {
         this.sourceThemeId = id;
         this.baseThemeId = id;
         this.workingTheme = this._draft(ThemeManager.getEffectiveTheme(id));
-        this._baseline = this._clone(this.workingTheme);
-        this.historyStack = [this._clone(this.workingTheme)];
-        this.historyIndex = 0;
+        this._startHistory();
         this.activePanel = 'backgrounds';
         this.dirty = false;
         this._lastFocus = document.activeElement;
@@ -84,6 +83,7 @@ const ThemeCustomizer = {
         this._jsonSnapshot = '';
         this.baseThemeId = null;
         this.historyStack = [];
+        this.historyBases = [];
         this.historyIndex = -1;
         this.dirty = false;
         document.body.classList.remove('customizer-open');
@@ -92,24 +92,26 @@ const ThemeCustomizer = {
         return true;
     },
 
-    // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) step through the draft's history. Text fields keep their own
-    // undo, and an open confirm dialog gets the keys first.
+    // Escape closes, wherever the focus is; a dialog or the marketplace on top has answered it already
+    // (defaultPrevented). Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) step through the draft's history. Text fields
+    // keep their own undo, and an open dialog gets the keys first.
     _historyKey(event) {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+            event.preventDefault();
+            this.close();
+            return;
+        }
         const key = event.key.toLowerCase();
         if (!(event.ctrlKey || event.metaKey) || event.altKey || (key !== 'z' && key !== 'y')) return;
         if (event.target.matches?.('textarea, input[type="text"], input[type="search"]')) return;
-        if (document.querySelector('.confirm-dialog.active')) return;
+        if (document.querySelector('.confirm-dialog.active, .ts-overlay')) return;
         event.preventDefault();
         event.stopPropagation();
         if (key === 'y' || event.shiftKey) this.redo(); else this.undo();
     },
 
     _keyDown(event) {
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            this.close();
-        } else if (event.key === 'Tab') {
+        if (event.key === 'Tab') {
             const items = [...this.popup.querySelectorAll('button, input, select, textarea, [tabindex="0"]')]
                 .filter(el => !el.disabled && el.getClientRects().length);
             if (!items.length) { event.preventDefault(); return; }
@@ -152,11 +154,31 @@ const ThemeCustomizer = {
 
     _record() {
         const current = JSON.stringify(this.workingTheme);
-        if (current === JSON.stringify(this.historyStack[this.historyIndex])) return;
-        this.historyStack = this.historyStack.slice(0, this.historyIndex + 1);
-        this.historyStack.push(this._clone(this.workingTheme));
-        if (this.historyStack.length > 50) this.historyStack.shift();
-        this.historyIndex = this.historyStack.length - 1;
+        if (current !== JSON.stringify(this.historyStack[this.historyIndex])) {
+            this.historyStack = this.historyStack.slice(0, this.historyIndex + 1);
+            this.historyBases = this.historyBases.slice(0, this.historyIndex + 1);
+            this.historyStack.push(this._clone(this.workingTheme));
+            if (this.historyStack.length > 50) { this.historyStack.shift(); this.historyBases.shift(); }
+            this.historyIndex = this.historyStack.length - 1;
+        }
+        this.historyBases[this.historyIndex] = this.baseThemeId;
+    },
+
+    /** What is shown now is what is saved: nothing to undo. */
+    _startHistory() {
+        this._baseline = this._clone(this.workingTheme);
+        this.historyStack = [this._clone(this.workingTheme)];
+        this.historyBases = [this.baseThemeId];
+        this.historyIndex = 0;
+    },
+
+    _showHistory(index) {
+        this.historyIndex = index;
+        this._invalidateAssetRequests();
+        this.workingTheme = this._clone(this.historyStack[index]);
+        this.baseThemeId = this.historyBases[index] || this.sourceThemeId;
+        this.notify('');
+        this._render({ force: true, syncJson: true });
     },
 
     _change(mutate, { commit = true, force = false } = {}) {
@@ -164,19 +186,22 @@ const ThemeCustomizer = {
         if (this._hasJsonEdits() && !this.applyJson()) return false;
         const next = this._clone(this.workingTheme);
         mutate(next);
-        const validation = ThemeTokens.validateTheme(next);
+        // The name can be empty while it is typed; Save asks for one.
+        const validation = ThemeTokens.validateTheme(next.name.trim() ? next : { ...next, name: 'x' });
         if (!validation.valid) { this.notify(validation.errors.join('\n'), 'error'); return false; }
+        this.notify('');
         this.workingTheme = next;
         if (commit) this._record();
         this._render({ force, syncJson: true });
         return true;
     },
 
-    setName(value) {
+    setName(value, { commit = true } = {}) {
         if (this.busy || !this.workingTheme) return;
         if (this._hasJsonEdits() && !this.applyJson()) return;
         this.workingTheme.name = String(value);
-        this._record();
+        if (commit) this._record();
+        this.notify('');
         this._render({ syncJson: true });
     },
     setType(value) {
@@ -228,6 +253,7 @@ const ThemeCustomizer = {
         // Code colours must be hex (ThemeTokens.validateTheme); a name or rgb() would become '#red'.
         if (typeof value !== 'string' || !/^#?(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value.trim())) return false;
         value = value.trim();
+        if (key === 'text') return this._change(theme => { theme.editor.foreground = '#' + value.replace(/^#/, ''); }, options);
         return this._change(theme => {
             theme.editor.syntax[key] = { ...theme.editor.syntax[key], color: value.replace(/^#/, '') };
             // With bracket pair colours on, the Bracket row is the outermost level.
@@ -244,13 +270,27 @@ const ThemeCustomizer = {
     savedValue(key) {
         return this._baseline?.colors?.[key];
     },
-    savedSyntax(name) {
-        const value = this._baseline?.editor?.syntax?.[name];
-        return value && typeof value === 'object' ? value.color : value;
+    savedSyntax(name) { return this.codeColor(this._baseline, name); },
+    /**
+     * A colour of the code as the editor draws it, without the '#': 'text' is the text colour of the
+     * editor, and with bracket pair colours the brackets have the outermost of them.
+     */
+    codeColor(theme, name) {
+        const editor = theme?.editor || {};
+        const plain = value => ThemeManager._monacoColor(value).replace('#', '');
+        if (name === 'text') return plain(editor.foreground);
+        if (name === 'bracket' && Array.isArray(editor.bracketPairs) && plain(editor.bracketPairs[0])) return plain(editor.bracketPairs[0]);
+        return editor.syntax?.[name]?.color;
     },
     // Puts one color back to its saved value, as one undoable step. setToken() also writes
     // the keys derived from it, so those are restored with it.
     revertToken(key) {
+        if (key === 'syntaxText' && this._baseline) {
+            const saved = this._baseline.editor.foreground;
+            return this._change(theme => {
+                if (saved === undefined) delete theme.editor.foreground; else theme.editor.foreground = saved;
+            }, { force: true });
+        }
         if (!this._baseline || !ThemeTokens.definitions[key]) return false;
         if (ThemeManager.ASSET_KEYS.includes(key)) this._invalidateAssetRequests(key);
         const syntax = /^syntax[A-Z]/.test(key) ? key[6].toLowerCase() + key.slice(7) : null;
@@ -331,24 +371,20 @@ const ThemeCustomizer = {
         this.workingTheme = next;
         this.baseThemeId = id;
         this._invalidateAssetRequests();
+        this.notify('');
         this._record();
         this._render({ force: true, syncJson: true });
     },
     undo() {
         if (this.busy || this.historyIndex <= 0) return;
         if (this._hasJsonEdits() && !this.applyJson()) return;
-        this.historyIndex--;
-        this._invalidateAssetRequests();
-        this.workingTheme = this._clone(this.historyStack[this.historyIndex]);
-        this._render({ force: true, syncJson: true });
+        this._showHistory(this.historyIndex - 1);
     },
     redo() {
         if (this.busy || this.historyIndex >= this.historyStack.length - 1) return;
         if (this._hasJsonEdits() && !this.applyJson()) return;
-        this.historyIndex++;
-        this._invalidateAssetRequests();
-        this.workingTheme = this._clone(this.historyStack[this.historyIndex]);
-        this._render({ force: true, syncJson: true });
+        if (this.historyIndex >= this.historyStack.length - 1) return;   // the JSON just applied is the newest step
+        this._showHistory(this.historyIndex + 1);
     },
     async reset() {
         if (this.busy || !await this._confirm('Reset this draft? Changes are saved only when you choose Save.', 'Reset theme', 'Reset')) return;
@@ -356,7 +392,9 @@ const ThemeCustomizer = {
             ? this._draft(ThemeManager._getHardcodedThemes()[this.sourceThemeId])
             : this._clone(this._baseline);
         this.workingTheme = next;
+        this.baseThemeId = this.sourceThemeId;
         this._invalidateAssetRequests();
+        this.notify('');
         this._record();
         this._render({ force: true, syncJson: true });
     },
@@ -365,6 +403,7 @@ const ThemeCustomizer = {
         if (this.busy) return false;
         try {
             const parsed = JSON.parse(text);
+            if (!parsed || typeof parsed !== 'object') throw new Error('theme must be an object');
             const raw = parsed?.meta ? { ...parsed, id: parsed.meta.id, name: parsed.meta.name } : parsed;
             for (const key of ThemeManager.ASSET_KEYS) {
                 if (raw.colors?.[key] === '[BASE64_IMAGE_DATA]') raw.colors[key] = this.workingTheme.colors[key] || '';
@@ -443,15 +482,9 @@ const ThemeCustomizer = {
             if (result?.success === false) throw new Error(result.error || 'Could not save active theme settings.');
             applyTheme(id);
             this.sourceThemeId = id;
-            this.workingTheme = this._draft(ThemeManager.themes.get(id));
-            this._baseline = this._clone(this.workingTheme);
-            this.historyStack = [this._clone(this.workingTheme)];
-            this.historyIndex = 0;
+            if (backgroundOnly) this._takeSavedBackground(id);
+            else { this.workingTheme = this._draft(ThemeManager.themes.get(id)); this._startHistory(); }
             this._refreshMarketplace();
-            window.dispatchEvent(new CustomEvent('themeCustomizerSave', { detail: {
-                theme: { meta: { id, name: draft.name, type: draft.type }, colors: draft.colors, editor: draft.editor, terminal: draft.terminal },
-                timestamp: Date.now()
-            } }));
             this.notify(backgroundOnly ? 'Background saved.' : 'Theme saved.', 'success');
             return true;
         } catch (error) {
@@ -466,7 +499,7 @@ const ThemeCustomizer = {
                         else await ThemeManager.resetBackgroundOverrides(id);
                     } else await ThemeManager._saveUserThemes();
                     await saveSettings();
-                } catch (restoreError) { rollbackError = ' Could not restore saved data: ' + restoreError.message; }
+                } catch (restoreError) { rollbackError = ' ' + I18n.t('Could not restore saved data: {0}', restoreError.message); }
             }
             if (previousActive) applyTheme(previousActive);
             themeSaved = false;
@@ -476,6 +509,19 @@ const ThemeCustomizer = {
             this.busy = false;
             this._render({ force: true, syncJson: themeSaved });
         }
+    },
+
+    /** After "Save background" the rest of the draft is still unsaved: only the background counts as saved. */
+    _takeSavedBackground(id) {
+        this._record();
+        const saved = this._draft(ThemeManager.getEffectiveTheme(id)).colors;
+        for (const key of ThemeManager.BACKGROUND_OVERRIDE_KEYS) {
+            for (const { colors } of [this._baseline, this.workingTheme]) {
+                if (saved[key] === undefined) delete colors[key]; else colors[key] = saved[key];
+            }
+        }
+        // The same step, with the background as it was stored ('none' is '', a picture is its file).
+        this.historyStack[this.historyIndex] = this._clone(this.workingTheme);
     },
 
     async exportTheme() {
@@ -505,6 +551,7 @@ const ThemeCustomizer = {
     async deleteTheme() {
         if (this.busy || this._isBuiltin()) return;
         if (!await this._confirm('Delete this custom theme?', 'Delete theme', 'Delete', true)) return;
+        if (!ThemeManager.themes.has(this.sourceThemeId)) { await this.close(true); return; }   // deleted in the marketplace meanwhile
         this.busy = true;
         this._render();
         const deletedTheme = this._clone(ThemeManager.themes.get(this.sourceThemeId));

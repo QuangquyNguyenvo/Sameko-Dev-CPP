@@ -8,7 +8,8 @@
  * - Opening is a short fade and lift (opacity/transform only). */
 
 :root {
-    --pop-bg: var(--island-bg, var(--bg-panel));
+    /* Solid, also when the panel and the editor colour are see-through: text runs under these. */
+    --pop-bg: linear-gradient(var(--bg-panel), var(--bg-panel)), rgb(from var(--editor-bg) r g b / 1);
     --pop-border: 1.5px solid var(--border);
     --pop-dim: color-mix(in srgb, #000 42%, transparent);
     --pop-soft: color-mix(in srgb, var(--text-primary) 8%, transparent);
@@ -28,7 +29,6 @@
 /* ---- Dim layers ---- */
 .confirm-dialog-overlay,
 .note-dialog-overlay,
-.update-overlay,
 .cc-overlay,
 .local-history-overlay,
 .snippet-editor-overlay,
@@ -42,7 +42,6 @@
  * Fredoka titles). An offset shadow without blur is cheap to paint over the video. ---- */
 .confirm-dialog,
 .note-dialog,
-.update-popup,
 .cc-popup {
     background: var(--pop-bg) !important;
     border: 3px solid var(--border-strong, var(--border)) !important;
@@ -53,7 +52,6 @@
 
 .confirm-dialog-title,
 .note-dialog-header h3,
-.update-header h2,
 .cc-header h2 {
     font-family: 'Fredoka', sans-serif;
     font-weight: 700 !important;
@@ -145,7 +143,6 @@
 
 .confirm-dialog-title,
 .note-dialog-header h3,
-.update-header h2,
 .cc-header h2 {
     color: var(--text-primary);
     font-weight: 800;
@@ -163,7 +160,6 @@
 
 /* Close (×) buttons in dialog headers. */
 .note-dialog-close,
-.update-close,
 .cc-close {
     display: inline-flex;
     align-items: center;
@@ -178,7 +174,6 @@
 }
 
 .note-dialog-close:hover,
-.update-close:hover,
 .cc-close:hover {
     background: var(--pop-soft-hover) !important;
     color: var(--text-primary) !important;
@@ -187,7 +182,6 @@
 /* ---- Buttons ---- */
 .confirm-dialog-btn,
 .note-dialog-btn,
-.update-btn,
 .cc-btn,
 .reload-btn,
 .session-restore-btn {
@@ -203,7 +197,6 @@
 
 .confirm-dialog-btn:active,
 .note-dialog-btn:active,
-.update-btn:active,
 .cc-btn:active,
 .reload-btn:active,
 .session-restore-btn:active {
@@ -213,7 +206,6 @@
 /* Primary */
 .confirm-dialog-confirm,
 .note-dialog-save,
-.update-btn.primary,
 .cc-btn.primary,
 .reload-btn-yes,
 .session-restore-btn.primary {
@@ -223,7 +215,6 @@
 
 .confirm-dialog-confirm:hover,
 .note-dialog-save:hover,
-.update-btn.primary:hover,
 .cc-btn.primary:hover,
 .reload-btn-yes:hover,
 .session-restore-btn.primary:hover {
@@ -238,7 +229,6 @@
 /* Secondary */
 .confirm-dialog-cancel,
 .note-dialog-cancel,
-.update-btn.secondary,
 .cc-btn.secondary,
 .reload-btn-no,
 .session-restore-btn.secondary {
@@ -248,7 +238,6 @@
 
 .confirm-dialog-cancel:hover,
 .note-dialog-cancel:hover,
-.update-btn.secondary:hover,
 .cc-btn.secondary:hover,
 .reload-btn-no:hover,
 .session-restore-btn.secondary:hover {
@@ -257,7 +246,6 @@
 
 .confirm-dialog-btn:focus-visible,
 .note-dialog-btn:focus-visible,
-.update-btn:focus-visible,
 .cc-btn:focus-visible,
 .reload-btn:focus-visible,
 .session-restore-btn:focus-visible {
@@ -271,7 +259,7 @@
     border: 1.5px solid var(--border) !important;
     border-radius: 12px !important;
     background: var(--editor-bg) !important;
-    color: var(--text-primary) !important;
+    color: var(--editor-fg, var(--text-primary)) !important;
     box-shadow: none !important;
 }
 

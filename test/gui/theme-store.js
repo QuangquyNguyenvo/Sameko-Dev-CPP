@@ -112,6 +112,53 @@ function gif(colors, hundredths) {
         assert.strictEqual(await cards(), themes.length);
     });
 
+    await t.check('a plain theme file is refused if any color, shadow or position names an address; its texts stay text', async () => {
+        const before = outside.length;
+        const result = await page.evaluate(async () => {
+            const theme = () => ({ meta: { id: 'plain-file', name: 'Plain file', type: 'dark' }, ...ThemeManager._clone({ colors: ThemeManager.themes.get('dracula').colors, editor: ThemeManager.themes.get('dracula').editor }) });
+            const values = ['url(https://a.invalid/x)', 'var(--x, url(https://a.invalid/x))', 'image-set("https://a.invalid/x" 1x)'];
+            const fields = Object.entries(ThemeTokens.definitions).filter(([, def]) => def.type !== 'image').map(([key]) => ['colors', key])
+                .concat(['background', 'foreground', 'lineHighlight', 'selection', 'cursor', 'lineNumber', 'lineNumberActive', 'scrollbar', 'scrollbarHover', 'scrollbarActive'].map(key => ['editor', key]));
+            const passed = [];
+            for (const [part, key] of fields) for (const value of values) {
+                const file = theme();
+                file[part][key] = value;
+                if (ThemeManager.importTheme(JSON.stringify(file)).success || ThemeManager.themes.has('plain-file')) { passed.push(part + '.' + key); ThemeManager.themes.delete('plain-file'); }
+            }
+            const markup = '<img src=x class=planted>';
+            const file = theme();
+            Object.assign(file.meta, { name: markup, author: markup, description: markup });
+            const added = ThemeManager.importTheme(JSON.stringify(file));
+            await added.persistence;
+            const wasOpen = ThemeMarketplace.isOpen();
+            await ThemeMarketplace.showPage('mine');
+            ThemeMarketplace.openMarketplace();
+            ThemeMarketplace.refreshCatalog();
+            await new Promise(resolve => setTimeout(resolve, 300));
+            const shown = [...document.querySelectorAll('#marketplace-popup .mp-card')].some(card => card.textContent.includes(markup));
+            const planted = document.querySelectorAll('.planted').length;
+            await ThemeManager.deleteTheme('plain-file');
+            ThemeMarketplace.refreshCatalog();
+            if (!wasOpen) ThemeMarketplace.closeMarketplace();
+            await ThemeMarketplace.showPage('community');
+            return { fields: fields.length, passed, added: added.success, shown, planted };
+        });
+        assert.ok(result.fields > 60, 'every field was tried: ' + result.fields);
+        assert.deepEqual(result.passed, []);
+        assert.deepEqual([result.added, result.shown, result.planted], [true, true, 0]);
+        assert.deepEqual(outside.slice(before), [], 'nothing was asked of another computer');
+    });
+    await t.check('Settings is out of sight behind the marketplace, and back when it closes', async () => {
+        const seen = () => page.evaluate(() => getComputedStyle(document.getElementById('settings-overlay')).visibility);
+        const wasOpen = await page.evaluate(() => { const open = ThemeMarketplace.isOpen(); ThemeMarketplace.closeMarketplace(); openSettings(); return open; });
+        assert.equal(await seen(), 'visible');
+        await page.evaluate(() => ThemeMarketplace.openMarketplace());
+        assert.equal(await seen(), 'hidden');
+        await page.keyboard.press('Escape');
+        assert.equal(await page.evaluate(() => ThemeMarketplace.isOpen()), false);
+        assert.equal(await seen(), 'visible', 'the first Escape closes only the marketplace');
+        await page.evaluate(open => { closeSettings(); if (open) ThemeMarketplace.openMarketplace(); }, wasOpen);
+    });
     await t.check('the approved pictures are shown, and fetched by the main process only', async () => {
         const pictured = themes.filter(theme => theme.images.thumb);
         assert.ok(pictured.length);
@@ -202,27 +249,59 @@ function gif(colors, hundredths) {
         assert.strictEqual(await page.getAttribute(main('moonlit-tide'), 'data-does'), 'use');
     });
 
-    await t.check('several themes are undone one by one, also after a look at the window', async () => {
+    await t.check('one Undo leads back past every theme that was tried, also after a look at the window', async () => {
         await wear('moonlit-tide', `${card('moonlit-tide')} .mp-card-picture`);
         await wear('tokyo-night');
         await page.keyboard.press('Escape');
         assert.ok(!await page.evaluate(() => ThemeMarketplace.isOpen()));
         await page.evaluate(() => ThemeMarketplace.openMarketplace());
-        await page.click(undo('tokyo-night'));
-        await does('moonlit-tide', 'on');
+        await page.waitForFunction(() => !ThemeManager.themes.has('community--moonlit-tide'));   // it was only tried
+        assert.ok(await has('tokyo-night'), 'the one that is on stays');
+        assert.strictEqual(await page.innerText('#btn-theme-back'), 'Kawaii Dark');
+        await page.fill('#mp-search', 'nothing like this');
+        await page.click('#btn-theme-back');   // the card is out of sight
         await page.waitForFunction(() => !ThemeManager.themes.has('community--tokyo-night'));
-        await page.click(undo('moonlit-tide'));
-        await page.waitForFunction(() => !ThemeManager.themes.has('community--moonlit-tide'));
         assert.strictEqual(await active(), 'kawaii-dark');
-        assert.strictEqual(await page.locator('[data-action="undo"]:visible').count(), 0);
+        await page.fill('#mp-search', '');
+        assert.strictEqual(await page.locator('[data-action="undo"]:visible, #btn-theme-back:visible').count(), 0);
+    });
+
+    await t.check('a theme that was used for a while is the one Undo leads back to', async () => {
+        await wear('moonlit-tide');
+        await page.evaluate(() => ThemeMarketplace.closeMarketplace());
+        await comeBack();
+        await wear('tokyo-night');
+        assert.strictEqual(await page.innerText('#btn-theme-back'), 'Moonlit Tide');
+        await page.click(undo('tokyo-night'));
+        await page.waitForFunction(() => !ThemeManager.themes.has('community--tokyo-night'));
+        assert.strictEqual(await active(), 'community--moonlit-tide');
+        await page.evaluate(async () => {
+            await ThemeMarketplace._selectTheme('kawaii-dark');
+            await ThemeManager.deleteTheme('community--moonlit-tide');
+            ThemeMarketplace.refreshCatalog();
+        });
+    });
+
+    await t.check('dark and light can be searched for by name', async () => {
+        await page.fill('#mp-search', 'light');
+        const kinds = await page.locator('[data-store-id]:visible').evaluateAll(found => found.map(node => node.dataset.type));
+        assert.ok(kinds.filter(kind => kind === 'light').length === themes.filter(theme => theme.theme.type === 'light').length, String(kinds));
+        await page.fill('#mp-search', '');
     });
 
     await t.check('Undo is gone once the theme was changed elsewhere, and keeps a theme the person changed', async () => {
         await wear('tokyo-night');
         await page.evaluate(async () => {
             await ThemeMarketplace._selectTheme('sakura');
+            ThemeMarketplace.closeMarketplace();
+        });
+        await page.waitForTimeout(300);
+        assert.ok(await has('tokyo-night'), 'who changes the theme elsewhere has not called it back');
+        await page.evaluate(async () => {
+            ThemeMarketplace.openMarketplace();
             await ThemeMarketplace._selectTheme('community--tokyo-night');
         });
+        await page.waitForSelector(card('tokyo-night'));
         assert.ok(await page.isHidden(undo('tokyo-night')));
         await wear('rose-pine-dawn');
         await page.evaluate(async () => {
@@ -265,7 +344,8 @@ function gif(colors, hundredths) {
         const tools = (which) => which.locator('.mp-tool').evaluateAll(buttons => buttons.map(button => button.dataset.action));
         assert.deepStrictEqual(await tools(mine), ['edit', 'export', 'delete']);
         assert.deepStrictEqual(await tools(page.locator('#marketplace-themes-list [data-theme-id="sakura"]')), ['edit', 'export']);
-        assert.match(await page.innerText('#marketplace-themes-list'), /Added Themes/i);
+        const isBuiltin = await page.locator('#marketplace-themes-list .mp-card').evaluateAll(found => found.map(node => ThemeManager.builtinThemeIds.includes(node.dataset.themeId)));
+        assert.ok(!isBuiltin[0] && isBuiltin.at(-1) && isBuiltin.lastIndexOf(false) < isBuiltin.indexOf(true), 'the person\'s own come first');
         assert.strictEqual(await page.locator('[data-action="tags"]').count(), 0, 'their tags are not the person\'s to change');
         await page.click('[data-mp-page="community"]');
     });
@@ -467,10 +547,9 @@ function gif(colors, hundredths) {
         await page.fill('[data-field="source"]', 'Bống, example.com/me');
         assert.match(await send(), /Thank you! Your theme is in Community now/);
         assert.ok(await page.evaluate(() => document.activeElement === document.querySelector('.ts-send')), 'the focus stays there');
-        const requests = server.requests.length;
-        await page.click(step(1), { force: true });
+        assert.strictEqual(await page.textContent(step(1)), 'See it');
         const [row, ...more] = sentRows();
-        assert.deepStrictEqual([row.theme_id, row.state, row.source, more.length, server.requests.length], ['troi-dem', 'published', 'Bống, example.com/me', 0, requests]);
+        assert.deepStrictEqual([row.theme_id, row.state, row.source, more.length], ['troi-dem', 'published', 'Bống, example.com/me', 0]);
         assert.ok([...server.env.files.keys()].every(name => name.startsWith('files/')), 'nothing is left of the way there');
         await page.fill('[data-field="description"]', 'Ít chói');
         assert.strictEqual(await page.getAttribute(step(1), 'data-done'), 'false', 'after a change it can be sent again');
@@ -489,6 +568,7 @@ function gif(colors, hundredths) {
             await leave();
             return text;
         };
+        assert.strictEqual(await reopened('taken-down', 'Too dark'), 'This theme was taken down: Too dark');
         assert.match(await reopened('waiting'), /You sent this theme/);
         assert.strictEqual(await reopened('refused', 'Too <b>dark</b>'), 'This theme was not taken: Too <b>dark</b>');
         assert.match(await reopened('published'), /is in Community/);
@@ -500,14 +580,133 @@ function gif(colors, hundredths) {
         await wear('troi-dem');
         await page.click(undo('troi-dem'));
         await does('troi-dem', 'use');
+        const badge = id => page.isVisible(`${card(id)} .mp-badge`);
+        assert.deepStrictEqual([await badge('troi-dem'), await badge('everforest')], [true, false]);
         const answer = await fetch(`${process.env.SAMEKO_THEME_SERVER}/review/published/troi-dem`, { method: 'POST', headers: { authorization: `Bearer ${KEYS.REVIEW_KEY}`, 'content-type': 'application/json' }, body: '{"refuse":"Too dark"}' });
         assert.strictEqual(answer.status, 200);
         await comeBack();
         await page.waitForSelector(card('troi-dem'), { state: 'detached' });
+        assert.strictEqual(await said(), 'warning: "Trời Đêm" was taken down: Too dark');
+        await page.evaluate(() => ThemeMarketplace._say(''));
+        await comeBack();
+        await page.waitForTimeout(300);
+        assert.strictEqual(await page.locator('.mp-message:visible').count(), 0, 'once');
         await share({});
         assert.match(await send(), /It appears in Community once someone has looked at it/, 'from then on somebody looks first');
         await leave();
         server.env.sqlite.exec('DELETE FROM watched; DELETE FROM sent');
+    });
+
+    await t.check('sharing again starts from what was shared; what waits can be taken back', async () => {
+        await page.evaluate(async () => {
+            const own = JSON.parse(ThemeManager.exportTheme('my-night'));
+            own.meta.id = 'my-sky';
+            await ThemeManager.importTheme(JSON.stringify(own)).persistence;
+        });
+        const open = async () => {
+            await page.evaluate(() => ThemeMarketplace.shareTheme(structuredClone(ThemeManager.themes.get('my-sky'))));
+            await page.waitForSelector('.ts-dialog');
+        };
+        const words = () => page.evaluate(() => ['name', 'description', 'source'].map(field => document.querySelector(`[data-field="${field}"]`).value));
+        server.env.sqlite.exec('DELETE FROM watched; DELETE FROM sent');
+        await open();
+        await page.fill('[data-field="name"]', 'Sky at Night');
+        await page.fill('[data-field="description"]', 'Soft and dark');
+        await page.fill('[data-field="source"]', 'my own');
+        assert.match(await send(), /in Community now/);
+        await leave();
+        await open();
+        assert.deepStrictEqual(await words(), ['Sky at Night', 'Soft and dark', 'my own']);
+        await page.waitForFunction(() => /is in Community/.test(document.querySelector('.ts-message').textContent));
+        assert.ok(await page.isHidden('.ts-remove'), 'that one has its card in Community');
+        server.env.sqlite.exec("UPDATE sent SET state = 'waiting'; DELETE FROM themes WHERE id = 'sky-at-night'");
+        await leave();
+        await open();
+        await page.click('.ts-remove');
+        await page.keyboard.press('Escape');
+        assert.ok(await page.isVisible('.ts-dialog'), 'Escape answers the question alone');
+        const remove = async () => { await page.click('.ts-remove'); await ask.getByRole('button', { name: 'Remove', exact: true }).click(); };
+        server.env.sqlite.exec("CREATE TRIGGER broken BEFORE UPDATE ON sent WHEN NEW.state = 'removed' BEGIN SELECT RAISE(ABORT, 'broken'); END");
+        await remove();
+        assert.match(await said(), /error: Could not remove it/);
+        assert.ok(await page.isVisible('.ts-remove'), 'it can be tried again');
+        server.env.sqlite.exec('DROP TRIGGER broken');
+        await remove();
+        await page.waitForFunction(() => /Removed from Community/.test(document.querySelector('.ts-message').textContent));
+        assert.strictEqual(sentRows()[0].state, 'removed');
+        assert.ok(await page.isHidden('.ts-remove'));
+        await leave();
+        await page.evaluate(async () => { await ThemeManager.deleteTheme('my-sky'); ThemeMarketplace.refreshCatalog(); });
+        server.env.sqlite.exec('DELETE FROM sent; DELETE FROM counts');
+    });
+
+    await t.check('closing while it is sent does not call it back, and the person is told', async () => {
+        await share({});
+        let go;
+        await page.evaluate(() => {
+            const real = ThemeMarketplace._notify;
+            window.told = [];
+            ThemeMarketplace._notify = function (words, type) { window.told.push(type + ': ' + words); return real.call(this, words, type); };
+        });
+        server.hold = url => (url === '/' || url === '' || /themes\/?$/.test(url) ? new Promise(resolve => { go = resolve; }) : undefined);
+        await page.click(step(1));
+        await page.waitForFunction(() => document.querySelector('.ts-send').textContent === 'Sending…');
+        await leave();
+        server.hold = null;
+        go?.();
+        await page.waitForFunction(() => window.told.length);
+        assert.deepStrictEqual(await page.evaluate(() => window.told), ['success: Thank you! Your theme is in Community now.']);
+        await page.waitForSelector(card('troi-dem'));
+        server.env.sqlite.exec("DELETE FROM themes WHERE id = 'troi-dem'; DELETE FROM sent; DELETE FROM counts");
+    });
+
+    await t.check('a draft of a theme of the app gets no name of its own', async () => {
+        await page.evaluate(() => ThemeMarketplace.shareTheme(structuredClone(ThemeManager.getEffectiveTheme('kawaii-dark'))));
+        assert.strictEqual(await page.inputValue('[data-field="name"]'), '');
+        await leave();
+    });
+
+    await t.check('See it leads to the shared theme past every filter; its sender can take it back', async () => {
+        await page.click('[data-mp-page="mine"]');
+        await page.fill('#mp-search', 'nothing like this');
+        await share({});
+        await send();
+        const count = sentRows().length;
+        await page.click(step(1));
+        await page.waitForSelector('.ts-overlay', { state: 'detached' });
+        await page.waitForFunction(() => document.activeElement.closest('[data-store-id]')?.dataset.storeId === 'troi-dem');
+        assert.deepStrictEqual([await page.inputValue('#mp-search'), await page.isVisible('#theme-store'), sentRows().length], ['', true, count], 'and nothing is sent again');
+        const own = `${card('troi-dem')} [data-action="take-back"]`;
+        await page.waitForSelector(own, { state: 'visible' });
+        assert.deepStrictEqual([await page.isVisible(`${card('troi-dem')} [data-action="report"]`), await page.isVisible(`${card('everforest')} [data-action="take-back"]`)], [false, false]);
+        const answerIt = async (button) => { await page.hover(card('troi-dem')); await page.click(own); await page.getByRole('button', { name: button, exact: true }).click(); };
+        await answerIt('Cancel');
+        assert.ok(await page.isVisible(card('troi-dem')));
+        const { DB } = server.env;
+        delete server.env.DB;
+        await answerIt('Remove');
+        await page.waitForSelector('.mp-message[data-type="error"]');
+        server.env.DB = DB;
+        await comeBack();
+        await answerIt('Remove');
+        await page.waitForSelector(card('troi-dem'), { state: 'detached' });
+        assert.match(await page.textContent('.mp-message'), /Removed from Community/);
+        server.env.sqlite.exec('DELETE FROM sent');
+    });
+
+    await t.check('everything that is missing is marked at once, before anything is made', async () => {
+        await share({});
+        await page.fill('[data-field="author"]', '');
+        const picked = page.locator('.ts-dialog [data-pick][aria-pressed="true"]');
+        while (await picked.count()) await picked.first().click();
+        assert.match(await send(), /Fill in the marked fields first/);
+        assert.deepStrictEqual(await page.evaluate(() => [...document.querySelectorAll('.ts-dialog [aria-invalid="true"]')].map(el => el.dataset.field)), ['author']);
+        assert.strictEqual(await page.getAttribute('.ts-tags', 'data-wrong'), 'true');
+        await page.fill('[data-field="author"]', 'Bống');
+        await page.click('.ts-dialog [data-pick="Cute"]');
+        assert.match(await send(), /Thank you!/);
+        await leave();
+        server.env.sqlite.exec("DELETE FROM themes WHERE id = 'troi-dem'; DELETE FROM sent");
     });
 
     await t.check('what the server answers is said in plain words', async () => {
@@ -576,6 +775,10 @@ function gif(colors, hundredths) {
         await share({});
         await page.fill('[data-field="description"]', 'more at example.com');
         assert.match(await pack(), /A link cannot be shared/);
+        await page.fill('[data-field="description"]', 'https://example.com/me');
+        assert.match(await pack(), /A link cannot be shared/);
+        await page.fill('[data-field="description"]', '50/50 pastel');
+        assert.match(await pack(), /“\/” cannot be used here/);
         await leave();
         assert.ok(!fs.existsSync(shared));
     });

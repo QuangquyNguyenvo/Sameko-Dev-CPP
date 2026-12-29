@@ -217,12 +217,21 @@ async function check(name, fn) {
         try {
             await assert.rejects(store.sent('0'.repeat(32)), /nothing was sent/);
             assert.deepStrictEqual([server.requests, files('state')], [[], []], 'no key is made by asking');
-            const { id, state } = await store.send(theme('Hoa Đào', 'app.webp'), { appBackground: new Uint8Array(WALLPAPER), thumb: new Uint8Array(THUMB) }, 'https://example.com/me');
-            assert.strictEqual(state, 'published');
+            assert.deepStrictEqual([await store.mine(), server.requests.length], [{ ids: [], down: [] }, 0], 'who never sent one asks nothing');
+            const { id, themeId, state } = await store.send(theme('Hoa Đào', 'app.webp'), { appBackground: new Uint8Array(WALLPAPER), thumb: new Uint8Array(THUMB) }, 'https://example.com/me');
+            assert.deepStrictEqual([state, themeId, (await store.mine()).ids], ['published', 'hoa-dao', ['hoa-dao']]);
             assert.deepStrictEqual(await store.sent(id), { state: 'published', note: '' });
             const row = server.env.sqlite.prepare('SELECT * FROM sent').get();
             assert.strictEqual(row.source, 'https://example.com/me');
             assert.ok(Buffer.from(server.env.files.get(`files/${sha256(WALLPAPER)}.webp`)).equals(WALLPAPER));
+
+            await assert.rejects(store.takeBack('../review'), /nothing was sent/);
+            server.env.sqlite.exec("CREATE TRIGGER broken BEFORE UPDATE ON sent WHEN NEW.state = 'removed' BEGIN SELECT RAISE(ABORT, 'broken'); END");
+            await assert.rejects(store.takeBack('hoa-dao'), /500/, 'nobody is told it is gone while it is not');
+            server.env.sqlite.exec('DROP TRIGGER broken');
+            await store.takeBack('hoa-dao');
+            await store.takeBack('hoa-dao');   // gone already
+            assert.deepStrictEqual([await store.mine(), (await store.sent(id)).state], [{ ids: [], down: [] }, 'removed']);
 
             const again = freshService();
             await again.send(theme('Other'), {}, '');

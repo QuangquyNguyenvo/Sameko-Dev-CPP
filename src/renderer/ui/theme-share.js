@@ -5,7 +5,7 @@
  * Here the theme is only brought into the form the gate asks for: plain colours, whole numbers and
  * freshly encoded pictures, so nothing that was hidden in a picture file is passed on. A video or an
  * animated picture behind the app becomes a short silent video. Whether it may be shared is decided
- * in the main process (app/shared/theme-package.js), the same check that the server, the repository
+ * in the main process (app/shared/theme-package.js), the same check that the server
  * and every app that installs it run again.
  */
 const ThemeShare = (() => {
@@ -31,15 +31,18 @@ const ThemeShare = (() => {
     let author = '';      // as typed, or kept from the last time
     let savedFile = '';
     let isSent = false;   // exactly what stands there
+    let isWaiting = false;   // an earlier version waits for somebody to look at it
+    let sharedId = '';    // its id in the community, once it is there
     let busy = '';        // what is being done, in words
     let hint = '';        // what happens to the background of this theme
+    let last = null;      // how it was shared before (ThemeStore.sentOf), if it was
     let standing = [''];  // what is said about it while nothing else is: the hint, or what became of it
 
     const $ = selector => overlay.querySelector(selector);
     const icon = name => `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
     // ---------------------------------------------------------------- the theme in plain values
-    const PLAIN_COLOR = /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*[\d.]{1,8}\s*)?\))$/i;
+    const PLAIN_COLOR = /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|0?\.\d{1,6})\s*)?\))$/i;
 
     /** Colours of any other kind (names, hsl()) as hex. What the browser cannot read stays, for the gate to name. */
     function color(value) {
@@ -288,6 +291,8 @@ const ThemeShare = (() => {
         const field = /^(name|author|description|tags) /.exec(problem)?.[1];
         if (/^name is missing/.test(problem)) return ['Give the theme a name.', field];
         if (/^author is missing/.test(problem)) return ['Write who made the theme.', field];
+        const sign = field && /not allowed: (.+)$/u.exec(problem)?.[1];
+        if (sign) return [I18n.t('“{0}” cannot be used here.', sign), field];
         if (/^tags is missing/.test(problem)) return ['Pick at least one tag.', field];
         if (field && /has a link/.test(problem)) return ['A link cannot be shared.', field];
         if (field && /too long/.test(problem)) return ['This is too long.', field];
@@ -301,20 +306,22 @@ const ThemeShare = (() => {
         return [I18n.t('This theme has a value that cannot be shared: {0}', problem)];
     }
 
-    const NOTE_ICONS = { info: 'info-duo', error: 'warning-circle-fill', done: 'check-circle' };
+    const NOTE_ICONS = { info: 'info-duo', error: 'warning-circle-fill', warning: 'warning-circle-fill', done: 'check-circle' };
 
-    function say(text, kind = 'info', field = '') {
+    /** @param {string[]} fields those it is about; the first one gets the focus */
+    function say(text, kind = 'info', fields = []) {
         const line = $('.ts-message');
         line.textContent = text;
         line.dataset.type = kind;
         $('.ts-note').hidden = !text;
+        $('.ts-end').dataset.kind = text ? kind : '';
+        $('.ts-remove').hidden = !isWaiting || text !== standing[0];   // it belongs to the words about the one that waits
         $('.ts-note use').setAttribute('href', '#i-' + (NOTE_ICONS[kind] || NOTE_ICONS.info));
         for (const input of overlay.querySelectorAll('[data-field]')) {
-            const wrong = input.dataset.field === field;
-            input.setAttribute('aria-invalid', String(wrong));
-            if (wrong) input.focus();
+            input.setAttribute('aria-invalid', String(fields.includes(input.dataset.field)));
         }
-        if (field === 'tags') $('.mp-picks > button').focus();
+        $('.ts-tags').dataset.wrong = String(fields.includes('tags'));
+        if (fields.length) $(fields[0] === 'tags' ? '.mp-picks > button' : `[data-field="${fields[0]}"]`).focus();
     }
 
     /** Draw the theme as it will look in the community. */
@@ -331,15 +338,25 @@ const ThemeShare = (() => {
         waiting: () => 'You sent this theme. Someone will look at it soon.',
         published: () => 'This theme is in Community. Share it again to update it.',
         refused: note => I18n.t('This theme was not taken: {0}', note),
+        'taken-down': note => I18n.t('This theme was taken down: {0}', note),
     };
+    const FOOT = {
+        open: 'Everyone sees it right away, and you can remove it at any time. Share only pictures you may use.',
+        watched: 'Someone looks at it before it appears. Share only pictures you may use.',
+    };
+
+    /** The words about a theme that was sent, and their kind. */
+    const standingOf = (state, note) => [[WORDS[state](note), hint].filter(Boolean).map(text => I18n.t(text)).join(' '),
+        ['refused', 'taken-down'].includes(state) ? 'warning' : 'info'];
 
     /** What became of this theme, if it was sent before. */
     async function recall() {
         const asked = theme;
-        const id = await ThemeStore.sentAs(cut(theme.name, 'name'));
-        const result = id && await window.electronAPI.themeStoreSent(id);
+        const result = last && await window.electronAPI.themeStoreSent(last.id);
         if (overlay && theme === asked && !busy && !isSent && result?.success && Object.hasOwn(WORDS, result.state)) {
-            standing = [[WORDS[result.state](result.note), hint].filter(Boolean).map(text => I18n.t(text)).join(' '), result.state === 'refused' ? 'error' : 'info'];
+            isWaiting = result.state === 'waiting';
+            if (result.state !== 'published') $('.ts-foot').textContent = FOOT.watched;
+            standing = standingOf(result.state, result.note);
             say(...standing);
         }
     }
@@ -348,6 +365,7 @@ const ThemeShare = (() => {
     function changed() {
         savedFile = '';
         isSent = false;
+        sharedId = '';
         $('.ts-name').textContent = $('[data-field="name"]').value;
         $('.ts-author').textContent = $('[data-field="author"]').value;
         $('.mp-card-tags').innerHTML = ThemeMarketplace.tagPills(tags);
@@ -357,12 +375,12 @@ const ThemeShare = (() => {
     function steps() {
         const share = $('.ts-send');
         const file = $('.ts-file');
-        share.innerHTML = `${icon(isSent ? 'check' : 'paper-plane-right-fill')}<span></span>`;
-        share.lastChild.textContent = busy || (isSent ? 'Sent' : 'Share');
+        share.innerHTML = `${icon(sharedId ? 'storefront-duo' : isSent ? 'check' : 'paper-plane-right-fill')}<span></span>`;
+        share.lastChild.textContent = busy || (sharedId ? 'See it' : isSent ? 'Done' : 'Share');
         file.innerHTML = `${icon(savedFile ? 'check' : 'floppy-disk-duo')}<span>${savedFile ? 'Show the file' : 'Save as a file'}</span>`;
         share.dataset.done = String(isSent);
         // disabled would drop the focus out of the dialog
-        share.setAttribute('aria-disabled', String(!!busy || isSent));
+        share.setAttribute('aria-disabled', String(!!busy));
         file.setAttribute('aria-disabled', String(!!busy));
         for (const part of ['.ts-fields', '.ts-tags']) $(part).inert = !!busy;   // what is being packed is what stands there
     }
@@ -379,67 +397,108 @@ const ThemeShare = (() => {
      * Pack the theme and deliver it.
      * @param {(theme: object, images: object) => Promise<object>} deliver
      * @param {() => boolean} isWanted false once the dialog was closed
-     * @returns {Promise<{result?: object, words?: string, field?: string}>} what came of it, or what is
+     * @returns {Promise<{result?: object, words?: string, fields?: string[]}>} what came of it, or what is
      *   wrong, or neither when the person changed their mind
      */
     async function pack(deliver, isWanted) {
         const text = Object.fromEntries(Object.keys(MAX).map(key => [key, tidy($(`[data-field="${key}"]`).value)]));
+        const source = tidy($('[data-field="source"]').value);   // the dialog may be gone when the answer comes
+        const [packed, chosen, isOwn] = [theme, tags, isKept];   // another theme may stand there by then
+        // Before the pictures are made, which can take a while.
+        const missing = ['name', 'author'].filter(key => !text[key]).concat(tags.length ? [] : 'tags');
+        if (missing.length) return { words: missing.length > 1 ? 'Fill in the marked fields first.' : explain(`${missing[0]} is missing`)[0], fields: missing };
         const type = theme.type === 'light' ? 'light' : 'dark';
         const colors = plainColors(theme.colors);
         const editor = plainEditor(theme.editor, colors);
         const images = await takePictures(theme.colors, colors, isWanted);
         if (!isWanted()) return {};
-        const result = await deliver({ ...text, type, tags, colors, editor }, images);
+        const result = await deliver({ ...text, type, tags: chosen, colors, editor }, images);
         if (!result.success) {
             const [words, field] = result.problems.length ? explain(result.problems[0]) : REFUSALS[result.reason] || ['Could not share the theme.'];
-            return { words, field };
+            return { words, fields: field ? [field] : [] };
         }
-        if (result.id) await ThemeStore.keepSent(text.name, result.id);
+        if (result.id && packed.id && !ThemeManager.builtinThemeIds.includes(packed.id)) {
+            const sent = { id: result.id, themeId: result.themeId, name: text.name, description: text.description, source };
+            if (theme === packed) last = sent;
+            await ThemeStore.keepSent(packed, sent);
+        }
         if (result.path || result.id) {
             await ThemeStore.keepAuthor(text.author);
-            if (isKept && String(tags) !== String(theme.tags)) {
-                await ThemeManager.setTags(theme.id, tags);
+            if (isOwn && String(chosen) !== String(packed.tags)) {
+                await ThemeManager.setTags(packed.id, chosen);
                 ThemeMarketplace.refreshCatalog();
             }
         }
         return { result };
     }
 
-    /** Run pack() with the dialog showing it; what came of it, unless the dialog was closed meanwhile. */
+    /** Run pack() with the dialog showing it. What came of it, with `isGone` when the dialog was closed meanwhile. */
     async function run(deliver) {
         if (busy) return {};
         const dialog = overlay;
         busy = 'Packing…';
         say(hint);
         steps();
-        const { result = {}, words, field } = await pack(deliver, () => overlay === dialog).catch(error => ({ words: error.message }));
+        const { result = {}, words, fields } = await pack(deliver, () => overlay === dialog).catch(error => ({ words: error.message }));
         busy = '';
         if (overlay) steps();
-        if (overlay !== dialog) return {};   // perhaps opened again on another theme
-        if (words) say(words, 'error', field);
+        if (overlay !== dialog) return { ...result, words, isGone: true };   // perhaps opened again on another theme
+        if (words) say(words, 'error', fields);
         return result;
     }
 
     async function save() {
-        const { path } = await run((packed, images) => window.electronAPI.themePackageSave(packed, images));
-        if (!path) return;
+        const { path, isGone } = await run((packed, images) => window.electronAPI.themePackageSave(packed, images));
+        if (!path || isGone) return;
         savedFile = path;
         steps();
     }
 
+    const SENT = {
+        out: 'Thank you! Your theme is in Community now.',
+        waiting: 'Thank you! It appears in Community once someone has looked at it.',
+    };
+
+    /** Take back the version that waits. */
+    async function takeBack() {
+        const asked = theme;
+        if (!await ThemeStore.takeBack(last.themeId, last.name) || !overlay || theme !== asked) return;
+        isWaiting = false;
+        standing = [hint];
+        say('Removed from Community.', 'done');
+        $('.ts-send').focus();
+    }
+
     async function send() {
-        if (isSent) return;
-        const { id, state } = await run((packed, images) => {
+        if (busy) return;
+        if (isSent) {
+            const id = sharedId;
+            close();
+            if (id) await ThemeMarketplace.showShared(id);
+            return;
+        }
+        let isOnItsWay = false;
+        const { id, themeId, state, words, isGone } = await run((packed, images) => {
             busy = 'Sending…';
+            isOnItsWay = true;
             steps();
             return window.electronAPI.themeStoreSend(packed, images, $('[data-field="source"]').value);
         });
-        if (!id) return;
-        isSent = true;
-        standing = [hint];
-        steps();
         const isOut = state === 'published';
-        say(isOut ? 'Thank you! Your theme is in Community now.' : 'Thank you! It appears in Community once someone has looked at it.', 'done');
+        if (isGone) {   // closing the dialog does not call it back, so the person is told
+            if (id) ThemeMarketplace._notify(isOut ? SENT.out : SENT.waiting, 'success');
+            else if (isOnItsWay && words) ThemeMarketplace._notify(words, 'error');
+            if (isOut) await ThemeStore.read();
+            return;
+        }
+        if (!id) return;
+        isWaiting = !isOut;
+        isSent = true;
+        sharedId = isOut ? themeId : '';
+        standing = isOut ? [hint] : standingOf('waiting');
+        if (isWaiting) $('.ts-foot').textContent = FOOT.watched;
+        steps();
+        say(isOut ? SENT.out : SENT.waiting, 'done');
         if (isOut) await ThemeStore.read();
     }
 
@@ -453,6 +512,7 @@ const ThemeShare = (() => {
     }
 
     function onKey(event) {
+        if (document.querySelector('#confirm-dialog.active')) return;   // it lies over this one
         if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
@@ -461,17 +521,22 @@ const ThemeShare = (() => {
     }
 
     const field = (key, label, hint = '') => `
-        <label class="ts-field${hint === 'Optional' ? ' ts-optional' : ''}"><span>${label}</span>
+        <label class="ts-field${hint === 'Optional' ? ' ts-optional ts-wide' : ''}"><span>${label}</span>
             <input type="text" data-field="${key}" maxlength="${MAX[key] || 200}" placeholder="${hint}" autocomplete="off" spellcheck="false"></label>`;
 
     function show(next) {
         theme = next;
-        $('[data-field="name"]').value = cut(theme.name, 'name');
+        last = ThemeStore.sentOf(theme);
+        isWaiting = false;
+        // A draft of a theme of the app still has that one's name.
+        const isTheirs = ThemeManager.builtinThemeIds.some(id => ThemeManager.themes.get(id)?.name === theme.name);
+        $('[data-field="name"]').value = last?.name || (isTheirs ? '' : cut(theme.name, 'name'));
         $('[data-field="author"]').value = author || cut(theme.author === 'Unknown' ? '' : theme.author, 'author');
-        $('[data-field="description"]').value = cut(theme.description, 'description');
+        $('[data-field="description"]').value = last ? last.description : cut(theme.description, 'description');
         tags = ThemeMarketplace.tagsOf(theme).slice(0, 3);
         ThemeMarketplace.pickTags($('.mp-picks'), tags, picked => { tags = picked; changed(); say(...standing); });
-        $('[data-field="source"]').value = '';
+        $('[data-field="source"]').value = last?.source || '';
+        $('.ts-foot').textContent = FOOT.open;
         changed();
         draw();
         recall().catch(() => { });   // only a kindness: without a connection it says nothing
@@ -503,19 +568,21 @@ const ThemeShare = (() => {
                         </div>
                         <div class="mp-card-tags"></div>
                     </div>
+                    <div class="ts-words">
                     <div class="ts-fields">
-                        <label class="ts-field" ${choices.length > 1 ? '' : 'hidden'}><span>Theme</span>
+                        <label class="ts-field ts-wide" ${choices.length > 1 ? '' : 'hidden'}><span>Theme</span>
                             <select translate="no">${choices.map(({ id, name }) => `<option value="${escHtml(id)}"${id === which ? ' selected' : ''}>${escHtml(name)}</option>`).join('')}</select></label>
                         ${field('name', 'Name')}
-                        ${field('author', 'Made by', 'Your name or nickname')}
+                        ${field('author', 'Made by', 'Your nickname')}
                         ${field('description', 'In a few words', 'Optional')}
                         ${field('source', 'Where is the picture from?', 'Optional')}
                     </div>
-                    <div class="ts-field ts-tags" role="group" aria-labelledby="ts-tags"><span id="ts-tags">Tags (up to 3)</span><div class="mp-picks"></div></div>
+                    <div class="ts-field ts-tags" role="group" aria-labelledby="ts-tags"><span id="ts-tags">Tags (1 to 3)</span><div class="mp-picks"></div></div>
+                    </div>
                 </div>
                 <div class="ts-end">
-                    <div class="ts-note" hidden>${icon(NOTE_ICONS.info)}<p class="ts-message" role="status"></p></div>
-                    <p class="ts-foot">Share only pictures you are allowed to share. Everyone sees your theme right away, and unsuitable ones are taken down.</p>
+                    <div class="ts-note" hidden>${icon(NOTE_ICONS.info)}<p class="ts-message" role="status"></p><button type="button" class="mp-button ts-remove" hidden>Remove</button></div>
+                    <p class="ts-foot"></p>
                     <button type="button" class="ts-step ts-file"></button>
                     <button type="button" class="ts-step ts-send"></button>
                 </div>
@@ -530,6 +597,7 @@ const ThemeShare = (() => {
             say(...standing);
         });
         $('select').addEventListener('change', event => show(ThemeManager.getEffectiveTheme(event.target.value)));
+        $('.ts-remove').addEventListener('click', takeBack);
         $('.ts-send').addEventListener('click', send);
         $('.ts-file').addEventListener('click', () => (savedFile ? window.electronAPI.showItemInFolder(savedFile) : save()));
         isKept = typeof which === 'string';

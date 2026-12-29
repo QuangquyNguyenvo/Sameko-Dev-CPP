@@ -301,7 +301,7 @@ body.oj-no-extension .dropdown-item[data-action="submittooj"] {
     border-radius: 10px;
     border: 1.5px solid var(--border);
     background: var(--editor-bg);
-    color: var(--text-primary);
+    color: var(--editor-fg, var(--text-primary));
     font-family: inherit;
     font-size: 12.5px;
 }

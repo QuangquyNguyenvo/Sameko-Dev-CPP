@@ -380,7 +380,6 @@
 .confirm-dialog-overlay,
 .snippet-editor-overlay,
 .note-dialog-overlay,
-.update-overlay,
 .cc-overlay,
 .fullscreen-popup-overlay {
     backdrop-filter: none !important;
@@ -430,7 +429,7 @@
 #terminal .xterm,
 #terminal .xterm .xterm-viewport,
 #terminal .xterm .xterm-scrollable-element {
-    background-color: var(--terminal-bg, #1e2933) !important;
+    background-color: transparent !important;
 }
 
 /* xterm 6 draws its own scrollbar: 14px wide, square, against the edge. Make it the app's thin
@@ -774,7 +773,7 @@
 .io-section .io-panel .panel-title {
     padding: 0;
     background: none;
-    color: var(--text-primary);
+    color: var(--editor-fg, var(--text-primary));
     font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.7px;
@@ -1205,7 +1204,7 @@
     bottom: calc(var(--pin) * var(--section));
     z-index: 2;
     /* --island-bg, made opaque: rows pass under it. */
-    background: linear-gradient(var(--bg-panel), var(--bg-panel)), rgb(from var(--editor-bg) r g b);
+    background: linear-gradient(var(--bg-panel), var(--bg-panel)), rgb(from var(--editor-bg) r g b / 1);
     border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
 }
 
@@ -1436,7 +1435,7 @@
     border-radius: 7px;
     outline: none;
     background: var(--editor-bg);
-    color: var(--text-primary);
+    color: var(--editor-fg, var(--text-primary));
     font: 600 13px 'Nunito', 'Segoe UI', sans-serif;
 }
 
@@ -1777,13 +1776,13 @@ body.performance-mode .main .editor-section {
 
 /* A see-through editor is ONE layer: the card. The pane and area inside it also paint the editor
  * colour, and stacked they would add up to near-opaque. */
+:root .editors-container :is(.editor-pane, .editor-area, .md-preview) {
+    background: transparent;
+}
+
 @container not style(--editor-surface-opacity: 1) {
     :root .editor-section > .editors-container {
         background: color-mix(in srgb, var(--editor-bg) calc(var(--editor-surface-opacity) * 100%), transparent);
-    }
-
-    :root .editors-container :is(.editor-pane, .editor-area, .md-preview) {
-        background: transparent;
     }
 }
 
@@ -1882,7 +1881,6 @@ body.performance-mode .main .editor-section {
 
 .status-bar .status-badge.zero {
     color: var(--text-muted);
-    opacity: 0.75;
 }
 
 .status-bar .status-item > .ico,

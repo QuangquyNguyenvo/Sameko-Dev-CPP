@@ -7,7 +7,8 @@
  * descriptions are strangers' text: they go through escHtml().
  */
 const ThemeStore = (() => {
-    /** userData/state/theme-store.json: { installed: { <id>: { rev, theme } }, author, sent: { <name>: <id on the server> } } */
+    /** userData/state/theme-store.json: { installed: { <id>: { rev, theme } }, author,
+     *  sent: { <id of the person's theme>: { id, themeId, from, name, description, source } }, told: [<ids>] } */
     const STATE = 'theme-store';
     /** The list is read again when the page is opened after this long. */
     const FRESH_MS = 10 * 60 * 1000;
@@ -19,6 +20,7 @@ const ThemeStore = (() => {
     let bound = false;
     let watcher = null;
     let wanted = '';            // the theme pressed last
+    let mine = new Set();       // ids of the themes shared from this computer
     const busy = new Set();
     const pictures = new Map();   // id -> data: URL of the small picture
 
@@ -34,7 +36,7 @@ const ThemeStore = (() => {
     async function kept() {
         if (!saved) {
             const data = await window.electronAPI.stateRead(STATE);
-            saved ||= { author: typeof data?.author === 'string' ? data.author : '', installed: { ...data?.installed }, sent: { ...data?.sent } };
+            saved ||= { author: typeof data?.author === 'string' ? data.author : '', installed: { ...data?.installed }, sent: { ...data?.sent }, told: [...data?.told || []] };
         }
         return saved;
     }
@@ -51,14 +53,14 @@ const ThemeStore = (() => {
         await keep();
     }
 
-    /** What the server calls the theme last sent under this name, if any. */
-    async function sentAs(name) {
-        const { sent } = await kept();
-        return Object.hasOwn(sent, name) ? sent[name] : null;
+    /** How one of the person's themes was last shared, if it was; after author(). A renamed one counts as another theme. */
+    function sentOf({ id, name }) {
+        const last = Object.hasOwn(saved.sent, id) ? saved.sent[id] : null;
+        return last?.from === name ? last : null;
     }
 
-    async function keepSent(name, id) {
-        (await kept()).sent = Object.fromEntries([...Object.entries(saved.sent).filter(([other]) => other !== name), [name, id]].slice(-50));
+    async function keepSent({ id, name }, last) {
+        (await kept()).sent = Object.fromEntries([...Object.entries(saved.sent).filter(([other]) => other !== id), [id, { ...last, from: name }]].slice(-50));
         await keep();
     }
 
@@ -105,6 +107,20 @@ const ThemeStore = (() => {
             entries = [];
         }
         if (isShown() && before !== JSON.stringify([status, entries.map(entry => [entry.id, entry.rev])])) render();
+        if (status === 'ready') await readMine();
+    }
+
+    /** Which of them are the person's own. The list does not wait for it. */
+    async function readMine() {
+        const { success, ids, down } = await window.electronAPI.themeStoreMine();
+        if (!success) return;
+        mine = new Set(ids);
+        mark();
+        const news = down.filter(({ id }) => !saved.told.includes(id));
+        if (!news.length || !isShown()) return;
+        ThemeMarketplace._say(news.map(({ name, note }) => I18n.t('"{0}" was taken down: {1}', name, note)).join(' '), 'warning');
+        saved.told = down.map(({ id }) => id);
+        await keep();
     }
 
     // ---------------------------------------------------------------- drawing
@@ -125,11 +141,18 @@ const ThemeStore = (() => {
         return `${old}<div class="mp-grid">${entries.map(card).join('')}</div>`;
     }
 
+    /** The cards are drawn anew; the keyboard stays where it was. */
     function render() {
+        const at = root().contains(document.activeElement) && document.activeElement;
+        const place = at && [at.closest('[data-store-id]')?.dataset.storeId, at.dataset.action];
         root().innerHTML = content();
         ThemeMarketplace._filter();
         watchPictures();
         ThemeMarketplace._syncSelection(App.settings.appearance.theme);
+        if (!place) return;
+        const [id, action] = place;
+        const same = id && root().querySelector(`[data-store-id="${CSS.escape(id)}"] button[data-action="${action}"]`);
+        (same || root().querySelector('[data-action="retry"], .mp-card:not([hidden]) button[data-does]'))?.focus({ preventScroll: true });
     }
 
     function card({ id, theme, thumb }) {
@@ -137,15 +160,17 @@ const ThemeStore = (() => {
         const drawing = ThemeMarketplace.drawingOf(thumb ? { ...theme, colors: { ...theme.colors, appBackground: '' } } : theme);
         return ThemeMarketplace._card({
             themeId: themeIdOf(id), name: theme.name, author: theme.author, about: theme.description, type: theme.type, tags: theme.tags, drawing,
-            tools: [['report', 'flag', 'Report this theme']],
+            tools: [['report', 'flag', 'Report this theme'], ['take-back', 'trash', 'Remove from Community']],
+            badge: 'Yours',
             attributes: `data-store-id="${escHtml(id)}"`,
         });
     }
 
-    /** The cards that say something else than Use or In use (ThemeMarketplace._syncSelection() calls this last). */
+    /** Which cards are the person's own, and those that say something else than Use or In use (ThemeMarketplace._syncSelection() calls this last). */
     function mark() {
         for (const node of root().querySelectorAll('[data-store-id]')) {
             const id = node.dataset.storeId;
+            node.toggleAttribute('data-own', mine.has(id));
             if (busy.has(id)) ThemeMarketplace._showAction(node, 'wait');
             else if (isOutdated(id)) ThemeMarketplace._showAction(node, 'update');
         }
@@ -188,20 +213,58 @@ const ThemeStore = (() => {
                 case 'use': (isOutdated(id) ? get : use)(id); break;
                 case 'undo': if (event.detail < 2) ThemeMarketplace.takeOff(); break;   // a double click on Use ends here
                 case 'report': window.electronAPI.themeStoreVisit('report', id); break;
-                case 'retry': read(); break;
+                case 'take-back': takeBack(id); break;
+                case 'retry': retry(event.target.closest('button')); break;
             }
         });
     }
 
-    /** Put a theme on, getting it first if it is not here. Undo then takes it away again, unless it was changed. */
+    async function retry(button) {
+        if (button.getAttribute('aria-disabled') === 'true') return;
+        const words = button.textContent;
+        ThemeMarketplace._say('');
+        button.setAttribute('aria-disabled', 'true');
+        button.textContent = 'Getting…';
+        await read();
+        if (!button.isConnected) return;
+        button.removeAttribute('aria-disabled');
+        button.textContent = words;
+    }
+
+    /** Put a theme on, getting it first if it is not here. One that was only tried goes away again, unless it was changed. */
     async function use(id) {
         wanted = id;
         const themeId = themeIdOf(id);
         const before = App.settings.appearance.theme;
         const isNew = !installed(id);
         if (isNew && !await get(id)) return;
+        if (isNew) ThemeMarketplace.tried(themeId, async () => { if (!isEdited(id)) await ThemeManager.deleteTheme(themeId); });
         if (wanted !== id || App.settings.appearance.theme !== before) return;   // another one was chosen meanwhile
-        await ThemeMarketplace.wear(themeId, isNew ? async () => { if (!isEdited(id)) await ThemeManager.deleteTheme(themeId); } : undefined);
+        await ThemeMarketplace.wear(themeId);
+    }
+
+    /** Bring the card of a theme that was just shared into view. */
+    async function reveal(id) {
+        if (!entryOf(id)) await read();
+        const node = root().querySelector(`[data-store-id="${CSS.escape(id)}"]`);
+        if (!node) return;
+        node.scrollIntoView({ block: 'center' });
+        node.classList.add('mp-found');
+        node.addEventListener('animationend', event => { if (event.target === node) node.classList.remove('mp-found'); });
+        node.querySelector('.mp-button:not([hidden])').focus({ preventScroll: true });
+    }
+
+    /**
+     * Take one of the person's own themes out of the community, or back while it waits.
+     * @returns {Promise<boolean>} whether it is gone
+     */
+    async function takeBack(id, name = entryOf(id).theme.name) {
+        if (!await ThemeMarketplace._confirm(`Remove "${name}" from Community? People who already have it keep it.`, 'Remove from Community', 'Remove', true)) return false;
+        const { success: isGone } = await window.electronAPI.themeStoreTakeBack(id);
+        await read();
+        ThemeMarketplace._notify(isGone ? 'Removed from Community.' : 'Could not remove it. Check the connection and try again.', isGone ? 'success' : 'error');
+        if (isGone && !document.activeElement?.closest('.ts-overlay')) document.getElementById('btn-share-theme').focus({ preventScroll: true });
+        return isGone;
     }
 
     /**
@@ -248,7 +311,7 @@ const ThemeStore = (() => {
         ThemeMarketplace.refreshCatalog();
     }
 
-    return { open, refresh, read, close, mark, author, keepAuthor, sentAs, keepSent };
+    return { open, refresh, read, reveal, close, mark, author, keepAuthor, sentOf, keepSent, takeBack };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = ThemeStore;

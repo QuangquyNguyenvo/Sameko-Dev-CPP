@@ -1370,34 +1370,34 @@
                         <button type="button" data-mp-page="community" aria-pressed="true">Community</button>
                         <button type="button" data-mp-page="mine" aria-pressed="false">My themes</button>
                     </div>
-                    <div class="fullscreen-popup-actions" data-mp-for="community">
+                    <div class="fullscreen-popup-actions">
+                        <button class="btn-theme-action" id="btn-theme-back" translate="no" hidden>
+                            <svg class="ico" data-icon="arrow-u-up-left" width="16" height="16"><use href="#i-arrow-u-up-left"/></svg>
+                            <span></span>
+                        </button>
+                        <div data-mp-for="mine" hidden>
+                            <button class="btn-theme-action" id="btn-import-file" title="Import File" aria-label="Import File">
+                                <svg class="ico" data-icon="upload-simple" width="16" height="16"><use href="#i-upload-simple"/></svg>
+                                Import File
+                            </button>
+                            <button class="btn-theme-action" id="btn-import-gist" title="Import Gist" aria-label="Import Gist">
+                                <svg class="ico" data-icon="github-logo" width="16" height="16"><use href="#i-github-logo"/></svg>
+                                Import Gist
+                            </button>
+                            <button class="btn-theme-action" id="btn-create-theme">
+                                <svg class="ico" data-icon="plus" width="16" height="16"><use href="#i-plus"/></svg>
+                                Create New
+                            </button>
+                        </div>
                         <button class="btn-theme-action primary" id="btn-share-theme">
                             <svg class="ico" data-icon="share-network" width="16" height="16"><use href="#i-share-network"/></svg>
                             Share a theme
                         </button>
                     </div>
-                    <div class="fullscreen-popup-actions" data-mp-for="mine" hidden>
-                        <button class="btn-theme-action" id="btn-import-file">
-                            <svg class="ico" data-icon="upload-simple" width="16" height="16"><use href="#i-upload-simple"/></svg>
-                            Import File
-                        </button>
-                        <button class="btn-theme-action" id="btn-import-gist">
-                            <svg class="ico" data-icon="github-logo" width="16" height="16"><use href="#i-github-logo"/></svg>
-                            Import Gist
-                        </button>
-                        <button class="btn-theme-action" id="btn-export-file">
-                            <svg class="ico" data-icon="download-simple" width="16" height="16"><use href="#i-download-simple"/></svg>
-                            Export
-                        </button>
-                        <button class="btn-theme-action primary" id="btn-create-theme">
-                            <svg class="ico" data-icon="plus" width="16" height="16"><use href="#i-plus"/></svg>
-                            Create New
-                        </button>
-                    </div>
                     <button class="settings-close" id="marketplace-close" aria-label="Close">×</button>
                 </div>
                 <div class="settings-container">
-                    <div class="settings-sidebar mp-filter" role="search">
+                    <div class="mp-filter" role="search">
                         <label class="mp-search">
                             <svg class="ico" data-icon="magnifying-glass" width="16" height="16" aria-hidden="true"><use href="#i-magnifying-glass"/></svg>
                             <input type="search" id="mp-search" placeholder="Search themes" aria-label="Search themes" autocomplete="off" spellcheck="false">

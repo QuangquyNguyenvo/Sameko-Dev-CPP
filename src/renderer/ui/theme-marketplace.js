@@ -20,8 +20,13 @@ const ThemeMarketplace = {
     /** What both pages are narrowed to, besides the words in the search box. */
     _kind: '',   // 'dark', 'light' or ''
     _tag: '',    // one of ThemeTokens.tags or ''
-    /** The themes put on from the marketplace, the last one at the end, each with what Undo goes back to. */
-    _worn: [],
+    /** The theme put on from the marketplace, and the one to go back to: {themeId, before, visit, at}. */
+    _worn: null,
+    /** Themes that were only got to be tried, each with what takes it away again. */
+    _tried: new Map(),
+    _visit: 0,
+    /** One that is still on when the marketplace is opened again after this long was not only tried. */
+    SETTLED_MS: 5 * 60 * 1000,
     /** Ids of themes installed from the community. No theme made in the app gets two dashes in a row. */
     COMMUNITY_PREFIX: 'community--',
 
@@ -46,12 +51,15 @@ const ThemeMarketplace = {
 
         document.getElementById('btn-import-file')?.addEventListener('click', () => this._importFile());
         document.getElementById('btn-import-gist')?.addEventListener('click', () => this._importGist());
-        document.getElementById('btn-export-file')?.addEventListener('click', () => this._exportFile());
         document.getElementById('btn-create-theme')?.addEventListener('click', () => {
             this.closeMarketplace();
             ThemeCustomizer.open(null);
         });
         document.getElementById('marketplace-close')?.addEventListener('click', () => this.closeMarketplace());
+        document.getElementById('btn-theme-back')?.addEventListener('click', () => {
+            this.takeOff();
+            document.getElementById('mp-search').focus({ preventScroll: true });
+        });
         document.getElementById('btn-share-theme')?.addEventListener('click', () => this.shareTheme());
         const popup = document.getElementById('marketplace-popup');
         for (const button of popup?.querySelectorAll('[data-mp-page]') || []) {
@@ -60,7 +68,7 @@ const ThemeMarketplace = {
         popup?.querySelector('.fullscreen-popup-overlay')?.addEventListener('click', () => {
             this.closeMarketplace();
         });
-        // A tag is pressed in the list beside the cards, or on a card.
+        // A tag is pressed in the bar over the cards, or on a card.
         popup?.addEventListener('click', event => {
             const { mpType, mpClear, tag } = event.target.closest('[data-mp-type], [data-mp-clear], [data-tag]')?.dataset || {};
             if (mpClear !== undefined) { this.showOnly(); document.getElementById('mp-search').focus(); }
@@ -75,7 +83,7 @@ const ThemeMarketplace = {
             switch (event.target.closest('[data-action]')?.dataset.action) {
                 case 'use': this.wear(id); break;
                 case 'undo': if (event.detail < 2) this.takeOff(); break;   // a double click on Use ends here
-                case 'edit': this.closeMarketplace(); ThemeCustomizer.open(id); break;
+                case 'edit': this._tried.delete(id); this.closeMarketplace(); ThemeCustomizer.open(id); break;
                 case 'export': this._exportTheme(id); break;
                 case 'share': this.shareTheme(id); break;
                 case 'tags': this._editTags(id); break;
@@ -215,11 +223,9 @@ const ThemeMarketplace = {
                 '--tp-line': css(editor.lineHighlight, 'transparent'),
                 '--tp-gutter': css(editor.lineNumber, muted),
                 '--tp-gutter-active': css(editor.lineNumberActive, css(colors.textPrimary, '#e0f0ff')),
-                '--tp-text': css(colors.textPrimary, '#e0f0ff'),
                 '--tp-io-text': css(colors.terminalText, css(colors.textPrimary, '#e0f0ff')),
                 '--tp-fg': css(editor.foreground, css(colors.textPrimary, '#e0f0ff')),
                 '--tp-text-2': css(colors.textSecondary, muted),
-                '--tp-muted': muted,
                 '--tp-accent': accent,
                 '--tp-logo': css(colors.bgOceanDeep, accent),
                 '--tp-btn': css(colors.btnPrimaryBg, accent),
@@ -348,11 +354,13 @@ const ThemeMarketplace = {
     /**
      * Select and apply theme
      */
-    async _selectTheme(themeId) {
+    async _selectTheme(themeId, worn) {
         const appearance = App.settings.appearance;
         const previous = appearance.theme;
         if (!ThemeManager.themes.has(themeId) || (previous === themeId && ThemeManager.activeThemeId === themeId)) return;
         const version = ++this._selectionVersion;
+        const [lastWorn, lastTried] = [this._worn, [...this._tried]];
+        if (worn !== undefined) this._worn = worn;   // wear() and takeOff() say it; from elsewhere it is worked out below
         appearance.theme = themeId;
         applyTheme(themeId);
         this._syncSelection(themeId);
@@ -361,6 +369,8 @@ const ThemeMarketplace = {
             if (result?.success === false) throw new Error(result.error || 'Could not save active theme settings.');
         } catch (error) {
             if (version === this._selectionVersion && appearance.theme === themeId && ThemeManager.themes.has(previous)) {
+                this._worn = lastWorn;
+                for (const [id, undo] of lastTried) this._tried.set(id, undo);
                 appearance.theme = previous;
                 applyTheme(previous);
                 this._syncSelection(previous);
@@ -372,18 +382,24 @@ const ThemeMarketplace = {
     _syncSelection(themeId) {
         const select = document.getElementById('set-theme');
         if (select && select.value !== themeId) select.value = themeId;
-        const worn = this._worn.at(-1);
-        if (worn && themeId !== worn.themeId && themeId !== worn.before) this._worn = [];   // changed elsewhere
-        const canUndo = worn?.themeId === themeId && ThemeManager.themes.has(worn.before);
+        if (themeId !== this._worn?.themeId) {   // chosen elsewhere: that one and the one before it are the person's
+            this._tried.delete(this._worn?.themeId);
+            this._tried.delete(themeId);
+            this._worn = null;
+        }
+        const before = ThemeManager.themes.get(this._worn?.before);
+        const back = document.getElementById('btn-theme-back');
+        back.hidden = !before;
+        if (before) {
+            back.querySelector('span').textContent = before.name;
+            back.title = I18n.t('Back to {0}', before.name);
+            back.setAttribute('aria-label', back.title);
+        }
         for (const card of document.querySelectorAll('.theme-carousel-card, .mp-card[data-theme-id]')) {
             const active = card.dataset.themeId === themeId;
             card.classList.toggle('active', active);
             if (card.matches('.mp-card')) {
                 this._showAction(card, active ? 'on' : 'use');
-                const undo = card.querySelector('[data-action="undo"]');
-                const hadFocus = undo === document.activeElement;
-                undo.hidden = !active || !canUndo;
-                if (hadFocus && undo.hidden) undo.nextElementSibling.focus({ preventScroll: true });
             } else if (card.getAttribute('aria-pressed') !== String(active)) card.setAttribute('aria-pressed', String(active));
         }
         if (typeof ThemeStore !== 'undefined') ThemeStore.mark();
@@ -392,36 +408,55 @@ const ThemeMarketplace = {
     /** What the button of a marketplace card does now, and its words. */
     _showAction(card, does) {
         const button = card.querySelector('[data-does]');
-        if (button.dataset.does === does) return;
-        button.dataset.does = does;
-        button.lastElementChild.textContent = { use: 'Use', on: 'In use', wait: 'Getting…', update: 'Update' }[does];
-        button.setAttribute('aria-disabled', String(does === 'on' || does === 'wait'));
+        if (button.dataset.does !== does) {
+            button.dataset.does = does;
+            button.lastElementChild.textContent = { use: 'Use', on: 'In use', wait: 'Getting…', update: 'Update' }[does];
+            button.setAttribute('aria-disabled', String(does === 'on' || does === 'wait'));
+        }
+        // Undo stands in the place of the check: the border says which one is on.
+        const undo = card.querySelector('[data-action="undo"]');
+        const hadFocus = [undo, button].includes(document.activeElement);
+        undo.hidden = does !== 'on' || !ThemeManager.themes.has(this._worn?.before);
+        button.hidden = !undo.hidden;
+        if (hadFocus) (undo.hidden ? button : undo).focus({ preventScroll: true });
+    },
+
+    /** A theme was got only to try it: `undo` takes it away again when the person does not stay with it. */
+    tried(themeId, undo) {
+        this._tried.set(themeId, undo);
+    },
+
+    /** Take away what was tried and is not on. */
+    async _tidyTried() {
+        const gone = [...this._tried].filter(([id]) => id !== App.settings.appearance.theme);
+        for (const [id, undo] of gone) {
+            this._tried.delete(id);
+            await undo();
+        }
+        if (gone.length) this.refreshCatalog();
     },
 
     /**
-     * Put a theme on from the marketplace. Its card then has Undo, also after a look at the window.
-     * @param {string} themeId
-     * @param {() => Promise} [undo] what Undo takes back besides
+     * Put a theme on from the marketplace. Undo then leads back to the one that was on before the
+     * first try, however many were tried since, also after a look at the window (SETTLED_MS).
      */
-    async wear(themeId, undo) {
-        const before = App.settings.appearance.theme;
-        if (before === themeId) return;
-        const worn = { themeId, before, undo };
-        this._worn.push(worn);
-        await this._selectTheme(themeId);
-        if (App.settings.appearance.theme !== before) return;
-        this._worn = this._worn.filter(each => each !== worn);   // it could not be saved, and _selectTheme() said so
-        this._syncSelection(before);
+    async wear(themeId) {
+        const now = App.settings.appearance.theme;
+        const last = this._worn;
+        if (now === themeId) return;
+        const isSettled = last && last.visit !== this._visit && Date.now() - last.at > this.SETTLED_MS;
+        if (!isSettled && last?.before === themeId) { await this.takeOff(); return; }
+        await this._selectTheme(themeId, { themeId, before: last && !isSettled ? last.before : now, visit: this._visit, at: Date.now() });
+        // It stays, and is the one to go back to; not when the new one could not be saved.
+        if (isSettled && App.settings.appearance.theme !== now) this._tried.delete(last.themeId);
     },
 
-    /** Undo: back to the theme before the last one put on. */
+    /** Undo: back to the theme before the first one that was tried. */
     async takeOff() {
-        const worn = this._worn.at(-1);
-        await this._selectTheme(worn.before);
-        if (App.settings.appearance.theme !== worn.before) return;
-        this._worn = this._worn.filter(each => each !== worn);
-        await worn.undo?.();
-        this.refreshCatalog();
+        const worn = this._worn;
+        if (!worn) return;
+        await this._selectTheme(worn.before, null);
+        if (App.settings.appearance.theme === worn.before) await this._tidyTried();
     },
 
     /**
@@ -431,7 +466,9 @@ const ThemeMarketplace = {
         const popup = document.getElementById('marketplace-popup');
         if (!popup || this.isOpen()) return;
         this._returnFocus = document.activeElement;
+        this._visit++;
         popup.style.display = 'flex';
+        document.getElementById('settings-overlay')?.classList.add('behind');
         this.showPage(this._page);
         popup.querySelector('#marketplace-close')?.focus({ preventScroll: true });
     },
@@ -470,9 +507,18 @@ const ThemeMarketplace = {
         }
         try {
             await loadScript('renderer/ui/theme-share.js');
+            this._say('');
             const { id } = own.find(({ id }) => id === App.settings.appearance.theme) || own.at(-1) || {};
             await ThemeShare.open(theme || id, theme ? [] : own);
         } catch (error) { this._notify(error.message, 'error'); }
+    },
+
+    /** The community page at the card of a theme that was just shared. */
+    async showShared(id) {
+        this.openMarketplace();
+        await this.showPage('community');
+        this.showOnly();
+        await ThemeStore.reveal(id);
     },
 
     /**
@@ -484,9 +530,11 @@ const ThemeMarketplace = {
         this._scroll[this._page] = popup.querySelector('.fullscreen-popup-body').scrollTop;
         this._say('');
         popup.style.display = 'none';
+        document.getElementById('settings-overlay')?.classList.remove('behind');
         if (typeof ThemeStore !== 'undefined') ThemeStore.close();
         if (this._returnFocus?.isConnected) this._returnFocus.focus({ preventScroll: true });
         this._returnFocus = null;
+        this._tidyTried().catch(error => console.warn('[ThemeMarketplace]', error.message));
     },
 
     isOpen() {
@@ -528,26 +576,23 @@ const ThemeMarketplace = {
         const fits = card => {
             if ((this._kind && card.dataset.type !== this._kind) || (this._tag && !tagsOf(card).includes(this._tag))) return false;
             if (!words.length) return true;
-            // A tag is found by its English name and by the translated one.
+            // A tag, dark and light are found by the English name and by the translated one.
             const text = plain([card.querySelector('.mp-card-words').textContent, card.querySelector('.mp-card-picture').title,
-                ...tagsOf(card).flatMap(tag => [tag, I18n.t(tag)])].join(' '));
+                ...[...tagsOf(card), card.dataset.type === 'light' ? 'Light' : 'Dark'].flatMap(word => [word, I18n.t(word)])].join(' '));
             return words.every(word => text.includes(word));
         };
         for (const card of cards) card.hidden = !fits(card);
-        for (const section of popup.querySelectorAll('.mp-section')) section.hidden = !section.querySelector('.mp-card:not([hidden])');
         document.getElementById('mp-nothing').hidden = !cards.length || cards.some(card => !card.hidden);
 
         for (const button of popup.querySelectorAll('[data-mp-type]')) button.setAttribute('aria-pressed', String(button.dataset.mpType === this._kind));
         const list = document.getElementById('mp-tags');
         if (!list.children.length) {
-            const icon = (id, name = '') => `<svg class="ico ${name}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
-            list.innerHTML = Object.entries(ThemeTokens.tags).map(([tag, id]) =>
-                `<button type="button" class="settings-tab" data-tag="${tag}">${icon(id + '-duo')}<span>${tag}</span>${icon('x', 'mp-tag-off')}</button>`).join('');
+            list.innerHTML = Object.keys(ThemeTokens.tags).map(tag =>
+                `<button type="button" data-tag="${tag}"><span>${tag}</span></button>`).join('');
         }
         for (const button of list.children) {
             const { tag } = button.dataset;
             button.hidden = !here.has(tag);
-            button.classList.toggle('active', tag === this._tag);
             button.setAttribute('aria-pressed', String(tag === this._tag));
         }
     },
@@ -561,16 +606,9 @@ const ThemeMarketplace = {
 
         const themes = this._getCatalog();
         if (this._marketplaceCatalog !== themes) {
-            const sections = [
-                ['Added Themes', themes.filter(theme => !theme.isBuiltin).reverse()],   // the newest first
-                ['Built-in Themes', themes.filter(theme => theme.isBuiltin)],
-            ];
-            container.innerHTML = sections.filter(([, items]) => items.length).map(([title, items]) => `
-                <section class="mp-section">
-                    <h3 class="mp-section-title">${title}</h3>
-                    <div class="mp-grid">${items.map(theme => this._renderThemeCard(theme)).join('')}</div>
-                </section>
-            `).join('');
+            // The person's own come first, the newest at the front.
+            const all = [...themes.filter(theme => !theme.isBuiltin).reverse(), ...themes.filter(theme => theme.isBuiltin)];
+            container.innerHTML = `<div class="mp-grid">${all.map(theme => this._renderThemeCard(theme)).join('')}</div>`;
             this._marketplaceCatalog = themes;
         }
         this._filter();
@@ -604,7 +642,7 @@ const ThemeMarketplace = {
         return (tags || []).filter(tag => Object.hasOwn(ThemeTokens.tags, tag));
     },
 
-    /** Tags as small pills. A press on one shows the themes that have it (the list beside the cards does too). */
+    /** Tags as small pills. A press on one shows the themes that have it (the bar above the cards does too). */
     tagPills(tags) {
         return tags.map(tag => `<button type="button" class="mp-tag" data-tag="${tag}" tabindex="-1">${tag}</button>`).join('');
     },
@@ -659,9 +697,9 @@ const ThemeMarketplace = {
      * puts the theme on, which a press on the picture does too. What else can be done with the theme
      * lies over the picture while the mouse or the keyboard is there.
      * @param {{themeId: string, name: string, author?: string, about?: string, type: string, tags?: string[], canTag?: boolean,
-     *   drawing: object|null, tools: [action: string, icon: string, label: string][], attributes?: string}} theme
+     *   drawing: object|null, tools: [action: string, icon: string, label: string][], badge?: string, attributes?: string}} theme
      */
-    _card({ themeId, name, author, about, type, tags, canTag, drawing, tools, attributes = '' }) {
+    _card({ themeId, name, author, about, type, tags, canTag, drawing, tools, badge, attributes = '' }) {
         const icon = id => `<svg class="ico" aria-hidden="true"><use href="#i-${id}"/></svg>`;
         const known = this.tagsOf({ tags });
         return `
@@ -676,7 +714,8 @@ const ThemeMarketplace = {
                     <button type="button" class="mp-button" data-action="use" data-does="">${this._activeMark()}<span></span></button>
                 </div>
                 <div class="mp-card-tags">${this.tagPills(known)}${canTag
-        ? `<button type="button" class="mp-tag" data-action="tags" title="Edit tags" aria-label="Edit tags">${icon('plus')}</button>` : ''}</div>
+        ? `<button type="button" class="mp-tag" data-action="tags" title="Edit tags" aria-label="Edit tags">${icon('plus')}${known.length ? '' : '<span>Add tags</span>'}</button>` : ''}</div>
+                ${badge ? `<span class="mp-badge">${badge}</span>` : ''}
                 <div class="mp-card-tools">
                     ${tools.map(([action, id, label]) =>
                         `<button type="button" class="mp-tool" data-action="${action}" title="${label}" aria-label="${label}">${icon(id)}</button>`).join('')}
@@ -722,10 +761,13 @@ const ThemeMarketplace = {
             if (!confirmed) return;
 
             const isCurrentTheme = App?.settings?.appearance?.theme === themeId;
-            this._worn = [];   // Undo may lead to this theme
-
             const result = await ThemeManager.deleteTheme(themeId);
             if (result.success) {
+                this._tried.delete(themeId);
+                if (this._worn?.before === themeId) {   // there is nothing to go back to: the one that is on stays
+                    this._tried.delete(this._worn.themeId);
+                    this._worn = null;
+                }
                 if (isCurrentTheme) {
                     const themes = ThemeManager.getThemeList();
                     if (themes.length > 0) {
@@ -807,7 +849,10 @@ const ThemeMarketplace = {
                     content = await raw.text();
                 }
                 if (content) {
-                    const result = ThemeManager.importTheme(content);
+                    // What Share > Save as a file makes; the others are a plain theme.
+                    const shared = await ThemeManager.readSharedFile(content);
+                    if (shared) shared.meta.id = ThemeCustomizer._newId(shared.meta.name);
+                    const result = ThemeManager.importTheme(shared ? JSON.stringify(shared) : content);
                     if (result.success) {
                         await result.persistence;
                         this.refreshCatalog();
@@ -862,7 +907,7 @@ const ThemeMarketplace = {
         pill.setAttribute('role', type === 'error' ? 'alert' : 'status');
         pill.textContent = message;
         body.append(pill);
-        this._sayTimer = setTimeout(() => pill.remove(), type === 'error' ? 9000 : 4000);
+        this._sayTimer = setTimeout(() => pill.remove(), ['error', 'warning'].includes(type) ? 9000 : 4000);
     },
 
     /** Tab goes round inside a dialog. */
@@ -929,14 +974,6 @@ const ThemeMarketplace = {
             window.focus();
             body.querySelector('input, button:not(:disabled)').focus();
         });
-    },
-
-    /**
-     * Export current theme
-     */
-    _exportFile() {
-        const currentId = App?.settings?.appearance?.theme || 'kawaii-dark';
-        this._exportTheme(currentId);
     }
 };
 

@@ -233,6 +233,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     themeStoreVisit: (page, id) => ipcRenderer.invoke('theme-store-visit', { page, id }),
     themeStoreSend: (theme, images, source) => ipcRenderer.invoke('theme-store-send', { theme, images, source }),
     themeStoreSent: (id) => ipcRenderer.invoke('theme-store-sent', id),
+    themeStoreMine: () => ipcRenderer.invoke('theme-store-mine'),
+    themeStoreTakeBack: (id) => ipcRenderer.invoke('theme-store-take-back', id),
     themePackageOpen: (text) => ipcRenderer.invoke('theme-package-open', text),
     themePackageSave: (theme, images) => ipcRenderer.invoke('theme-package-save', { theme, images }),
 

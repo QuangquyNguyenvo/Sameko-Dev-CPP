@@ -170,7 +170,7 @@
 .shell-term .xterm,
 .shell-term .xterm .xterm-viewport,
 .shell-term .xterm .xterm-scrollable-element {
-    background-color: var(--terminal-bg, #1e2933) !important;
+    background-color: transparent !important;
 }
 
 .shell-term .xterm .xterm-scrollable-element > .scrollbar.vertical {
