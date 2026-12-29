@@ -9,16 +9,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - **Community themes** in the Theme Marketplace: put on a theme somebody else made with one press, and undo it with another. Search by name, dark or light, and tags. **Share** sends your own theme straight from the app, without an account; its background can be a picture, a GIF or a short video. It is there for everyone right away, you can remove it again, and unsuitable themes are taken down, which Community tells whoever shared or has them.
+- **A whole theme in one file**: Share › **Save as a file** packs your theme with its background, and Import File opens it on another computer. Themes from a file or from Community are checked first; one that would load anything from the internet is refused.
+- **Tags on your own themes**: up to three on each card, and Search, dark or light and tags narrow **My themes** too.
+- **HOURS**, a new tab in the bottom panel (#112, by @Pelmeni6): how long you have spent in the IDE. It shows today's time on a digital clock against your usual day, a chart of today's 24 hours, and a map of the days with your streak and totals. Time while the computer is asleep is not counted.
+- **Stopwatch and Timer beside Run** (#118, #120, by @hareeshmacha): one clock button with two tabs. The stopwatch counts up, pauses and resets, and each problem keeps its own time, also after a restart; it replaces the one in the tests panel. The timer starts the explorer's countdown with 15, 30 or 45 minutes, 1 hour or your own length.
+- **Settings › Editor › Line Height** (#117, requested by @Onlyanadvisor): a slider from 1× to 2.5× the font size, so the spacing follows when you zoom. Left alone, lines look as before.
+- **Editor opacity in Theme Customizer** (#111, requested by @yxm114514): Backgrounds › Editor background can make the code area see-through. The picture's own slider is now called **Image opacity**.
 
 ### Changed
 
 - **Faster start, less memory**: on our Windows test PC the window appears about 20% sooner (1.05 → 0.84 s the first time, 0.88 → 0.66 s after that). With a video background the app takes about 20% less memory (431 → 345 MB); how much depends on your graphics card.
+- **A tidier Theme Marketplace**: it opens on **Community**, your own and the built-in themes are under **My themes**, and Import and Create New are there too.
+- **More of the app speaks Vietnamese and Chinese**, among it the debugger's step history and breakpoints, the explorer's problem status and the messages of Format Code.
 
 ### Fixed
 
 - **Theme Customizer**: a picked color keeps its transparency, Revert puts back exactly what was there, Undo and Redo also cover typed JSON, and the search finds a row by its name in your language. Right-click menus, the find box and hovers over the code follow the theme.
-- **Input, Output and Expected**: a verdict belongs to the test that was run, also when you pick, delete or edit tests meanwhile, and only the lines that are really wrong are red. Tests of an untitled, closed or deleted file come back with it.
+- **Input, Output and Expected**: a verdict belongs to the test that was run, also when you pick, delete or edit tests meanwhile, and only the lines that are really wrong are red. Tests of an untitled, closed or deleted file come back with it. View All shows the start of a very long output instead of nothing.
 - **Stress test and interactive problems**: a slow interactor is no longer the time limit of your solution, a crash in the middle is a runtime error rather than a wrong answer, and Stop reaches every program.
+- **Nothing keeps running behind your back**: ending a program or a compiler also ends what it started, closing the app ends every program, and half-built files left by a crash are cleaned up.
+- **Files changed by another program** are still noticed after that program deleted them and wrote them again (a git checkout, a generator).
 - **Contests**: a `.sameko` file that cannot be read is left alone instead of replaced, the time and verdicts survive a refresh and closing the app, and a verdict only goes to a problem of the open contest.
 - **Format Code only moves white space**: it no longer adds braces, and raw strings stay as they are.
 - **Add Missing Prototypes** and **submitting as one file** understand `#if` branches, comments, raw strings and Windows line endings.
@@ -26,6 +36,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **The terminal shows everything** a program printed while its panel was hidden.
 - **Settings**: the Checkpoints options are saved and used, and **Check for Updates** says what it found.
 - **Quick Fix always opens**: when new errors appeared just as you pressed it, its menu sometimes never came.
+- **The errors in the status bar** are those of the tab in front, also right after you switch.
+- **Zooming the code with a touchpad** (#119, reported by @Peter007s): a pinch jumped through the font sizes and kept going for seconds after it ended. The size now follows how far you pinch, and the editor is laid out once per frame. The terminal and the input and output panels zoom the same way.
+- **New contest problems start from your own template** (#115, reported by @Peter007s): files made with a contest, or with the "+" in its header, used a fixed built-in template.
+- **Sameko Companion 0.2.2 reads Codeforces in Russian** (#113, reported by @Peter007s, limits fixed by @NaavyaV): "3 секунды" and "256 мегабайт" came in as 3 ms and 256 KB, and a verdict such as "Полное решение" was not recognized.
 
 ## [1.6.2] - 2026-12-23
 
