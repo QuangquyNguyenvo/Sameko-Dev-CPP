@@ -3,7 +3,7 @@
 /**
  * The server of the community themes (theme-server/api.mjs) on this computer, for the unit and gui
  * suites: SQLite stands in for Cloudflare D1 and a Map for KV. startThemeServer() also puts it behind
- * a real address and gives it the themes it starts with; a development build reads the address from
+ * a real address, next to the pages of the website, and gives it the themes it starts with; a development build reads the address from
  * SAMEKO_THEME_SERVER.
  */
 
@@ -56,6 +56,17 @@ function addSeed({ sqlite, files }) {
     for (const [name, bytes] of pictures) files.set(name, new Uint8Array(bytes));
 }
 
+const PAGE_TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png' };
+
+/** A file of the website, docs/. */
+function sendPage(req, res) {
+    const docs = path.join(__dirname, '..', '..', 'docs');
+    const file = path.join(docs, new URL(req.url, 'http://localhost').pathname);
+    const type = PAGE_TYPES[path.extname(file)];
+    if (!type || !file.startsWith(docs) || !fs.existsSync(file)) { res.writeHead(404).end(); return; }
+    res.writeHead(200, { 'content-type': type }).end(fs.readFileSync(file));
+}
+
 /**
  * `down` answers nothing but 503, `list` is said in place of the real list, and an answer waits for
  * the promise that hold() gives for its address.
@@ -73,6 +84,7 @@ async function startThemeServer() {
         requests.push(`${req.method} ${req.url}`);
         await running.hold?.(req.url);
         if (running.down) { res.writeHead(503).end(); return; }
+        if (!req.url.startsWith('/api/')) { sendPage(req, res); return; }
         if (running.list !== null && req.url.endsWith('/index.json')) { res.end(running.list); return; }
         const parts = [];
         for await (const part of req) parts.push(part);

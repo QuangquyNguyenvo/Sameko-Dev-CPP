@@ -8,7 +8,8 @@
  */
 const ThemeStore = (() => {
     /** userData/state/theme-store.json: { installed: { <id>: { rev, theme } }, author,
-     *  sent: { <id of the person's theme>: { id, themeId, from, name, description, source } }, told: [<ids>] } */
+     *  sent: { <id of the person's theme>: { id, themeId, from, name, description, source } },
+     *  told: [<bad news the person has read, keyOf()>] } */
     const STATE = 'theme-store';
     /** The list is read again when the page is opened after this long. */
     const FRESH_MS = 10 * 60 * 1000;
@@ -21,6 +22,8 @@ const ThemeStore = (() => {
     let watcher = null;
     let wanted = '';            // the theme pressed last
     let mine = new Set();       // ids of the themes shared from this computer
+    let refused = [];           // those of them that were taken down or refused
+    let down = [];              // every theme that was taken down: { id, at }
     const busy = new Set();
     const pictures = new Map();   // id -> data: URL of the small picture
 
@@ -99,6 +102,7 @@ const ThemeStore = (() => {
         const result = await window.electronAPI.themeStoreList();
         const before = JSON.stringify([status, entries.map(entry => [entry.id, entry.rev])]);
         if (result.themes) {
+            down = result.down;
             entries = result.themes.sort((a, b) => b.added.localeCompare(a.added) || a.theme.name.localeCompare(b.theme.name));
             status = !result.offline ? 'ready' : entries.length ? 'offline' : 'unreachable';
             if (!result.offline) readAt = Date.now();
@@ -107,19 +111,50 @@ const ThemeStore = (() => {
             entries = [];
         }
         if (isShown() && before !== JSON.stringify([status, entries.map(entry => [entry.id, entry.rev])])) render();
-        if (status === 'ready') await readMine();
+        if (status !== 'ready') return;
+        await readMine();
+        if (!isShown()) return;
+        mark();
+        showNews();
     }
 
-    /** Which of them are the person's own. The list does not wait for it. */
+    /** Which of them are the person's own, and what became of the others. The list does not wait for it. */
     async function readMine() {
-        const { success, ids, down } = await window.electronAPI.themeStoreMine();
-        if (!success) return;
-        mine = new Set(ids);
-        mark();
-        const news = down.filter(({ id }) => !saved.told.includes(id));
-        if (!news.length || !isShown()) return;
-        ThemeMarketplace._say(news.map(({ name, note }) => I18n.t('"{0}" was taken down: {1}', name, note)).join(' '), 'warning');
-        saved.told = down.map(({ id }) => id);
+        const result = await window.electronAPI.themeStoreMine();
+        if (!result.success) return;
+        mine = new Set(result.ids);
+        refused = result.down;
+    }
+
+    // ---------------------------------------------------------------- a theme the person shared or has was taken down
+    /** With the time: a theme that was put back can be taken down once more. */
+    const keyOf = ({ id, at }) => `${id}-${at}`;
+
+    /** What the person has not read yet. Nobody hears of a theme they neither shared nor have. */
+    function news() {
+        const have = down.filter(({ id, at }) => installed(id) && !refused.some(one => one.at === at))   // their own is told once, with the reason
+            .map(({ id, at }) => ({ id, at, name: installed(id).name }));
+        return [...refused, ...have].filter(one => !saved.told.includes(keyOf(one)));
+    }
+
+    /** It stays until the person says they have read it. Only its sender is told why (`note`). */
+    function newsBox({ id, at, state, name, note }) {
+        const title = state === 'refused' ? '"{0}" was not taken into Community' : '"{0}" was taken down from Community';
+        const more = note === undefined ? '<p>You can keep using it.</p>'
+            : `<p translate="no">${escHtml(I18n.t('Reason: {0}', note))}</p><p>Your next themes appear once someone has looked at them.</p>`;
+        return `<div class="store-news" role="status" data-news="${escHtml(keyOf({ id, at }))}">${icon('warning-circle-fill')}<div><p translate="no">${escHtml(I18n.t(title, name))}</p>`
+            + `${more}</div><button type="button" class="mp-button" data-action="got-it">Got it</button></div>`;
+    }
+
+    function showNews() {
+        root().querySelector('.store-news-list').innerHTML = news().map(newsBox).join('');
+    }
+
+    async function gotIt(box) {
+        const list = box.parentElement;
+        saved.told = [...saved.told, box.dataset.news].slice(-100);
+        box.remove();
+        (list.querySelector('button') || document.getElementById('btn-share-theme')).focus({ preventScroll: true });
         await keep();
     }
 
@@ -145,7 +180,7 @@ const ThemeStore = (() => {
     function render() {
         const at = root().contains(document.activeElement) && document.activeElement;
         const place = at && [at.closest('[data-store-id]')?.dataset.storeId, at.dataset.action];
-        root().innerHTML = content();
+        root().innerHTML = `<div class="store-news-list">${news().map(newsBox).join('')}</div>${content()}`;
         ThemeMarketplace._filter();
         watchPictures();
         ThemeMarketplace._syncSelection(App.settings.appearance.theme);
@@ -215,6 +250,7 @@ const ThemeStore = (() => {
                 case 'report': window.electronAPI.themeStoreVisit('report', id); break;
                 case 'take-back': takeBack(id); break;
                 case 'retry': retry(event.target.closest('button')); break;
+                case 'got-it': gotIt(event.target.closest('.store-news')); break;
             }
         });
     }

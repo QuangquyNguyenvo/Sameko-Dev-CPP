@@ -82,7 +82,8 @@ async function writeCache(file, bytes) {
 
 /**
  * The published themes, newest list first; without a connection, the ones from last time.
- * @returns {Promise<{themes?: object[], offline?: boolean, error?: 'offline'|'newer'}>}
+ * `down`: the ids of those that were taken down, and when.
+ * @returns {Promise<{themes?: object[], down?: {id: string, at: number}[], offline?: boolean, error?: 'offline'|'newer'}>}
  */
 function list() {
     listing ||= readList().finally(() => { listing = null; });
@@ -107,6 +108,7 @@ async function readList() {
     if (!offline) sweepThumbs().catch(() => { });
     return {
         offline,
+        down: found.down,
         themes: found.themes.map(({ id, rev, added, theme, images }) => ({ id, rev, added, theme, thumb: !!images.thumb })),
     };
 }
@@ -270,9 +272,9 @@ async function sent(id) {
 }
 
 /**
- * The themes that came from this computer: the ids of the published ones, and those that were taken down.
+ * The themes that came from this computer: the ids of the published ones, and those that were taken down or refused.
  * Who never sent one asks nothing.
- * @returns {Promise<{ids: string[], down: {id: string, name: string, note: string}[]}>}
+ * @returns {Promise<{ids: string[], down: {id: string, at: number, state: string, name: string, note: string}[]}>}
  */
 async function mine() {
     const key = await senderKey();
@@ -280,7 +282,8 @@ async function mine() {
     const { ids, down } = await ask('/mine', key);
     return {
         ids: (Array.isArray(ids) ? ids : []).filter(packages.isId),
-        down: (Array.isArray(down) ? down : []).filter(one => isSentId(one?.id)).map(({ id, name, note }) => ({ id, name: String(name || ''), note: String(note || '') })),
+        down: (Array.isArray(down) ? down : []).filter(one => isSentId(one?.id))
+            .map(({ id, at, state, name, note }) => ({ id, at: Number(at) || 0, state: String(state), name: String(name || ''), note: String(note || '') })),
     };
 }
 

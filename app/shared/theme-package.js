@@ -510,7 +510,9 @@ function createThemePackage({ definitions, tags, bundled }) {
             seen.add(clean.id);
             themes.push(clean);
         }
-        return { themes, dropped: file.themes.length - themes.length };
+        const down = (Array.isArray(file.down) ? file.down : []).slice(0, MAX_THEMES)
+            .filter(one => isObject(one) && isId(one.id) && Number.isSafeInteger(one.at)).map(({ id, at }) => ({ id, at }));
+        return { themes, down, dropped: file.themes.length - themes.length };
     }
 
     /**

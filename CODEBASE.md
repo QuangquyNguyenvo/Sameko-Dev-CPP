@@ -208,8 +208,8 @@ such as Monaco and the Layouts popover, load through `loadScript()`.
   the pictures anew (a video or GIF as a short silent VP9 video, `encodeVideo()`) and sends the theme to
   `sameko.dev/api/themes` (`theme-server/`: D1 for the themes, KV for their pictures), or saves it as
   `<name>.sameko-theme.json`. The same server lists it for every app at once. The maintainer takes themes down at
-  `sameko.dev/theme-review`; whoever had one taken down waits there for approval from then on. The sender's own themes are marked "Yours"
-  and can be taken back in the app (`GET`/`DELETE /mine`, by the key in `state/theme-sender.json`), which also tells them once of a takedown. What a theme was last
+  `sameko.dev/theme-review`; whoever had one taken down waits there for approval from then on. **Restore** puts one back for 30 days (table `taken`, `restore()` in `api.mjs`). The sender's own themes are marked "Yours"
+  and can be taken back in the app (`GET`/`DELETE /mine`, by the key in `state/theme-sender.json`), which also says in Community that one was taken down or refused and why, until they press Got it. Whoever has a theme that was taken down (`down` in the list) is told so there too, without the reason (`news()` in `theme-store.js`). What a theme was last
   shared as is kept by the id of the person's theme (`ThemeStore.keepSent()`), so sharing it again updates it. Try the marketplace with a local server: `npm run dev:preview -- marketplace`.
   Tests: `test/unit/theme-{package,store,server}.js`, `test/gui/theme-store.js`.
 - **The gate refuses what it does not know:** a new kind of token, `componentStyle` or picture has to be allowed in
@@ -673,7 +673,7 @@ meanwhile cannot mix two files.
 | Explorer, terminal, debugger UI, checkpoints, completion | the loaded file under `src/features/` (see §4) |
 | Interactive terminal (real shell tabs) | `src/features/terminal/shell-terminal.js` + `src/styles/components/shell-terminal.css`, main side `app/services/terminal/`, `app/ipc/terminal-handlers.js`, `IPC.PTY` in `app/shared/constants.js` |
 | Theme colors / tokens / CSS | `theme-manager-builtins.js` (colors), `theme-manager.js` (logic) / `theme-tokens.js` / `src/styles/themes/*.css` |
-| Community themes, sharing a theme | `app/shared/theme-package.js` (what a theme may hold), `app/services/theme-store.js`, `src/renderer/ui/theme-store.js` and `theme-share.js`, `theme-server/api.mjs` and `docs/theme-review.html` (taking in, listing, taking down) |
+| Community themes, sharing a theme | `app/shared/theme-package.js` (what a theme may hold), `app/services/theme-store.js`, `src/renderer/ui/theme-store.js` and `theme-share.js`, `theme-server/api.mjs` and `docs/theme-review.html` (taking in, listing, taking down); `docs/assets/js/theme-window.js` and `docs/assets/css/theme-window.css` draw the card picture of `theme-marketplace.js` there: change both together |
 | Limits, flags, ports | `app/shared/constants.js` |
 
 ## 11. Browser extension — `extension/`

@@ -27,6 +27,8 @@ In the Cloudflare dashboard:
    ```
 6. Deploy the website again: bindings and secrets only reach a new deployment.
 
+After a change of `schema.sql`, run its line in step 5 again **before** the new code goes online.
+
 Then open `sameko.dev/theme-review` and type in `REVIEW_KEY`. The six themes it starts with mean it works.
 
 ## Taking a theme down
@@ -36,6 +38,15 @@ the picture and the name: look at **Published** now and then. The themes that ca
 at the top, with their real pictures. **Take down** needs a reason, which the sender reads in the app.
 Whoever installed the theme keeps their copy. The sender can remove their own theme in the app as well.
 
+Pressed the wrong one? **Restore** is on the same card right away, and under **Taken down** for 30 days. The
+theme comes back as it was, and its sender is free again unless another theme of theirs was taken down.
+Until then only you can see its pictures; after 30 days they are deleted. If somebody else published a theme
+under that name meanwhile, take that one down first.
+
+The next time they open Community, two kinds of people see that it was taken down, until they press **Got it**:
+its sender, with the reason, and whoever has the theme, without it. Nobody else is told. A refused theme
+is told to its sender only.
+
 From then on the themes of that sender appear under **Waiting** and are published only when you approve
 them. One nobody decides about is dropped after 60 days. The sender is a key on their computer, so
 somebody who deletes it is a new sender.
@@ -43,8 +54,8 @@ somebody who deletes it is a new sender.
 ## What it keeps
 
 The sender's key only as a hash, no address (a count for each network and day, gone the next day), and
-the pictures of a refused theme not at all. The free plans carry about 150 new themes a day and 900 MB
-of pictures; `LIMITS` in `api.mjs` stops before them. They also carry 100,000 requests a day for the
+the pictures of a refused theme not at all, those of one taken down for 30 days. The free plans carry
+about 150 new themes a day and 900 MB of pictures; `LIMITS` in `api.mjs` stops before them. They also carry 100,000 requests a day for the
 whole website, and D1 reads 5 million rows a day. Each time somebody opens the marketplace, the app asks
 for the list, which reads every theme: with 500 themes that is enough for about 10,000 openings a day.
 After that the app shows the list it had last, until 00:00 UTC. Pictures cost no rows, and each app asks

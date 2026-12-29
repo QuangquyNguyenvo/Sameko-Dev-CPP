@@ -1127,6 +1127,43 @@
     font: 700 15px 'Fredoka', 'Nunito', sans-serif;
 }
 
+/* A theme the person shared or has was taken down: over the cards. */
+.store-news {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 18px;
+    padding: 16px 18px 16px 20px;
+    border: 3px solid var(--error);
+    border-radius: 30px;
+    background: var(--pop-bg, var(--bg-panel));
+    color: var(--text-primary);
+}
+
+.store-news > .ico {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    color: var(--error);
+}
+
+.store-news > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.store-news p {
+    margin: 0;
+    font: 600 15px/1.45 'Fredoka', 'Nunito', sans-serif;
+    overflow-wrap: anywhere;
+}
+
+.store-news p:first-child {
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
 /* What happened, over the foot of the marketplace. */
 .mp-message {
     position: absolute;

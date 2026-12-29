@@ -36,6 +36,8 @@ export const LIMITS = {
 /** Pictures nobody decided about go away by themselves; so does the row, later. */
 const KEEP_FILES = 60 * DAY;
 const KEEP_ROWS = 180 * DAY;
+/** So long the reviewer can put back what was taken down. */
+const KEEP_TAKEN = 30 * DAY;
 /** The app is done with an upload after 24 minutes at the latest; a picture is written, or given up, within one. */
 const KEEP_UPLOADS = DAY / 24;
 const CLAIM = 60 * 1000;
@@ -169,8 +171,10 @@ async function submit(request, env) {
             AND EXISTS (SELECT 1 FROM themes WHERE themes.id = sent.theme_id AND themes.sender = sent.sender))`).bind(now - KEEP_ROWS),
         env.DB.prepare("UPDATE sent SET state = 'refused', note = 'Nobody could look at it in time. Please send it again.' WHERE state = 'waiting' AND at < ?").bind(now - KEEP_FILES),
         env.DB.prepare('DELETE FROM counts WHERE day <> ?').bind(day),
+        env.DB.prepare('DELETE FROM taken WHERE at < ?').bind(now - KEEP_TAKEN),
         env.DB.prepare(`SELECT COUNT(*) AS themes, COALESCE(SUM(LENGTH(CAST(theme AS BLOB)) + LENGTH(CAST(images AS BLOB))), 0) AS listBytes,
-            COALESCE(SUM(bytes), 0) + (SELECT COALESCE(SUM(bytes), 0) FROM sent WHERE state IN ('uploading', 'waiting')) AS held FROM themes`),
+            COALESCE(SUM(bytes), 0) + (SELECT COALESCE(SUM(bytes), 0) FROM sent WHERE state IN ('uploading', 'waiting'))
+            + (SELECT COALESCE(SUM(bytes), 0) FROM taken) AS held FROM themes`),
     ])).at(-1);
     if (held + bytes > LIMITS.storedBytes || listBytes > LIMITS.listBytes || (!owner && themes >= LIMITS.themes)) throw new Refusal(503, 'full');
     // Counted last: a try that was turned away for want of room is not one of the person's.
@@ -257,14 +261,18 @@ async function arrived(env, id, themeId, sender) {
     }
 }
 
-/** The published themes of one sender, which the app marks, and those that were taken down, which it tells the person. */
+/**
+ * The published themes of one sender, which the app marks, and those that were taken down or refused, which it
+ * tells the person. `at` sets one that was taken down twice apart. One that is in the list again is no news.
+ */
 async function ownList(request, env) {
     const sender = await senderOf(request);
     const [{ results: own }, { results: down }] = await env.DB.batch([
         env.DB.prepare('SELECT id FROM themes WHERE sender = ?').bind(sender),
-        env.DB.prepare("SELECT id, theme, note, MAX(at) FROM sent WHERE sender = ? AND state = 'taken-down' GROUP BY theme_id").bind(sender),
+        env.DB.prepare(`SELECT id, state, theme, note, MAX(at) AS at FROM sent WHERE sender = ?1 AND state IN ('taken-down', 'refused')
+            AND theme_id NOT IN (SELECT id FROM themes WHERE sender = ?1) GROUP BY theme_id ORDER BY at DESC`).bind(sender),
     ]);
-    return json({ ids: own.map(({ id }) => id), down: down.map(({ id, theme, note }) => ({ id, name: JSON.parse(theme).name, note })) });
+    return json({ ids: own.map(({ id }) => id), down: down.map(({ id, state, theme, note, at }) => ({ id, state, name: JSON.parse(theme).name, note, at })) });
 }
 
 /** The sender takes a theme back, also a version that still waits. Whoever installed it keeps their copy. */
@@ -291,14 +299,21 @@ async function status(request, env, id) {
 }
 
 // ---------------------------------------------------------------- the published themes
-/** The list every app reads. The rows are JSON already; taking them apart would cost time for each reader. */
+/**
+ * The list every app reads. The rows are JSON already; taking them apart would cost time for each reader.
+ * `down`: what was taken down and is not back, for the apps that have it; why is only for its sender (ownList()).
+ */
 async function list(request, env) {
-    const { results } = await env.DB.prepare('SELECT id, rev, added, theme, images FROM themes ORDER BY added DESC, id').all();
-    const tag = await sha256(results.map(({ id, rev }) => id + rev).join());
+    const [{ results }, { results: down }] = await env.DB.batch([
+        env.DB.prepare('SELECT id, rev, added, theme, images FROM themes ORDER BY added DESC, id'),
+        env.DB.prepare(`SELECT theme_id AS id, MAX(at) AS at FROM (SELECT theme_id, at FROM sent WHERE state = 'taken-down' UNION ALL SELECT theme_id, at FROM taken)
+            WHERE theme_id NOT IN (SELECT id FROM themes) GROUP BY theme_id ORDER BY at DESC, id LIMIT 1000`),
+    ]);
+    const tag = await sha256(JSON.stringify([results.map(({ id, rev }) => id + rev), down]));
     const headers = { ...HEADERS, 'cache-control': 'no-cache', etag: `"${tag}"`, 'content-type': 'application/json; charset=utf-8' };
     if (request.headers.get('if-none-match')?.includes(tag)) return new Response(null, { status: 304, headers });
     const themes = results.map(({ id, rev, added, theme, images }) => `{"id":"${id}","rev":"${rev}","added":"${added}","theme":${theme},"images":${images}}`);
-    return new Response(`{"format":"${packages.INDEX_FORMAT}","formatVersion":${packages.FORMAT_VERSION},"themes":[${themes.join()}]}`, { headers });
+    return new Response(`{"format":"${packages.INDEX_FORMAT}","formatVersion":${packages.FORMAT_VERSION},"themes":[${themes.join()}],"down":${JSON.stringify(down)}}`, { headers });
 }
 
 const picture = (bytes, type, cache = 'no-store') => new Response(bytes, { headers: { ...HEADERS, 'cache-control': cache, 'content-type': type, 'content-disposition': 'attachment' } });
@@ -345,6 +360,13 @@ async function sweep(env) {
 }
 
 // ---------------------------------------------------------------- the reviewer
+/** One that was taken down and can still be put back, in the shape of a row of `sent`. */
+async function takenRow(env, id) {
+    const found = await env.DB.prepare('SELECT * FROM taken WHERE id = ? AND at >= ?').bind(id, Date.now() - KEEP_TAKEN).first();
+    if (!found) throw new Refusal(404, 'not-found');
+    return { ...found, theme: JSON.parse(found.theme), files: JSON.parse(found.images) };
+}
+
 async function file(env, sent, kind) {
     if (!KINDS.includes(kind) || !sent.files[kind]) throw new Refusal(404, 'not-found');
     const bytes = await env.FILES.get(`${sent.id}/${kind}`, { type: 'arrayBuffer' });
@@ -352,13 +374,15 @@ async function file(env, sent, kind) {
     return picture(bytes, TYPES[extOf(sent.theme, kind)]);
 }
 
-/** What waits; and of the published ones what the list of the apps does not say. */
+/** What waits, what was taken down lately, and of the published ones what the list of the apps does not say. */
 async function overview(env) {
     const { results: published } = await env.DB.prepare('SELECT id, changed, source FROM themes').all();
     const { results } = await env.DB.prepare(`SELECT sent.*, themes.id IS NOT NULL AS is_update FROM sent
         LEFT JOIN themes ON themes.id = sent.theme_id WHERE state = 'waiting' ORDER BY at LIMIT 50`).all();
+    const { results: taken } = await env.DB.prepare('SELECT * FROM taken WHERE at >= ? ORDER BY at DESC LIMIT 50').bind(Date.now() - KEEP_TAKEN).all();
     return json({
         published,
+        taken: taken.map(({ id, at, note, theme_id: themeId, rev, changed, theme, images, source }) => ({ id: themeId, rev, changed, source, theme: JSON.parse(theme), images: JSON.parse(images), taken: { id, note, until: at + KEEP_TAKEN } })),
         themes: results.map(({ id, theme_id: themeId, at, theme, files, source, is_update: isUpdate }) => {
             const parsed = JSON.parse(theme);
             const kinds = Object.keys(JSON.parse(files)).map(kind => ({ kind, video: extOf(parsed, kind) === 'webm' }));
@@ -406,15 +430,19 @@ async function publish(env, sent, isUnseen = false) {
         await copyPictures(env, sent, hold);   // first: a listed theme always has them
         await enlist(env, sent, hold, isUnseen);
     } catch (error) {
-        // What was copied belongs to no theme.
-        await quietly(env.DB.prepare('UPDATE dropped SET until = ? WHERE hold = ?').bind(Date.now(), hold).run());
-        await sweep(env);
+        await letGo(env, hold);
         // Often it failed because it was decided meanwhile.
         if ((await row(env, sent.id)).state !== 'waiting') throw new Refusal(409, 'closed');
         throw error;
     }
     await dropFiles(env, sent.id, sent.files);
     await sweep(env);   // those of the version before
+}
+
+/** Nothing came of publishing: what was copied for it belongs to no theme. */
+async function letGo(env, hold) {
+    await quietly(env.DB.prepare('UPDATE dropped SET until = ? WHERE hold = ?').bind(Date.now(), hold).run());
+    await sweep(env);
 }
 
 const pause = () => new Promise(resolve => setTimeout(resolve, LIMITS.retry));
@@ -469,24 +497,85 @@ async function enlist(env, { id, theme_id: themeId, sender, theme, files }, hold
 /**
  * Whoever installed it keeps their copy. The name is free again.
  * The page says which version it showed (`rev`): another one may have come under this name meanwhile.
+ * The answer has the id under which restore() finds it, or null if its pictures could not be kept.
  */
 async function takeDown(request, env, themeId) {
     const body = await readJson(request);
     const note = reasonIn(body);
-    const now = Date.now();
     const rev = typeof body.rev === 'string' ? body.rev : null;
     const isIt = 'themes.id = ? AND themes.rev = COALESCE(?, themes.rev)';
-    const { results: [gone] } = (await env.DB.batch([
-        env.DB.prepare(`UPDATE sent SET state = 'taken-down', at = ?, note = ? WHERE theme_id = ? AND state = 'published' AND EXISTS (SELECT 1 FROM themes WHERE ${isIt})`)
-            .bind(now, note, themeId, themeId, rev),
-        env.DB.prepare(`INSERT OR IGNORE INTO watched (sender) SELECT sender FROM themes WHERE ${isIt} AND sender IS NOT NULL`).bind(themeId, rev),
-        env.DB.prepare(`${DROP} WHERE ${isIt}`).bind(now, themeId, rev),
-        env.DB.prepare(`DELETE FROM themes WHERE ${isIt} RETURNING id`).bind(themeId, rev),
-    ])).at(-1);
-    if (!gone) {
+    const shown = await env.DB.prepare(`SELECT rev, theme, images FROM themes WHERE ${isIt}`).bind(themeId, rev).first();
+    const refuse = async () => {
         const isOther = await env.DB.prepare('SELECT 1 FROM themes WHERE id = ?').bind(themeId).first();
         throw isOther ? new Refusal(409, 'changed') : new Refusal(404, 'not-found');
+    };
+    if (!shown) return refuse();
+    const id = newId();
+    const images = JSON.parse(shown.images);
+    // That it can be put back is worth less than that it goes: without its pictures it goes all the same.
+    const isKept = await keepPictures(env, id, JSON.parse(shown.theme), images);
+    const now = Date.now();
+    let gone;
+    let taken;
+    try {
+        [{ results: [taken] }, , , , { results: [gone] }] = await env.DB.batch([
+            env.DB.prepare(`INSERT INTO taken (id, at, note, theme_id, sender, rev, added, changed, theme, images, bytes, source)
+                SELECT ?, ?, ?, id, sender, rev, added, changed, theme, images, bytes, source FROM themes WHERE id = ? AND rev = ? AND ? RETURNING id`)
+                .bind(id, now, note, themeId, shown.rev, isKept ? 1 : 0),
+            env.DB.prepare(`UPDATE sent SET state = 'taken-down', at = ?, note = ? WHERE theme_id = ? AND state = 'published' AND EXISTS (SELECT 1 FROM themes WHERE ${isIt})`)
+                .bind(now, note, themeId, themeId, rev),
+            env.DB.prepare(`INSERT OR IGNORE INTO watched (sender) SELECT sender FROM themes WHERE ${isIt} AND sender IS NOT NULL`).bind(themeId, rev),
+            env.DB.prepare(`${DROP} WHERE ${isIt}`).bind(now, themeId, rev),
+            env.DB.prepare(`DELETE FROM themes WHERE ${isIt} RETURNING id`).bind(themeId, rev),
+        ]);
+    } finally {
+        if (!taken) await dropFiles(env, id, images);
     }
+    if (!gone) return refuse();
+    await sweep(env);
+    return json({ taken: taken ? id : null, until: now + KEEP_TAKEN });
+}
+
+/** Copy the public pictures of a theme to where only the reviewer sees them. @returns {Promise<boolean>} whether all are there */
+async function keepPictures(env, id, theme, images) {
+    const copies = await Promise.allSettled(Object.entries(images).map(async ([kind, { sha256: hash }]) => {
+        const bytes = await env.FILES.get(`files/${publicName(theme, kind, hash)}`, { type: 'arrayBuffer' });
+        if (!bytes) throw new Error(`${kind} is not there`);
+        await env.FILES.put(`${id}/${kind}`, bytes, { expirationTtl: KEEP_TAKEN / 1000 });
+    }));
+    for (const { reason } of copies) if (reason) console.error(reason);
+    return copies.every(({ status }) => status === 'fulfilled');
+}
+
+/** Put a theme back as it was before it was taken down. Its sender is told nothing bad any more. */
+async function restore(env, id) {
+    const taken = await takenRow(env, id);
+    const hold = newId();
+    let back;
+    try {
+        await copyPictures(env, taken, hold);   // first: a listed theme always has them
+        // The row that came back with the first statement, not another theme that has the name now.
+        const isBack = 'EXISTS (SELECT 1 FROM taken JOIN themes ON themes.id = taken.theme_id AND themes.rev = taken.rev AND themes.changed = taken.changed WHERE taken.id = ?)';
+        [, , , , { results: [back] }] = await env.DB.batch([
+            env.DB.prepare(`INSERT INTO themes (id, sender, rev, added, changed, theme, images, bytes, source)
+                SELECT theme_id, sender, rev, added, changed, theme, images, bytes, source FROM taken WHERE id = ?
+                ON CONFLICT (id) DO NOTHING`).bind(id),
+            env.DB.prepare(`UPDATE sent SET state = 'published', note = '' WHERE theme_id = ? AND state = 'taken-down' AND at = ? AND ${isBack}`).bind(taken.theme_id, taken.at, id),
+            // Watched because of this one only: then its sender is free again.
+            env.DB.prepare(`DELETE FROM watched WHERE sender = ? AND ${isBack}
+                AND NOT EXISTS (SELECT 1 FROM sent WHERE sent.sender = watched.sender AND state IN ('taken-down', 'refused'))`).bind(taken.sender, id),
+            env.DB.prepare(`DELETE FROM dropped WHERE hold = ? AND ${isBack}`).bind(hold, id),
+            env.DB.prepare(`DELETE FROM taken WHERE id = ? AND ${isBack} RETURNING id`).bind(id, id),
+        ]);
+        if (!back) {
+            await takenRow(env, id);   // another tab was quicker
+            throw new Refusal(409, 'name-used');
+        }
+    } catch (error) {
+        await letGo(env, hold);
+        throw error;
+    }
+    await dropFiles(env, id, taken.files);
     await sweep(env);
     return json({});
 }
@@ -503,7 +592,8 @@ async function route(request, env) {
         await requireKey(request, env.REVIEW_KEY);
         if (is('GET', first)) return overview(env);
         if (is('POST', first, second, third) && second === 'published') return takeDown(request, env, third);
-        if (is('GET', first, second, third)) return file(env, await row(env, second), third);
+        if (is('POST', first, second, third) && second === 'taken') { await readJson(request); return restore(env, third); }
+        if (is('GET', first, second, third)) return file(env, await row(env, second).catch(() => takenRow(env, second)), third);
         if (is('POST', first, second)) return decide(request, env, second);
     } else {
         if (is('POST')) return submit(request, env);

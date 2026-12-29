@@ -29,6 +29,23 @@ CREATE TABLE IF NOT EXISTS themes (
     source TEXT NOT NULL DEFAULT ''
 );
 
+-- Themes the reviewer took down, as they were, to put one back that was taken down by mistake. Their pictures
+-- are in KV under <id>/<kind>, for the reviewer only. Both go after 30 days.
+CREATE TABLE IF NOT EXISTS taken (
+    id       TEXT PRIMARY KEY,
+    at       INTEGER NOT NULL,          -- when it was taken down; its rows in `sent` have the same time
+    note     TEXT NOT NULL,             -- why
+    theme_id TEXT NOT NULL,             -- the rest is its row in `themes`
+    sender   TEXT,
+    rev      TEXT NOT NULL,
+    added    TEXT NOT NULL,
+    changed  INTEGER NOT NULL,
+    theme    TEXT NOT NULL,
+    images   TEXT NOT NULL,
+    bytes    INTEGER NOT NULL,
+    source   TEXT NOT NULL
+);
+
 -- Senders who had a theme refused or taken down: their next ones wait for the reviewer.
 CREATE TABLE IF NOT EXISTS watched (
     sender TEXT PRIMARY KEY

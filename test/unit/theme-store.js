@@ -225,6 +225,12 @@ async function check(name, fn) {
             assert.strictEqual(row.source, 'https://example.com/me');
             assert.ok(Buffer.from(server.env.files.get(`files/${sha256(WALLPAPER)}.webp`)).equals(WALLPAPER));
 
+            const at = Date.now();
+            server.env.sqlite.prepare("UPDATE sent SET state = 'taken-down', at = ?, note = 'Why'").run(at);
+            server.env.sqlite.exec("CREATE TABLE kept AS SELECT * FROM themes WHERE id = 'hoa-dao'; DELETE FROM themes WHERE id = 'hoa-dao'");
+            assert.deepStrictEqual(await store.mine(), { ids: [], down: [{ id, at, state: 'taken-down', name: 'Hoa Đào', note: 'Why' }] });
+            server.env.sqlite.exec("INSERT INTO themes SELECT * FROM kept; DROP TABLE kept; UPDATE sent SET state = 'published'");
+
             await assert.rejects(store.takeBack('../review'), /nothing was sent/);
             server.env.sqlite.exec("CREATE TRIGGER broken BEFORE UPDATE ON sent WHEN NEW.state = 'removed' BEGIN SELECT RAISE(ABORT, 'broken'); END");
             await assert.rejects(store.takeBack('hoa-dao'), /500/, 'nobody is told it is gone while it is not');

@@ -1,0 +1,304 @@
+/* The small window of theme-window.js. These are the .tp rules of the app's src/styles/themes/themes-marketplace.css,
+   word for word: test/unit/theme-server.js compares them, so change them there and copy them here. */
+
+/* The app's fonts are not on the website; its own rounded one stands in for them. */
+@font-face {
+    font-family: 'Nunito';
+    src: url('../fonts/quicksand-700.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Fredoka';
+    src: url('../fonts/quicksand-700.woff2') format('woff2');
+}
+
+.tp {
+    position: relative;
+    display: block;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    container-type: inline-size;
+    isolation: isolate;
+    background: linear-gradient(135deg, var(--tp-base, #1a2530), var(--tp-base-2, #101820));
+}
+
+.tp-wall {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--tp-wall-position, center);
+    opacity: var(--tp-wall-opacity, 1);
+    filter: brightness(var(--tp-wall-brightness, 1));
+    pointer-events: none;
+    transition: transform 0.5s ease;
+}
+
+.tp-ui {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1.6cqw;
+    padding: 2.6cqw;
+    color: var(--tp-text-2);
+    font-family: 'Nunito', sans-serif;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.tp-island {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    background: linear-gradient(var(--tp-panel), var(--tp-panel)), var(--tp-editor);
+}
+
+.tp-ico {
+    flex: none;
+    width: 2.9cqw;
+    height: 2.9cqw;
+    fill: currentColor;
+}
+
+.tp-head {
+    display: flex;
+    flex: none;
+    gap: 1.6cqw;
+    height: 7.6cqw;
+}
+
+.tp-head .tp-island {
+    gap: 0.5cqw;
+    padding: 0 1cqw;
+    border-radius: 3.5cqw;
+}
+
+.tp-logo {
+    padding: 0.5cqw 1.7cqw;
+    border-radius: 99px;
+    background: var(--tp-logo);
+    color: var(--tp-btn-text);
+    font: 700 3cqw/1.2 'Fredoka', 'Nunito', sans-serif;
+}
+
+.tp-btn {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 5cqw;
+    height: 5cqw;
+    border-radius: 1.6cqw;
+}
+
+.tp-btn.tp-on {
+    background: color-mix(in srgb, var(--tp-accent) 18%, transparent);
+    color: var(--tp-accent);
+}
+
+.tp-tabs {
+    flex: 1;
+    overflow: hidden;
+}
+
+.tp-tab {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.9cqw;
+    height: 5cqw;
+    padding: 0 1.1cqw 0 2cqw;
+    border-radius: 99px;
+    background: var(--tp-btn);
+    color: var(--tp-btn-text);
+    font: 800 2.6cqw/1 'Nunito', sans-serif;
+    white-space: nowrap;
+}
+
+.tp-x {
+    width: 1.7cqw;
+    height: 1.7cqw;
+    opacity: 0.75;
+}
+
+.tp-plus {
+    width: 2.5cqw;
+    height: 2.5cqw;
+    margin-left: 0.8cqw;
+}
+
+.tp-run {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.7cqw;
+    height: 5cqw;
+    padding: 0 1.3cqw 0 2cqw;
+    border-radius: 99px;
+    background: var(--tp-btn);
+    color: var(--tp-btn-text);
+}
+
+.tp-run .tp-ico {
+    width: 2.5cqw;
+    height: 2.5cqw;
+}
+
+.tp-run .tp-run-caret {
+    width: 1.9cqw;
+    height: 1.9cqw;
+}
+
+.tp-head .tp-win {
+    gap: 1.6cqw;
+    padding: 0 1.9cqw;
+}
+
+.tp-win .tp-ico {
+    width: 2.1cqw;
+    height: 2.1cqw;
+}
+
+.tp-main {
+    display: flex;
+    flex: 1;
+    gap: 1.6cqw;
+    min-height: 0;
+}
+
+.tp-editor,
+.tp-io {
+    border: 1px solid var(--tp-border);
+    border-radius: 3cqw;
+}
+
+.tp-editor {
+    flex: 1;
+    align-items: stretch;
+    overflow: hidden;
+    background: var(--tp-code-bg);
+}
+
+.tp-code {
+    flex: 1;
+    min-width: 0;
+    padding: 1.8cqw 0;
+    color: var(--tp-fg);
+    font: 3.1cqw/1.6 'JetBrains Mono', Consolas, monospace;
+    white-space: pre;
+    text-align: left;
+}
+
+.tp-ln {
+    display: block;
+}
+
+.tp-ln-active {
+    background: var(--tp-line);
+}
+
+.tp-ln > b {
+    display: inline-block;
+    width: 4.6cqw;
+    margin-right: 2.4cqw;
+    color: var(--tp-gutter);
+    font-weight: 400;
+    text-align: right;
+}
+
+.tp-ln-active > b {
+    color: var(--tp-gutter-active);
+}
+
+.tp-caret {
+    display: inline-block;
+    width: 0.45cqw;
+    height: 1.2em;
+    margin-left: 0.3cqw;
+    vertical-align: -0.25em;
+    background: var(--tp-cursor);
+}
+
+.tp-side {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 1.6cqw;
+    width: 21cqw;
+}
+
+.tp-io {
+    flex: 1;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 0.9cqw;
+    padding: 0 1.8cqw;
+    background: var(--tp-editor);
+}
+
+.tp-io-head {
+    display: flex;
+    align-items: center;
+    gap: 1cqw;
+    color: var(--tp-io-text);
+    font: 800 1.9cqw/1 'Nunito', sans-serif;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.tp-io-head > b {
+    flex: none;
+    width: 1.4cqw;
+    height: 1.4cqw;
+    border-radius: 50%;
+    background: var(--tp-dot);
+    box-shadow: 0 0 0 0.45cqw color-mix(in srgb, var(--tp-dot) 22%, transparent);
+}
+
+.tp-ac {
+    margin-left: auto;
+    padding: 0.3cqw 0.9cqw;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--tp-ok) 22%, transparent);
+    color: var(--tp-ok);
+    font-size: 1.7cqw;
+    letter-spacing: 0;
+}
+
+.tp-io-text {
+    color: var(--tp-io-text);
+    font: 2.6cqw/1.2 'JetBrains Mono', Consolas, monospace;
+    white-space: nowrap;
+}
+
+.tp-status {
+    flex: none;
+    gap: 1cqw;
+    height: 4.2cqw;
+    padding: 0 2cqw;
+    border-radius: 99px;
+    font: 800 2.1cqw/1 'Nunito', sans-serif;
+    white-space: nowrap;
+}
+
+.tp-status > b {
+    width: 1.2cqw;
+    height: 1.2cqw;
+    border-radius: 50%;
+    background: var(--tp-ok);
+}
+
+.tp-status-right {
+    display: flex;
+    align-items: center;
+    gap: 1.6cqw;
+    margin-left: auto;
+}
+
+.tp-chip {
+    padding: 0.35cqw 1.4cqw;
+    border-radius: 99px;
+    background: var(--tp-btn);
+    color: var(--tp-btn-text);
+}

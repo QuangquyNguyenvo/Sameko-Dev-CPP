@@ -582,19 +582,88 @@ function gif(colors, hundredths) {
         await does('troi-dem', 'use');
         const badge = id => page.isVisible(`${card(id)} .mp-badge`);
         assert.deepStrictEqual([await badge('troi-dem'), await badge('everforest')], [true, false]);
-        const answer = await fetch(`${process.env.SAMEKO_THEME_SERVER}/review/published/troi-dem`, { method: 'POST', headers: { authorization: `Bearer ${KEYS.REVIEW_KEY}`, 'content-type': 'application/json' }, body: '{"refuse":"Too dark"}' });
-        assert.strictEqual(answer.status, 200);
+        const review = async (address, body) => {
+            const answer = await fetch(process.env.SAMEKO_THEME_SERVER + '/review' + address, { method: 'POST', headers: { authorization: `Bearer ${KEYS.REVIEW_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+            assert.strictEqual(answer.status, 200);
+            return answer.json();
+        };
+        const box = page.locator('.store-news:visible');
+        const words = () => box.locator('p').allTextContents();
+        const NEWS = ['"Trời Đêm" was taken down from Community', 'Reason: Too <b>dark</b>', 'Your next themes appear once someone has looked at them.'];
+        const { taken } = await review('/published/troi-dem', { refuse: 'Too <b>dark</b>' });
+        const other = await review('/published/peach-hills', { refuse: 'Not here' });
+        assert.strictEqual(await has('peach-hills'), false);
         await comeBack();
         await page.waitForSelector(card('troi-dem'), { state: 'detached' });
-        assert.strictEqual(await said(), 'warning: "Trời Đêm" was taken down: Too dark');
-        await page.evaluate(() => ThemeMarketplace._say(''));
+        await box.waitFor();
+        assert.deepStrictEqual(await words(), NEWS, 'nothing about a theme the person never had');
+        await comeBack();
+        await box.waitFor();
+        assert.strictEqual(await box.count(), 1, 'it stays until it was read');
+        await box.locator('button').click();
+        assert.strictEqual(await box.count(), 0);
         await comeBack();
         await page.waitForTimeout(300);
-        assert.strictEqual(await page.locator('.mp-message:visible').count(), 0, 'once');
+        assert.strictEqual(await box.count(), 0, 'what was read is over');
+
+        // Put back, it is there again; taken down once more, that is news again.
+        await review('/taken/' + taken, {});
+        await review('/taken/' + other.taken, {});
+        await comeBack();
+        await page.waitForSelector(card('troi-dem'));
+        assert.deepStrictEqual([await badge('troi-dem'), await box.count()], [true, 0]);
+        await wear('troi-dem');
+        await review('/published/troi-dem', { refuse: 'Again' });
+        await comeBack();
+        await box.waitFor();
+        assert.deepStrictEqual(await words(), [NEWS[0], 'Reason: Again', NEWS[2]], 'once, although they have it from Community too');
+        await page.evaluate(() => ThemeManager.deleteTheme('community--troi-dem').then(() => ThemeMarketplace.refreshCatalog()));
+        await box.locator('button').click();
+        assert.strictEqual(await box.count(), 0);
+        await comeBack();
+        await page.waitForTimeout(300);
+        assert.strictEqual(await box.count(), 0);
         await share({});
         assert.match(await send(), /It appears in Community once someone has looked at it/, 'from then on somebody looks first');
         await leave();
-        server.env.sqlite.exec('DELETE FROM watched; DELETE FROM sent');
+        server.env.sqlite.exec('DELETE FROM watched; DELETE FROM sent; DELETE FROM taken');
+    });
+
+    await t.check('who has a theme that was taken down is told so, once, and keeps it; who does not is told nothing', async () => {
+        const review = async (address, body) => {
+            const answer = await fetch(process.env.SAMEKO_THEME_SERVER + '/review' + address, { method: 'POST', headers: { authorization: `Bearer ${KEYS.REVIEW_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+            assert.strictEqual(answer.status, 200);
+            return (await answer.json()).taken;
+        };
+        const box = page.locator('.store-news:visible');
+        const settled = async () => { await comeBack(); await page.waitForTimeout(300); return box.count(); };
+        const before = await active();
+        await comeBack();
+        await wear('moonlit-tide');
+        assert.strictEqual(await has('peach-hills'), false);
+        const never = await review('/published/peach-hills', { refuse: 'Not here' });
+        assert.strictEqual(await settled(), 0);
+        const first = await review('/published/moonlit-tide', { refuse: 'Between us' });
+        assert.strictEqual(await settled(), 1);
+        assert.deepStrictEqual(await box.locator('p').allTextContents(), ['"Moonlit Tide" was taken down from Community', 'You can keep using it.']);
+        assert.ok(!(await (await fetch(process.env.SAMEKO_THEME_SERVER + '/index.json')).text()).includes('Between us'), 'why is for its sender');
+        assert.ok(await has('moonlit-tide'));
+        await review('/taken/' + first, {});
+        assert.strictEqual(await settled(), 0, 'a slip that was put right is no news');
+        const again = await review('/published/moonlit-tide', { refuse: 'x' });
+        assert.strictEqual(await settled(), 1);
+        await box.locator('button').click();
+        assert.deepStrictEqual([await box.count(), await settled()], [0, 0]);
+        await page.evaluate(() => ThemeMarketplace.closeMarketplace());
+        assert.strictEqual(await page.locator('.store-news').count(), 0, 'nothing outside Community');
+        for (const id of [never, again]) await review('/taken/' + id, {});
+        await comeBack();
+        await page.waitForSelector(card('moonlit-tide'));
+        await page.evaluate(async theme => {
+            await ThemeMarketplace.wear(theme);
+            await ThemeManager.deleteTheme('community--moonlit-tide');
+            ThemeMarketplace.refreshCatalog();
+        }, before);
     });
 
     await t.check('sharing again starts from what was shared; what waits can be taken back', async () => {
@@ -940,6 +1009,105 @@ function gif(colors, hundredths) {
         assert.strictEqual(await page.inputValue('[data-field="author"]'), 'Bống', 'remembered from last time');
         await leave();
         assert.ok(await page.locator('.tcf-footer').isVisible(), 'the Customizer stays open');
+    });
+
+    // ------------------------------------------------------------------ sameko.dev/theme-review
+    await t.check('the review page: a theme taken down by a slip is restored on its card, or later from its own page', async () => {
+        server.list = null;
+        const opened = app.waitForEvent('window');
+        await app.evaluate(({ BrowserWindow }, url) => { new BrowserWindow({ show: false, width: 1200, height: 900 }).loadURL(url); }, new URL('/theme-review.html', process.env.SAMEKO_THEME_SERVER).href);
+        const site = await opened;
+        const errors = [];
+        site.on('pageerror', error => errors.push(error.message));
+        try {
+            await site.fill('#key', KEYS.REVIEW_KEY);
+            await site.click('#enter button');
+            const one = site.locator('.card', { hasText: 'Peach Hills' });
+            const press = (name) => one.getByRole('button', { name, exact: true }).click();
+            const title = (words) => site.waitForFunction(right => document.getElementById('title').textContent === right, words);
+            const tab = async (name) => { await site.click(`[data-page="${name}"]`); await site.waitForSelector(`[data-page="${name}"][aria-pressed="true"]`); };
+            const ids = async () => (await (await fetch(process.env.SAMEKO_THEME_SERVER + '/index.json')).json()).themes.map(theme => theme.id).sort();
+            await one.waitFor();
+            const all = await ids();
+            const without = all.filter(id => id !== 'peach-hills');
+            const [many, fewer] = [all.length, without.length].map(n => `${n} themes published`);
+            await title(many);
+            assert.strictEqual(await one.locator('.pictures img').count(), 2);
+
+            await press('Take down…');
+            await press('Take down');
+            assert.deepStrictEqual(await ids(), all, 'not without a reason');
+            await press('Back');
+            await press('Take down…');
+            await one.locator('input').fill('Oops');
+            await press('Take down');
+            await title(fewer);
+            assert.deepStrictEqual(await ids(), without);
+            assert.match(await one.textContent(), /Taken down: Oops\. You can restore it until /);
+            await press('Restore');
+            await title(many);
+            assert.deepStrictEqual(await ids(), all);
+
+            await press('Take down…');
+            await press('Take down');
+            await title(fewer);
+            assert.strictEqual(await site.textContent('[data-page="taken"]'), 'Taken down (1)');
+            await tab('taken');
+            await title('1 theme taken down');
+            // Its pictures are not public any more; the reviewer still sees them.
+            await site.waitForFunction(() => { const list = [...document.querySelectorAll('.card img')]; return list.length === 3 && list.every(img => img.src.startsWith('blob:') && img.naturalWidth > 0); });
+            await press('Restore');
+            await title('Themes taken down');
+            assert.deepStrictEqual(await ids(), all);
+            await tab('published');
+            await title(many);
+            await tab('taken');
+            await site.getByText('Nothing was taken down in the last 30 days.').waitFor();
+            assert.deepStrictEqual(errors, []);
+        } finally { await site.close(); }
+    });
+
+    await t.check('the review page draws a theme as its card in the app does, whatever the theme leaves out', async () => {
+        let state = 7;
+        const random = (n) => { state = (Math.imul(state, 1103515245) + 12345) >>> 0; return (state >>> 8) % n; };
+        const digits = (n) => Array.from({ length: n }, () => random(16).toString(16)).join('');
+        const color = () => [() => '#' + digits([3, 4, 6, 8][random(4)]), () => `rgb(${random(256)}, ${random(256)}, ${random(256)})`, () => `rgba(${random(256)},${random(256)}, ${random(256)}, 0.${random(10)}${1 + random(9)})`][random(3)]();
+        const some = (from, needed = []) => Object.fromEntries(Object.entries(from).filter(([key]) => needed.includes(key) || random(2)).map(([key, make]) => [key, make()]));
+        const colorKeys = ['accent', 'textPrimary', 'textSecondary', 'bgPanel', 'editorBg', 'bgOceanLight', 'bgOceanMedium', 'bgOceanDeep', 'bgOceanDark', 'textMuted', 'border', 'borderStrong', 'terminalText', 'success', 'warning', 'btnPrimaryBg', 'btnPrimaryText', 'buttonTextOnAccent'];
+        const editorKeys = ['background', 'foreground', 'lineHighlight', 'cursor', 'lineNumber', 'lineNumberActive'];
+        const drawn = Array.from({ length: 400 }, () => ({
+            colors: some({ ...Object.fromEntries(colorKeys.map(key => [key, color])), bgOpacity: () => random(101), bgBrightness: () => random(201), bgPosition: () => ['left top', 'center', '20% 80%'][random(3)], appBackground: () => ['app.webp', 'app.webm', '', 'assets/backgrounds/mocha.webm', 'assets/backgrounds/background.jpg'][random(5)] }, colorKeys.slice(0, 5)),
+            editor: { base: ['vs', 'vs-dark'][random(2)], ...some({ ...Object.fromEntries(editorKeys.map(key => [key, color])), bracketPairs: () => Array.from({ length: random(4) }, color) }, ['background', 'foreground']),
+                syntax: some(Object.fromEntries(['comment', 'keyword', 'string', 'number', 'type', 'function', 'variable', 'operator', 'bracket'].map(key => [key, () => ({ color: ['', '#'][random(2)] + digits([3, 4, 6, 8][random(4)]), fontStyle: ['', 'italic', 'bold italic', 'bold'][random(4)] })]))) },
+        }));
+        /** How many of the themes the two draw differently, and the first of those. */
+        const compare = (source) => page.evaluate(([code, list]) => {
+            (0, eval)(code);
+            const tell = (node) => {
+                if (node.nodeType === Node.TEXT_NODE) return /^\s*\n\s*$/.test(node.data) ? [] : [node.data];
+                const of = (name) => node.style.getPropertyValue(name).trim();
+                const own = [...node.style].filter(name => name.startsWith('--')).sort().map(name => name + ': ' + of(name));
+                const ink = of('color');
+                return [[node.localName, [...node.classList].join(' '), node.getAttribute('href'), ink && (ThemeManager._monacoColor(ink) || ink), of('font-style'), ...own, ...[...node.childNodes].flatMap(tell)]];
+            };
+            const holder = document.createElement('div');
+            const different = [];
+            for (const theme of [...ThemeManager.themes.values(), ...list]) {
+                holder.innerHTML = ThemeMarketplace._renderPreview(ThemeMarketplace.drawingOf(structuredClone(theme)), '');
+                holder.querySelector('.tp-wall')?.remove();   // where the picture is differs by nature
+                const [app, web] = [holder.firstElementChild, window.drawThemeWindow(structuredClone(theme))].map(node => JSON.stringify(tell(node)));
+                if (app !== web) different.push([app, web]);
+            }
+            return [different.length, different[0]];
+        }, [source, drawn]);
+        const source = fs.readFileSync(path.join(ROOT, 'docs', 'assets', 'js', 'theme-window.js'), 'utf8');
+        const [count, first] = await compare(source);
+        assert.strictEqual(count, 0, JSON.stringify(first));
+        for (const [code, mistake] of [['c.textMuted ?? c.textSecondary', 'c.textMuted'], ["css(c.buttonTextOnAccent, '#ffffff')", "'#ffffff'"], ["'#0431fa' : '#ffd700'", "'#ffd700' : '#0431fa'"], ['if (editor.bracketPairs?.length)', 'if (false)'],
+            ['? 100 : 50)', '? 50 : 100)'], ["dataset.code === 'type' &&", "dataset.code !== 'type' &&"], ['>main.cpp', '>a.cpp'], ['i === 3', 'i === 2'], ['c.bgOceanDeep ?? c.accent', 'c.accent']]) {
+            assert.ok(source.includes(code), code);
+            assert.ok((await compare(source.replace(code, () => mistake)))[0] > 0, 'nobody noticed: ' + mistake);
+        }
     });
 
     await t.check('no address outside the app was asked for by the page, and nothing broke', () => {

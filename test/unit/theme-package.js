@@ -348,6 +348,10 @@ check('a list from a newer app still shows its themes, without what is new', () 
     const { themes } = readIndex(index([entry('a', e => { e.theme.colors.somethingNew = 'url(x)'; e.theme.motion = {}; e.stars = 5; e.images.later = {}; })], { motd: '<b>x</b>' }));
     assert.strictEqual(themes.length, 1);
     assert.ok(!('somethingNew' in themes[0].theme.colors) && !('motion' in themes[0].theme) && !('stars' in themes[0]) && !('later' in themes[0].images));
+    const at = 1798000000000;
+    const down = [{ id: 'good', at, note: 'x' }, { id: '../x', at }, { id: 'no-time' }, { id: 'text', at: '<b>' }, null, 'good', [], { id: 'half', at: 0.5 }];
+    assert.deepStrictEqual(readIndex(index([], { down })).down, [{ id: 'good', at }]);
+    for (const none of [undefined, null, {}, 'good', 5]) assert.deepStrictEqual(readIndex(index([], { down: none })).down, []);
     assert.throws(() => readIndex(index([], { formatVersion: 2 })), error => error.code === 'newer');
 });
 
