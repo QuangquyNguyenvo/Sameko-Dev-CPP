@@ -10,9 +10,6 @@
 // ============================================================================
 // KEYBOARD SHORTCUTS
 // ============================================================================
-// ============================================================================
-// KEYBOARD SHORTCUTS
-// ============================================================================
 
 let currentShortcutMap = new Map();
 let debugShortcutMap = new Map();      // only during a debug session, and before the others
@@ -288,6 +285,8 @@ function initShortcuts() {
         // A theme editing session owns focus. Text fields retain native undo/redo;
         // only the configured Save actions are dispatched to the draft.
         if (window.ThemeCustomizer?.popup) {
+            if (e.key === 'Escape' && ThemeMarketplace.isOpen()) { handleSettingsEscape(e); return; }
+            if (document.querySelector('.ts-overlay')) return;   // the Share dialog is on top
             const action = currentShortcutMap.get(normalizeKeyCombo(e));
             if (action === 'save' || action === 'saveAs') {
                 e.preventDefault();
@@ -526,7 +525,7 @@ async function formatCode(editor = null, { silent = false } = {}) {
             return true;
         } else {
             setStatus('error', 'Format failed');
-            log(`Format failed: ${result.error}`, 'error');
+            log(`Format failed: ${I18n.t(result.error)}`, 'error');
         }
     } catch (err) {
         setStatus('error', 'Format error');
@@ -551,7 +550,7 @@ function addFunctionPrototypes(editor = null) {
     }
     const skipped = [...new Set(result.skipped)].join(', ');
     const logSkipped = () => {
-        if (skipped) log(I18n.t('Skipped (templates, default arguments or auto): {0}', skipped), 'info');
+        if (skipped) log(I18n.t('Skipped, they need more than a prototype: {0}', skipped), 'info');
     };
     if (!result.prototypes.length) {
         setStatus('ready', 'Every function below main already has a prototype');

@@ -17,7 +17,7 @@ const STYLE_ARGS = {
         '--attach-namespaces',
         '--attach-classes',
         '--attach-inlines',
-        '--add-braces',
+        // No --add-braces: with a loop macro (rep, FOR) after an if it moved the else or broke the code.
         '--align-pointer=type'
     ],
     'allman': [

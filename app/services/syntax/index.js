@@ -51,12 +51,9 @@ module.exports = {
     checkSyntax,
 
     // GCC
-    checkSyntaxGcc: gccChecker.checkSyntax,
-    parseGccOutput: gccChecker.parseGccOutput,
     cancelSyntaxCheck: gccChecker.cancelSyntaxCheck,
 
     // Clangd LSP
-    initClangd: clangdService.init,
     warmupClangd: clangdService.warmup,
     getClangdCompletions: clangdService.getCompletions,
     getClangdHover: clangdService.getHover,
@@ -68,7 +65,5 @@ module.exports = {
     prepareClangdRename: clangdService.prepareRename,
     clangdRename: clangdService.rename,
     closeClangdDocument: clangdService.closeDocument,
-    shutdownClangd: clangdService.shutdown,
-    isClangdAvailable: clangdService.isAvailable,
     onClangdSettingsChanged: clangdService.onSettingsChanged,
 };

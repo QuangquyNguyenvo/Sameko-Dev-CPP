@@ -35,13 +35,13 @@ function stripJsonComments(text) {
             const end = text.indexOf('*/', i + 2);
             i = end < 0 ? n : end + 2;
         } else {
+            // A trailing comma; one in a string is followed by its quote.
+            if (ch === '}' || ch === ']') out = out.replace(/,\s*$/, '');
             out += ch;
             i++;
         }
     }
-    // Trailing commas: a comma followed only by whitespace before } or ]. Strings are intact
-    // here, so this regex could only misfire on a string that ends in ",  }" — not worth parsing.
-    return out.replace(/,(\s*[}\]])/g, '$1');
+    return out;
 }
 
 /** The lang a snippet goes to: its own `scope`, else the file name (cpp.json), else C/C++. */

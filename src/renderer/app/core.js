@@ -49,9 +49,6 @@ const DEFAULT_SETTINGS = {
         useLLD: true,
         singleFileMode: true,
         largeStack: true,   // a 256 MB stack, as judges give (buildCompileFlags; Linux: run-launcher.js)
-        fastDebugMode: true,
-        disableExceptions: false,
-        disableRTTI: false,
         extraFlags: ''
     },
     execution: {
@@ -774,9 +771,9 @@ async function initThemesForMonaco() {
 }
 
 /**
- * Phase 08 §2.1 — additively fold legacy Settings "Background URL"
- * (perTheme[id].bgUrl) into the canonical `theme-bg-<id>` store before the
- * first theme apply. Copy-only: never deletes, so both UIs keep working.
+ * Copies backgrounds that older versions kept in settings.json (perTheme[id].bgUrl) into the saved
+ * backgrounds of builtin themes (state/themes.json), before the first theme is applied. The old
+ * value is left in place.
  */
 async function migrateLegacyThemeBackgrounds() {
     if (typeof ThemeManager !== 'undefined'
@@ -1049,6 +1046,14 @@ function editorPopupLayer() {
         layer = Object.assign(document.createElement('div'), { id: 'editor-popups', className: 'monaco-editor' });
         layer.append(document.createElement('div'));
         document.body.append(layer);
+        // Monaco listens for keys inside the editor's own element only, and the rename box is here.
+        layer.addEventListener('keydown', (e) => {
+            const command = { Enter: 'acceptRenameInput', Escape: 'cancelRenameInput' }[e.key];
+            if (!command || e.isComposing || !e.target.closest('.rename-box')) return;
+            e.preventDefault();
+            e.stopPropagation();
+            (App.activeEditor === 2 && App.editor2 ? App.editor2 : App.editor).trigger('keyboard', command, null);
+        });
     }
     return layer.firstElementChild;
 }

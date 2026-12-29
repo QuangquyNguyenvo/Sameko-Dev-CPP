@@ -42,6 +42,8 @@ check('c + cpp scope is C/C++', by('cf').lang === 'c-cpp');
 check('a .code-snippets file without scope is C/C++',
     VsCodeSnippets.parse('{"a":{"prefix":"a","body":"b"}}', 'mine.code-snippets')[0].lang === 'c-cpp');
 check('"//" inside a string survives', VsCodeSnippets.stripJsonComments('{"a":"http://x"}') === '{"a":"http://x"}');
+check('commas inside the text stay, trailing ones go', JSON.stringify(JSON.parse(VsCodeSnippets.stripJsonComments(
+    '{"a": ["foo(${1:a}, ${2:, })", "int a[] = {1, 2, };", /* c */ ] , }'))) === JSON.stringify({ a: ['foo(${1:a}, ${2:, })', 'int a[] = {1, 2, };'] }));
 let threw = false;
 try { VsCodeSnippets.parse('[1, 2]', 'x.json'); } catch (_) { threw = true; }
 check('a JSON array is not a snippets file', threw);

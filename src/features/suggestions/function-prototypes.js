@@ -6,7 +6,8 @@
  *
  * Only top-level functions count. Functions inside a namespace or class, templates,
  * `auto` without a trailing return type and functions with default arguments are left
- * out and reported as skipped: their prototype needs more than a copy of the header.
+ * out and reported as skipped: their prototype needs more than a copy of the header. So are
+ * functions inside an #if, and those whose types come only below main.
  */
 const FunctionPrototypes = (() => {
     const NOT_NAMES = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'sizeof', 'decltype',
@@ -18,8 +19,9 @@ const FunctionPrototypes = (() => {
     /**
      * Same length as `text`, with comments, string/char literals and preprocessor lines
      * turned into spaces (newlines kept), so offsets and line numbers still match.
+     * `directives` gets the preprocessor lines, as [offset, text].
      */
-    function blank(text) {
+    function blank(text, directives = []) {
         const out = text.split('');
         const wipe = (from, to) => { for (let k = from; k < to; k++) if (out[k] !== '\n') out[k] = ' '; };
         let i = 0;
@@ -30,6 +32,7 @@ const FunctionPrototypes = (() => {
             if (lineStart && c === '#') {
                 let j = i;
                 while (j < text.length && text[j] !== '\n') j += text[j] === '\\' && text[j + 1] === '\n' ? 2 : 1;
+                directives.push([i, text.slice(i, j)]);
                 wipe(i, j); i = j; continue;
             }
             if (c !== ' ' && c !== '\t' && c !== '\r') lineStart = false;
@@ -43,7 +46,7 @@ const FunctionPrototypes = (() => {
                 const j = end < 0 ? text.length : end + 2;
                 wipe(i, j); i = j; continue;
             }
-            const raw = c === 'R' && text[i + 1] === '"' && !/\w/.test(text[i - 1] || '')
+            const raw = c === 'R' && text[i + 1] === '"' && /(?:^|\W)(?:u8|[uUL])?$/.test(text.slice(Math.max(0, i - 3), i))
                 ? /^R"([^()\\\s]{0,16})\(/.exec(text.slice(i, i + 20)) : null;
             if (raw) {
                 const close = ')' + raw[1] + '"';
@@ -51,8 +54,8 @@ const FunctionPrototypes = (() => {
                 const j = end < 0 ? text.length : end + close.length;
                 wipe(i, j); i = j; continue;
             }
-            // A ' between digits is a C++14 digit separator (1'000'000), not a char literal.
-            if (c === '"' || (c === "'" && !/[0-9a-fA-F]/.test(text[i - 1] || ''))) {
+            // A ' in a number is a C++14 digit separator (1'000'000), not a char literal.
+            if (c === '"' || (c === "'" && !/(?:^|[^\w'])\d[\w']*$/.test(text.slice(Math.max(0, i - 80), i)))) {
                 let j = i + 1;
                 while (j < text.length && text[j] !== c && text[j] !== '\n') j += text[j] === '\\' ? 2 : 1;
                 wipe(i, Math.min(j + 1, text.length)); i = j + 1; continue;
@@ -81,6 +84,8 @@ const FunctionPrototypes = (() => {
     /** Spacing-insensitive form used to compare two declarations. */
     const keyOf = (s) => squash(s).replace(/\s*([*&<>,\[\]():])\s*/g, '$1');
 
+    const ONLY_QUALIFIERS = /^(?:(?:const|volatile|struct|class|enum|union|typename|register)\s*)+$/;
+
     /** `float inputArray[]` -> `float[]`; `const vector<int> &v` -> `const vector<int> &`. */
     function typeOnly(param) {
         const p = squash(param);
@@ -92,7 +97,7 @@ const FunctionPrototypes = (() => {
         if (!name) return p;
         const before = body.slice(0, name.index).trimEnd();
         // One word (`int`, `string`) or a type keyword at the end (`unsigned int`): no name.
-        if (!before || /::$/.test(before) || TYPE_WORDS.has(name[1])) return p;
+        if (!before || /::$/.test(before) || TYPE_WORDS.has(name[1]) || ONLY_QUALIFIERS.test(before)) return p;
         if (!/[\w>*&]$/.test(before)) return p;
         return before + arrays;
     }
@@ -129,7 +134,7 @@ const FunctionPrototypes = (() => {
         const name = nameMatch[1];
         const ret = before.slice(0, nameMatch.index);
         if (NOT_NAMES.has(name) || !ret.trim() || /[=(){}]/.test(ret)) return null;
-        if (/::\s*$/.test(ret) || /\boperator\b/.test(ret)) return { member: true };
+        if (/::\s*~?\s*$/.test(ret) || /\boperator\b/.test(ret)) return { member: true };
         if (/^\s*(?:return|else|case|goto|throw|using|typedef|delete)\b/.test(ret)) return null;
         return {
             name,
@@ -147,13 +152,51 @@ const FunctionPrototypes = (() => {
         return head.name + '(' + types.map(keyOf).join(',') + ')';
     }
 
+    /** The types and constants a top-level piece of code (what stands before a `;` or `{`) gives names to. */
+    function introducedBy(seg) {
+        const names = [];
+        const type = /\b(?:struct|class|union|enum(?:\s+(?:class|struct))?)\s+([A-Za-z_]\w*)/.exec(seg);
+        if (type) names.push(type[1]);
+        const alias = /^\s*using\s+(?:([A-Za-z_]\w*)\s*=|(?!namespace\b)[\w:\s]*::\s*([A-Za-z_]\w*)\s*$)/.exec(seg);
+        if (alias) names.push(alias[1] || alias[2]);
+        // `typedef … X`, and the X of `typedef struct { … } X`, which stands alone after the brace.
+        const last = /^\s*(?:typedef\b[^]*?)?\b([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*$/.exec(seg);
+        if (last && (/^\s*typedef\b/.test(seg) || !/\s/.test(seg.trim()))) names.push(last[1]);
+        const pointer = /^\s*typedef\b[^]*?\(\s*\*\s*([A-Za-z_]\w*)\s*\)/.exec(seg);
+        if (pointer) names.push(pointer[1]);
+        if (/^\s*(?:(?:static|inline)\s+)*(?:const|constexpr)\b/.test(seg)) {
+            for (const m of seg.matchAll(/([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*(?:=|,|$)/g)) names.push(m[1]);
+        }
+        return names.filter((name) => !TYPE_WORDS.has(name));
+    }
+
+    /** For an offset: the #if branches it is in, outermost first. */
+    function branchFinder(directives) {
+        const steps = [[0, []]];
+        let id = 0;
+        for (const [at, line] of directives) {
+            const kind = /^#\s*(if|elif|else|endif)/.exec(line)?.[1];
+            if (!kind) continue;
+            const now = steps[steps.length - 1][1];
+            const outer = kind === 'if' ? now : now.slice(0, -1);
+            steps.push([at, kind === 'endif' ? outer : [...outer, ++id]]);
+        }
+        return (offset) => steps.findLast(([at]) => at <= offset)[1];
+    }
+
     /**
      * @param {string} text  the whole source file
      * @returns {{ main: boolean, insertLine: number, prototypes: string[], names: string[], skipped: string[] }}
      *   `insertLine` is the 1-based line the prototypes go above (main's first line).
      */
     function analyze(text) {
-        const src = blank(text);
+        text = text.replace(/\r\n/g, '\n');
+        const directives = [];
+        const src = blank(text, directives);
+        const branchAt = branchFinder(directives);
+        const known = new Set();   // names of types and constants there are above main
+        const late = new Set();    // and those that come only below it
+        const introduce = (names) => { for (const name of names) if (!known.has(name)) (main ? late : known).add(name); };
         const declared = new Set();
         const found = [];
         let main = null;
@@ -170,7 +213,7 @@ const FunctionPrototypes = (() => {
                         const entry = { head, startOffset, seg: text.slice(segStart, i) };
                         if (head.name === 'main' && !main) main = entry;
                         else found.push({ ...entry, afterMain: !!main });
-                    }
+                    } else if (!head) introduce(introducedBy(seg));
                 }
                 depth++;
                 segStart = i + 1;
@@ -178,10 +221,11 @@ const FunctionPrototypes = (() => {
                 depth = Math.max(0, depth - 1);
                 segStart = i + 1;
             } else if (c === ';') {
-                // Only a declaration above main helps main; one below it changes nothing.
-                if (depth === 0 && !main) {
+                if (depth === 0) {
                     const head = parseHead(src.slice(segStart, i));
-                    if (head && head.name) declared.add(signatureKey(head));
+                    // Only a declaration above main helps main; one below it changes nothing.
+                    if (head && head.name && !main) declared.add(signatureKey(head));
+                    if (!head) introduce(introducedBy(src.slice(segStart, i)));
                 }
                 segStart = i + 1;
             }
@@ -190,13 +234,22 @@ const FunctionPrototypes = (() => {
         const result = { main: !!main, insertLine: 0, prototypes: [], names: [], skipped: [] };
         if (!main) return result;
         result.insertLine = text.slice(0, main.startOffset).split('\n').length;
+        for (const [at, line] of directives) {
+            const macro = /^#\s*define\s+([A-Za-z_]\w*)/.exec(line);
+            if (macro && at < main.startOffset) known.add(macro[1]);
+            else if (macro && !known.has(macro[1])) late.add(macro[1]);
+        }
+        const mainBranch = branchAt(main.startOffset);
         for (const f of found) if (!f.afterMain) declared.add(signatureKey(f.head));
         for (const f of found) {
             if (!f.afterMain) continue;
             const key = signatureKey(f.head);
             if (declared.has(key)) continue;
             const params = splitTopLevel(f.head.params);
-            if (f.head.template || f.head.deduced || params.some(hasDefaultArgument)) {
+            const words = `${f.head.ret} ${params.map(typeOnly).join(' ')} ${f.head.tail}`.match(/[A-Za-z_]\w*/g) || [];
+            if (f.head.template || f.head.deduced || params.some(hasDefaultArgument)
+                || words.some((word) => late.has(word) || word === 'decltype' || word === 'noreturn')
+                || /\bextern\s*"/.test(f.seg) || branchAt(f.startOffset).some((id, i) => mainBranch[i] !== id)) {
                 result.skipped.push(f.head.name);
                 continue;
             }

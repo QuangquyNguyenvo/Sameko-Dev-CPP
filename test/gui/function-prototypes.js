@@ -59,6 +59,43 @@ const SOURCE = 'int main() {\n    return (int)loadArray(nullptr, 3);\n}\n\nfloat
             if (!titles.some(x => x.includes('Add function prototypes above main'))) throw new Error(JSON.stringify(titles));
         });
 
+        await t.check('Quick Fix opens after a slow answer, also when new errors arrive meanwhile, it is pressed twice, or the caret is on blank space', async () => {
+            const opened = await page.evaluate(async () => {
+                const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+                const model = App.editor.getModel();
+                const menu = () => [...document.querySelectorAll('.action-widget')].some(el => el.offsetHeight > 20 && el.textContent.includes('Slow fix'));
+                const slow = monaco.languages.registerCodeActionProvider('cpp', {
+                    async provideCodeActions() {
+                        await wait(1500);   // as clangd does while it reads the file again
+                        return { actions: [{ title: 'Slow fix', kind: 'quickfix', edit: { edits: [] } }], dispose() { } };
+                    }
+                });
+                const results = [];
+                for (const [presses, column] of [[1, 20], [2, 20], [1, 1]]) {
+                    App.editor.focus();
+                    App.editor.setPosition({ lineNumber: 2, column });
+                    App.editor.trigger('test', 'hideCodeActionWidget');
+                    await wait(300);
+                    results.push(menu());
+                    for (let i = 0; i < presses; i++) {
+                        if (i) await wait(700);
+                        App.editor.trigger('test', 'editor.action.quickFix');
+                        monaco.editor.setModelMarkers(model, 'test', [{
+                            severity: monaco.MarkerSeverity.Error, message: `new ${presses} ${i}`,
+                            startLineNumber: 2, startColumn: 5, endLineNumber: 2, endColumn: 11,
+                        }]);
+                    }
+                    for (let i = 0; i < 40 && !menu(); i++) await wait(100);
+                    results.push(menu());
+                }
+                App.editor.trigger('test', 'hideCodeActionWidget');
+                monaco.editor.setModelMarkers(model, 'test', []);
+                slow.dispose();
+                return results;
+            });
+            if (String(opened) !== 'false,true,false,true,false,true') throw new Error('closed, open for each expected: ' + opened);
+        });
+
         await t.check('no page errors', async () => {
             if (pageErrors.length) throw new Error(pageErrors.join('\n'));
         });

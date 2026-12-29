@@ -111,6 +111,7 @@ async function formatCode(code, style = 'google') {
     }
 
     const { getStyleArgs } = require('./styles');
+    const { withRawStringsOf } = require('../../shared/cpp-text');
     const args = getStyleArgs(style);
 
     return new Promise((resolve) => {
@@ -127,10 +128,10 @@ async function formatCode(code, style = 'google') {
 
         astyle.on('close', (exitCode) => {
             if (exitCode === 0) {
-                resolve({
-                    success: true,
-                    code: Buffer.concat(out).toString('utf-8')
-                });
+                const formatted = withRawStringsOf(code, Buffer.concat(out).toString('utf-8'));
+                resolve(formatted === null
+                    ? { success: false, error: 'AStyle changed a raw string, so the code is left as it was.' }
+                    : { success: true, code: formatted });
             } else {
                 resolve({
                     success: false,

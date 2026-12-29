@@ -302,7 +302,7 @@ window.registerCppIntellisense = function (monaco) {
             if (quote) {
                 if (c === '\\') i++;
                 else if (c === quote) quote = null;
-            } else if (c === '"' || c === '\'') {
+            } else if (c === '"' || (c === '\'' && !/(?:^|[^\w'])\d[\w']*$/.test(text.slice(0, i)))) {   // not the ' of 1'000
                 quote = c;
             } else if (c === '/' && text[i + 1] === '/') {
                 return true;

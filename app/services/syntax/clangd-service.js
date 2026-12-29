@@ -1181,12 +1181,30 @@ async function prepareRename(request) {
     }
 }
 
+/**
+ * clangd takes solve() in two solutions for one symbol. Files that each have a main() are programs of
+ * their own, so what is in the others is another symbol.
+ */
+async function areOwnPrograms(uris) {
+    for (const uri of uris) {
+        let text = documentText.get(uri);
+        if (text === undefined) {
+            try { text = await fs.promises.readFile(localPathFromUri(uri), 'utf8'); } catch (_) { return false; }
+        }
+        if (!/^[ \t]*(?:[\w:]+[ \t\r\n]+)*main[ \t]*\(/m.test(text)) return false;
+    }
+    return true;
+}
+
 /** Only edits of this one document are applied: other files may have unsaved text in their tabs. */
 async function rename(request) {
     try {
-        const done = await requestOnDocument(request, uri => sendRequest('textDocument/rename', {
-            textDocument: { uri }, position: request.position, newName: request.newName
-        }));
+        let declared = null;
+        const done = await requestOnDocument(request, async uri => {
+            const at = { textDocument: { uri }, position: request.position };
+            declared = await sendRequest('textDocument/declaration', at);
+            return sendRequest('textDocument/rename', { ...at, newName: request.newName });
+        });
         if (!done?.result) return { error: RENAME_REFUSED };
         const { changes, documentChanges } = done.result;
         const groups = documentChanges
@@ -1196,8 +1214,12 @@ async function rename(request) {
             const file = localPathFromUri(target) || '';
             return IS_WIN || IS_MAC ? file.toLowerCase() : file;
         };
-        if (groups.length !== 1 || fold(groups[0][0]) !== fold(done.uri)) return { error: RENAME_OTHER_FILES };
-        const edits = groups[0][1];
+        const own = groups.filter(([target]) => fold(target) === fold(done.uri));
+        // clangd does not list a header's own lines, but it knows that the name is declared there.
+        const others = [...groups.map(([target]) => target), ...[declared || []].flat().map(place => place.uri || place.targetUri)]
+            .filter(target => fold(target) !== fold(done.uri));
+        if (own.length !== 1 || (others.length && !await areOwnPrograms([done.uri, ...others]))) return { error: RENAME_OTHER_FILES };
+        const edits = own[0][1];
         if (!Array.isArray(edits) || !edits.every(edit => edit.range && typeof edit.newText === 'string')) {
             return { error: RENAME_REFUSED };
         }
