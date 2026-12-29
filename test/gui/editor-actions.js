@@ -35,7 +35,7 @@ async function main() {
             try { await page.waitForSelector('.rename-box input:visible', { timeout: 5000 }); break; } catch (err) { if (tries > 4) throw err; }
         }
         await page.waitForFunction(() => document.activeElement?.closest('.rename-box'));
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await page.keyboard.type(name);
         await page.keyboard.press(key);
         await page.waitForSelector('.rename-box input:visible', { state: 'detached' });
@@ -79,7 +79,7 @@ async function main() {
             assert.equal(await text(), solution(1).replaceAll('solve', 'answer'));
             await page.keyboard.type('// ');
             assert.ok((await text()).includes('// '), 'the editor has the keyboard again');
-            await page.keyboard.press('Control+Z');
+            await page.keyboard.press('ControlOrMeta+Z');
         });
 
         await t.check('Rename Symbol in the right pane', async () => {
@@ -104,24 +104,25 @@ async function main() {
         await t.check('the status bar tells of the tab in front, not of the one before', async () => {
             const wrong = file('wrong.cpp', 'int main() { return missing; }\n');
             const right = file('right.cpp', 'int main() { return 0; }\n');
-            const problems = n => page.waitForFunction(n => {
+            // How many errors one mistake is depends on the clangd: version 18 has two for this.
+            const problems = wanted => page.waitForFunction(wanted => {
                 const tab = App.tabs.find(x => x.id === App.activeTabId);
-                return monaco.editor.getModelMarkers({ resource: tab.model.uri }).filter(m => m.severity === 8).length === n
+                return monaco.editor.getModelMarkers({ resource: tab.model.uri }).some(m => m.severity === 8) === wanted
                     && document.getElementById('status').textContent.trim() !== 'Typing…' && !isLiveChecking;
-            }, n);
+            }, wanted);
             await open(wrong);
             await page.evaluate(() => scheduleLiveCheck());
-            await problems(1);
+            await problems(true);
             const bar = () => page.evaluate(() => `${document.getElementById('status').textContent.trim()} | ${document.querySelector('#status-errors-count b').textContent}`);
             const withError = await bar();
             await open(right);
             await page.waitForTimeout(2500);
-            await problems(0);
+            await problems(false);
             const clean = await bar();
             assert.notEqual(clean, withError);
             await open(wrong);
             await page.waitForTimeout(2500);
-            await problems(1);
+            await problems(true);
             const back = await bar();
             assert.ok(!/No issues/i.test(back), back);
         });
