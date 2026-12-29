@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- **Faster start, less memory**: on our Windows test PC the window appears about 30% sooner the first time (0.76 → 0.52 s) and about 20% sooner after that (0.60 → 0.47 s). With a video background the app usually takes about 20% less memory (449 → 354 MB); how much depends on your graphics card, and some starts save little.
+- **Faster start, less memory**: on our Windows test PC the window appears about 20% sooner (1.05 → 0.84 s the first time, 0.88 → 0.66 s after that). With a video background the app takes about 20% less memory (431 → 345 MB); how much depends on your graphics card.
 
 ### Fixed
 
