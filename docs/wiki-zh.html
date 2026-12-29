@@ -59,7 +59,7 @@
                 "@id": "https://sameko.dev/wiki-zh#article",
                 "headline": "Sameko Dev C++ 文档：安装、GCC 16 编译器配置与 IDE 使用指南",
                 "alternativeHeadline": "少一点折腾，多一点开发。",
-                "dateModified": "2026-12-29",
+                "dateModified": "2026-12-30",
                 "description": "在 Windows、Linux 或 macOS 上安装 Sameko Dev C++，配置 GCC 16 和 C++26，并使用测试、调试器、代码片段、主题和 Competitive Companion。",
                 "url": "https://sameko.dev/wiki-zh",
                 "inLanguage": "zh-CN",
@@ -153,7 +153,7 @@
             </div>
             <div class="wiki-hero-wave" aria-hidden="true"></div>
             <div class="wiki-hero-copy" data-reveal>
-                <a class="wiki-release-pill" href="/changelog"><b>v1.6.2</b> 更新日志 &rarr;</a>
+                <a class="wiki-release-pill" href="/changelog"><b>v1.6.3</b> 更新日志 &rarr;</a>
                 <h1 id="wiki-hero-title">Sameko <span class="hl">Wiki<svg class="hl__squiggle" viewBox="0 0 220 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 14C24 4 40 22 60 13S96 4 116 13s36 9 56 0 32-7 44-2"/></svg><svg class="hl__shine" viewBox="0 0 40 40" aria-hidden="true"><path pathLength="1" d="M9 31 4 22M20 26 19 12M31 29l7-9"/></svg></span></h1>
                 <p>了解如何在电脑上安装 Sameko，以及如何使用各项功能。</p>
                 <form class="wiki-search" id="wiki-search-form" role="search">
@@ -585,6 +585,7 @@ int main() {
                         <h3>比赛与题单</h3>
                         <p>在资源管理器中，<b>Contest</b> 和 <b>Collections</b> 会把题目放在一起，并为每道题保存状态（如 Done）、笔记和已保存的思路。</p>
                         <p><b>比赛计时：</b>点击资源管理器顶部的时钟按钮即可开始倒计时。它会一直显示在状态栏中，并在剩余 15 分钟和 5 分钟时提醒你。打开比赛时，它还会记录每道题的解出时间；时间到后，没解出的题会进入 <b>UPSOLVE</b>（补题），所有比赛共用这一个列表。</p>
+                        <p><b>秒表与计时器：</b>位于 <b>Run</b> 旁边的时钟按钮。秒表为每道题单独计时；计时器可选 15、30、45 分钟、1 小时或自定义时长。底部面板的 <b>HOURS</b> 标签页显示你每天使用本应用的时长。</p>
                     </section>
 
                     <!-- SAMEKO COMPANION -->
@@ -697,6 +698,9 @@ int main() {
 
                         <h3>Theme Customizer（主题定制器）</h3>
                         <p>点击实时预览中的任意部分即可更改其颜色。可以添加图片或视频作为背景，并用滑块调节不透明度。导出主题即可分享，背景会一并带上。每个改动过的颜色都有各自的撤销，<kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Ctrl</kbd> + <kbd>Y</kbd> 用于撤销和重做。</p>
+                        <h3>社区主题</h3>
+                        <p><b>Theme Marketplace</b> 打开后首先显示 <b>Community</b>，里面是大家制作的主题。点击 <b>Use</b> 即可立即使用，也可以按名称、深色或浅色以及标签查找。</p>
+                        <p><b>Share a theme</b> 可以分享你自己的主题，无需账号，所有人马上就能看到。在自己的主题卡片上，<b>Edit</b> 可以再次修改（包括名称），垃圾桶按钮可以将其移除。只有分享该主题的电脑才能修改它。如果只想发给某个人，请使用 <b>Share &rsaquo; Save as a file</b>，对方用 <b>Import File</b> 打开即可。</p>
                         <div class="callout tip">
                             <div class="callout-title">缩放与动画</div>
                             <p>Settings &rsaquo; Appearance 中还有 <b>Interface Scale</b>（80&ndash;200%；Auto 会在 4K 屏幕上自动放大）、用来关闭主题背景视频的 <b>Animated Background</b>，以及关闭所有动画的 <b>Reduce Motion</b>。</p>

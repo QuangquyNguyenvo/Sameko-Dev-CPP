@@ -1,6 +1,6 @@
 # Sameko Dev C++
 
-> Sameko Dev C++ is a free, open-source (MIT) C++ IDE for Windows, Linux and macOS (beta), built on Electron and the Monaco editor. On Windows it bundles GCC 16.1.0 (MinGW), clangd and GDB, so you can write, compile, run and debug C++ without installing a compiler. The Linux AppImage and the macOS beta (Apple Silicon) use the compiler, debugger and clangd installed on the system. Current version: 1.6.2 (released 2026-12-23).
+> Sameko Dev C++ is a free, open-source (MIT) C++ IDE for Windows, Linux and macOS (beta), built on Electron and the Monaco editor. On Windows it bundles GCC 16.1.0 (MinGW), clangd and GDB, so you can write, compile, run and debug C++ without installing a compiler. The Linux AppImage and the macOS beta (Apple Silicon) use the compiler, debugger and clangd installed on the system. Current version: 1.6.3 (released 2026-12-30).
 
 It is aimed at beginners, students and competitive programmers. Key facts:
 
@@ -8,7 +8,7 @@ It is aimed at beginners, students and competitive programmers. Key facts:
 - Live diagnostics from clangd (about 100–130 ms), with g++ -fsyntax-only as fallback.
 - GDB debugger (LLDB on macOS) with breakpoints, watchpoints, pictures of variables (graphs, trees, tables, stacks, queues, linked lists) redrawn at every step, threads, call stack, and changing a value while paused.
 - Judge-style "Run All Tests" (-O2, AC/WA/TLE/MLE/RE, real wall time and peak memory), stress testing with a generator and brute force, testlib checkers and interactors, and problems that read and write files such as BAI.INP / BAI.OUT.
-- Real terminal tabs (PowerShell, cmd, bash, zsh) beside the program output, and a contest clock with an Upsolve list of unsolved problems.
+- Real terminal tabs (PowerShell, cmd, bash, zsh) beside the program output, and a contest clock with an Upsolve list of unsolved problems. A stopwatch and a timer beside Run, and an HOURS tab with the time spent in the app.
 - Graph Preview: draws a test input as a graph (edge lists, adjacency lists, adjacency matrices, trees), edited with the mouse.
 - Competitive Companion integration to import problems and tests from online judges.
 - Submit from the app (Ctrl+Alt+S) through the Sameko Companion browser extension (also on Firefox Add-ons): Codeforces, AtCoder, CSES, QOJ.ac, VNOJ, LQDOJ, dmoj.ca, HNOJ, LTOJ and 28tech.
@@ -17,6 +17,7 @@ It is aimed at beginners, students and competitive programmers. Key facts:
 - Markdown preview, AStyle formatting with format on save, and plain-text support for test files (.txt, .inp, .out, .ans).
 - Window layouts like VS Code, CLion, Code::Blocks or Dev-C++ (View → Layouts), panels that can be dragged anywhere, and keyboard profiles of the same IDEs.
 - Snippets (VS Code snippet files can be imported), checkpoints (local history), settings backup to one file, 12 themes including the flat Plain Dark, a Reduce Motion switch, and a Theme Customizer with background images or video.
+- Community themes inside the app: use a theme somebody else made with one press, or share your own without an account.
 - Two Windows downloads: an installer (.exe, auto-updates) and a portable zip that runs from a USB drive without admin rights.
 - Interface in English, Tiếng Việt and 简体中文; optional Vim Mode.
 - No ads, no account, no telemetry.

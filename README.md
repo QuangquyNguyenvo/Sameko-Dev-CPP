@@ -235,7 +235,7 @@ Start from one of 12 themes, or build your own.
 
 <img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Live preview** of every color<br />
 <img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Your own image or video** as the background<br />
-<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Share a theme** as one file<br clear="all" />
+<img src="src/assets/vectors/icon-star.svg" alt="" width="16" align="absmiddle" />&nbsp;&nbsp;**Community themes**: use one, or share yours<br clear="all" />
 
 <br />
 
@@ -252,6 +252,10 @@ Start from one of 12 themes, or build your own.
 
 </div>
 
+- **Community themes (1.6.3).** Put on a theme somebody else made with one press, or share your own without an account.
+- **Stopwatch and Timer (1.6.3).** One clock button beside Run; each problem keeps its own time.
+- **HOURS (1.6.3).** How long you have spent in the IDE: today, by the hour, and day by day.
+- **Faster start, less memory (1.6.3).** The window appears about 20% sooner than in 1.6.2 on our Windows test PC.
 - **A real terminal (1.6.2).** Press **+** in the TERMINAL panel for PowerShell, cmd, bash or zsh, right beside your program's output.
 - **See your variables (1.6.2).** The debugger draws vectors, stacks, queues, maps, linked lists, trees and graphs, and redraws them at every step.
 - **Contest clock and Upsolve (1.6.2).** Time a contest from the explorer, then find the problems you did not solve in one list.
