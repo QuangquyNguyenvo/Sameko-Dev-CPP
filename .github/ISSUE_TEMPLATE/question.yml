@@ -21,4 +21,4 @@ body:
     attributes:
       label: Sameko version and system
       description: The version is in Settings → About.
-      placeholder: 1.6.2, Windows 11
+      placeholder: 1.6.3, Windows 11

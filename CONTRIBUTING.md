@@ -57,7 +57,7 @@ A report is quick to fix when it has these four things:
 | 👣 | **Steps** to make it happen | Open a contest folder, right-click a file, click **Rename** |
 | 🎯 | **What you expected** | A box to type the new name |
 | 💥 | **What happened** | The menu stays open and no button works |
-| 💻 | **Your version and system** | Sameko 1.6.2, Windows 11. The version is in `Settings → About` |
+| 💻 | **Your version and system** | Sameko 1.6.3, Windows 11. The version is in `Settings → About` |
 
 A screenshot or a short video helps a lot. If the bug depends on your code, paste the smallest program that still shows it.
 

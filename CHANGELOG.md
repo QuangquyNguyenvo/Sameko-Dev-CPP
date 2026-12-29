@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.6.3] - 2026-12-30
+
+Themes made by everyone, a stopwatch and timer beside Run, your hours in the IDE, and a faster start.
+
 ### Added
 
 - **Community themes** in the Theme Marketplace: put on a theme somebody else made with one press, and undo it with another. Search by name, dark or light, and tags. **Share** sends your own theme straight from the app, without an account; its background can be a picture, a GIF or a short video. It is there for everyone right away. **Edit** on your own card changes it later, its name too, and whoever has it is offered the update. You can also remove it again, and unsuitable themes are taken down, which Community tells whoever shared or has them.
@@ -1069,7 +1073,9 @@ A full code audit, Electron 44, a reworked interface (floating cards, Explorer, 
 - Keyboard shortcuts for all major actions
 - Custom frameless window with native controls
 
-[Unreleased]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.6.1...HEAD
+[Unreleased]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.6.3...HEAD
+[1.6.3]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.6.2...v1.6.3
+[1.6.2]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.5.2...v1.6.0
 [1.5.2]: https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/compare/v1.5.1...v1.5.2
