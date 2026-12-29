@@ -110,6 +110,44 @@ const realNow = Date.now;
         assert.ok(Math.abs(published[0].changed - Date.now()) < 60000);
     });
 
+    await check('a renamed theme stays the same theme, and no two themes have one name', async ({ call, send, review, listed }) => {
+        const share = async (key, name, updates) => { const { status, themeId, reason } = await call('POST', '', { key, ip: String(Math.random()), body: { theme: theme({ name }), files: {}, updates } }); return status === 201 ? themeId : reason; };
+        const names = async () => (await listed()).map(one => `${one.id}: ${one.theme.name}`).sort();
+        assert.strictEqual(await share(CAROL, 'Moon'), 'moon');
+        assert.strictEqual(await share(CAROL, 'Night Star', 'moon'), 'moon');
+        assert.deepStrictEqual(await names(), ['moon: Night Star']);
+        assert.strictEqual(await share(DAN, 'night-star!'), 'taken', 'the name it has');
+        assert.strictEqual(await share(DAN, 'Moon'), 'taken', 'the name it had: people may still know it by that');
+        assert.strictEqual(await share(CAROL, 'Moon'), 'taken', 'a new theme does not replace the renamed one');
+        assert.strictEqual(await share(CAROL, 'Night Star'), 'moon', 'its present name is enough');
+        assert.strictEqual(await share(DAN, 'Mine', 'moon'), 'mine', 'nobody renames a theme of somebody else');
+        assert.strictEqual(await share(DAN, 'Night Star', 'mine'), 'taken');
+        assert.strictEqual(await share(CAROL, 'Mine', 'moon'), 'taken');
+        for (const odd of [7, null, {}, ['moon'], 'x'.repeat(9999), "moon' OR 1", 'gone']) assert.strictEqual(await share(DAN, 'Mine', odd), 'mine');
+        assert.deepStrictEqual(await names(), ['mine: Mine', 'moon: Night Star']);
+        assert.strictEqual(await share(CAROL, 'Moon', 'moon'), 'moon', 'and back');
+        assert.strictEqual(await share(DAN, 'Night Star'), 'night-star', 'the name is free again');
+        const taken = (await review('POST', '/published/moon', { refuse: 'x' })).taken;
+        assert.deepStrictEqual((await call('GET', '/mine', { key: CAROL })).down.map(one => one.name), ['Moon'], 'told by the name it had last');
+        assert.strictEqual(await share(DAN, 'Moon', 'night-star'), 'night-star', 'so is that of one that was taken down');
+        assert.deepStrictEqual([(await review('POST', '/taken/' + taken, {})).reason, await names()], ['name-used', ['mine: Mine', 'night-star: Moon']]);
+    });
+
+    await check('a theme that still waits can be renamed too', async ({ call, review, approve, listed }) => {
+        const share = async (key, name, updates) => (await call('POST', '', { key, ip: String(Math.random()), body: { theme: theme({ name }), files: {}, updates } }));
+        await share(ALICE, 'Moon');
+        assert.strictEqual((await share(BOB, 'Sun', 'moon')).themeId, 'sun', 'not by somebody else');
+        const { id, themeId } = await share(ALICE, 'Star', 'moon');
+        assert.strictEqual(themeId, 'moon');
+        assert.deepStrictEqual((await review()).themes.map(one => one.name).sort(), ['Star', 'Sun'], 'in place of the first version');
+        await approve(id);
+        assert.deepStrictEqual((await listed()).map(one => one.id + one.theme.name), ['moonStar']);
+        const again = await share(ALICE, 'Dusk');
+        assert.strictEqual((await share(ALICE, 'Star', 'dusk')).reason, 'taken', 'it does not become the other theme of that name');
+        await share(CAROL, 'Dusk');
+        assert.deepStrictEqual([(await review('POST', '/' + again.id, { approve: true })).reason, (await share(ALICE, 'Dusk 2', 'dusk')).themeId], ['taken', 'dusk-2'], 'the id went to somebody else');
+    });
+
     await check('after one of theirs was taken down or refused, a sender\'s themes wait', async ({ env, send, review, listed, stateOf }) => {
         const options = { key: CAROL };
         await send(theme(), {}, options);

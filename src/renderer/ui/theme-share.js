@@ -336,7 +336,7 @@ const ThemeShare = (() => {
 
     const WORDS = {
         waiting: () => 'You sent this theme. Someone will look at it soon.',
-        published: () => 'This theme is in Community. Share it again to update it.',
+        published: () => 'This theme is in Community. Share it again to update it, also under a new name.',
         refused: note => I18n.t('This theme was not taken: {0}', note),
         'taken-down': note => I18n.t('This theme was taken down: {0}', note),
     };
@@ -352,7 +352,8 @@ const ThemeShare = (() => {
     /** What became of this theme, if it was sent before. */
     async function recall() {
         const asked = theme;
-        const result = last && await window.electronAPI.themeStoreSent(last.id);
+        // One that was fetched back to be edited (ThemeStore) was sent as another theme of this computer.
+        const result = last && (last.id || !ThemeStore.isOwn(last.themeId) ? await window.electronAPI.themeStoreSent(last.id) : { success: true, state: 'published' });
         if (overlay && theme === asked && !busy && !isSent && result?.success && Object.hasOwn(WORDS, result.state)) {
             isWaiting = result.state === 'waiting';
             if (result.state !== 'published') $('.ts-foot').textContent = FOOT.watched;
@@ -387,7 +388,7 @@ const ThemeShare = (() => {
 
     /** Why the server did not take it (theme-server/api.mjs), with the field it is about. */
     const REFUSALS = {
-        taken: ['Someone already shared a theme with this name. Pick another one.', 'name'],
+        taken: ['This name is already taken in Community. Pick another one.', 'name'],
         'too-many': ['You shared a lot today. Try again tomorrow.'],
         full: ['Community cannot take more themes right now. Try again tomorrow.'],
         offline: ['Could not reach the server. Try again later, or save it as a file.'],
@@ -482,7 +483,7 @@ const ThemeShare = (() => {
             busy = 'Sending…';
             isOnItsWay = true;
             steps();
-            return window.electronAPI.themeStoreSend(packed, images, $('[data-field="source"]').value);
+            return window.electronAPI.themeStoreSend(packed, images, $('[data-field="source"]').value, last?.themeId);
         });
         const isOut = state === 'published';
         if (isGone) {   // closing the dialog does not call it back, so the person is told
@@ -530,7 +531,7 @@ const ThemeShare = (() => {
         isWaiting = false;
         // A draft of a theme of the app still has that one's name.
         const isTheirs = ThemeManager.builtinThemeIds.some(id => ThemeManager.themes.get(id)?.name === theme.name);
-        $('[data-field="name"]').value = last?.name || (isTheirs ? '' : cut(theme.name, 'name'));
+        $('[data-field="name"]').value = last?.from === theme.name ? last.name : (isTheirs ? '' : cut(theme.name, 'name'));
         $('[data-field="author"]').value = author || cut(theme.author === 'Unknown' ? '' : theme.author, 'author');
         $('[data-field="description"]').value = last ? last.description : cut(theme.description, 'description');
         tags = ThemeMarketplace.tagsOf(theme).slice(0, 3);

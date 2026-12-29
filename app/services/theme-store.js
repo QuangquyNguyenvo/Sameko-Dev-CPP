@@ -240,9 +240,10 @@ async function ask(address, key, { method = 'GET', type, body, server } = {}) {
  * @param {object} theme
  * @param {Object<string, Uint8Array|object>} images
  * @param {string} source where the picture is from
+ * @param {string} [updates] the listed theme of the person that this is a new version of, whatever its name is now
  * @returns {Promise<{id: string, themeId: string, state: string}>} the id is for sent(), themeId the one in the list
  */
-async function send(theme, images, source) {
+async function send(theme, images, source, updates) {
     const pictures = filesOf(images);
     const { theme: checked, problems } = packageGate().checkTheme(theme);
     if (problems.length) throw Object.assign(new Error('the theme cannot be shared'), { reason: 'problems', problems });
@@ -250,7 +251,7 @@ async function send(theme, images, source) {
     const files = Object.fromEntries(Object.entries(pictures).map(([kind, bytes]) => [kind, { sha256: sha256(bytes), bytes: bytes.length }]));
 
     const key = await senderKey({ make: true });
-    let { id, themeId, state } = await ask('', key, { method: 'POST', type: 'application/json', body: JSON.stringify({ theme: checked, files, source: String(source || '') }) });
+    let { id, themeId, state } = await ask('', key, { method: 'POST', type: 'application/json', body: JSON.stringify({ theme: checked, files, source: String(source || ''), ...(packages.isId(updates) ? { updates } : {}) }) });
     if (!isSentId(id) || !packages.isId(themeId)) throw Object.assign(new Error('not an answer of the server'), { reason: 'offline' });
     for (const [kind, bytes] of Object.entries(pictures)) {
         const put = (server) => ask(`/${id}/${kind}`, key, { method: 'PUT', type: 'application/octet-stream', body: bytes, server });

@@ -56,11 +56,8 @@ const ThemeStore = (() => {
         await keep();
     }
 
-    /** How one of the person's themes was last shared, if it was; after author(). A renamed one counts as another theme. */
-    function sentOf({ id, name }) {
-        const last = Object.hasOwn(saved.sent, id) ? saved.sent[id] : null;
-        return last?.from === name ? last : null;
-    }
+    /** How one of the person's themes was last shared, if it was; after author(). `from`: the name it had here then. */
+    const sentOf = ({ id }) => (Object.hasOwn(saved.sent, id) ? saved.sent[id] : null);
 
     async function keepSent({ id, name }, last) {
         (await kept()).sent = Object.fromEntries([...Object.entries(saved.sent).filter(([other]) => other !== id), [id, { ...last, from: name }]].slice(-50));
@@ -195,7 +192,7 @@ const ThemeStore = (() => {
         const drawing = ThemeMarketplace.drawingOf(thumb ? { ...theme, colors: { ...theme.colors, appBackground: '' } } : theme);
         return ThemeMarketplace._card({
             themeId: themeIdOf(id), name: theme.name, author: theme.author, about: theme.description, type: theme.type, tags: theme.tags, drawing,
-            tools: [['report', 'flag', 'Report this theme'], ['take-back', 'trash', 'Remove from Community']],
+            tools: [['report', 'flag', 'Report this theme'], ['edit', 'paint-brush', 'Edit theme'], ['take-back', 'trash', 'Remove from Community']],
             badge: 'Yours',
             attributes: `data-store-id="${escHtml(id)}"`,
         });
@@ -248,6 +245,7 @@ const ThemeStore = (() => {
                 case 'use': (isOutdated(id) ? get : use)(id); break;
                 case 'undo': if (event.detail < 2) ThemeMarketplace.takeOff(); break;   // a double click on Use ends here
                 case 'report': window.electronAPI.themeStoreVisit('report', id); break;
+                case 'edit': edit(id); break;
                 case 'take-back': takeBack(id); break;
                 case 'retry': retry(event.target.closest('button')); break;
                 case 'got-it': gotIt(event.target.closest('.store-news')); break;
@@ -304,6 +302,24 @@ const ThemeStore = (() => {
     }
 
     /**
+     * Open one of the person's own themes in the Customizer, from where it can be shared again: the one it was
+     * shared from, or if that is gone, a copy of the shared one among My themes.
+     */
+    async function edit(id) {
+        if (busy.has(id)) return;
+        const from = Object.keys(saved.sent).findLast(one => saved.sent[one].themeId === id && ThemeManager.themes.has(one));
+        if (from) { ThemeMarketplace.edit(from); return; }
+        const { theme } = entryOf(id);
+        const copy = ThemeCustomizer._newId(theme.name);
+        const isDone = await fetching(id, async result => {
+            await add(copy, result.theme);
+            await keepSent({ id: copy, name: theme.name }, { id: '', themeId: id, name: theme.name, description: theme.description, source: '' });
+            ThemeMarketplace.refreshCatalog();
+        });
+        if (isDone && isShown()) ThemeMarketplace.edit(copy);
+    }
+
+    /**
      * Install a theme, or replace the installed one with its new version.
      * @returns {Promise<boolean>} whether that was done
      */
@@ -311,6 +327,14 @@ const ThemeStore = (() => {
         if (busy.has(id)) return false;
         if (installed(id) && isEdited(id)
             && !await ThemeMarketplace._confirm('You changed this theme. Updating it replaces your changes.', 'Update theme', 'Update')) return false;
+        return fetching(id, result => install(id, result));
+    }
+
+    /**
+     * Download a theme while its card says so, and hand it on.
+     * @returns {Promise<boolean>} whether that worked; if not, the person was told
+     */
+    async function fetching(id, take) {
         busy.add(id);
         mark();
         ThemeMarketplace._say('');
@@ -323,7 +347,7 @@ const ThemeStore = (() => {
                 result = await window.electronAPI.themeStoreInstall(id);
             }
             if (!result.success) throw new Error('Could not get the theme. Check the connection and try again.');
-            await install(id, result);
+            await take(result);
             return true;
         } catch (error) {
             ThemeMarketplace._notify(error.message, 'error');
@@ -334,11 +358,15 @@ const ThemeStore = (() => {
         }
     }
 
-    async function install(id, { rev, theme }) {
-        const { colors, editor, ...words } = theme;
-        const added = ThemeManager.importTheme(JSON.stringify({ meta: { ...words, id: themeIdOf(id) }, colors, editor }));
+    /** Add a downloaded theme to those on this computer. */
+    async function add(themeId, { colors, editor, ...words }) {
+        const added = ThemeManager.importTheme(JSON.stringify({ meta: { ...words, id: themeId }, colors, editor }));
         if (!added.success) throw new Error(added.message);
         await added.persistence;
+    }
+
+    async function install(id, { rev, theme }) {
+        await add(themeIdOf(id), theme);
         // The record holds the values as the app keeps them, so that a later comparison sees only the person's changes.
         const now = installed(id);
         saved.installed[id] = { rev, theme: { name: now.name, type: now.type, colors: now.colors, editor: now.editor } };
@@ -347,7 +375,7 @@ const ThemeStore = (() => {
         ThemeMarketplace.refreshCatalog();
     }
 
-    return { open, refresh, read, reveal, close, mark, author, keepAuthor, sentOf, keepSent, takeBack };
+    return { open, refresh, read, reveal, close, mark, author, keepAuthor, sentOf, keepSent, isOwn: id => mine.has(id), takeBack };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = ThemeStore;

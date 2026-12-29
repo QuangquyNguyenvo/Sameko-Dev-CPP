@@ -5,7 +5,7 @@
 (() => {
     const KEY = 'sameko-review-key';
     const CAPTIONS = { preview: 'Its colors', appBackground: 'The background', editorBackground: 'Behind the code', thumb: 'On its card: has to show the same picture' };
-    const REASONS = { 'no-key': 'This key is not the right one.', closed: 'This theme was decided already.', changed: 'A newer version came in meanwhile. Load the page again to see it.', taken: 'Somebody else\u2019s theme has this name. Refuse it and ask for another name.', 'name-used': 'Another theme has this name now. Take that one down first.', 'not-found': 'It is not there any more.', gone: 'Its pictures are gone.', 'not-set-up': 'The server is not set up yet.' };
+    const REASONS = { 'no-key': 'This key is not the right one.', closed: 'This theme was decided already.', changed: 'A newer version came in meanwhile. Load the page again to see it.', taken: 'Another theme has this name. Refuse it and ask for another name.', 'name-used': 'Another theme has this name now. Take that one down first.', 'not-found': 'It is not there any more.', gone: 'Its pictures are gone.', 'not-set-up': 'The server is not set up yet.' };
     const NOT_SAID = 'Not said';
     const $ = id => document.getElementById(id);
     let hiding = 0;

@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **Community themes** in the Theme Marketplace: put on a theme somebody else made with one press, and undo it with another. Search by name, dark or light, and tags. **Share** sends your own theme straight from the app, without an account; its background can be a picture, a GIF or a short video. It is there for everyone right away, you can remove it again, and unsuitable themes are taken down, which Community tells whoever shared or has them.
+- **Community themes** in the Theme Marketplace: put on a theme somebody else made with one press, and undo it with another. Search by name, dark or light, and tags. **Share** sends your own theme straight from the app, without an account; its background can be a picture, a GIF or a short video. It is there for everyone right away. **Edit** on your own card changes it later, its name too, and whoever has it is offered the update. You can also remove it again, and unsuitable themes are taken down, which Community tells whoever shared or has them.
 - **A whole theme in one file**: Share › **Save as a file** packs your theme with its background, and Import File opens it on another computer. Themes from a file or from Community are checked first; one that would load anything from the internet is refused.
 - **Tags on your own themes**: up to three on each card, and Search, dark or light and tags narrow **My themes** too.
 - **HOURS**, a new tab in the bottom panel (#112, by @Pelmeni6): how long you have spent in the IDE. It shows today's time on a digital clock against your usual day, a chart of today's 24 hours, and a map of the days with your streak and totals. Time while the computer is asleep is not counted.

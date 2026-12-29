@@ -29,6 +29,13 @@ CREATE TABLE IF NOT EXISTS themes (
     source TEXT NOT NULL DEFAULT ''
 );
 
+-- What the present name of a theme gives as its id (idOf() in api.mjs): another one than it has once it was
+-- renamed. A theme without a row here still has its first name. Only the rows of listed themes count.
+CREATE TABLE IF NOT EXISTS names (
+    theme_id TEXT PRIMARY KEY,
+    name_id  TEXT NOT NULL
+);
+
 -- Themes the reviewer took down, as they were, to put one back that was taken down by mistake. Their pictures
 -- are in KV under <id>/<kind>, for the reviewer only. Both go after 30 days.
 CREATE TABLE IF NOT EXISTS taken (

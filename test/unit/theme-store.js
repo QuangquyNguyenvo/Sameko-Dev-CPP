@@ -240,7 +240,9 @@ async function check(name, fn) {
             assert.deepStrictEqual([await store.mine(), (await store.sent(id)).state], [{ ids: [], down: [] }, 'removed']);
 
             const again = freshService();
-            await again.send(theme('Other'), {}, '');
+            assert.strictEqual((await again.send(theme('Other'), {}, '')).themeId, 'other');
+            assert.strictEqual((await again.send(theme('New name'), {}, '', 'other')).themeId, 'other', 'the same theme under a new name');
+            assert.strictEqual((await again.send(theme('Next'), {}, '', '../x')).themeId, 'next');
             const senders = server.env.sqlite.prepare('SELECT DISTINCT sender FROM sent').all();
             assert.strictEqual(senders.length, 1);
             const { key } = JSON.parse(fs.readFileSync(path.join(userData, 'state', 'theme-sender.json'), 'utf8'));

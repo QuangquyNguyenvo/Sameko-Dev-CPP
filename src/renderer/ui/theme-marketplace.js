@@ -83,7 +83,7 @@ const ThemeMarketplace = {
             switch (event.target.closest('[data-action]')?.dataset.action) {
                 case 'use': this.wear(id); break;
                 case 'undo': if (event.detail < 2) this.takeOff(); break;   // a double click on Use ends here
-                case 'edit': this._tried.delete(id); this.closeMarketplace(); ThemeCustomizer.open(id); break;
+                case 'edit': this.edit(id); break;
                 case 'export': this._exportTheme(id); break;
                 case 'share': this.shareTheme(id); break;
                 case 'tags': this._editTags(id); break;
@@ -493,6 +493,13 @@ const ThemeMarketplace = {
             if (this._page === page) body.scrollTop = this._scroll.community;
             await ThemeStore.refresh();
         } catch (error) { this._notify(error.message, 'error'); }
+    },
+
+    /** Leave for the Customizer with one of the themes. */
+    edit(themeId) {
+        this._tried.delete(themeId);
+        this.closeMarketplace();
+        ThemeCustomizer.open(themeId);
     },
 
     /** The dialog that packs a theme to share: a theme by its id, one that is being edited, or a choice of the person's own. */

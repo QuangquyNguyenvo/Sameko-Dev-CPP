@@ -763,6 +763,69 @@ function gif(colors, hundredths) {
         server.env.sqlite.exec('DELETE FROM sent');
     });
 
+    await t.check('Edit on one\'s own card opens the theme it was shared from; under a new name it stays the same theme', async () => {
+        server.env.sqlite.exec('DELETE FROM counts');
+        const customizer = () => page.waitForSelector('.theme-customizer-view');
+        const press = async (id) => { await page.hover(card(id)); await page.click(`${card(id)} [data-action="edit"]`); await customizer(); return page.evaluate(() => [ThemeCustomizer.sourceThemeId, ThemeCustomizer.workingTheme.name, ThemeMarketplace.isOpen()]); };
+        const community = async () => { await page.evaluate(async () => { await ThemeCustomizer.close(true); ThemeMarketplace.openMarketplace(); await ThemeMarketplace.showPage('community'); }); await comeBack(); };
+        const listed = async () => (await (await fetch(process.env.SAMEKO_THEME_SERVER + '/index.json')).json()).themes.filter(({ id }) => !themes.some(one => one.id === id)).map(({ id, theme }) => `${id}: ${theme.name}`);
+        await page.evaluate(() => ThemeMarketplace.shareTheme('my-night'));
+        await page.waitForSelector('.ts-dialog');
+        await page.fill('[data-field="name"]', 'First Name');
+        assert.match(await send(), /Thank you!/);
+        await leave();
+        await page.click('[data-mp-page="community"]');
+        const editOf = (id) => `${card(id)} [data-action="edit"]`;
+        await page.waitForSelector(editOf('first-name'), { state: 'visible' });
+        assert.ok(await page.isHidden(editOf('everforest')), 'only on one\'s own');
+        assert.deepStrictEqual(await press('first-name'), ['my-night', 'Trời Đêm', false]);
+
+        // Renamed in the Customizer, not saved yet: still the same theme.
+        await page.evaluate(() => { ThemeCustomizer.workingTheme.name = 'Second Name'; ThemeCustomizer.workingTheme.colors.accent = '#12ab34'; });
+        await page.click('[data-tcf-action="share"]');
+        await page.waitForSelector('.ts-dialog');
+        assert.strictEqual(await page.inputValue('[data-field="name"]'), 'Second Name');
+        await page.waitForFunction(() => /update it, also under a new name/.test(document.querySelector('.ts-message').textContent));
+        assert.match(await send(), /Thank you!/);
+        assert.deepStrictEqual(await listed(), ['first-name: Second Name']);
+        await leave();
+        await community();
+        assert.strictEqual(await page.textContent(`${card('first-name')} .mp-card-name`), 'Second Name');
+
+        // The theme it was shared from is gone: a copy comes back, once, and is the same theme too.
+        await page.evaluate(async () => { window.nightBefore = ThemeManager.exportTheme('my-night'); await ThemeManager.deleteTheme('my-night'); ThemeMarketplace.refreshCatalog(); });
+        const before = await count();
+        server.down = true;
+        await page.hover(card('first-name'));
+        await page.click(editOf('first-name'));
+        await page.waitForSelector('.mp-message[data-type="error"]');
+        assert.deepStrictEqual([await count(), await page.evaluate(() => ThemeMarketplace.isOpen())], [before, true], 'without a connection nothing opens');
+        server.down = false;
+        await comeBack();
+        assert.deepStrictEqual(await press('first-name'), ['second-name', 'Second Name', false]);
+        assert.match(await page.evaluate(() => ThemeCustomizer.workingTheme.colors.appBackground), /^app:\/\/app\/@asset\//);
+        assert.strictEqual(await page.evaluate(() => ThemeCustomizer.workingTheme.colors.accent), '#12ab34');
+        await community();
+        assert.deepStrictEqual([await press('first-name'), await count()], [['second-name', 'Second Name', false], before + 1]);
+        await page.click('[data-tcf-action="share"]');
+        await page.waitForSelector('.ts-dialog');
+        await page.waitForFunction(() => /is in Community/.test(document.querySelector('.ts-message').textContent));
+        await page.fill('[data-field="name"]', 'Third Name');
+        assert.match(await send(), /Thank you!/);
+        assert.deepStrictEqual(await listed(), ['first-name: Third Name']);
+        await leave();
+
+        server.env.sqlite.exec("DELETE FROM themes WHERE id = 'first-name'; DELETE FROM sent; DELETE FROM names; DELETE FROM counts");
+        await page.evaluate(async () => {
+            await ThemeCustomizer.close(true);
+            await ThemeManager.deleteTheme('second-name');
+            await ThemeManager.importTheme(window.nightBefore).persistence;
+            ThemeMarketplace.refreshCatalog();
+            ThemeMarketplace.openMarketplace();
+        });
+        await comeBack();
+    });
+
     await t.check('everything that is missing is marked at once, before anything is made', async () => {
         await share({});
         await page.fill('[data-field="author"]', '');
@@ -781,7 +844,7 @@ function gif(colors, hundredths) {
     await t.check('what the server answers is said in plain words', async () => {
         server.env.sqlite.exec("INSERT INTO themes SELECT 'troi-dem', 'somebody', rev, added, changed, theme, images, bytes, source FROM themes WHERE id = 'everforest'");
         await share({});
-        assert.match(await send(), /already shared a theme with this name/);
+        assert.match(await send(), /already taken in Community/);
         assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.field), 'name');
         server.env.sqlite.exec("DELETE FROM themes WHERE id = 'troi-dem'; UPDATE counts SET n = 99");
         assert.match(await send(), /shared a lot today/);

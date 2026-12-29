@@ -136,7 +136,7 @@ function networkOf(request) {
 }
 
 /**
- * The id a theme gets in the list; the same name gives the same one, which makes it an update. A name with
+ * The id a new theme gets in the list, and what its name is compared by: the same name gives the same one. A name with
  * letters that a slug cannot show ("夜 Night") gets a piece of its hash too, or "星 Night" would replace it.
  */
 async function idOf(name) {
@@ -144,6 +144,26 @@ async function idOf(name) {
     const isWhole = !/[^a-z0-9]/.test(name.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''));
     if (slug && isWhole) return slug;
     return `${slug.slice(0, 29).replace(/-+$/, '') || 'theme'}-${(await sha256(name)).slice(0, 10)}`;
+}
+
+/**
+ * The id a theme that is sent goes by: that of the sender's theme it updates, which it says itself or which has
+ * this name, and otherwise one made from the name. A renamed theme keeps its id, so whoever has it gets the
+ * update. No two themes have one name, and the name a theme started with stays its own.
+ */
+async function idFor(env, sender, name, updates) {
+    const nameId = await idOf(name);
+    const { results: near } = await env.DB.prepare(`SELECT themes.id, sender, COALESCE(name_id, themes.id) AS name_id FROM themes
+        LEFT JOIN names ON names.theme_id = themes.id WHERE themes.id = ? OR ? IN (themes.id, name_id)`).bind(updates, nameId).all();
+    const own = near.filter(one => one.sender === sender);
+    let old = own.find(one => one.id === updates);
+    // Its first version may still wait.
+    const isWaiting = !old && !near.some(one => one.id === updates)
+        && await env.DB.prepare("SELECT 1 FROM sent WHERE theme_id = ? AND sender = ? AND state IN ('uploading', 'waiting')").bind(updates, sender).first();
+    if (!isWaiting) old ||= own.find(one => one.name_id === nameId);
+    const themeId = old?.id || (isWaiting ? updates : nameId);
+    if (near.some(one => one !== old && [one.id, one.name_id].includes(nameId))) throw new Refusal(409, 'taken');
+    return { themeId, isNew: !old };
 }
 
 async function submit(request, env) {
@@ -154,9 +174,7 @@ async function submit(request, env) {
     const files = gate.readListed(theme, body.files);
     if (!files) throw new Refusal(422, 'problems', { problems: ['the pictures do not fit the theme'] });
 
-    const themeId = await idOf(theme.name);
-    const owner = await env.DB.prepare('SELECT sender FROM themes WHERE id = ?').bind(themeId).first();
-    if (owner && owner.sender !== sender) throw new Refusal(409, 'taken');
+    const { themeId, isNew } = await idFor(env, sender, theme.name, typeof body.updates === 'string' ? body.updates : '');
 
     const now = Date.now();
     const day = new Date(now).toISOString().slice(0, 10);
@@ -176,7 +194,7 @@ async function submit(request, env) {
             COALESCE(SUM(bytes), 0) + (SELECT COALESCE(SUM(bytes), 0) FROM sent WHERE state IN ('uploading', 'waiting'))
             + (SELECT COALESCE(SUM(bytes), 0) FROM taken) AS held FROM themes`),
     ])).at(-1);
-    if (held + bytes > LIMITS.storedBytes || listBytes > LIMITS.listBytes || (!owner && themes >= LIMITS.themes)) throw new Refusal(503, 'full');
+    if (held + bytes > LIMITS.storedBytes || listBytes > LIMITS.listBytes || (isNew && themes >= LIMITS.themes)) throw new Refusal(503, 'full');
     // Counted last: a try that was turned away for want of room is not one of the person's.
     if (await count(env, day, who) > LIMITS.perPerson) throw new Refusal(429, 'too-many');
     if (await count(env, day, 'all') > LIMITS.perDay) throw new Refusal(503, 'full');
@@ -253,8 +271,8 @@ async function arrived(env, id, themeId, sender) {
     } catch (error) {
         if (!(error instanceof Refusal)) console.error(error);
         // Somebody else was quicker with this name.
-        const taken = await env.DB.prepare(`UPDATE sent SET state = 'replaced' WHERE id = ? AND state = 'waiting'
-            AND EXISTS (SELECT 1 FROM themes WHERE themes.id = sent.theme_id AND themes.sender IS NOT sent.sender) RETURNING id`).bind(id).first();
+        const taken = await env.DB.prepare(`UPDATE sent SET state = 'replaced' WHERE id = ? AND state = 'waiting' AND ${IS_TAKEN} RETURNING id`)
+            .bind(id, await idOf(sent.theme.name)).first();
         if (!taken) return openState(env, id);   // the reviewer can still publish one that waits
         await dropFiles(env, id, sent.files);
         throw new Refusal(409, 'taken');
@@ -269,8 +287,11 @@ async function ownList(request, env) {
     const sender = await senderOf(request);
     const [{ results: own }, { results: down }] = await env.DB.batch([
         env.DB.prepare('SELECT id FROM themes WHERE sender = ?').bind(sender),
-        env.DB.prepare(`SELECT id, state, theme, note, MAX(at) AS at FROM sent WHERE sender = ?1 AND state IN ('taken-down', 'refused')
-            AND theme_id NOT IN (SELECT id FROM themes WHERE sender = ?1) GROUP BY theme_id ORDER BY at DESC`).bind(sender),
+        // The last decision about each; all versions of a theme that is taken down have the same time.
+        env.DB.prepare(`SELECT id, state, theme, note, at FROM sent WHERE sender = ?1 AND state IN ('taken-down', 'refused')
+            AND theme_id NOT IN (SELECT id FROM themes WHERE sender = ?1)
+            AND NOT EXISTS (SELECT 1 FROM sent AS other WHERE other.sender = ?1 AND other.theme_id = sent.theme_id
+                AND other.state IN ('taken-down', 'refused') AND (other.at, other.rowid) > (sent.at, sent.rowid)) ORDER BY at DESC`).bind(sender),
     ]);
     return json({ ids: own.map(({ id }) => id), down: down.map(({ id, state, theme, note, at }) => ({ id, state, name: JSON.parse(theme).name, note, at })) });
 }
@@ -423,8 +444,7 @@ async function decide(request, env, id) {
  */
 async function publish(env, sent, isUnseen = false) {
     if (sent.state !== 'waiting') throw new Refusal(409, 'closed');
-    const before = await env.DB.prepare('SELECT sender FROM themes WHERE id = ?').bind(sent.theme_id).first();
-    if (before && before.sender !== sent.sender) throw new Refusal(409, 'taken');
+    if (await env.DB.prepare(`SELECT 1 FROM sent WHERE id = ? AND ${IS_TAKEN}`).bind(sent.id, await idOf(sent.theme.name)).first()) throw new Refusal(409, 'taken');
     const hold = newId();
     try {
         await copyPictures(env, sent, hold);   // first: a listed theme always has them
@@ -438,6 +458,12 @@ async function publish(env, sent, isUnseen = false) {
     await dropFiles(env, sent.id, sent.files);
     await sweep(env);   // those of the version before
 }
+
+/** Whether another theme has the name of the one in `table`, or started with it. Needs its idOf(). */
+const isNameUsed = (table) => `EXISTS (SELECT 1 FROM themes AS other LEFT JOIN names ON names.theme_id = other.id
+    WHERE other.id <> ${table}.theme_id AND ? IN (other.id, names.name_id))`;
+/** Whether one that was sent cannot be published under its id or its name. Needs the idOf() of its name. */
+const IS_TAKEN = `(EXISTS (SELECT 1 FROM themes WHERE themes.id = sent.theme_id AND themes.sender IS NOT sent.sender) OR ${isNameUsed('sent')})`;
 
 /** Nothing came of publishing: what was copied for it belongs to no theme. */
 async function letGo(env, hold) {
@@ -478,17 +504,19 @@ async function enlist(env, { id, theme_id: themeId, sender, theme, files }, hold
     // The rev changes when anything a person would see changes: the app then offers an update.
     const rev = await sha256(JSON.stringify([theme, images]));
     const now = Date.now();
+    const nameId = await idOf(theme.name);
     // Only if it still waits: another tab may have decided meanwhile, or the sender was put on the list.
-    const isOpen = `sent.id = ? AND sent.state = 'waiting'${isUnseen ? ' AND NOT EXISTS (SELECT 1 FROM watched WHERE watched.sender = sent.sender)' : ''}`;
+    const isOpen = `sent.id = ? AND sent.state = 'waiting' AND NOT ${isNameUsed('sent')}${isUnseen ? ' AND NOT EXISTS (SELECT 1 FROM watched WHERE watched.sender = sent.sender)' : ''}`;
     const [, , { results: [done] }] = await env.DB.batch([
         env.DB.prepare(`${DROP} WHERE themes.id = ? AND themes.sender = ?`).bind(now, themeId, sender),
         env.DB.prepare(`INSERT INTO themes (id, sender, rev, added, changed, theme, images, bytes, source)
             SELECT theme_id, sender, ?, ?, ?, theme, ?, bytes, source FROM sent WHERE ${isOpen}
             ON CONFLICT (id) DO UPDATE SET rev = excluded.rev, changed = excluded.changed, theme = excluded.theme,
                 images = excluded.images, bytes = excluded.bytes, source = excluded.source
-            WHERE themes.sender = excluded.sender`).bind(rev, new Date(now).toISOString().slice(0, 10), now, JSON.stringify(images), id),
+            WHERE themes.sender = excluded.sender`).bind(rev, new Date(now).toISOString().slice(0, 10), now, JSON.stringify(images), id, nameId),
         env.DB.prepare(`UPDATE sent SET state = 'published', at = ? WHERE ${isOpen}
-            AND EXISTS (SELECT 1 FROM themes WHERE themes.id = sent.theme_id AND themes.sender = sent.sender) RETURNING id`).bind(now, id),
+            AND EXISTS (SELECT 1 FROM themes WHERE themes.id = sent.theme_id AND themes.sender = sent.sender) RETURNING id`).bind(now, id, nameId),
+        env.DB.prepare("INSERT OR REPLACE INTO names (theme_id, name_id) SELECT theme_id, ? FROM sent WHERE id = ? AND state = 'published'").bind(nameId, id),
         env.DB.prepare("DELETE FROM dropped WHERE hold = ? AND EXISTS (SELECT 1 FROM sent WHERE id = ? AND state = 'published')").bind(hold, id),
     ]);
     if (!done) throw new Refusal(409, 'closed');
@@ -550,16 +578,18 @@ async function keepPictures(env, id, theme, images) {
 /** Put a theme back as it was before it was taken down. Its sender is told nothing bad any more. */
 async function restore(env, id) {
     const taken = await takenRow(env, id);
+    const nameId = await idOf(taken.theme.name);
     const hold = newId();
     let back;
     try {
         await copyPictures(env, taken, hold);   // first: a listed theme always has them
         // The row that came back with the first statement, not another theme that has the name now.
         const isBack = 'EXISTS (SELECT 1 FROM taken JOIN themes ON themes.id = taken.theme_id AND themes.rev = taken.rev AND themes.changed = taken.changed WHERE taken.id = ?)';
-        [, , , , { results: [back] }] = await env.DB.batch([
+        [, , , , , { results: [back] }] = await env.DB.batch([
             env.DB.prepare(`INSERT INTO themes (id, sender, rev, added, changed, theme, images, bytes, source)
-                SELECT theme_id, sender, rev, added, changed, theme, images, bytes, source FROM taken WHERE id = ?
-                ON CONFLICT (id) DO NOTHING`).bind(id),
+                SELECT theme_id, sender, rev, added, changed, theme, images, bytes, source FROM taken WHERE id = ? AND NOT ${isNameUsed('taken')}
+                ON CONFLICT (id) DO NOTHING`).bind(id, nameId),
+            env.DB.prepare(`INSERT OR REPLACE INTO names (theme_id, name_id) SELECT theme_id, ? FROM taken WHERE id = ? AND ${isBack}`).bind(nameId, id, id),
             env.DB.prepare(`UPDATE sent SET state = 'published', note = '' WHERE theme_id = ? AND state = 'taken-down' AND at = ? AND ${isBack}`).bind(taken.theme_id, taken.at, id),
             // Watched because of this one only: then its sender is free again.
             env.DB.prepare(`DELETE FROM watched WHERE sender = ? AND ${isBack}

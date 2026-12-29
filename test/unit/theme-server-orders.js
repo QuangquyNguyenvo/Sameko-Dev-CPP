@@ -37,15 +37,21 @@ function talk(handle, env) {
         }), env);
         return { ...await response.json().catch(() => ({})), status: response.status };
     };
-    const start = async (key, [app, thumb], over) => {
+    const post = (key, [app, thumb], over, updates) => {
         const files = Object.fromEntries(Object.entries({ appBackground: pic(app), thumb: pic(thumb) }).map(([kind, bytes]) => [kind, { sha256: sha256(bytes), bytes: bytes.length }]));
-        const { id, status } = await call('POST', '', { key, body: { theme: pictured(over), files } });
+        return call('POST', '', { key, body: { theme: pictured(over), files, updates } });
+    };
+    const start = async (...sent) => {
+        const { id, status } = await post(...sent);
         assert.strictEqual(status, 201);
         return id;
     };
     const put = (key, id, kind, n) => call('PUT', `/${id}/${kind}`, { key, body: pic(n) });
     const finish = async (key, id, [app, thumb]) => { await put(key, id, 'thumb', thumb); return put(key, id, 'appBackground', app); };
-    const send = async (key, pictures, over) => { const id = await start(key, pictures, over); return { id, ...await finish(key, id, pictures) }; };
+    const send = async (key, pictures, over, updates) => {
+        const { id, themeId, status } = await post(key, pictures, over, updates);
+        return status === 201 ? { id, themeId, ...await finish(key, id, pictures) } : { status };
+    };
     const review = (address, body) => call('POST', '/review' + address, { bearer: KEYS.REVIEW_KEY, body });
     return {
         start, put, finish, send, review,
@@ -77,6 +83,9 @@ function broken(env, isTidy = true) {
         }
         if (!query(env, "SELECT 1 FROM sent WHERE theme_id = ? AND sender = ? AND state = 'published'", id, sender).length) bad.push(`${id} is listed, but its sender is not told so`);
     }
+    // Every listed theme has its id and what its name gives as one (all names here are plain words) for itself.
+    const claimed = query(env, "SELECT id, lower(json_extract(theme, '$.name')) AS name FROM themes").flatMap(({ id, name }) => [...new Set([id, name])]);
+    if (new Set(claimed).size < claimed.length) bad.push(`two themes have one name: ${claimed}`);
     const noted = new Set(query(env, 'SELECT name FROM dropped').map(({ name }) => name));
     const open = new Set(query(env, "SELECT id FROM sent WHERE state IN ('uploading', 'waiting') UNION SELECT id FROM taken").map(({ id }) => id));
     for (const key of env.files.keys()) {
@@ -111,6 +120,10 @@ const ACTIONS = {
         async (s, env, id) => ['waiting', 'published'].includes(await s.state(ALICE, id))],
     'publish an update': [async s => { await s.send(ALICE, V1); const id = await s.start(ALICE, V2); await s.put(ALICE, id, 'thumb', V2[1]); return id; }, (s, id) => s.put(ALICE, id, 'appBackground', V2[0]),
         async (s, env, id) => ['waiting', 'published'].includes(await s.state(ALICE, id)) && (await s.list()).length === 1],
+    'publish a new name': [async s => { await s.send(ALICE, V1); const id = await s.start(ALICE, V2, { name: 'Dawn' }, 'night'); await s.put(ALICE, id, 'thumb', V2[1]); return id; }, (s, id) => s.put(ALICE, id, 'appBackground', V2[0]),
+        async (s, env, id) => ['waiting', 'published'].includes(await s.state(ALICE, id)) && (await s.list()).map(one => one.id).join() === 'night'],
+    'put a renamed one back': [async s => { await s.send(ALICE, V1); await s.send(ALICE, V2, { name: 'Dawn' }, 'night'); return (await s.takeDown()).taken; }, (s, id) => s.restore(id),
+        async (s, env) => (await s.list()).map(one => one.id + one.theme.name).join() === 'nightDawn' && (await s.send(BOB, V1, { name: 'Dawn' })).status === 409 && !isWatched(env, ALICE)],
     'approve': [async (s, env) => { watch(env, ALICE); return (await s.send(ALICE, V1)).id; }, (s, id) => s.review('/' + id, { approve: true }),
         async (s, env, id) => await s.state(ALICE, id) === 'published'],
     'refuse': [async (s, env) => { watch(env, ALICE); const { id } = await s.send(ALICE, V1); env.sqlite.exec('DELETE FROM watched'); return id; }, (s, id) => s.review('/' + id, { refuse: 'no' }),
@@ -139,6 +152,17 @@ const TOGETHER = {
         async (s, env, { a, b }, told) => {
             const states = [await s.state(ALICE, a), await s.state(BOB, b)];
             return states.slice().sort().join() === 'published,replaced' && told.every((one, n) => same(one, states[n])) ? '' : `${states}, told ${told.map(one => one.state || one.reason)}`;
+        }],
+    'a new name that somebody else takes': [async s => { await s.send(ALICE, V1); return { a: await s.start(ALICE, V2, { name: 'Dawn' }, 'night'), b: await s.start(BOB, [5, 6], { name: 'Dawn' }) }; }, [(s, { a }) => s.finish(ALICE, a, V2), (s, { b }) => s.finish(BOB, b, [5, 6])],
+        async (s, env, { a, b }, told) => {
+            const states = [await s.state(ALICE, a), await s.state(BOB, b)];
+            const list = (await s.list()).map(one => one.id + one.theme.name).sort().join();
+            return states.slice().sort().join() === 'published,replaced' && told.every((one, n) => same(one, states[n])) && list === (states[0] === 'published' ? 'nightDawn' : 'dawnDawn,nightNight') ? '' : `${states}, ${list}, told ${told.map(one => one.state || one.reason)}`;
+        }],
+    'putting a renamed one back while somebody else takes its name': [async s => { await s.send(ALICE, V1); await s.send(ALICE, V2, { name: 'Dawn' }, 'night'); return { a: (await s.takeDown()).taken, b: await s.start(BOB, [5, 6], { name: 'Dawn' }) }; }, [(s, { a }) => s.restore(a), (s, { b }) => s.finish(BOB, b, [5, 6])],
+        async (s, env, { b }, [back]) => {
+            const list = (await s.list()).map(one => one.id).join();
+            return list === (back.status === 200 ? 'night' : 'dawn') && (await s.state(BOB, b) === 'published') === (back.status === 409) ? '' : `answer ${back.status}, ${list}`;
         }],
     'one picture in two themes, one of them taken back': [async s => { await s.send(ALICE, V1); const b = await s.start(BOB, V1, { name: 'Other' }); await s.put(BOB, b, 'thumb', V1[1]); return { b }; }, [(s, { b }) => s.put(BOB, b, 'appBackground', V1[0]), s => s.takeBack(ALICE)],
         async (s, env, { b }) => (['published', 'waiting'].includes(await s.state(BOB, b)) ? '' : 'the other one is lost')],
@@ -195,69 +219,80 @@ async function later(s) {
 /** One walk of `steps` requests; what went another way than the rules here say. */
 async function walk(s, env, next, steps) {
     const pick = (list) => list[Math.floor(next() * list.length)];
-    const names = ['Night', 'Day'];
+    const names = ['Night', 'Day', 'Dawn'];
     const people = [ALICE, BOB];
-    const listed = {};   // name -> { who, what }
-    const waits = {};    // id -> { name, who, what }
-    const down = {};     // id -> { name, who, what }
-    const against = { [ALICE]: new Set(), [BOB]: new Set() };   // what was held against somebody, and still is
+    const listed = {};   // id -> { id, name, who, what }
+    const waits = {};    // what the server calls it -> the same
+    const down = {};     // the same
+    const against = { [ALICE]: new Map(), [BOB]: new Map() };   // the themes that were decided against, and still are
     const bad = [];
+    /** Whether a theme cannot be listed: its id is somebody else's, or another theme has its name or started with it. */
+    const isBlocked = ({ id, name, who }) => Object.values(listed).some(one => (one.id === id ? one.who !== who : one.name === name || one.id === name.toLowerCase()));
     for (let n = 0; n < steps && !bad.length; n++) {
-        const [name, who, what] = [pick(names), pick(people), `v${n}`];
-        const id = name.toLowerCase();
-        const doing = pick(['send', 'send', 'send', 'take down', 'take down', 'put back', 'put back', 'take back', 'approve', 'refuse']);
-        const told = (answer, right) => { if (answer.status !== right) bad.push(`step ${n}, ${doing} ${name}: answer ${answer.status}, not ${right}`); };
+        const [name, who, id, what] = [pick(names), pick(people), pick(names).toLowerCase(), `v${n}`];
+        const doing = pick(['send', 'send', 'send', 'send', 'take down', 'take down', 'put back', 'put back', 'take back', 'approve', 'refuse']);
+        const told = (answer, right) => { if (answer.status !== right) bad.push(`step ${n}, ${doing} ${name} ${id}: answer ${answer.status}, not ${right}`); };
         if (doing === 'send') {
-            if (listed[name] && listed[name].who !== who) continue;
-            const mine = Object.keys(waits).find(one => waits[one].name === name && waits[one].who === who);
-            const answer = await s.send(who, pick([V1, V2]), { name, description: what });
-            delete waits[mine];
-            if (against[who].size) waits[answer.id] = { name, who, what }; else listed[name] = { who, what };
+            const updates = pick([undefined, id]);
+            const isMine = updates && (listed[id] ? listed[id].who === who : Object.values(waits).some(one => one.id === id && one.who === who));
+            const namesake = Object.values(listed).find(one => one.who === who && one.name === name);
+            const theme = { id: isMine ? id : namesake?.id || name.toLowerCase(), name, who, what };
+            // Without a word about it, the first name of a theme that has another one now does not mean that theme.
+            const isRefused = isBlocked(theme) || (!isMine && !namesake && !!listed[theme.id]);
+            const answer = await s.send(who, pick([V1, V2]), { name, description: what }, updates);
+            if (isRefused) { told(answer, 409); continue; }
+            if (answer.themeId !== theme.id) bad.push(`step ${n}: ${name} for ${updates} became ${answer.themeId}, not ${theme.id}`);
+            for (const one of Object.keys(waits)) if (waits[one].id === theme.id && waits[one].who === who) delete waits[one];
+            if (against[who].size) waits[answer.id] = theme; else listed[theme.id] = theme;
             if (answer.state !== (against[who].size ? 'waiting' : 'published')) bad.push(`step ${n}: ${answer.state}`);
         } else if (doing === 'take down') {
             const answer = await s.takeDown(id);
-            told(answer, listed[name] ? 200 : 404);
-            if (!listed[name]) continue;
-            down[answer.taken] = listed[name] && { name, ...listed[name] };
-            against[listed[name].who].add(answer.taken);
-            delete listed[name];
+            told(answer, listed[id] ? 200 : 404);
+            if (!listed[id]) continue;
+            down[answer.taken] = listed[id];
+            against[listed[id].who].set(answer.taken, listed[id]);
+            delete listed[id];
         } else if (doing === 'put back') {
             const one = pick(Object.keys(down));
             if (!one) continue;
-            const { name: its, ...theme } = down[one];
-            told(await s.restore(one), listed[its] ? 409 : 200);
-            if (listed[its]) continue;
-            listed[its] = theme;
+            const theme = down[one];
+            const isUsed = !!listed[theme.id] || isBlocked(theme);
+            told(await s.restore(one), isUsed ? 409 : 200);
+            if (isUsed) continue;
+            listed[theme.id] = theme;
             against[theme.who].delete(one);
             delete down[one];
         } else if (doing === 'take back') {
-            const open = Object.keys(waits).filter(one => waits[one].name === name && waits[one].who === who);
-            told(await s.takeBack(who, id), open.length || listed[name]?.who === who ? 200 : 404);
+            const open = Object.keys(waits).filter(one => waits[one].id === id && waits[one].who === who);
+            told(await s.takeBack(who, id), open.length || listed[id]?.who === who ? 200 : 404);
             for (const one of open) delete waits[one];
-            if (listed[name]?.who === who) delete listed[name];
+            if (listed[id]?.who === who) delete listed[id];
         } else {
             const one = pick(Object.keys(waits));
             if (!one) continue;
-            const { name: its, ...theme } = waits[one];
-            const isTaken = doing === 'approve' && listed[its] && listed[its].who !== theme.who;
+            const theme = waits[one];
+            const isTaken = doing === 'approve' && isBlocked(theme);
             told(await s.review('/' + one, doing === 'approve' ? { approve: true } : { refuse: 'no' }), isTaken ? 409 : 200);
             if (isTaken) continue;
             delete waits[one];
-            if (doing === 'approve') listed[its] = theme; else against[theme.who].add(one);
+            if (doing === 'approve') listed[theme.id] = theme; else against[theme.who].set(one, theme);
         }
         const view = await s.overview();
         const same = (which, is, should) => { if (JSON.stringify(is.sort()) !== JSON.stringify(should.sort())) bad.push(`step ${n}, ${doing} ${name}: ${which} ${is.join()}, not ${should.join()}`); };
-        same('listed', (await s.list()).map(one => one.theme.name + one.theme.description), Object.entries(listed).map(([its, one]) => its + one.what));
-        same('taken down', await s.gone(), [...new Set(Object.values(down).map(one => one.name))].filter(its => !listed[its]).map(its => its.toLowerCase()));
-        same('waiting', view.themes.map(one => one.name + one.description), Object.values(waits).map(one => one.name + one.what));
+        const words = (themes) => themes.map(one => one.id + one.name + one.what);
+        same('listed', (await s.list()).map(one => one.id + one.theme.name + one.theme.description), words(Object.values(listed)));
+        same('taken down', await s.gone(), [...new Set(Object.values(down).map(one => one.id))].filter(its => !listed[its]));
+        same('waiting', view.themes.map(one => one.themeId + one.name + one.description), words(Object.values(waits)));
         same('to put back', view.taken.map(one => one.taken.id + one.theme.description), Object.entries(down).map(([one, theme]) => one + theme.what));
         for (const one of people) {
             same('watched', [String(isWatched(env, one))], [String(against[one].size > 0)]);
             const mine = await s.mine(one);
-            same('own', mine.ids, Object.keys(listed).filter(its => listed[its].who === one).map(its => its.toLowerCase()));
-            // Somebody is told about every name of theirs that was decided against, unless it is listed again.
-            for (const { name: its } of Object.values(down).filter(theme => theme.who === one)) if (!(listed[its]?.who === one) && !mine.down.some(told => told.name === its)) bad.push(`step ${n}: nobody is told about ${its}`);
-            if (!against[one].size && mine.down.length) bad.push(`step ${n}: told about ${mine.down[0].name}, which is back`);
+            same('own', mine.ids, Object.values(listed).filter(theme => theme.who === one).map(theme => theme.id));
+            // Somebody is told once about every theme of theirs that was decided against, unless it is listed again.
+            const lost = [...against[one].values()].filter(theme => listed[theme.id]?.who !== one);
+            same('number told', [mine.down.length], [new Set(lost.map(theme => theme.id)).size]);
+            for (const { name: its } of mine.down) if (!lost.some(theme => theme.name === its)) bad.push(`step ${n}: told about ${its}, which is not gone`);
+            for (const { id: its } of lost) if (!lost.some(theme => theme.id === its && mine.down.some(told => told.name === theme.name))) bad.push(`step ${n}: nobody is told about ${its}`);
         }
         bad.push(...broken(env).map(is => `step ${n}, ${doing}: ${is}`));
     }

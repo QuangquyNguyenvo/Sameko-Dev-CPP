@@ -899,6 +899,7 @@
 
 .mp-card:not([data-own]) .mp-badge,
 .mp-card:not([data-own]) [data-action="take-back"],
+.mp-card[data-store-id]:not([data-own]) [data-action="edit"],
 .mp-card[data-own] [data-action="report"] {
     display: none;
 }

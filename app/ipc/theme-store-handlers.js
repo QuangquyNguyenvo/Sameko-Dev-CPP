@@ -31,7 +31,7 @@ function registerHandlers() {
         if (!url) throw new Error('no such page');
         await shell.openExternal(url);
     }));
-    ipcMain.handle(IPC.THEME.STORE_SEND, answer(({ theme, images, source }) => store().send(theme, images, source)));
+    ipcMain.handle(IPC.THEME.STORE_SEND, answer(({ theme, images, source, updates }) => store().send(theme, images, source, updates)));
     ipcMain.handle(IPC.THEME.STORE_SENT, answer((id) => store().sent(id)));
     ipcMain.handle(IPC.THEME.STORE_MINE, answer(() => store().mine()));
     ipcMain.handle(IPC.THEME.STORE_TAKE_BACK, answer((id) => store().takeBack(id)));

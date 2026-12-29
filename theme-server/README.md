@@ -38,6 +38,9 @@ the picture and the name: look at **Published** now and then. The themes that ca
 at the top, with their real pictures. **Take down** needs a reason, which the sender reads in the app.
 Whoever installed the theme keeps their copy. The sender can remove their own theme in the app as well.
 
+A sender can also change a theme, its name too. It stays the same theme with the same id, so the id may no longer
+look like the name. The name it started with stays taken as long as the theme is listed.
+
 Pressed the wrong one? **Restore** is on the same card right away, and under **Taken down** for 30 days. The
 theme comes back as it was, and its sender is free again unless another theme of theirs was taken down.
 Until then only you can see its pictures; after 30 days they are deleted. If somebody else published a theme
