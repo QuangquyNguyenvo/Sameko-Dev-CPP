@@ -124,6 +124,29 @@ const realNow = Date.now;
         assert.strictEqual(await stateOf(await send(theme({ name: 'Third' }), {}, options), CAROL), 'waiting', 'a refusal counts too');
     });
 
+    await check('a sender sees which are theirs, and takes one back; nobody else can', async ({ env, call, send, listed, stateOf }) => {
+        const mine = async (key) => (await call('GET', '/mine', { key })).ids;
+        const back = (id, key) => call('DELETE', '/mine/' + id, { key });
+        const id = await send(theme(PICTURED), PICTURES, { key: CAROL });
+        await send(theme({ ...PICTURED, name: 'Same picture' }), PICTURES, { key: DAN });
+        assert.deepStrictEqual([await mine(CAROL), await mine(DAN), await mine(ALICE)], [['troi-dem'], ['same-picture'], []]);
+        assert.deepStrictEqual([(await call('GET', '/mine')).status, (await call('DELETE', '/mine/troi-dem')).status], [401, 401]);
+        assert.deepStrictEqual([(await back('troi-dem', DAN)).status, (await back('nothing', CAROL)).status, (await listed()).length], [404, 404, 2]);
+        const files = env.files.size;
+        assert.strictEqual((await back('troi-dem', CAROL)).status, 200);
+        assert.deepStrictEqual([(await listed()).map(entry => entry.id), await mine(CAROL), await stateOf(id, CAROL)], [['same-picture'], [], 'removed']);
+        assert.strictEqual(env.files.size, files, 'the other theme shows the same pictures');
+        await back('same-picture', DAN);
+        assert.strictEqual(env.files.size, 0);
+        assert.strictEqual(await stateOf(await send(theme(), {}, { key: DAN }), DAN), 'published', 'the name is free, and nobody is watched for this');
+    });
+
+    await check('one that waits is taken back too, with its pictures', async ({ env, call, send, review, stateOf }) => {
+        const id = await send(theme(PICTURED), PICTURES);
+        assert.strictEqual((await call('DELETE', '/mine/troi-dem', { key: ALICE })).status, 200);
+        assert.deepStrictEqual([await stateOf(id), (await review()).themes, env.files.size], ['removed', [], 0]);
+    });
+
     await check('two people send one name at the same time: the second is told, and nothing of theirs stays', async ({ env, call, listed, stateOf }) => {
         const start = async (key) => (await call('POST', '', { key, body: { theme: theme(PICTURED), files: filesOf(PICTURES) } })).id;
         const [first, second] = [await start(CAROL), await start(DAN)];
@@ -255,7 +278,10 @@ const realNow = Date.now;
         assert.strictEqual((await review('POST', '/published/troi-dem', { refuse: 'Ảnh của người khác' })).status, 200);
         assert.deepStrictEqual([await listed(), publicFiles()], [[], []]);
         const { state, note } = await call('GET', '/' + id, { key: ALICE });
-        assert.deepStrictEqual([state, note], ['refused', 'Ảnh của người khác']);
+        assert.deepStrictEqual([state, note], ['taken-down', 'Ảnh của người khác']);
+        const mine = async key => { const { ids, down } = await call('GET', '/mine', { key }); return { ids, down }; };
+        assert.deepStrictEqual(await mine(ALICE), { ids: [], down: [{ id, name: 'Trời Đêm', note: 'Ảnh của người khác' }] });
+        assert.deepStrictEqual((await mine(BOB)).down, [], 'nobody else is told');
         assert.strictEqual((await review('POST', '/published/troi-dem', { refuse: 'x' })).status, 404);
         const next = await send(theme(), {}, { key: BOB });
         assert.strictEqual(await stateOf(next, BOB), 'waiting');
@@ -320,6 +346,82 @@ const realNow = Date.now;
             env.sqlite.exec(`UPDATE ${table} SET bytes = 0`);
         }
         assert.strictEqual(env.sqlite.prepare('SELECT COUNT(DISTINCT day) AS n FROM counts').get().n, 1, 'yesterday is forgotten');
+    });
+
+    await check('a try that is turned away for want of room is not counted, and room that was only announced comes back', async ({ env, call }) => {
+        const video = { theme: theme({ colors: { appBackground: 'app.webm' } }), files: { appBackground: { sha256: sha256('x'), bytes: 8e6 }, thumb: filesOf(PICTURES).thumb } };
+        const post = (ip, body = { theme: theme(), files: {} }) => call('POST', '', { key: ALICE, ip, body });
+        const { id } = await post('5.5.5.5', video);
+        env.sqlite.prepare('UPDATE sent SET bytes = ? WHERE id = ?').run(LIMITS.storedBytes + 1, id);
+        for (let n = 0; n <= LIMITS.perPerson; n++) assert.strictEqual((await post('6.6.6.6')).reason, 'full');
+        Date.now = () => realNow() + 2 * 60 * 60 * 1000;
+        assert.strictEqual((await post('6.6.6.6')).status, 201, 'nothing of it was ever uploaded');
+    });
+
+    await check('the list stays small enough for the app to read', async ({ env, call }) => {
+        const put = env.sqlite.prepare("INSERT INTO themes VALUES (?, ?, 'r', '2026-01-02', 0, ?, '{}', 0, '')");
+        const post = (name) => call('POST', '', { key: CAROL, ip: name, body: { theme: theme({ name }), files: {} } });
+        assert.strictEqual((await post('First')).state, 'published');
+        env.sqlite.exec('BEGIN');
+        for (let n = 1; n < LIMITS.themes; n++) put.run('t-' + n, null, JSON.stringify(theme({ name: 'T ' + n })));
+        env.sqlite.exec('COMMIT');
+        assert.deepStrictEqual([(await post('Second')).reason, (await post('First')).state], ['full', 'published'], 'a listed one can still be changed');
+        env.sqlite.exec("DELETE FROM themes WHERE id <> 'first'");
+        put.run('large', null, JSON.stringify({ x: '夜'.repeat(LIMITS.listBytes / 3) }));
+        assert.strictEqual((await post('Third')).reason, 'full', 'bytes are counted, not letters');
+        assert.ok(LIMITS.themes < 2000 && LIMITS.listBytes < packages.MAX_INDEX_BYTES);
+    });
+
+    await check('names the list cannot show as they are do not replace each other', async ({ call, listed }) => {
+        const names = ['夜 Night', '星 Night', '星 2', '海洋 2', 'Ночь 2', '夜', '星', 'Night', '2', 'Trời Đêm', 'Trời Đêm!', '夜'.repeat(8) + ' long'.repeat(6)];
+        const ids = [];
+        for (const [n, name] of names.entries()) ids.push((await call('POST', '', { key: CAROL, ip: '7.7.7.' + n, body: { theme: theme({ name }), files: {} } })).themeId);
+        assert.deepStrictEqual([ids[7], ids[8], ids[9], ids[10]], ['night', '2', 'troi-dem', 'troi-dem']);
+        assert.strictEqual(new Set(ids).size, names.length - 1, 'only the two that read the same are one theme');
+        assert.ok(ids.every(packages.isId), ids.join());
+        assert.strictEqual((await listed()).length, names.length - 1);
+        assert.strictEqual((await call('POST', '', { key: CAROL, ip: '7.7.8.1', body: { theme: theme({ name: '夜 Night' }), files: {} } })).themeId, ids[0], 'the same name is an update');
+    });
+
+    await check('whoever shared a theme long ago is still told when it is taken down', async ({ call, send, review }) => {
+        const id = await send(theme(), {}, { key: CAROL });
+        const gone = await send(theme({ name: 'Taken back' }), {}, { key: CAROL });
+        await call('DELETE', '/mine/taken-back', { key: CAROL });
+        Date.now = () => realNow() + 200 * 24 * 60 * 60 * 1000;
+        await send(theme({ name: 'Later' }), {}, { key: DAN });
+        assert.strictEqual((await review('POST', '/published/troi-dem', { refuse: 'Không' })).status, 200);
+        const { down } = await call('GET', '/mine', { key: CAROL });
+        assert.deepStrictEqual(down, [{ id, name: 'Trời Đêm', note: 'Không' }]);
+        assert.strictEqual((await call('GET', '/' + gone, { key: CAROL })).status, 404, 'other old rows go');
+    });
+
+    await check('one picture is written once, however often it is sent at the same time', async ({ env, call }) => {
+        const { id } = await call('POST', '', { key: ALICE, body: { theme: theme(PICTURED), files: filesOf(PICTURES) } });
+        let writes = 0;
+        const { put } = env.FILES;
+        env.FILES.put = (...values) => { writes++; return put(...values); };
+        const answers = await Promise.all(Array.from({ length: 100 }, () => call('PUT', `/${id}/thumb`, { key: ALICE, body: WEBP })));
+        assert.deepStrictEqual([writes, answers.filter(one => one.status === 200).length > 0, answers.some(one => one.status >= 500)], [1, true, false]);
+    });
+
+    await check('the reviewer takes down the version on the page, not a newer one of somebody else', async ({ env, call, send, review, listed }) => {
+        await send(theme(), {}, { key: CAROL });
+        const [{ rev }] = await listed();
+        await call('DELETE', '/mine/troi-dem', { key: CAROL });
+        const id = await send(theme({ author: 'Khác' }), {}, { key: DAN });
+        const answer = await review('POST', '/published/troi-dem', { refuse: 'Không', rev });
+        assert.deepStrictEqual([answer.status, answer.reason, (await listed()).length], [409, 'changed', 1]);
+        assert.strictEqual((await call('GET', '/' + id, { key: DAN })).state, 'published');
+        assert.strictEqual(env.sqlite.prepare('SELECT COUNT(*) AS n FROM watched WHERE sender IN (?, ?)').get(sha256(CAROL), sha256(DAN)).n, 0);
+        assert.strictEqual((await review('POST', '/published/troi-dem', { refuse: 'Không', rev: (await listed())[0].rev })).status, 200);
+    });
+
+    await check('a theme of the maintainer has no sender to watch', async ({ env, review, call }) => {
+        env.sqlite.prepare("INSERT INTO themes VALUES ('ours', NULL, 'r', '2026-01-02', 0, ?, '{}', 0, '')").run(JSON.stringify(theme()));
+        const before = env.sqlite.prepare('SELECT COUNT(*) AS n FROM watched').get().n;
+        assert.strictEqual((await review('POST', '/published/ours', { refuse: 'Không' })).status, 200);
+        assert.strictEqual(env.sqlite.prepare('SELECT COUNT(*) AS n FROM watched').get().n, before);
+        assert.strictEqual((await call('GET', '/index.json')).themes.length, 0);
     });
 
     await check('a page on another site cannot send, and a huge body is given up', async ({ call }) => {

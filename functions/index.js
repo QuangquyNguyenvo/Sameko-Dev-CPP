@@ -37,5 +37,6 @@ export async function onRequestGet({ request, next }) {
     .on('meta[name="twitter:title"]', setContent(lang.title))
     .on('meta[property="og:url"]', setContent(self))
     .on('meta[property="og:locale"]', setContent(lang.locale))
+    .on('meta[property="og:locale:alternate"]', { element(el) { if (el.getAttribute('content') === lang.locale) el.setAttribute('content', 'en_US'); } })
     .transform(response);
 }

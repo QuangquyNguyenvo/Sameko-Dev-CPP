@@ -25,6 +25,7 @@ function makeEnv() {
         return { all: async () => all(), run: async () => all(), first: async () => all().results[0] ?? null, bind: (...bound) => statement(sql, bound), now: all };
     };
     const files = new Map();
+    const writing = new Set();
     return {
         ...KEYS, sqlite, files,
         DB: {
@@ -36,7 +37,12 @@ function makeEnv() {
             },
         },
         FILES: {
-            put: async (key, bytes) => { files.set(key, new Uint8Array(bytes).slice()); },
+            // KV refuses a second write to one key within a second.
+            put: async (key, bytes) => {
+                if (writing.has(key)) throw new Error(`KV PUT failed: 429 Too Many Requests (${key})`);
+                writing.add(key);
+                try { await new Promise(setImmediate); files.set(key, new Uint8Array(bytes).slice()); } finally { writing.delete(key); }
+            },
             get: async (key) => files.get(key)?.slice().buffer ?? null,
             delete: async (key) => { files.delete(key); },
         },

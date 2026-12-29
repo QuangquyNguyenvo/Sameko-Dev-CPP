@@ -5,7 +5,7 @@
 (() => {
     const KEY = 'sameko-review-key';
     const CAPTIONS = { preview: 'Its colors', appBackground: 'The background', editorBackground: 'Behind the code', thumb: 'On its card: has to show the same picture' };
-    const REASONS = { 'no-key': 'This key is not the right one.', closed: 'This theme was decided already.', taken: 'Somebody else\u2019s theme has this name. Refuse it and ask for another name.', 'not-found': 'It is not there any more.', gone: 'Its pictures are gone.', 'not-set-up': 'The server is not set up yet.' };
+    const REASONS = { 'no-key': 'This key is not the right one.', closed: 'This theme was decided already.', changed: 'A newer version came in meanwhile. Load the page again to see it.', taken: 'Somebody else\u2019s theme has this name. Refuse it and ask for another name.', 'not-found': 'It is not there any more.', gone: 'Its pictures are gone.', 'not-set-up': 'The server is not set up yet.' };
     const NOT_SAID = 'Not said';
     const $ = id => document.getElementById(id);
     let hiding = 0;
@@ -57,7 +57,7 @@
     }
 
     function card(theme) {
-        const facts = [['About', theme.description], ['Picture from', theme.source || (theme.files.length ? NOT_SAID : '')], ['Tags', theme.tags.join(', ')], ['Folder', theme.themeId]];
+        const facts = [['About', theme.description], ['Picture from', theme.source || (theme.files.length ? NOT_SAID : '')], ['Tags', theme.tags.join(', ')], ['Id', theme.themeId]];
         const preview = make('div');
         const side = make('div', { className: 'side' });
         const about = make('dl', {}, ...facts.filter(([, text]) => text).flatMap(([name, text]) => [make('dt', { textContent: name }), make('dd', { textContent: text, className: text === NOT_SAID ? 'missing' : '' })]));
@@ -128,7 +128,7 @@
     }
 
     /** A published theme: enough to recognise it, and the way to take it down. */
-    function publishedCard({ id, changed, source, theme, images }) {
+    function publishedCard({ id, rev, changed, source, theme, images }) {
         // All of its pictures: the small one may show something else than the one behind the window.
         const [first, ...others] = ['appBackground', 'editorBackground', 'thumb'].filter(kind => images[kind]).map(kind => {
             const isVideo = theme.colors[kind]?.endsWith('.webm');
@@ -156,7 +156,7 @@
             if (!why.reportValidity()) return;
             sure.disabled = back.disabled = true;
             try {
-                await ask('/published/' + id, { refuse: why.value });
+                await ask('/published/' + id, { refuse: why.value, rev });
                 node.remove();
                 count();
                 say(`“${theme.name}” was taken down.`);

@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS sent (
     id       TEXT PRIMARY KEY,
     theme_id TEXT NOT NULL,             -- the id it gets in the list
     sender   TEXT NOT NULL,             -- sha256 of the sender's key
-    state    TEXT NOT NULL,             -- uploading, waiting, published, refused, replaced
+    state    TEXT NOT NULL,             -- uploading, waiting, published, refused, replaced, taken-down, removed (by its sender)
     at       INTEGER NOT NULL,          -- when it reached that state, in milliseconds
     theme    TEXT NOT NULL,
     files    TEXT NOT NULL,             -- {kind: {sha256, bytes, here}}
@@ -32,6 +32,16 @@ CREATE TABLE IF NOT EXISTS themes (
 -- Senders who had a theme refused or taken down: their next ones wait for the reviewer.
 CREATE TABLE IF NOT EXISTS watched (
     sender TEXT PRIMARY KEY
+);
+
+-- Public pictures to delete: a removed theme had them, or one being published is about to have them.
+-- api.mjs deletes a picture when its time has come and no theme and no later row wants it.
+CREATE TABLE IF NOT EXISTS dropped (
+    name  TEXT NOT NULL,                -- <sha256>.<ending>
+    hold  TEXT NOT NULL,                -- '' for a removed theme, otherwise the publishing that needs it
+    until INTEGER NOT NULL,             -- not before this time, in milliseconds
+    going INTEGER NOT NULL DEFAULT 0,   -- 1 while it is being deleted
+    PRIMARY KEY (name, hold)
 );
 
 -- How many themes came in today, from one network and in all. `who` changes every day and names nobody.

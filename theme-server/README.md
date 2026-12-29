@@ -32,7 +32,7 @@ Then open `sameko.dev/theme-review` and type in `REVIEW_KEY`. The six themes it 
 A shared theme is in every app right away. The check has settled that it is safe, but no program judges
 the picture and the name: look at **Published** now and then. The themes that came or changed last are
 at the top, with their real pictures. **Take down** needs a reason, which the sender reads in the app.
-Whoever installed the theme keeps their copy.
+Whoever installed the theme keeps their copy. The sender can remove their own theme in the app as well.
 
 From then on the themes of that sender appear under **Waiting** and are published only when you approve
 them. One nobody decides about is dropped after 60 days. The sender is a key on their computer, so
@@ -43,7 +43,15 @@ somebody who deletes it is a new sender.
 The sender's key only as a hash, no address (a count for each network and day, gone the next day), and
 the pictures of a refused theme not at all. The free plans carry about 150 new themes a day and 900 MB
 of pictures; `LIMITS` in `api.mjs` stops before them. They also carry 100,000 requests a day for the
-whole website: the app asks for the list whenever the marketplace is opened, and for each picture once.
+whole website, and D1 reads 5 million rows a day. Each time somebody opens the marketplace, the app asks
+for the list, which reads every theme: with 500 themes that is enough for about 10,000 openings a day.
+After that the app shows the list it had last, until 00:00 UTC. Pictures cost no rows, and each app asks
+for one only once.
+
+Not tried on Cloudflare yet: checking a video of 7 to 8 MB may take more processor time than the free plan
+gives a request (10 ms). Before announcing the feature, share one such theme and look for
+"Exceeded CPU limit" in the project's logs; if it is there, lower `VIDEO.maxBytes` in
+`app/shared/theme-package.js`.
 
 ## Trying it here
 

@@ -318,9 +318,12 @@ function createThemePackage({ definitions, tags, bundled }) {
             if (typeof value !== 'string') { bad(key, 'is not text'); return ''; }
             if (!value) { if (required) bad(key, 'is missing'); return ''; }
             if ([...value].length > TEXT[key]) bad(key, 'is too long');
+            else if (LINK.test(value) || value.includes('://')) bad(key, 'has a link in it');
             else if (value !== value.normalize('NFC') || value !== value.trim() || /\s{2}/.test(value)
-                || !PLAIN_TEXT.test(value) || INVISIBLE.test(value) || TOO_MANY_MARKS.test(value)) bad(key, 'has characters that are not allowed');
-            else if (LINK.test(value)) bad(key, 'has a link in it');
+                || !PLAIN_TEXT.test(value) || INVISIBLE.test(value) || TOO_MANY_MARKS.test(value)) {
+                const sign = [...value].find(char => /[\p{P}\p{S}]/u.test(char) && !PLAIN_TEXT.test(char));
+                bad(key, 'has characters that are not allowed' + (sign ? ': ' + sign : ''));
+            }
             else return value;
             return '';
         };
