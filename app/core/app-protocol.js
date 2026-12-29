@@ -26,6 +26,7 @@
 'use strict';
 
 const path = require('path');
+const fsp = require('fs').promises;
 const { pathToFileURL, fileURLToPath } = require('url');
 const { normalizeLocalMediaPath, resolveLocalMedia } = require('../shared/local-media');
 
@@ -98,6 +99,33 @@ function registerScheme() {
 
 const notFound = () => new Response(null, { status: 404 });
 
+// The page is some 130 small files, and each net.fetch() crosses to Chromium's file loader and back
+// as a stream. These types are read here instead, with the headers net.fetch() gives them. Media
+// stays with net.fetch(), which answers range requests.
+const TEXT_TYPES = {
+    '.js': 'text/javascript',
+    '.css': 'text/css',
+    '.html': 'text/html',
+    '.woff2': 'application/octet-stream',
+    '.ttf': 'application/octet-stream',
+};
+
+/**
+ * A page file read from disk, or null when net.fetch() should answer.
+ * @param {string} file - inside the app root
+ * @returns {Promise<Response|null>}
+ */
+async function pageFile(file) {
+    const type = TEXT_TYPES[path.extname(file)];
+    if (!type) return null;
+    try {
+        const [body, { mtime }] = await Promise.all([fsp.readFile(file), fsp.stat(file)]);
+        return new Response(body, { status: 200, statusText: 'OK', headers: { 'Content-Type': type, 'Last-Modified': mtime.toUTCString() } });
+    } catch (_) {
+        return null;
+    }
+}
+
 let handled = false;
 /**
  * Serve the scheme. Call after 'ready'; later calls do nothing.
@@ -120,6 +148,8 @@ function ensureHandled(root) {
         } else {
             try { file = path.resolve(base, '.' + decodeURIComponent(url.pathname)); } catch (_) { return notFound(); }
             if (file !== base && !file.startsWith(base + path.sep)) return notFound();
+            const page = request.headers.has('range') ? null : await pageFile(file);
+            if (page) return page;
         }
         // Range requests let a background video seek and loop.
         const res = await net.fetch(fetchUrl(file), { headers: request.headers, bypassCustomProtocolHandlers: true });

@@ -19,6 +19,11 @@ if (process.platform === 'darwin') {
     process.env.PATH = require('./shared/platform').macToolPath(process.env.PATH, app.getPath('home'));
 }
 
+// The first <video> (the theme's background) made Chromium ask every video encoder on the machine
+// what it can do; their drivers stayed loaded and took ~110 MB of the GPU process. Nothing here
+// encodes on the GPU: sharing a theme (theme-share.js) asks for a software encoder. Decoding is separate.
+app.commandLine.appendSwitch('disable-accelerated-video-encode');
+
 const gotTheLock = app.requestSingleInstanceLock();
 
 if (!gotTheLock) {

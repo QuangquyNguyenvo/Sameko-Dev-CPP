@@ -23,8 +23,6 @@ const ShellTerminal = (() => {
     let scrollback = 5000;
     let resizeObserver = null;
     let fitFrame = 0;
-    let unsubscribeData = null;
-    let unsubscribeExit = null;
 
     const $ = id => document.getElementById(id);
     const api = () => window.electronAPI;
@@ -52,9 +50,9 @@ const ShellTerminal = (() => {
         const fg = (cs.getPropertyValue('--terminal-text') || cs.getPropertyValue('--text-primary') || '#e0f0ff').trim() || '#e0f0ff';
         const token = (name, fallback) => cssColorToRgba(cs.getPropertyValue(name).trim() || fallback);
         return {
-            background: bg,
-            foreground: fg,
-            cursor: fg,
+            background: cssColorToRgba(bg),
+            foreground: cssColorToRgba(fg),
+            cursor: cssColorToRgba(fg),
             selectionBackground: token('--accent', '#88c9ea').replace(/[\d.]+\)$/, '0.32)'),
             red: token('--error', '#ff6b6b'),
             brightRed: token('--error', '#ff6b6b'),
@@ -467,13 +465,13 @@ const ShellTerminal = (() => {
             if (tab?.dataset.page) activate(tab.dataset.page);
         });
 
-        unsubscribeData = api()?.onShellData?.(payload => {
+        api()?.onShellData?.(payload => {
             if (!payload || typeof payload !== 'object') return;
             const s = sessions.get(payload.id);
             if (s && s.handle && typeof payload.data === 'string') s.handle.term.write(payload.data, () => api()?.shellAck?.(payload.id, payload.data.length));
         });
 
-        unsubscribeExit = api()?.onShellExit?.(payload => {
+        api()?.onShellExit?.(payload => {
             if (!payload || typeof payload !== 'object') return;
             const s = sessions.get(payload.id);
             if (!s) return;
@@ -493,7 +491,7 @@ const ShellTerminal = (() => {
         window.addEventListener('resize', fitActive);
     }
 
-    if (document.readyState === 'loading') {
+    if (document.readyState !== 'complete') {
         document.addEventListener('DOMContentLoaded', init);
     } else {
         init();

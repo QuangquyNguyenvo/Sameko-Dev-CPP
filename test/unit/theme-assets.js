@@ -84,6 +84,15 @@ const temps = () => fs.readdirSync(path.join(current, 'theme-assets')).filter((n
     check('an imported file too', videoUrl === asset(sha1('video') + '.webm') && (await get(videoUrl)).text === 'video');
     check('importing it again gives the same URL', await state.importThemeAsset(picked) === videoUrl && temps().length === 0);
 
+    // The page's own files
+    const boot = path.join(__dirname, '..', '..', 'src', 'renderer', 'boot.js');
+    r = await get('app://app/src/renderer/boot.js');
+    check('a script of the page is read whole, with its type and date', r.status === 200 && r.text === fs.readFileSync(boot, 'utf8')
+        && r.headers.get('Content-Type') === 'text/javascript' && r.headers.get('Last-Modified') === fs.statSync(boot).mtime.toUTCString());
+    check('a range of one still goes to net.fetch', (await get('app://app/src/renderer/boot.js', { Range: 'bytes=0-1' })).status === 206);
+    check('a missing one too', (await get('app://app/src/renderer/none.js')).status === 404);
+    check('nothing outside the app root', (await get('app://app/..%5C..%5Cnone.js')).status === 404);
+
     // Old absolute URLs
     const moved = path.join(dir, 'old', 'data', 'theme-assets', sha1('saved') + '.png');
     check('an old URL of a folder that moved finds the asset', (await get(local(moved))).text === 'saved');
@@ -164,14 +173,11 @@ const temps = () => fs.readdirSync(path.join(current, 'theme-assets')).filter((n
         delete require.cache[require.resolve('../../app/core/portable')];
         const zip = require('../../app/core/portable');
         const log = console.log;
-        const portableDir = process.env.PORTABLE_EXECUTABLE_DIR;
-        delete process.env.PORTABLE_EXECUTABLE_DIR;
         process.execPath = exe;
         console.log = () => { };
         try { zip.setup(); } finally {
             console.log = log;
             process.execPath = realExe;
-            if (portableDir !== undefined) process.env.PORTABLE_EXECUTABLE_DIR = portableDir;
         }
         check('setup() remembers the data folder it replaced', zip.carriedOverFrom() === was && userData === path.join(dir, 'zip', 'data'));
         check('and copies no background while the app starts', !fs.existsSync(path.join(userData, 'theme-assets')));

@@ -26,9 +26,9 @@ function syncTerminalTheme() {
     const fg = (cs.getPropertyValue('--terminal-text') || cs.getPropertyValue('--text-primary') || '#e0f0ff').trim();
     const token = (name, fallback) => cssColorToRgba(cs.getPropertyValue(name).trim() || fallback);
     TerminalManager.applyTheme({
-        background: bg || '#1e2933',
-        foreground: fg || '#e0f0ff',
-        cursor: bg || '#1e2933',
+        background: cssColorToRgba(bg || '#1e2933'),
+        foreground: cssColorToRgba(fg || '#e0f0ff'),
+        cursor: cssColorToRgba(bg || '#1e2933'),
         // Selection and the ANSI colours programs print follow the theme too.
         selectionBackground: token('--accent', '#88c9ea').replace(/[\d.]+\)$/, '0.32)'),
         red: token('--error', '#ff6b6b'),
@@ -265,7 +265,7 @@ function initTerminalUX() {
 }
 
 
-if (document.readyState === 'loading') {
+if (document.readyState !== 'complete') {
     document.addEventListener('DOMContentLoaded', initTerminalUX);
 } else {
     initTerminalUX();

@@ -8,6 +8,9 @@
  * nothing. That hid "New Terminal does not show the terminal" until a run by hand found it.
  * This suite fails on any `window.X` whose X is such a name.
  *
+ * It also checks that every startup script has `defer`: they run in the order of index.html, and one
+ * without it would run before those above it.
+ *
  *   node test/unit/renderer-globals.js
  */
 
@@ -52,4 +55,13 @@ if (bad.length) {
     process.exit(1);
 }
 console.log('  PASS  window.X only reaches names put on window');
-console.log('1 passed, 0 failed');
+
+const tags = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8').match(/<script\s[^>]*\bsrc=[^>]*>/g) || [];
+const early = tags.filter(tag => !/\sdefer(?=[\s>])/.test(tag));
+if (!tags.length || early.length) {
+    console.log('  FAIL  every startup script has defer: ' + (early.join(' ') || 'no scripts found'));
+    console.log('1 passed, 1 failed');
+    process.exit(1);
+}
+console.log('  PASS  every startup script has defer');
+console.log('2 passed, 0 failed');
