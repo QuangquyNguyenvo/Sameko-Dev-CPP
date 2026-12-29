@@ -37,15 +37,21 @@ suites together. GUI windows open off screen by default (`helpers/quiet.js`). To
 
 The browser extension keeps its own tests in `extension/test/`; `run.js` lists them too.
 
-## Random checks and mutants
+## Random checks, every order, and mutants
 
 `unit/random-checks.js` makes up new cases on every run for the judge and for the gate that strangers'
 themes pass, and holds them against a slow, obvious version or a rule that is always true. A failure
 prints its `SEED`; `SEED=<number> node test/unit/random-checks.js` repeats it.
 
+Two suites leave nothing to chance, because there the order of things is what goes wrong:
+`unit/theme-trying.js` does everything a person can do with themes in every state that can come of it,
+and `unit/quick-fix-order.js` plays every order of up to six things around Quick Fix. A failure prints
+the shortest way to it. What they prove holds for the rules written in them and the small world they
+build (five themes, one thing at a time), not for the looks or the real server: the gui suites see to those.
+
 `npm run test:mutants` answers the other question: would the tests notice a mistake? It makes one small
-mistake at a time in the judge, the gate or the theme server, in memory only, and runs the suites that should fail. Each line that says `MISSED` is a mistake nobody would have
-seen: add the check that finds it. After a change in one of those files, add its likely mistakes to
+mistake at a time in the files listed in `mutants.js`, in memory only, and runs the suites that should
+fail. Each line that says `MISSED` is a mistake nobody would have seen: add the check that finds it. After a change in one of those files, add its likely mistakes to
 the list in `mutants.js`.
 
 ## UI previews

@@ -16,6 +16,16 @@ try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (_) {
 const at = process.argv.indexOf(__filename);
 if (at > 0) process.argv.splice(at - 1, 2);
 
+// A mistake planted by test/mutants.js, in a script of the page.
+if (process.env.MUTANT) {
+    const { target, mistaken } = require('../mutants');
+    const { net } = require('electron');
+    const { fileURLToPath } = require('node:url');
+    const fetchFile = net.fetch;
+    net.fetch = (url, ...rest) => (String(url).startsWith('file:') && fileURLToPath(String(url)) === target
+        ? Promise.resolve(new Response(mistaken(), { headers: { 'content-type': 'text/javascript; charset=utf-8' } })) : fetchFile.call(net, url, ...rest));
+}
+
 if (!process.env.TEST_SHOW) {
     const { app } = require('electron');
     // An off-screen window counts as covered, and Chromium would stop painting it.

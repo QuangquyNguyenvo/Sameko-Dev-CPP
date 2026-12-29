@@ -12,6 +12,8 @@ const path = require('node:path');
 const Module = require('node:module');
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'sameko-run-'));
+// The app's own temporary folders are made in here too: another suite running now has its own.
+process.env.TEMP = process.env.TMP = process.env.TMPDIR = work;
 const load = Module._load;
 Module._load = function (request, ...rest) {
     if (request === 'electron') return { app: { getPath: () => work, isPackaged: false, on() { } } };
