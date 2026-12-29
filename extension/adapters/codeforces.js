@@ -384,7 +384,9 @@
             if (pending) {
                 return { final: false, code: null, text: verdict || 'In queue', test, timeMs: null, memoryKb: null, points: null, submissionUrl };
             }
-            const code = A.normalizeVerdict(verdict);
+            // The wording follows the site's language ("Полное решение"), the attribute does not (OK, WRONG_ANSWER).
+            let code = A.normalizeVerdict(verdict);
+            if (code === 'OTHER') code = A.normalizeVerdict(attr.replace(/_/g, ' '));
             const pointsEl = best.querySelector('.verdict-format-points');
             const pm = /(\d+(?:\.\d+)?)\s*points?/i.exec(verdict);
             return {

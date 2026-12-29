@@ -117,6 +117,26 @@ module.exports = {
         { name: 'readVerdict row just after the submit time', fixture: 'codeforces/contest-1900-status.html', url: `${CF}/contest/1900/status`, fn: 'readVerdict',
             job: { url: `${CF}/contest/1900/problem/A`, submittedAt: Date.UTC(2026, 10, 11, 6, 45) }, expect: { final: true, code: 'AC' } },
 
+        // Codeforces in Russian (?locale=ru), real pages: the wording changes, the submissionVerdict codes do not
+        { name: 'parseProblem 1900A in Russian', fixture: 'codeforces/contest-1900A-ru.html', url: `${CF}/contest/1900/problem/A?locale=ru`, fn: 'parseProblem',
+            expect: { name: 'A. Заполните водой', group: 'Codeforces - Codeforces Round 911 (Div. 2)', url: `${CF}/contest/1900/problem/A`, timeLimit: 1000, memoryLimit: 256,
+                tests: [{ input: '5\n3\n...\n7\n##....#\n7\n..#.#..\n4\n####\n10\n#...#..#.#\n', output: '2\n2\n5\n0\n2\n' }] } },
+        ...[
+            ['977/B', { final: false, code: null, text: 'В очереди' }],
+            ['2065/B', { final: false, code: null, text: 'Выполняется на тесте 1', test: 1 }],
+            ['2093/C', { final: true, code: 'AC', text: 'Полное решение', test: null, timeMs: 62, memoryKb: 0, submissionUrl: statusRow('2093/337265846') }],
+            ['1725/B', { final: true, code: 'WA', text: 'Неправильный ответ на тесте 14', test: 14 }],
+            ['1996/A', { final: true, code: 'RE', test: 1, timeMs: 108, memoryKb: 2800 }],
+            ['1887/E', { final: true, code: 'MLE', test: 4, memoryKb: 262100 }],
+            ['1151/B', { final: true, code: 'TLE', test: 10, timeMs: 1000 }],
+            ['1738/G', { final: true, code: 'CE', text: 'Ошибка компиляции', test: null }]
+        ].map(([p, expect]) => ({
+            name: `readVerdict in Russian: ${p}`, fixture: 'codeforces/problemset-status-ru.html', url: `${CF}/problemset/status?locale=ru`,
+            fn: 'readVerdict', job: { url: `${CF}/problemset/problem/${p}` }, expect
+        })),
+        { name: 'readVerdict in Russian: a row older than the submit → null', fixture: 'codeforces/problemset-status-ru.html', url: `${CF}/problemset/status?locale=ru`,
+            fn: 'readVerdict', job: { url: `${CF}/problemset/problem/2093/C`, submittedAt: Date.UTC(2025, 8, 7, 13, 0) }, expect: null },          // 16:00 MSK; the row is 07.09.2025 15:30
+
         // readVerdict — reconstructed "my" page
         { name: 'readVerdict my: new running row, old AC ignored', fixture: 'codeforces/contest-1900-my.html', url: `${CF}/contest/1900/my`, fn: 'readVerdict',
             job: { url: `${CF}/contest/1900/problem/A`, baselineId: 398100001 }, expect: { final: false, text: 'Running on test 7', test: 7, submissionUrl: `${CF}/contest/1900/submission/398200105` } },
