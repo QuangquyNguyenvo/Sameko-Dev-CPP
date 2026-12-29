@@ -230,6 +230,9 @@ const MUTANTS = {
         ['a failed answer leaves the light bulb behind', 'pressed.actions.catch(() => { }).then', 'pressed.actions.then'],
     ]],
     'app/services/theme-store.js': [['theme-store'], [
+        ['pictures take the slow way', 'put(THEME_STORE.UPLOADS)', 'put()'],
+        ['a blocked fast address is tried again', 'throw error; return put(); })', 'throw error; return put(THEME_STORE.UPLOADS); })'],
+        ['a refused picture is sent again', 'if (error.status) throw error; return put()', 'return put()'],
         ['taken back although the server failed', 'if (error.status !== 404) throw error;', ''],
         ['another picture than the approved one', ' || sha256(bytes) !== expected.sha256', ''],
         ['an approved picture is not looked at', 'packages.checkPicture(bytes, kind, entry.theme);', ''],

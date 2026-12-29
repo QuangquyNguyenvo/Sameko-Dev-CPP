@@ -43,7 +43,7 @@ function packageGate() {
 }
 
 /** A development build may use another server, for trying things out. */
-const serverUrl = () => (!app.isPackaged && process.env.SAMEKO_THEME_SERVER) || THEME_STORE.SERVER;
+const serverUrl = (address = THEME_STORE.SERVER) => (!app.isPackaged && process.env.SAMEKO_THEME_SERVER) || address;
 const cacheDir = () => path.join(app.getPath('userData'), 'theme-store');
 const listFile = () => path.join(cacheDir(), 'index.json');
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -221,8 +221,8 @@ async function senderKey({ make = false } = {}) {
 const REASONS = ['problems', 'taken', 'too-many', 'full'];
 
 /** Ask the server; its refusal becomes an Error with a `reason` the Share dialog has words for. */
-async function ask(address, key, { method = 'GET', type, body } = {}) {
-    const response = await net.fetch(serverUrl() + address, {
+async function ask(address, key, { method = 'GET', type, body, server } = {}) {
+    const response = await net.fetch(serverUrl(server) + address, {
         method, body, credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(SEND_MS),
         headers: { 'x-sender-key': key, ...(type ? { 'content-type': type } : {}) },
     }).catch(error => { throw Object.assign(error, { reason: 'offline' }); });
@@ -251,9 +251,10 @@ async function send(theme, images, source) {
     let { id, themeId, state } = await ask('', key, { method: 'POST', type: 'application/json', body: JSON.stringify({ theme: checked, files, source: String(source || '') }) });
     if (!isSentId(id) || !packages.isId(themeId)) throw Object.assign(new Error('not an answer of the server'), { reason: 'offline' });
     for (const [kind, bytes] of Object.entries(pictures)) {
-        const put = () => ask(`/${id}/${kind}`, key, { method: 'PUT', type: 'application/octet-stream', body: bytes });
-        // Starting over would count as another theme, so a line that broke once is tried again.
-        ({ state } = await put().catch(error => { if (error.status) throw error; return put(); }));
+        const put = (server) => ask(`/${id}/${kind}`, key, { method: 'PUT', type: 'application/octet-stream', body: bytes, server });
+        // Starting over would count as another theme, so a line that broke once is tried again, at the
+        // usual address: a network may block the fast one.
+        ({ state } = await put(THEME_STORE.UPLOADS).catch(error => { if (error.status) throw error; return put(); }));
     }
     return { id, themeId, state: String(state) };
 }

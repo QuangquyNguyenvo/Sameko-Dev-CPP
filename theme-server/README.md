@@ -3,6 +3,8 @@
 `sameko.dev/api/themes` receives the themes people share from the app and lists them for every app at once.
 `sameko.dev/theme-review` (`docs/theme-review.html`) is where you take down what does not belong there.
 Everything is on Cloudflare: the themes in D1, their pictures in KV. `api.mjs` says how it works.
+The app sends pictures to `sameko-dev-cpp.pages.dev/api/themes`, the same project at a faster address
+(`THEME_STORE.UPLOADS`), so do not rename the project or put that address behind a login.
 
 ## Setting it up, once
 
@@ -48,10 +50,9 @@ for the list, which reads every theme: with 500 themes that is enough for about 
 After that the app shows the list it had last, until 00:00 UTC. Pictures cost no rows, and each app asks
 for one only once.
 
-Not tried on Cloudflare yet: checking a video of 7 to 8 MB may take more processor time than the free plan
-gives a request (10 ms). Before announcing the feature, share one such theme and look for
-"Exceeded CPU limit" in the project's logs; if it is there, lower `VIDEO.maxBytes` in
-`app/shared/theme-package.js`.
+Checking a video of 8 MB took 79 ms of processor time on Cloudflare (29 December 2026). It went through, but
+the free plan promises only 10 ms a request. If people cannot share videos, look for "Exceeded CPU limit" in the
+project's logs; if it is there, lower `VIDEO.maxBytes` in `app/shared/theme-package.js`.
 
 ## Trying it here
 

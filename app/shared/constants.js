@@ -195,6 +195,9 @@ const COMPETITIVE_COMPANION = {
  */
 const THEME_STORE = {
     SERVER: 'https://sameko.dev/api/themes',
+    // The same server at its other address, for sending pictures: Cloudflare takes sameko.dev from Vietnam
+    // by way of Tokyo at 30-110 KB/s, where a video of 8 MB does not arrive in time; this one took 900 KB/s.
+    UPLOADS: 'https://sameko-dev-cpp.pages.dev/api/themes',
     REPORT: 'https://github.com/QuangquyNguyenvo/Sameko-Dev-CPP/issues/new?template=report-theme.yml&theme=',
 };
 

@@ -284,6 +284,46 @@ async function check(name, fn) {
         }
     });
 
+    await check('pictures go to the fast address, and to the usual one when that breaks, in every combination', async () => {
+        const real = electron.net.fetch;
+        const FAST = 'https://sameko-dev-cpp.pages.dev/api/themes';
+        const USUAL = 'https://sameko.dev/api/themes';
+        // What a picture meets at the fast address: it breaks before the server has it, or after.
+        const ways = ['works', 'breaks before', 'breaks after', 'refused'];
+        for (const first of ways) for (const second of ways) for (const isUsualUp of [true, false]) {
+            clearData();
+            const server = await startThemeServer();
+            const asked = [];
+            const met = { appBackground: first, thumb: second };
+            electron.app.isPackaged = true;
+            electron.net.fetch = async (url, options) => {
+                const base = [FAST, USUAL].find(one => url.startsWith(one + '/') || url === one);
+                assert.ok(base, 'another server was asked: ' + url);
+                const kind = options.method === 'PUT' ? url.split('/').pop() : '';
+                asked.push([options.method, kind, base === FAST ? 'fast' : 'usual'].join(' '));
+                const way = base === FAST ? met[kind] : kind && !isUsualUp ? 'breaks before' : 'works';
+                if (way === 'breaks before') throw new Error('broken');
+                if (way === 'refused') return new Response('{"reason":"closed"}', { status: 409 });
+                const answer = await real(process.env.SAMEKO_THEME_SERVER + url.slice(base.length), options);
+                if (way === 'breaks after') { await answer.text(); throw new Error('broken'); }
+                return answer;
+            };
+            try {
+                const wanted = ['POST  usual'];
+                let ends = 'published';
+                for (const [kind, way] of Object.entries(met)) {
+                    if (ends !== 'published') break;
+                    wanted.push(`PUT ${kind} fast`);
+                    if (way.startsWith('breaks')) { wanted.push(`PUT ${kind} usual`); if (!isUsualUp) ends = 'offline'; }
+                    if (way === 'refused') ends = 'closed';
+                }
+                const pictures = { appBackground: new Uint8Array(WALLPAPER), thumb: new Uint8Array(THUMB) };
+                const got = await freshService().send(theme('Fast', 'app.webp'), pictures, '').then(({ state }) => state, error => (error.status === 409 ? 'closed' : error.reason));
+                assert.deepStrictEqual([got, asked], [ends, wanted], [first, second, isUsualUp].join(', '));
+            } finally { electron.app.isPackaged = false; electron.net.fetch = real; await server.close(); }
+        }
+    });
+
     await check('an installed app asks only its own server', async (store) => {
         electron.app.isPackaged = true;
         const asked = [];
