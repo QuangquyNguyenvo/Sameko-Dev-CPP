@@ -33,6 +33,23 @@ check('every preset places every panel once and matches itself', () => {
     assert.equal(seen.size, Object.keys(D.PRESETS).length, 'two presets are the same arrangement');
 });
 
+check('CodeCheck has a regular bottom tab in every preset and respects a saved move or hide', () => {
+    assert.equal(D.PANELS.codeCheck.home, 'bottom');
+    assert.ok(!D.PANELS.codeCheck.onDemand);
+    for (const id of Object.keys(D.PRESETS)) {
+        const layout = D.parse(id);
+        assert.equal(D.find(layout, 'codeCheck').group, D.find(layout, 'problems').group, id);
+        assert.ok(!layout.off.includes('codeCheck'), id);
+    }
+    const layout = D.parse('sameko');
+    D.moveToZone(layout, 'codeCheck', 'right');
+    layout.off.push('codeCheck');
+    const restored = D.normalize(D.clone(layout));
+    assert.equal(D.find(restored, 'codeCheck').zone, 'right');
+    assert.ok(restored.off.includes('codeCheck'));
+    assert.deepEqual(all(restored), VIEWS);
+});
+
 check('every panel is described, and one a saved layout does not know gets its home', () => {
     for (const [id, panel] of Object.entries(D.PANELS)) {
         for (const key of ['name', 'title', 'icon', 'home', 'width']) assert.ok(panel[key], `${id}.${key}`);
@@ -40,11 +57,11 @@ check('every panel is described, and one a saved layout does not know gets its h
         assert.ok(panel.element || panel.onDemand, `${id} has an element or is built later`);
     }
     const old = below();
-    old.bottom[0].groups[0].tabs = old.bottom[0].groups[0].tabs.filter(view => view !== 'hours');
+    old.bottom[0].groups[0].tabs = old.bottom[0].groups[0].tabs.filter(view => !['hours', 'codeCheck'].includes(view));
     old.left = [];
     const layout = D.normalize(old);
     assert.equal(zone(layout, 'left'), 'explorer');
-    assert.equal(zone(layout, 'bottom'), 'problems,terminal,tests,stress,hours');
+    assert.equal(zone(layout, 'bottom'), 'problems,terminal,tests,stress,hours,codeCheck');
 });
 
 check('the short form reads tabs, stacks, lanes, widths, closed groups and the shown tab', () => {
@@ -99,7 +116,7 @@ check('a broken saved layout is repaired', () => {
     assert.equal(layout.left[0].size, 1200);
     assert.equal(layout.left[0].groups[0].active, 'explorer');
     assert.equal(layout.left[0].groups[0].grow, 1);
-    assert.equal(zone(layout, 'bottom'), 'problems,tests,stress,hours|terminal');
+    assert.equal(zone(layout, 'bottom'), 'problems,tests,stress,hours,codeCheck|terminal');
     assert.deepEqual(all(layout), VIEWS);
     assert.deepEqual(D.normalize(D.clone(layout)), layout, 'normalizing twice changes nothing');
 });
@@ -119,7 +136,7 @@ check('settings of older versions keep their arrangement', () => {
     assert.equal(apart.height, 222);
 
     const docked = D.fromLegacy({ ioDocked: true, terminalDocked: false, showTerm: false });
-    assert.equal(zone(docked, 'bottom'), 'problems,io,tests,stress,hours');
+    assert.equal(zone(docked, 'bottom'), 'problems,io,tests,stress,hours,codeCheck');
     assert.equal(D.find(docked, 'terminal').group.open, false);
     assert.equal(D.presetOf(D.fromLegacy({ saved: [] })), D.DEFAULT, 'a new install');
     assert.deepEqual(all(D.fromLegacy(undefined)), VIEWS);
@@ -129,19 +146,19 @@ check('a panel joins tabs, reorders them, stacks, and gets a lane of its own', (
     const layout = below();
     const bottom = () => layout.bottom[0].groups[0];
     assert.equal(D.move(layout, 'io', { group: bottom(), index: 1 }), true);
-    assert.equal(zone(layout, 'bottom'), 'problems,io,terminal,tests,stress,hours');
+    assert.equal(zone(layout, 'bottom'), 'problems,io,terminal,tests,stress,hours,codeCheck');
     assert.equal(zone(layout, 'right'), 'debug');
     assert.equal(bottom().active, 'io');
 
     assert.equal(D.move(layout, 'problems', { group: bottom(), index: 3 }), true);
-    assert.equal(zone(layout, 'bottom'), 'io,terminal,problems,tests,stress,hours');
+    assert.equal(zone(layout, 'bottom'), 'io,terminal,problems,tests,stress,hours,codeCheck');
 
     assert.equal(D.move(layout, 'tests', { stack: D.find(layout, 'explorer').group, after: true }), true);
     assert.equal(zone(layout, 'left'), 'explorer/tests');
     assert.equal(D.move(layout, 'stress', { zone: 'right', index: 0 }), true);
     assert.equal(zone(layout, 'right'), 'stress|debug');
     assert.equal(D.move(layout, 'terminal', { stack: bottom(), after: false }), true);
-    assert.equal(zone(layout, 'bottom'), 'terminal|io,problems,hours');
+    assert.equal(zone(layout, 'bottom'), 'terminal|io,problems,hours,codeCheck');
     assert.deepEqual(all(layout), VIEWS);
 });
 
@@ -149,6 +166,7 @@ check('a move that changes nothing is refused and leaves the layout alone', () =
     const layout = D.parse('sameko');
     const before = JSON.stringify(layout);
     const io = D.find(layout, 'io').group;
+    assert.equal(D.move(layout, 'problems', { group: D.find(layout, 'problems').group }), false);
     assert.equal(D.move(layout, 'io', { group: io, index: 0 }), false);
     assert.equal(JSON.stringify(layout), before);
     assert.equal(D.move(layout, 'io', { zone: 'right', index: 0 }), false);
@@ -178,7 +196,7 @@ check('a panel with its own column keeps that width when the column moves', () =
 check('moving to a zone by menu joins the bottom tabs or stacks in a side column', () => {
     const layout = below();
     assert.equal(D.moveToZone(layout, 'io', 'bottom'), true);
-    assert.equal(zone(layout, 'bottom'), 'problems,terminal,tests,stress,hours,io');
+    assert.equal(zone(layout, 'bottom'), 'problems,terminal,tests,stress,hours,codeCheck,io');
     assert.equal(D.moveToZone(layout, 'terminal', 'left'), true);
     assert.equal(zone(layout, 'left'), 'explorer/terminal');
     assert.equal(D.moveToZone(layout, 'terminal', 'left'), false);

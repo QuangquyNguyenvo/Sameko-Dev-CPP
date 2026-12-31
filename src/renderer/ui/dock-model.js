@@ -36,7 +36,8 @@ const DockModel = (() => {
         tests: { name: 'Tests', title: 'TESTS', icon: 'list-checks-duo', home: 'bottom', width: 360, element: 'tests-results-list', badge: 'test-results-count', actions: ['btn-test-graph', 'checker-pick', 'btn-run-all-tests', 'oj-submit-group'] },
         stress: { name: 'Stress', title: 'STRESS', icon: 'lightning-duo', home: 'bottom', width: 360, element: 'stress-body', actions: ['btn-stress-run'], hint: 'Stress test: compare your solution with a brute force on random tests' },
         hours: { name: 'Time in IDE', title: 'HOURS', icon: 'timer-duo', home: 'bottom', width: 320, element: 'ide-hours-body', hint: 'Total time spent in the IDE' },
-        debug: { name: 'Debugger', title: 'DEBUG', icon: 'bug-beetle-duo', home: 'right', width: 344, head: '.sdbg-head-bar', actions: ['sdbg-status', 'sdbg-help'], onDemand: true }
+        debug: { name: 'Debugger', title: 'DEBUG', icon: 'bug-beetle-duo', home: 'right', width: 344, head: '.sdbg-head-bar', actions: ['sdbg-status', 'sdbg-help'], onDemand: true },
+        codeCheck: { name: 'CodeCheck', title: 'CODECHECK', icon: 'check-circle', home: 'bottom', width: 390, element: 'code-check-panel', badge: 'code-check-count', actions: ['code-check-run', 'code-check-config'] }
     };
     const VIEWS = Object.keys(PANELS);
     const ZONES = ['left', 'right', 'bottom'];
@@ -199,6 +200,9 @@ const DockModel = (() => {
         const home = target.stack || target.group;
         const to = home && groups(layout).find(entry => entry.group === home);
         if (!from || (home ? !to : !ZONES.includes(target.zone))) return false;
+        // Dropping onto the body of one's own card has no insertion point.
+        // Hidden on-demand tabs still occupy slots after the visible tabs.
+        if (target.group === from.group && !Number.isInteger(target.index)) return false;
 
         from.group.tabs.splice(from.tabIndex, 1);
         if (from.group.active === view) {

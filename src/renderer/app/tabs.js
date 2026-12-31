@@ -425,6 +425,7 @@ function renderTabs() {
         c.appendChild(el);
     });
     // Focus moved between panes, or the last tab closed.
+    CodeCheck.sync();
     if (typeof updateIndentStatus === 'function') updateIndentStatus();
 
     setTimeout(() => {
@@ -469,6 +470,7 @@ function initMenus() {
 /** When a menu item with data-when is shown, and one with data-needs can be used. */
 const MENU_CONDITIONS = {
     file: () => App.tabs.length > 0,
+    cpp: () => App.tabs.some(tab => tab.id === getPreferredTabId() && isCppTab(tab)),
     editor: () => App.tabs.length > 0 && !!getActiveEditor(),
     debuggable: () => App.tabs.length > 0 || !!window.Debugger?.isActive(),
     split: () => App.isSplit,
@@ -569,6 +571,7 @@ function doAction(action) {
         new: newFile, open: openFile, save, saveas: () => saveAs(), run, buildrun: buildRun,
         stop: () => ACTION_HANDLERS.stop(),     // the program, or the debug session
         compile: compileOnly,
+        codecheck: () => CodeCheck.runFull(),
         mdpreview: () => window.MarkdownPreview?.toggle(getActiveEditor()),
         graphpreview: () => TestRowTools.showGraph(),
         // Same as the toolbar button, which narrow windows hide.

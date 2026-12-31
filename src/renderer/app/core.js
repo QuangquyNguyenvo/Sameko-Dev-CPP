@@ -16,6 +16,7 @@
 // DEFAULT SETTINGS
 // ============================================================================
 const DEFAULT_SETTINGS = {
+    codeCheck: CodeCheckRules.preset(),
     editor: {
         fontSize: 14,
         lineHeight: 0,      // times the font size; 0 is Monaco's own spacing (DEFAULT_LINE_HEIGHT)
@@ -248,6 +249,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     initHeader();
     initMenus();
+    CodeCheckUI.init();
     initPanels();
     if (typeof IdeHours !== 'undefined') IdeHours.init();
     initShortcuts();
@@ -590,6 +592,7 @@ function initMonaco(onReady, onLoadError) {
         // If a tab was already active before Monaco finished loading (session
         // restore, or the user opened a file during the deferred load), show it.
         syncEditorToActiveTab();
+        CodeCheck.init();
 
         await migrateLegacyThemeBackgrounds();
         applySavedTheme(App.settings.appearance.theme);
@@ -1359,6 +1362,17 @@ function blockInternalUiDrops(editorContainer) {
 
 /** Editor actions shown in the right-click menu and/or the Command Palette. */
 function addEditorActions(editor) {
+    editor.addAction({
+        id: 'sameko-code-check',
+        label: 'CodeCheck · ' + I18n.t('Full Check'),
+        contextMenuGroupId: '1_modification',
+        contextMenuOrder: 3,
+        precondition: 'editorLangId == cpp',
+        run: ed => {
+            focusEditorPane(ed === App.editor2 ? 2 : 1);
+            return CodeCheck.runFull();
+        }
+    });
     // Right-click menu and Command Palette (#78). Monaco shows actions for every model;
     // addFunctionPrototypes() checks that the tab is C/C++.
     editor.addAction({
