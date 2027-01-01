@@ -28,6 +28,7 @@ function settingsFromSaved(saved) {
     const appearance = savedSection(saved.appearance);
     return {
         editor: section('editor'),
+        codeCheck: CodeCheckRules.normalize(saved.codeCheck),
         compiler: section('compiler'),
         execution: section('execution'),
         appearance: sanitizeAppearanceSettings({

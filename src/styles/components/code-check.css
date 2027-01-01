@@ -1,0 +1,235 @@
+/* The CodeCheck view can be docked in a short bottom row or a narrow column. */
+.code-check-panel {
+    --cc-muted: color-mix(in srgb, var(--text-primary) 44%, var(--text-secondary));
+    --cc-over: color-mix(in srgb, var(--text-primary) 34%, var(--error));
+    --cc-hover: color-mix(in srgb, var(--accent) 14%, transparent);
+    --cc-divider: color-mix(in srgb, var(--text-primary) 13%, transparent);
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    font: 700 13px/1.45 'Nunito', 'Segoe UI', sans-serif;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+}
+
+.code-check-panel :is(button, input, select) {
+    color: inherit;
+    font: inherit;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.code-check-panel button:not(:disabled):hover { background: var(--cc-hover); }
+.code-check-panel :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.code-check-panel button:disabled { cursor: default; }
+.code-check-panel .ico { flex: none; width: 16px; height: 16px; fill: currentColor; }
+.code-check-panel .cc-action { padding: 4px 12px; background: var(--cc-hover); }
+.code-check-panel .cc-action:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+.code-check-panel .cc-primary,
+.code-check-panel .cc-primary:not(:disabled):hover {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+}
+.code-check-panel .cc-primary:not(:disabled):hover { background: var(--btn-primary-bg-hover); }
+
+/* The dock shares one header between all tabs. Keep each tab's actions local. */
+.problems-panel:not([data-view="codeCheck"]) > .panel-head > :is(#code-check-run, #code-check-config),
+.problems-panel[data-view="codeCheck"] > .panel-head > :is(#btn-run-all-tests, #oj-submit-group) {
+    display: none !important;
+}
+#code-check-config {
+    color: var(--text-secondary);
+    background: transparent;
+    border: 1px solid var(--border);
+    padding: 4px 7px;
+}
+#code-check-config:hover, #code-check-config[aria-pressed="true"] {
+    color: var(--text-primary);
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+#code-check-run:disabled { opacity: .6; cursor: default; }
+@container bottom-panel (max-width: 680px) {
+    :root .problems-panel > .panel-head > #code-check-run > span { display: none; }
+}
+
+.cc-notice {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    align-content: center;
+    text-align: center;
+    gap: 10px;
+    padding: 12px;
+    color: var(--cc-muted);
+}
+
+.cc-notice .ico { width: 20px; height: 20px; color: var(--accent); }
+.cc-overview, .cc-actions, .cc-config-options, .cc-switch, .cc-score, .cc-band {
+    display: flex;
+    align-items: center;
+}
+.cc-overview, .cc-actions { flex-wrap: wrap; gap: 6px 12px; padding: 7px 12px 5px; }
+.cc-switch { gap: 2px; }
+.cc-switch button { padding: 3px 9px; color: var(--cc-muted); }
+.cc-switch b { margin-left: 3px; font-size: 12px; }
+.cc-switch [aria-pressed="true"] {
+    background: color-mix(in srgb, var(--accent) 21%, transparent);
+    color: var(--text-primary);
+}
+.cc-filename { color: var(--cc-muted); min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-live { font-size: 12px; color: var(--cc-muted); }
+.cc-live::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--success); }
+.cc-score { margin-left: auto; gap: 8px; color: var(--cc-muted); }
+.cc-score b { font-size: 16px; font-weight: 900; color: var(--text-primary); }
+.cc-score.cc-over b, .cc-metrics .cc-over b, .cc-function .cc-over, .cc-issue b { color: var(--cc-over); }
+
+/* Each maximum opens the corresponding function. */
+.cc-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 0 12px 6px;
+    border-bottom: 1px solid var(--cc-divider);
+}
+.cc-metrics button {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    flex-wrap: wrap;
+    column-gap: 4px;
+    padding: 3px 4px;
+    color: var(--cc-muted);
+    font-size: 12px;
+}
+.cc-metrics button + button { position: relative; }
+.cc-metrics button + button::before { content: ""; position: absolute; inset: 4px auto 4px 0; width: 1px; background: var(--cc-divider); }
+.cc-metrics b { margin-left: 4px; font-size: 14px; font-weight: 900; color: var(--text-primary); }
+.cc-notes { padding: 4px 14px; background: color-mix(in srgb, var(--warning) 16%, transparent); }
+.cc-list { flex: 1 0 auto; padding: 4px 8px; }
+#cc-more { display: block; margin: 6px auto; }
+.cc-issue, .cc-function, .cc-function-head {
+    width: 100%;
+    display: grid;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+}
+.cc-issue { grid-template-columns: auto 1fr minmax(50px, auto); text-align: left; }
+.cc-issue:has(b) { grid-template-columns: auto 1fr auto minmax(50px, auto); }
+.cc-symbol { display: flex; color: var(--accent); }
+.cc-warning .cc-symbol { color: var(--cp-status-testing); }
+.cc-error .cc-symbol { color: var(--error); }
+.cc-message { overflow-wrap: anywhere; }
+.cc-line, .cc-function { text-align: right; }
+.cc-line, .code-check-panel .cc-function { font: 12px/1.6 'JetBrains Mono', Consolas, monospace; }
+.cc-line, .cc-function small { color: var(--cc-muted); }
+.cc-function-head, .cc-function {
+    grid-template-columns: minmax(110px, 1fr) 46px 46px 82px 72px 72px;
+    min-width: 492px;
+    text-align: center;
+}
+.cc-function-head { font-size: 12px; color: var(--cc-muted); }
+.cc-function span:first-child, .cc-function-head span:first-child {
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.cc-function small { font-size: 11px; margin-right: 6px; }
+.cc-function .cc-over { font-weight: bold; }
+
+/* Keep the action row visible while scrolling through the rules. */
+#cc-settings { min-height: 0; flex: 1; display: flex; flex-direction: column; }
+.cc-actions { border-bottom: 1px solid var(--cc-divider); gap: 6px; }
+#cc-reset { margin-right: auto; }
+.cc-fields { overflow: auto; padding: 4px 14px 12px; }
+.cc-fields label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+.cc-fields :is(input[type="number"], input[type="text"], select) {
+    border: 1px solid var(--border-strong);
+    background: var(--bg-input);
+    height: 26px;
+    padding: 2px 5px;
+}
+.cc-fields input[type="number"] { width: 62px; cursor: text; }
+.cc-extra { margin-bottom: 8px; flex-wrap: wrap; }
+.cc-extra input { flex: 1; min-width: 110px; max-width: 32em; cursor: text; }
+.cc-fields input[type="checkbox"] { width: 15px; height: 15px; flex-shrink: 0; accent-color: var(--accent); }
+.cc-fields input:invalid { border-color: var(--error); }
+.cc-config-options { flex-wrap: wrap; gap: 6px 20px; padding: 5px 0; }
+.cc-config-options label { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.cc-config-options select { min-width: 0; max-width: min(100%, 24em); text-overflow: ellipsis; }
+.cc-profile-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cc-grading { min-width: 0; padding: 0; border: 0; margin: 0; }
+.cc-grading legend, .cc-grading p { color: var(--cc-muted); font-size: 12px; }
+.cc-bands { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 10px; }
+.cc-band { gap: 4px; }
+.cc-band span { color: var(--cc-muted); }
+.cc-band input[name^="bandPoints"] { width: 54px; }
+.cc-rule-grid { margin-top: 6px; overflow: auto; }
+.cc-rule {
+    display: grid;
+    grid-template-columns: minmax(152px, 1fr) 108px 64px 68px 64px;
+    gap: 6px;
+    align-items: center;
+    justify-items: center;
+    min-width: 480px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--cc-divider);
+}
+.cc-rule > :first-child { justify-self: start; overflow-wrap: anywhere; }
+.cc-unscored .cc-rule { grid-template-columns: minmax(0, 1fr) 108px 64px; min-width: 0; }
+.cc-unscored .cc-rule > :nth-child(n+4) { display: none; }
+.cc-rule select { width: 100%; }
+.cc-rule:not(.cc-head):hover { background: var(--cc-hover); }
+.cc-rule:has(label input:not(:checked)) > :not(label),
+.cc-rule:has(> input[type="checkbox"]:not(:checked)) > :last-child { opacity: .65; }
+.cc-head { color: var(--cc-muted); font-size: 12px; }
+
+@container (max-width: 610px) {
+    .cc-metrics { grid-template-columns: repeat(2, 1fr); }
+    .cc-metrics button:nth-child(3)::before { display: none; }
+    .cc-filename { display: none; }
+}
+@container (max-width: 530px) {
+    .cc-function-head, .cc-function {
+        grid-template-columns: minmax(64px, 1fr) 30px 34px repeat(3, minmax(36px, 48px));
+        gap: 3px;
+        min-width: 0;
+        padding-inline: 3px;
+    }
+    .cc-function-head { font-size: 11px; overflow-wrap: anywhere; }
+    .cc-rule-grid:not(.cc-unscored) .cc-rule {
+        min-width: 0;
+        grid-template-columns: minmax(74px, 1fr) 56px 44px 54px;
+        row-gap: 4px;
+        padding: 6px 0;
+    }
+    .cc-rule-grid:not(.cc-unscored) .cc-rule > :first-child { grid-column: 1 / -1; }
+    .cc-rule-grid:not(.cc-unscored) .cc-head > :first-child { display: none; }
+    .cc-rule-grid:not(.cc-unscored) .cc-head > :nth-child(2) { justify-self: start; }
+    .cc-fields .cc-rule input[type="number"] { width: 54px; }
+}
+@container (max-width: 380px) {
+    .cc-overview { padding-inline: 8px; gap: 4px; }
+    .cc-switch button, .cc-actions .cc-action { padding-inline: 6px; }
+    .cc-issue { gap: 5px; padding-inline: 2px; }
+    .cc-metrics { padding-inline: 6px; }
+    .cc-metrics button > :first-child { flex-basis: 100%; }
+    .cc-actions, .cc-fields { padding-inline: 8px; }
+    .cc-unscored .cc-rule { grid-template-columns: minmax(0, 1fr) 90px 56px; }
+}
+@container (max-width: 320px) {
+    .cc-function-head, .cc-function { grid-template-columns: repeat(5, 1fr); }
+    .cc-function-head span:first-child { display: none; }
+    .cc-function span:first-child { grid-column: 1 / -1; }
+    .cc-unscored .cc-rule { grid-template-columns: minmax(76px, 1fr) 58px; }
+    .cc-unscored .cc-rule > :first-child { grid-column: 1 / -1; }
+    .cc-unscored .cc-head > :first-child { display: none; }
+    .cc-unscored .cc-head > :nth-child(2) { justify-self: start; }
+}

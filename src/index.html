@@ -39,6 +39,7 @@
     <link rel="stylesheet" href="styles/components/markdown-preview.css">
     <link rel="stylesheet" href="styles/components/stress-test.css">
     <link rel="stylesheet" href="styles/components/ide-hours.css">
+    <link rel="stylesheet" href="styles/components/code-check.css">
     <link rel="stylesheet" href="styles/components/quick-clock.css">
 <link rel="stylesheet" href="styles/components/debug-pictures.css">
     <link rel="stylesheet" href="styles/components/checker.css">
@@ -229,6 +230,7 @@
             <div class="dropdown-item" data-action="buildrun" data-when="idle" data-needs="file"><span>Build & Run</span><span class="key">F11</span></div>
             <div class="dropdown-item" data-action="run" data-when="idle" data-needs="file"><span>Run</span><span class="key">F10</span></div>
             <div class="dropdown-item" data-action="compile" data-when="idle" data-needs="file"><span>Compile</span><span class="key">F9</span></div>
+            <div class="dropdown-item" data-action="codecheck" data-needs="cpp"><span>Full Check</span><span class="key">CodeCheck</span></div>
             <div class="dropdown-item" data-action="debugstart" data-needs="debuggable"><span data-label>Start Debugging</span><span class="key">F5</span></div>
             <div class="dropdown-item" data-action="debugstepover" data-when="debugging"><span>Step Over</span><span class="key">F10</span></div>
             <div class="dropdown-item" data-action="debugstepinto" data-when="debugging"><span>Step Into</span><span class="key">F11</span></div>
@@ -1619,6 +1621,7 @@
             </div>
 
             <div class="problems-body" id="problems-list"></div>
+            <div id="code-check-panel" class="code-check-panel"></div>
             <div class="tests-results-body" id="tests-results-list"></div>
             <!-- STRESS tab (renderer/app/stress-test.js): setup on the left, run and result on the right. -->
             <div class="stress-body" id="stress-body">
@@ -1693,6 +1696,14 @@
 
             <!-- Counters beside the PROBLEMS and TESTS tabs -->
             <span class="problem-count hidden" id="problem-count">0</span>
+            <span class="problem-count hidden" id="code-check-count">0</span>
+            <button type="button" class="run-all-btn" id="code-check-run" title="Full Check">
+                <svg class="ico" width="14" height="14" aria-hidden="true"><use href="#i-check-circle"/></svg>
+                <span>Full Check</span>
+            </button>
+            <button type="button" class="run-all-btn" id="code-check-config" title="CodeCheck settings" aria-label="CodeCheck settings">
+                <svg class="ico" width="14" height="14" aria-hidden="true"><use href="#i-gear-six-duo"/></svg>
+            </button>
             <span class="test-count" id="test-results-count" style="display:none">0/0</span>
 
             <!-- Header buttons of the TESTS and STRESS tabs -->
@@ -1805,6 +1816,10 @@
     <script src="features/debugger/debugger-ui.js" defer></script>
     <!-- The app itself, in load order (formerly one renderer/app.js). -->
     <script src="renderer/keymaps.js" defer></script>
+    <script src="features/code-check/check-presets.js" defer></script>
+    <script src="features/code-check/check-rules.js" defer></script>
+    <script src="features/code-check/check-ui.js" defer></script>
+    <script src="features/code-check/check-manager.js" defer></script>
     <script src="renderer/app/core.js" defer></script>
     <script src="renderer/app/cursor-trail.js" defer></script>
     <script src="renderer/app/split.js" defer></script>

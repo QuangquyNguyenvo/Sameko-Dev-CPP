@@ -172,6 +172,8 @@ globalThis.MonacoVim = { initVimMode, VimMode, StatusBar };
 `;
 
 async function main() {
+    // Shared asset preparation for dev, GUI tests and all packaged builds.
+    require('./build-code-check')();
     if (args.has('--if-stale') && isCurrent()) return;
     const esbuild = require('esbuild');
     const started = Date.now();

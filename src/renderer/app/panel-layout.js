@@ -791,6 +791,7 @@ const Dock = (() => {
 
         const hooks = {
             explorer: { onShow: () => FileExplorer.onDockShow(), onHide: () => FileExplorer.onDockHide() },
+            codeCheck: { onShow: () => CodeCheck.onShow(), onHide: () => CodeCheck.onHide() },
             stress: { onShow: () => onStressViewShown() },
             hours: { onShow: () => typeof IdeHours !== 'undefined' && IdeHours.onShown(), onHide: () => typeof IdeHours !== 'undefined' && IdeHours.onHidden() },
             // The list follows every change by itself; this is for the first time it is looked at.
